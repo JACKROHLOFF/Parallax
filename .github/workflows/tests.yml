@@ -1,0 +1,25 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: sudo apt-get update && sudo apt-get install --yes clang lld xvfb libx11-6
+      - run: python -W error -m unittest --verbose
+      - name: The recorded runs give the results that the documents name
+        run: python examples/check.py
+      - name: It installs, and the installed one builds the explorer
+        run: |
+          python -m pip install .
+          cd /tmp
+          parallax build
+          parallax build --arch arm64

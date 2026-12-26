@@ -1,0 +1,232 @@
+"""The commands. ``parallax --help``"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+from . import __doc__ as purpose
+from . import build, case, repair, runner, runs, survey, trial, verdict
+from .runner import Layer
+
+CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
+
+
+def cmd_survey(args) -> int:
+    system = survey.System.read(args.system, args.arch)
+    print(f"{len(system.images)} libraries read from {', '.join(map(str, args.system))}")
+    per_app = {app.stem: survey.gaps(app, system, args.arch) for app in args.apps}
+    for app, some in per_app.items():
+        needed = sum(not gap.weak for gap in some)
+        print(f"  {app}: " + (f"{needed} missing" if needed else "the loader finds everything") + (f", {len(some) - needed} optional" if len(some) > needed else ""))
+    ranked = [(gap, users) for gap, users in survey.rank(per_app) if args.optional or not gap.weak]
+    for gap, users in ranked[: args.limit]:
+        where = f"is only in {gap.hint}" if gap.kind == "elsewhere" else f"from {gap.library}" if gap.kind == "symbol" else "(the whole library)"
+        print(f"{len(users):4}  {gap.name}  {where}  [{', '.join(users[:4])}{', ...' if len(users) > 4 else ''}]")
+    if len(ranked) > args.limit:
+        print(f"... and {len(ranked) - args.limit} more (--limit)")
+    return 0
+
+
+def how(args) -> dict:
+    """What run, trial and calibrate have in common."""
+    if missing := runner.Display().missing:
+        print(f"windows can't be looked at from outside: {missing} not found", file=sys.stderr)
+    seconds = args.seconds or (600 if args.explore else 30)
+    return {"seconds": seconds, "explorer": build.explorer(args.arch) if args.explore else None, "functions": args.functions, "keep_home": args.keep_home}
+
+
+def cmd_run(args) -> int:
+    layer, common = Layer.named(args.layer, args.prefix), how(args)
+    for app in args.apps:
+        for number in range(args.times):
+            log = args.logs / f"{app.stem}-{args.version}-{time.strftime('%Y%m%dT%H%M%S')}.log" if args.logs else None
+            if log:
+                log.parent.mkdir(parents=True, exist_ok=True)
+            result = runner.run(app, args.version, layer, log_to=log, damage=args.damage, **common)
+            runs.append(args.record, result)
+            held = [name for name, held in result.facts.items() if held]
+            print(f"{result.app} {number + 1}/{args.times}: " + (f"not measured: {result.trouble}" if result.trouble else f"{len(held)} of {len(result.facts)} facts hold" if args.explore else ", ".join(held) or "nothing held"))
+            if args.explore and args.verbose:
+                print("\n".join(f"    {'+' if held else '-'} {name}" for name, held in result.facts.items()))
+            for cause in result.causes[:8]:
+                print(f"    {cause}")
+    return 0
+
+
+def show(account: verdict.Account, limit: int) -> int:
+    print(f"{account.verdict()}: {account.total} facts, " + ", ".join(f"{len(some)} {name}" for name, some in account.facts.items() if some))
+    for kind in ("worse", "open", "better", "perhaps better"):
+        ranked = sorted(account.facts[kind], key=lambda fact: -account.doubt.get(fact, 0))
+        for fact in ranked[:limit]:
+            doubt = f"  ({account.doubt[fact]:.0%} likely a loss)" if fact in account.doubt else ""
+            print(f"  {kind}: {fact[0]}: {fact[1]}{doubt}")
+        if len(ranked) > limit:
+            print(f"  {kind}: {len(ranked) - limit} more (--limit)")
+    for title, some in (("cause gone", account.causes_gone), ("new cause", account.causes_new)):
+        for app, names in list(some.items())[:limit]:
+            print(f"  {title}: {app}: {names[0][:150]}{f' and {len(names) - 1} more' if len(names) > 1 else ''}")
+        if len(some) > limit:
+            print(f"  {title}: {len(some) - limit} more applications (--limit)")
+    for app, why in account.not_measured.items():
+        print(f"  not measured: {app}: {why}")
+    up, down = (len(account.leaning[way]) for way in ("better", "worse"))
+    if up + down > 1:
+        print(f"as a whole: {up} applications lean towards better, {down} towards worse; so uneven by chance: {verdict.chance_of_lean(up, down):.1g}")
+    if account.fewest_runs:
+        odds = ", ".join(f"{verdict.chance_to_miss(rate, account.fewest_runs):.0%} if it shows in {rate:.0%} of the runs" for rate in (0.5, 0.25))
+        print(f"with {account.fewest_runs} runs a breakage would have been missed: {odds}")
+    return CODES.get(account.verdict(), 0)
+
+
+def cmd_compare(args) -> int:
+    harm = verdict.PRIOR_FOREIGN if args.reference else verdict.PRIOR_HARM
+    return show(verdict.compare(runs.load(args.before), runs.load(args.after), frozenset(args.wanted), harm), args.limit)
+
+
+def cmd_trial(args) -> int:
+    sides = trial.Side(Layer.named(args.before, args.before_prefix)), trial.Side(Layer.named(args.after, args.after_prefix))
+    return show(trial.trial(args.apps, *sides, args.folder, args.least, args.most, **how(args)), args.limit)
+
+
+def cmd_calibrate(args) -> int:
+    accounts = trial.calibrate(args.apps, Layer.named(args.layer, args.prefix), args.folder, tuple(args.damage or trial.DAMAGE), least=args.least, most=args.most, **how(args))
+    for what, account in accounts:
+        # An honest "nothing" and a miss look the same from here: whether an application uses a method isn't known.
+        lost, asked = len(account.facts["worse"]), len(account.facts["open"])
+        print(f"{account.verdict():20} {lost:4} facts called lost, {asked:3} open of {account.total}  {what}")
+    return 0 if not accounts[0][1].facts["worse"] else 1
+
+
+def cmd_case(args) -> int:
+    some = [run for file in args.records for run in runs.load(file)]
+    if args.cause:
+        print(case.write(some, args.cause, args.logs))
+    else:
+        for cause, apps in case.causes(some)[: args.limit]:
+            print(f"{len(apps):4}  {cause}  [{', '.join(apps[:4])}{', ...' if len(apps) > 4 else ''}]")
+    return 0
+
+
+def cmd_repair(args) -> int:
+    common, words = how(args), {}
+    sides = trial.Side(Layer.named(args.before, args.before_prefix)), trial.Side(Layer.named(args.after, args.after_prefix))
+
+    def judge() -> str:
+        account = trial.trial(args.apps, *sides, args.folder, args.least, args.most, **common)
+        show(account, 20)
+        return words.setdefault("verdict", account.verdict())
+
+    outcome = repair.attempt(args.case.read_text(), args.source, args.agent, args.build, args.name, [app.stem for app in args.apps], judge)
+    print(f"{outcome}: the change, if there is one, is on the branch parallax/{args.name}")
+    return CODES.get(outcome, 0 if outcome in ("better", "no difference proven") else 3)
+
+
+def cmd_build(args) -> int:
+    out = build.build(args.source, args.out or args.source.with_suffix(""), args.arch) if args.source else build.explorer(args.arch)
+    print(out)
+    return 0
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="parallax", description=purpose)
+    commands = parser.add_subparsers(required=True, metavar="COMMAND")
+
+    def command(name: str, function, text: str) -> argparse.ArgumentParser:
+        one = commands.add_parser(name, help=text, description=text)
+        one.set_defaults(run=function)
+        return one
+
+    def looks(one, explore=True):
+        one.add_argument("--explore", action=argparse.BooleanOptionalAction, default=explore, help="try every menu item and control (default: %(default)s)")
+        one.add_argument("--functions", type=int, default=200, metavar="N", help="with --explore: so many at most (default: %(default)s)")
+        one.add_argument("--seconds", type=float, help="for one run (default: 30, with --explore at most 600)")
+        one.add_argument("--keep-home", action="store_true", help="let applications use the home folder and the settings that are there (default: an empty one for each run)")
+        one.add_argument("--arch", default="x86_64", choices=build.ARCHS, help="processor of the applications (default: %(default)s)")
+
+    def layer(one):
+        one.add_argument("--layer", metavar="LAYER", help="the program darling of an installation, or a command with {environment} and {executable} in it (default: the installed Darling; on a Mac the Mac itself)")
+        one.add_argument("--prefix", type=Path, metavar="FOLDER", help="Darling's folder for the state of its Mac (DPREFIX)")
+
+    def pair(one):
+        for side in ("before", "after"):
+            one.add_argument(f"--{side}", required=True, metavar="LAYER", help="as --layer of run")
+            one.add_argument(f"--{side}-prefix", type=Path, metavar="FOLDER", help="its DPREFIX: the two shouldn't share one")
+        turns(one)
+
+    def turns(one):
+        one.add_argument("--folder", type=Path, required=True, help="for the runs and logs; an interrupted trial goes on from there")
+        one.add_argument("--least", type=int, default=3, help="runs on each side in any case (default: %(default)s)")
+        one.add_argument("--most", type=int, default=12, help="runs on each side at most (default: %(default)s)")
+
+    one = command("survey", cmd_survey, "What do these applications need that the system doesn't offer? Runs nothing.")
+    one.add_argument("apps", nargs="+", type=Path)
+    one.add_argument("--system", action="append", type=Path, required=True, help="what programs see as /, e.g. /usr/libexec/darling; several are layers, the first wins")
+    one.add_argument("--arch", default="x86_64", choices=("x86_64", "arm64", "i386"))
+    one.add_argument("--limit", type=int, default=40)
+    one.add_argument("--optional", action="store_true", help="also what programs start without (weak references)")
+
+    one = command("run", cmd_run, "Start applications and write down what they show and do.")
+    one.add_argument("apps", nargs="+", type=Path)
+    one.add_argument("--record", type=Path, required=True, help="file that the runs are added to")
+    one.add_argument("--version", required=True, help="your name for this version of the layer")
+    one.add_argument("--times", type=int, default=3, help="applications don't behave the same every time (default: %(default)s)")
+    one.add_argument("--logs", type=Path, metavar="FOLDER", help="keep all that the applications write")
+    one.add_argument("--damage", metavar="METHOD", help='this method does nothing, e.g. "-[NSAlert runModal]": an experiment')
+    one.add_argument("--verbose", action="store_true", help="every fact")
+    layer(one)
+    looks(one)
+
+    one = command("compare", cmd_compare, "Did a change help, and did it break anything? Ends with 1 if harmful, 2 if open.")
+    one.add_argument("before", type=Path)
+    one.add_argument("after", type=Path)
+    one.add_argument("--reference", action="store_true", help="BEFORE was recorded on macOS itself: expect many differences")
+    one.add_argument("--wanted", nargs="*", default=[], metavar="APP", help="applications that the change was made for")
+    one.add_argument("--limit", type=int, default=20)
+
+    one = command("trial", cmd_trial, "Run two versions in turns until the judge is sure. Ends like compare.")
+    one.add_argument("apps", nargs="+", type=Path)
+    pair(one)
+    one.add_argument("--limit", type=int, default=20)
+    looks(one)
+
+    one = command("calibrate", cmd_calibrate, "Would these applications notice a breakage? The layer against itself, whole and with planted damage.")
+    one.add_argument("apps", nargs="+", type=Path)
+    one.add_argument("--damage", action="append", metavar="METHOD", help=f"a method that is to do nothing; several times (default: {', '.join(trial.DAMAGE)})")
+    layer(one)
+    turns(one)
+    looks(one)
+
+    one = command("case", cmd_case, "List the causes in some records, the most shared first, or write one of them up for whoever repairs it.")
+    one.add_argument("records", nargs="+", type=Path)
+    one.add_argument("--cause", metavar="WORDS", help="write up the most shared cause with these words in it")
+    one.add_argument("--logs", type=Path, metavar="FOLDER", help="where run or trial kept the logs")
+    one.add_argument("--limit", type=int, default=40)
+
+    one = command("repair", cmd_repair, "EXPERIMENT: let a coding agent write a repair, then screen, build and try it. Nothing is merged.")
+    one.add_argument("case", type=Path, help="what parallax case wrote")
+    one.add_argument("apps", nargs="+", type=Path, help="applications to judge it by: those of the case and, above all, others")
+    one.add_argument("--source", type=Path, required=True, help="git checkout of the layer's source")
+    one.add_argument("--agent", required=True, metavar="COMMAND", help="reads the task from its input and works in the source")
+    one.add_argument("--build", required=True, metavar="COMMAND", help="makes the version that --after starts; runs in the source")
+    one.add_argument("--name", required=True, help="the change goes to the branch parallax/NAME")
+    pair(one)
+    looks(one)
+
+    one = command("build", cmd_build, "Build the explorer, or a small Objective-C program of your own, for macOS. Needs clang and lld, no SDK.")
+    one.add_argument("source", nargs="?", type=Path)
+    one.add_argument("--out", type=Path)
+    one.add_argument("--arch", default="x86_64", choices=build.ARCHS)
+
+    args = parser.parse_args(argv)
+    try:
+        return args.run(args)
+    except (OSError, ValueError) as error:
+        print(f"parallax: {error}", file=sys.stderr)
+        return 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,31 @@
+"""Do the recorded runs still give the numbers that the documents name? Ends with 1 if not."""
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from parallax import runs, verdict
+
+wrong = 0
+
+
+def check(what, is_, should):
+    global wrong
+    wrong += is_ != should
+    print(f"{'ok   ' if is_ == should else 'WRONG'} {what}: {is_}" + ("" if is_ == should else f", the documents say {should}"))
+
+
+sides = [runs.load(HERE / f"{name}.jsonl") for name in ("before", "after")]
+measured = [[run for run in side if not run.trouble] for side in sides]
+worked = [{run.app for run in side if run.facts["works at first sight"]} for side in measured]
+check("applications", len({run.app for side in sides for run in side}), 73)
+check("worked at least once before, after", [len(some) for some in worked], [17, 36])
+account = verdict.compare(*sides)
+check("applications that lean towards better, worse", [len(account.leaning[way]) for way in ("better", "worse")], [19, 3])
+check("facts of single applications called better, worse", [len(account.facts[kind]) for kind in ("better", "worse")], [0, 0])
+
+for number, (damage, lost) in enumerate((("nothing planted", 0), ("-[NSWindow setTitle:]", 31), ("-[NSControl setStringValue:]", 9), ("-[NSAlert runModal]", 13))):
+    account = verdict.compare(*(runs.load(HERE / f"planted/{number}-{name}.jsonl") for name in ("before", "after")))
+    check(f"facts called lost, {damage}", len(account.facts["worse"]), lost)
+sys.exit(bool(wrong))

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "parallax-compat"
+description = "Find out what a macOS compatibility layer still lacks, say why an application stops, and judge fairly whether a change helped"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dynamic = ["version"]
+keywords = ["macos", "darling", "compatibility", "testing"]
+
+[project.scripts]
+parallax = "parallax.__main__:main"
+
+[project.urls]
+Source = "https://github.com/JACKROHLOFF/Parallax"
+
+[tool.setuptools]
+packages = ["parallax"]
+
+[tool.setuptools.dynamic]
+version = { attr = "parallax.__version__" }
+
+[tool.setuptools.package-data]
+parallax = ["inside/*"]
