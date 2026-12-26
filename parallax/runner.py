@@ -30,6 +30,7 @@ from . import causes
 from .explorer import Exploration
 from .runs import Run
 
+LOADS = 120  # seconds until the explorer, which comes before everything else, must have said a word
 STARTS = 12  # so often an application is started again after it died, before the rest is left open
 
 
@@ -199,12 +200,14 @@ def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30
                     process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=file, stderr=file, env=surroundings, start_new_session=True)
             except (OSError, ValueError) as error:
                 return Run(name, version, trouble=f"can't be started: {error}")
-            said = ""
+            said, last = "", time.monotonic() + min(LOADS, seconds / 2)
             while process.poll() is None and time.monotonic() < end:
                 time.sleep(min(0.25, seconds / 20))
                 if (seen := display.windows()) is not None:
                     windows = max(windows or 0, len(seen))
                 said = answers.read_text(errors="replace") if explorer else ""
+                if explorer and not said and (time.monotonic() > last or _REFUSED in output.read_text(errors="replace")):
+                    break
                 if '\n{"finished"' in said or '\n{"stuck"' in said:
                     break
             code = process.poll()
@@ -221,6 +224,8 @@ def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30
                 break
     if log_to:
         Path(log_to).write_text(log)
+    if explorer and not tried.loaded and (code in (None, 0) or _REFUSED in log):  # one that died before that may well have died of a missing library
+        return Run(name, version, trouble="the explorer couldn't get into the application: it is protected against that, or doesn't see the folder for temporary files")
     if broken:
         return Run(name, version, trouble=f"{damage} can't be broken: {broken}")
     if code not in (None, 0) and not tried.started and not windows and (why := layer.fails()):
@@ -233,6 +238,9 @@ def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30
     # Whether what isn't mentioned wasn't there, or wasn't reached. An application that never got to its event loop has shown all that it does.
     complete = not explorer or tried.finished and not any(why == "PARALLAX_MOST" for why in tried.left_out.values()) or not tried.started and code is not None
     return Run(name, version, facts, tried.causes + [cause for cause in causes.from_exit(code) + causes.from_log(log)], complete=complete)
+
+
+_REFUSED = "could not load inserted library"  # dyld
 
 
 def _end(process: subprocess.Popen) -> None:

@@ -11,6 +11,7 @@
 //   PARALLAX_BREAK    a method, "-[NSMenuItem title]", that does nothing and gives back 0 from the start: planted damage
 //
 // Answers:
+//   {"loaded": "..."}                         written before the application's own first line
 //   {"ready": "..."}                          the application's event loop runs
 //   {"begin": FUNCTION}                       written before a function is tried, so that a death has a name
 //   {"did": FUNCTION, "effects": [...]}       what could be seen to change
@@ -495,6 +496,7 @@ __attribute__((constructor)) static void start(void) {
     unsetenv("DYLD_INSERT_LIBRARIES"); // only this program, none that it starts
     answers = open(file, 0x1 | 0x8 | 0x200, 0644); // O_WRONLY | O_APPEND | O_CREAT
     if (answers < 0) return;
+    put("{\"loaded\": \"explorer\"}\n");
     void *pool = objc_autoreleasePoolPush();
     effects = [[NSMutableArray alloc] init];
     struct sigaction s = {fault, 0, 0x40 | 0x4}; // SA_SIGINFO | SA_RESETHAND

@@ -19,6 +19,7 @@ _ENDING = re.compile(
 class Exploration:
     """The answers of one start of an application, or of several that went on where the one before had ended."""
 
+    loaded: bool = False  # the explorer is in the application
     started: bool = False  # the event loop ran
     finished: bool = False
     first: list[str] = field(default_factory=list)  # what could be seen before anything was tried
@@ -36,6 +37,7 @@ class Exploration:
                 said = json.loads(line)
             except ValueError:
                 continue  # the last line of a program that was ended in the middle of it
+            self.loaded = True
             if "ready" in said:
                 self.started = True
             elif "starts with" in said:

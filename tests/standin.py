@@ -16,9 +16,13 @@ def say(**words):
         file.write(json.dumps(words) + "\n")
 
 
+if script.get("protected"):
+    print("dyld: warning: could not load inserted library 'x' into hardened process", flush=True)
+    time.sleep(60)
+say(loaded="explorer")
 if broken == "-[No such]":
     say(**{"not broken": "there is no such method"})
-if script.get("never starts"):
+if script.get("never starts"):  # as if dyld had ended it
     print("dyld: Symbol not found: _foo", flush=True)
     os.abort()
 say(ready="Test")

@@ -79,6 +79,9 @@ class StandIn(unittest.TestCase):
         result = runner.run(self.app(functions={}), "test", LAYER, 5, explorer=self.library, damage="-[No such]")
         self.assertIn("can't be broken", result.trouble)
 
+    def test_an_application_that_refuses_the_explorer_isnt_measured(self):
+        self.assertIn("couldn't get into", self.look(seconds=30, protected=True, functions={}).trouble)
+
     def test_the_explorer_needs_a_way_in(self):
         result = runner.run(self.app(functions={}), "test", Layer(f"{sys.executable} {{executable}}"), 5, explorer=self.library)
         self.assertIn("{environment}", result.trouble)

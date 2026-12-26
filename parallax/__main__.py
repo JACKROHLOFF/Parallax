@@ -105,6 +105,8 @@ def cmd_case(args) -> int:
     if args.cause:
         print(case.write(some, args.cause, args.logs))
     else:
+        if not case.causes(some):
+            print(f"no causes in {len(some)} runs")
         for cause, apps in case.causes(some)[: args.limit]:
             print(f"{len(apps):4}  {cause}  [{', '.join(apps[:4])}{', ...' if len(apps) > 4 else ''}]")
     return 0
