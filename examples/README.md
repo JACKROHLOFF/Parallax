@@ -12,7 +12,7 @@
 
 Both versions are Darling with the work of the research project that Parallax comes from: "after" is some days of repairs later than "before". Neither is a Darling release, so don't read the numbers as a statement about Darling.
 
-The applications are free to download, most of them open source. They were drawn by lot, and no code names one of them. But between the two versions the failures of many were read, and what was repaired came from there. So the recordings show progress on *known* problems. **They say nothing about how an application would do that nobody has looked at**; that takes a set that stays sealed.
+The applications are free to download, most of them open source. They were drawn by lot, and no code names one of them. But between the two versions the failures of many were read, and what was repaired came from there. So the recordings show progress on *known* problems. **They say nothing about how an application would do that nobody has looked at**; that takes a set that stays sealed. We measured one, and found no gain that chance couldn't explain: see [STATUS.md](../STATUS.md#not-shown).
 
 Each ran up to three times on each side, on one x86-64 Linux computer without a graphics card, and the versions one after the other rather than in turns, which is weaker than what `trial` does.
 

@@ -29,7 +29,7 @@ Version 0.1.0, December 2026. This is a first release: formats and options may s
 
 - **Anything on a Mac.** The explorer builds for macOS, and `run` knows how to start it there, but nobody has done it. The recordings of Macs that the research project has were made by another recorder.
 - **arm64:** the explorer builds, and has never run.
-- **That applications which nobody has looked at gain as much.** Being measured on a sealed set.
+- **That applications which nobody has looked at gain as much. In our measurement they don't.** 60 other applications were kept sealed: nobody read why one fails. The same two versions ran on them, twice each. Of the 51 that could be judged, 27 and 29 worked before, 28 and 31 after. In the first pair of rounds three were won and two lost, in the second three and one: no more than chance gives. (These applications also had a better start, so the two sets can't be compared directly.)
 - That repairing the most shared cause helps other applications more than chance would. In our samples most applications stopped for a cause of their own (24 of 32 in one round, 5 of 7 in another).
 - That any of this makes a person faster. We believe it does and never measured the time without it.
 
