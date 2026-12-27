@@ -1,0 +1,36 @@
+{
+ "name": "nsstring-range-of-composed-character-sequence-at-index-macos",
+ "group": "foundation",
+ "method": "-[NSString rangeOfComposedCharacterSequenceAtIndex:]",
+ "shown": [
+  "11962",
+  "11965"
+ ],
+ "guards": [
+  "11986",
+  "11971",
+  "11994"
+ ],
+ "sealed": [
+  "11961",
+  "11963",
+  "11964"
+ ],
+ "asked": 47,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

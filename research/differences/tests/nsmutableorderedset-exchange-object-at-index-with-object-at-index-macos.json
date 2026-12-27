@@ -1,0 +1,34 @@
+{
+ "name": "nsmutableorderedset-exchange-object-at-index-with-object-at-index-macos",
+ "group": "foundation",
+ "method": "-[NSMutableOrderedSet exchangeObjectAtIndex:withObjectAtIndex:]",
+ "shown": [
+  "6436",
+  "6434"
+ ],
+ "guards": [
+  "6432"
+ ],
+ "sealed": [
+  "6433",
+  "6435",
+  "6438"
+ ],
+ "asked": 9,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

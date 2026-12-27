@@ -1,0 +1,49 @@
+{
+ "name": "nscalendar-date-by-setting-hour-minute-second-of-date-options-macos",
+ "group": "foundation",
+ "method": "-[NSCalendar dateBySettingHour:minute:second:ofDate:options:]",
+ "shown": [
+  "1634",
+  "1608",
+  "1624",
+  "1622"
+ ],
+ "guards": [
+  "1623",
+  "1613",
+  "1605"
+ ],
+ "sealed": [
+  "1596",
+  "1598",
+  "1601",
+  "1602",
+  "1603",
+  "1610",
+  "1612",
+  "1616",
+  "1630",
+  "1631",
+  "1632",
+  "1633",
+  "1635",
+  "1636"
+ ],
+ "asked": 8,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "name": "nsstring-substring-from-index-macos",
+ "group": "foundation",
+ "method": "-[NSString substringFromIndex:]",
+ "shown": [
+  "12997",
+  "12996"
+ ],
+ "guards": [
+  "13026",
+  "13014",
+  "12999"
+ ],
+ "sealed": [
+  "12994",
+  "12995"
+ ],
+ "asked": 144,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "name": "nsnumberformatter-set-positive-suffix-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setPositiveSuffix:]",
+ "shown": [
+  "8626",
+  "8639",
+  "8624",
+  "8647"
+ ],
+ "guards": [],
+ "sealed": [
+  "8618",
+  "8620",
+  "8621",
+  "8623",
+  "8625",
+  "8627",
+  "8629",
+  "8630",
+  "8631",
+  "8632",
+  "8633",
+  "8635",
+  "8636",
+  "8637",
+  "8638",
+  "8641",
+  "8642",
+  "8644",
+  "8645"
+ ],
+ "asked": 3,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

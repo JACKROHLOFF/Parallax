@@ -1,0 +1,52 @@
+{
+ "name": "nsnumberformatter-set-minimum-significant-digits-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setMinimumSignificantDigits:]",
+ "shown": [
+  "8092",
+  "8093",
+  "8096",
+  "8105"
+ ],
+ "guards": [],
+ "sealed": [
+  "8083",
+  "8084",
+  "8085",
+  "8086",
+  "8087",
+  "8089",
+  "8090",
+  "8091",
+  "8095",
+  "8097",
+  "8098",
+  "8099",
+  "8101",
+  "8102",
+  "8103",
+  "8104",
+  "8107",
+  "8108",
+  "8109",
+  "8110",
+  "8111"
+ ],
+ "asked": 1,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

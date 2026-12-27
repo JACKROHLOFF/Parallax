@@ -1,0 +1,32 @@
+{
+ "name": "nsmutableorderedset-insert-objects-at-indexes-macos",
+ "group": "foundation",
+ "method": "-[NSMutableOrderedSet insertObjects:atIndexes:]",
+ "shown": [
+  "6452"
+ ],
+ "guards": [
+  "6449",
+  "6451"
+ ],
+ "sealed": [
+  "6450"
+ ],
+ "asked": 12,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

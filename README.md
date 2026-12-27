@@ -92,6 +92,8 @@ python3 -m parallax case mine.jsonl --logs logs --cause "missing symbol"
 
 [research/](research/README.md) has 31 small repairs for Darling, each with a test, a measured result and a list of what nobody has checked. They were written with AI. Darling wants a person behind each change who understands it and answers for it, so each patch is looking for one.
 
+[research/differences/](research/differences/README.md) has 130 methods of Foundation that answer otherwise than macOS, each with a small test that macOS passes and Darling fails. Eleven of them end the program.
+
 `parallax fast` checks such a patch in seconds, without building Darling:
 
 ```sh

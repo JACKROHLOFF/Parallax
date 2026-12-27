@@ -1,0 +1,32 @@
+{
+ "name": "nsurl-check-promised-item-is-reachable-and-return-error-macos",
+ "group": "foundation",
+ "method": "-[NSURL checkPromisedItemIsReachableAndReturnError:]",
+ "shown": [
+  "13731"
+ ],
+ "guards": [
+  "13732"
+ ],
+ "sealed": [
+  "13733",
+  "13734"
+ ],
+ "asked": 8,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "name": "nsarray-make-objects-perform-selector-with-object-macos",
+ "group": "foundation",
+ "method": "-[NSArray makeObjectsPerformSelector:withObject:]",
+ "shown": [
+  "526"
+ ],
+ "guards": [
+  "535",
+  "521",
+  "538"
+ ],
+ "sealed": [
+  "529"
+ ],
+ "asked": 49,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

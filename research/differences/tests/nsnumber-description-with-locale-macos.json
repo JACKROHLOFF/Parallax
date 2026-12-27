@@ -1,0 +1,37 @@
+{
+ "name": "nsnumber-description-with-locale-macos",
+ "group": "foundation",
+ "method": "-[NSNumber descriptionWithLocale:]",
+ "shown": [
+  "6956",
+  "6971",
+  "6972"
+ ],
+ "guards": [
+  "6970",
+  "6962",
+  "6958"
+ ],
+ "sealed": [
+  "6955",
+  "6967",
+  "6968"
+ ],
+ "asked": 16,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

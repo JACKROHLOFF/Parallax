@@ -1,0 +1,32 @@
+{
+ "name": "nssocketportnameserver-port-for-name-macos",
+ "group": "foundation",
+ "method": "-[NSSocketPortNameServer portForName:]",
+ "shown": [
+  "10235",
+  "10240"
+ ],
+ "guards": [],
+ "sealed": [
+  "10236",
+  "10237",
+  "10238"
+ ],
+ "asked": 2,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

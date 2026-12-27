@@ -1,0 +1,47 @@
+{
+ "name": "nsnumberformatter-set-maximum-fraction-digits-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setMaximumFractionDigits:]",
+ "shown": [
+  "7889",
+  "7901",
+  "7903",
+  "7916"
+ ],
+ "guards": [],
+ "sealed": [
+  "7888",
+  "7890",
+  "7891",
+  "7894",
+  "7895",
+  "7897",
+  "7898",
+  "7902",
+  "7904",
+  "7907",
+  "7908",
+  "7909",
+  "7910",
+  "7913",
+  "7914",
+  "7915"
+ ],
+ "asked": 34,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

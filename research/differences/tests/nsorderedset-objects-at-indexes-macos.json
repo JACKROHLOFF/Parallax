@@ -1,0 +1,32 @@
+{
+ "name": "nsorderedset-objects-at-indexes-macos",
+ "group": "foundation",
+ "method": "-[NSOrderedSet objectsAtIndexes:]",
+ "shown": [
+  "9184"
+ ],
+ "guards": [
+  "9186"
+ ],
+ "sealed": [
+  "9185",
+  "9187"
+ ],
+ "asked": 28,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

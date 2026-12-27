@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from parallax import mend
+from parallax import find, mend
 
 TEST = "external/part/tests/adds.m"
 OTHER = "external/part/tests/other.m"
@@ -34,6 +34,7 @@ class Measure(mend.Measure):
         text = (self.lab.source / "src/external/part/add.m").read_text()
         self.rounds += 1
         good = {TEST: "a + b" in text and not ("sometimes" in text and self.rounds % 2), OTHER: "other" in text}
+        good["external/part/tests/written.m"] = good[TEST]
         return {name: ("ok", "") if good[name] else ("fails", "FAIL: 1 + 1 is 0") for name in names}
 
     def all_tests(self):
@@ -123,6 +124,29 @@ class Loop(unittest.TestCase):
         self.assertEqual([path.name for path in paths], ["adds-1.json", "adds-2.json"])
         self.assertEqual([json.loads(path.read_text())["outcome"] for path in paths], ["declined", "repaired"])
         self.assertTrue(paths[1].with_suffix(".patch").exists())
+
+    def found(self, checked="passes", sealed=("1", "2")):
+        """A case as fast find writes it, beside the source"""
+        one = find.Case("written", "foundation", "-[Part add]", ["7"], [], list(sealed), 0, "27", "external/part/tests", {"macos": "27", "result": checked} if checked else {})
+        return str(find.keep(self.top.parent / "cases", one, "its text\n"))
+
+    def test_a_found_case_and_its_sealed_calls(self):
+        seen = "test -f src/external/part/tests/written.m && grep -q 'macOS 27 passes it' && "
+        one = self.attempt(seen + "echo 'other a + b' > src/external/part/add.m", name=self.found())
+        self.assertEqual((one.outcome, one.sealed), ("repaired", {"asked": 2, "right": 2, "wrong": []}))
+        one = self.attempt(seen + "echo 'other a + b' > src/external/part/add.m", name=self.found(sealed=("1", "9")))
+        self.assertEqual((one.outcome, one.sealed["wrong"]), ("repaired in part", ["9"]))
+        one = self.attempt("echo 'a + b forgets' > src/external/part/add.m", name=self.found())
+        self.assertEqual((one.outcome, one.sealed["right"]), ("repaired, but others are lost", 1))
+
+    def test_the_test_of_a_found_case_is_left_alone(self):
+        for agent in ("echo 'int main() {}' > src/external/part/tests/written.m", "rm src/external/part/tests/written.m"):
+            self.assertEqual(self.attempt(f"echo 'other a + b' > src/external/part/add.m; {agent}", name=self.found()).outcome, "ruled out")
+
+    def test_a_found_case_needs_a_mac(self):
+        for said in ("", "fails", "changes"):
+            with self.assertRaisesRegex(ValueError, "no Mac has passed"):
+                mend.attempt(self.found(said), self.measure, self.before, "true")
 
     def test_numbers_of_calls(self):
         self.assertEqual(mend.numbers("9 calls\n1-3 7\n"), {"1", "2", "3", "7"})

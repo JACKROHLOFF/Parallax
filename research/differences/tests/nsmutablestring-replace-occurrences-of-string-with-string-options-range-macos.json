@@ -1,0 +1,43 @@
+{
+ "name": "nsmutablestring-replace-occurrences-of-string-with-string-options-range-macos",
+ "group": "foundation",
+ "method": "-[NSMutableString replaceOccurrencesOfString:withString:options:range:]",
+ "shown": [
+  "6623",
+  "6639",
+  "6642",
+  "6636"
+ ],
+ "guards": [
+  "6633",
+  "6632",
+  "6624"
+ ],
+ "sealed": [
+  "6627",
+  "6631",
+  "6634",
+  "6635",
+  "6638",
+  "6640",
+  "6643",
+  "6644"
+ ],
+ "asked": 42,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   139,
+   139,
+   139
+  ]
+ }
+}

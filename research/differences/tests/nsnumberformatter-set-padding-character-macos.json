@@ -1,0 +1,52 @@
+{
+ "name": "nsnumberformatter-set-padding-character-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setPaddingCharacter:]",
+ "shown": [
+  "8391",
+  "8381",
+  "8383",
+  "8397"
+ ],
+ "guards": [
+  "8382",
+  "8394",
+  "8376"
+ ],
+ "sealed": [
+  "8368",
+  "8369",
+  "8371",
+  "8373",
+  "8374",
+  "8375",
+  "8377",
+  "8379",
+  "8380",
+  "8385",
+  "8386",
+  "8387",
+  "8388",
+  "8389",
+  "8392",
+  "8393",
+  "8395"
+ ],
+ "asked": 1,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

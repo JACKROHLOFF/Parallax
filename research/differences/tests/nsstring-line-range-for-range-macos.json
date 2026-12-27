@@ -1,0 +1,47 @@
+{
+ "name": "nsstring-line-range-for-range-macos",
+ "group": "foundation",
+ "method": "-[NSString lineRangeForRange:]",
+ "shown": [
+  "11401",
+  "11390",
+  "11406",
+  "11395"
+ ],
+ "guards": [
+  "11412",
+  "11403",
+  "11414"
+ ],
+ "sealed": [
+  "11388",
+  "11389",
+  "11391",
+  "11396",
+  "11400",
+  "11405",
+  "11410",
+  "11411",
+  "11415",
+  "11416",
+  "11420",
+  "11421"
+ ],
+ "asked": 28,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

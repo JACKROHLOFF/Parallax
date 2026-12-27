@@ -18,6 +18,8 @@ Now change something in `~/darling/src/external/foundation` or `~/darling/src/ex
 | `fast prove PATCH...` | takes the test out of a patch, runs it on your source without the patch and with it, and puts your source back. *proven* means: failed before, passes after |
 | `fast calls foundation` | asks 15,554 generated calls whose answers macOS 27.3 gave, and shows what differs. `fast calls foundation NSString` asks one class |
 | `fast failing` | which of Darling's own tests fail here each time. `--draw 5` takes five of them by lot |
+| `fast find foundation` | writes tests for methods that Darling answers otherwise than macOS, see below |
+| `fast confirm FOLDER` | on a Mac: does macOS pass them? |
 | `fast repair TEST --agent COMMAND` | an experiment, see below |
 
 ## Measured
@@ -30,6 +32,27 @@ Now change something in `~/darling/src/external/foundation` or `~/darling/src/ex
 | `run` after nothing changed | 3.4 seconds |
 | `run` after a change in one file | about a second more |
 | `prove`, a change in one or two files | about 7 seconds |
+
+## From a difference to a test
+
+Most of what differs from macOS has no test yet. `fast find` writes one, in the manner of Darling's own, from the recorded calls:
+
+```sh
+python3 -m parallax fast find foundation --draw 5 --seed 1 --out cases   # five methods by lot; without --draw all of them
+python3 -m parallax fast find foundation NSString --out cases            # or one class
+```
+
+Each case is three files: `NAME.m` is the test, with up to four calls that differ and up to three that are right already. `NAME.sealed.m` holds the other calls that differ. `NAME.json` says which are which. Copy the folder to a Mac:
+
+```sh
+python3 -m parallax fast confirm cases      # needs Xcode's command line tools, and nothing of Darling
+```
+
+This compiles both programs and runs them three times each, on an Apple processor also as Intel programs (with Rosetta), because Darling's are, in a sandbox that can't write, reach a network or ask a service. Only a test that macOS passes there is worth anything. It catches answers that depend on the time, answers that were recorded wrongly, and mistakes of `fast find` itself.
+
+`fast repair cases/NAME.m` then takes the case like one of Darling's own tests. It refuses one that no Mac has passed. After the repair it asks the sealed calls, too: if some still differ, the outcome is *repaired in part*. So a change that only learns the shown answers by heart is found out. **Keep the sealed files and the recorded answers away from the agent**: they are in this repository.
+
+It covers Foundation. Answers that can't be written down in plain code are left out, such as objects of private classes and texts that the recording cut off. The calls are generated, so some are odd ones that no application makes. A test says what macOS does, not that it matters.
 
 ## An agent repairs, the lab judges
 
@@ -47,7 +70,7 @@ The agent is any command that reads the task from its input and works in the cur
 3. After the change the test has to pass three times in a row.
 4. Then all of Darling's tests and the recorded answers of macOS run again. What worked before and doesn't now is asked three times, then named as lost.
 
-The outcome is one of *repaired*, *repaired, but others are lost*, *still fails*, *doesn't compile*, *out of reach*, *ruled out*, *declined*, *no answer* and *no case*. Every attempt is kept in `attempts/` with its patch, also those that came to nothing. Nothing is merged, and the source is put back as it was, in all of the repositories that Darling consists of.
+The outcome is one of *repaired*, *repaired in part*, *repaired, but others are lost*, *still fails*, *doesn't compile*, *out of reach*, *ruled out*, *declined*, *no answer* and *no case*. Every attempt is kept in `attempts/` with its patch, also those that came to nothing. Nothing is merged, and the source is put back as it was, in all of the repositories that Darling consists of.
 
 **The agent isn't walled in.** It can do whatever its command may do on your computer; run it in a container or on a machine of its own. [examples/exam/closed.py](../examples/exam/closed.py) is such a container, without git history and with no network but the model's service.
 

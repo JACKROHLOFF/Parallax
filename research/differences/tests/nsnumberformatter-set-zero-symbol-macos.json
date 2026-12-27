@@ -1,0 +1,51 @@
+{
+ "name": "nsnumberformatter-set-zero-symbol-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setZeroSymbol:]",
+ "shown": [
+  "8886",
+  "8902",
+  "8892",
+  "8903"
+ ],
+ "guards": [
+  "8899",
+  "8897",
+  "8896"
+ ],
+ "sealed": [
+  "8878",
+  "8879",
+  "8880",
+  "8881",
+  "8883",
+  "8884",
+  "8885",
+  "8887",
+  "8889",
+  "8890",
+  "8891",
+  "8893",
+  "8895",
+  "8904",
+  "8905",
+  "8907"
+ ],
+ "asked": 1,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

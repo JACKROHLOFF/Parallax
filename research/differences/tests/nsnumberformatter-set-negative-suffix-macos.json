@@ -1,0 +1,50 @@
+{
+ "name": "nsnumberformatter-set-negative-suffix-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setNegativeSuffix:]",
+ "shown": [
+  "8268",
+  "8250",
+  "8269",
+  "8248"
+ ],
+ "guards": [],
+ "sealed": [
+  "8251",
+  "8253",
+  "8254",
+  "8255",
+  "8256",
+  "8257",
+  "8259",
+  "8260",
+  "8261",
+  "8262",
+  "8263",
+  "8265",
+  "8266",
+  "8267",
+  "8271",
+  "8272",
+  "8274",
+  "8275",
+  "8277"
+ ],
+ "asked": 1,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "name": "nsnumberformatter-set-format-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setFormat:]",
+ "shown": [
+  "7624",
+  "7621",
+  "7615",
+  "7630"
+ ],
+ "guards": [],
+ "sealed": [
+  "7613",
+  "7614",
+  "7616",
+  "7618",
+  "7619",
+  "7620",
+  "7622",
+  "7625",
+  "7626",
+  "7627",
+  "7628",
+  "7631",
+  "7632",
+  "7633",
+  "7634",
+  "7636",
+  "7637",
+  "7638",
+  "7639",
+  "7640",
+  "7642"
+ ],
+ "asked": 88,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

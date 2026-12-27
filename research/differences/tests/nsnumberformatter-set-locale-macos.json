@@ -1,0 +1,33 @@
+{
+ "name": "nsnumberformatter-set-locale-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setLocale:]",
+ "shown": [
+  "7857"
+ ],
+ "guards": [
+  "7861",
+  "7853",
+  "7855"
+ ],
+ "sealed": [
+  "7859"
+ ],
+ "asked": 128,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

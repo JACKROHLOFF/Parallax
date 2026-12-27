@@ -1,0 +1,37 @@
+{
+ "name": "nsmutablestring-delete-characters-in-range-macos",
+ "group": "foundation",
+ "method": "-[NSMutableString deleteCharactersInRange:]",
+ "shown": [
+  "6591",
+  "6589",
+  "6592"
+ ],
+ "guards": [
+  "6585",
+  "6587",
+  "6590"
+ ],
+ "sealed": [
+  "6588",
+  "6593",
+  "6594"
+ ],
+ "asked": 32,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   139,
+   139,
+   139
+  ]
+ }
+}

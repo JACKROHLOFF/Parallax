@@ -1,0 +1,36 @@
+{
+ "name": "nsnumberformatter-set-not-a-number-symbol-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setNotANumberSymbol:]",
+ "shown": [
+  "8327",
+  "8328"
+ ],
+ "guards": [
+  "8315",
+  "8313",
+  "8322"
+ ],
+ "sealed": [
+  "8326",
+  "8329",
+  "8331"
+ ],
+ "asked": 3,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

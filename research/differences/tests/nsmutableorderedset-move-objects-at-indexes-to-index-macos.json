@@ -1,0 +1,33 @@
+{
+ "name": "nsmutableorderedset-move-objects-at-indexes-to-index-macos",
+ "group": "foundation",
+ "method": "-[NSMutableOrderedSet moveObjectsAtIndexes:toIndex:]",
+ "shown": [
+  "6466",
+  "6464"
+ ],
+ "guards": [
+  "6463"
+ ],
+ "sealed": [
+  "6465",
+  "6467"
+ ],
+ "asked": 2,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

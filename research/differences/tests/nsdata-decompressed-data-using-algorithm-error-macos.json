@@ -1,0 +1,34 @@
+{
+ "name": "nsdata-decompressed-data-using-algorithm-error-macos",
+ "group": "foundation",
+ "method": "-[NSData decompressedDataUsingAlgorithm:error:]",
+ "shown": [
+  "2501"
+ ],
+ "guards": [
+  "2496",
+  "2506",
+  "2502"
+ ],
+ "sealed": [
+  "2495",
+  "2507"
+ ],
+ "asked": 9,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   134,
+   134,
+   134
+  ]
+ }
+}

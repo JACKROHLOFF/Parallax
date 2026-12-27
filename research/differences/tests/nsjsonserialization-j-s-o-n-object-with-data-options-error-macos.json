@@ -1,0 +1,33 @@
+{
+ "name": "nsjsonserialization-j-s-o-n-object-with-data-options-error-macos",
+ "group": "foundation",
+ "method": "+[NSJSONSerialization JSONObjectWithData:options:error:]",
+ "shown": [
+  "5137"
+ ],
+ "guards": [
+  "5133",
+  "5135",
+  "5132"
+ ],
+ "sealed": [
+  "5138"
+ ],
+ "asked": 120,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

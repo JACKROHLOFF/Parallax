@@ -1,0 +1,37 @@
+{
+ "name": "nsstring-string-by-adding-percent-escapes-using-encoding-macos",
+ "group": "foundation",
+ "method": "-[NSString stringByAddingPercentEscapesUsingEncoding:]",
+ "shown": [
+  "12324",
+  "12336",
+  "12340"
+ ],
+ "guards": [
+  "12334",
+  "12344",
+  "12357"
+ ],
+ "sealed": [
+  "12328",
+  "12354",
+  "12358"
+ ],
+ "asked": 25,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

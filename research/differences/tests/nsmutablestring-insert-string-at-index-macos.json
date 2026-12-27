@@ -1,0 +1,35 @@
+{
+ "name": "nsmutablestring-insert-string-at-index-macos",
+ "group": "foundation",
+ "method": "-[NSMutableString insertString:atIndex:]",
+ "shown": [
+  "6605",
+  "6609"
+ ],
+ "guards": [
+  "6603",
+  "6601",
+  "6597"
+ ],
+ "sealed": [
+  "6604",
+  "6608"
+ ],
+ "asked": 21,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

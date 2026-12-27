@@ -1,0 +1,48 @@
+{
+ "name": "nsnumberformatter-set-positive-prefix-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setPositivePrefix:]",
+ "shown": [
+  "8597",
+  "8596",
+  "8588",
+  "8594"
+ ],
+ "guards": [],
+ "sealed": [
+  "8590",
+  "8591",
+  "8593",
+  "8599",
+  "8600",
+  "8602",
+  "8603",
+  "8605",
+  "8606",
+  "8607",
+  "8608",
+  "8609",
+  "8611",
+  "8612",
+  "8614",
+  "8615",
+  "8617"
+ ],
+ "asked": 1,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

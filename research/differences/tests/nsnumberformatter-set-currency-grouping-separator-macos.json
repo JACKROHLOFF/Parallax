@@ -1,0 +1,36 @@
+{
+ "name": "nsnumberformatter-set-currency-grouping-separator-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setCurrencyGroupingSeparator:]",
+ "shown": [
+  "7516",
+  "7513"
+ ],
+ "guards": [
+  "7507",
+  "7518",
+  "7495"
+ ],
+ "sealed": [
+  "7511",
+  "7512",
+  "7514"
+ ],
+ "asked": 1,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

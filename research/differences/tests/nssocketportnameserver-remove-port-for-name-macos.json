@@ -1,0 +1,32 @@
+{
+ "name": "nssocketportnameserver-remove-port-for-name-macos",
+ "group": "foundation",
+ "method": "-[NSSocketPortNameServer removePortForName:]",
+ "shown": [
+  "10260",
+  "10259"
+ ],
+ "guards": [],
+ "sealed": [
+  "10261",
+  "10262",
+  "10264"
+ ],
+ "asked": 1,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

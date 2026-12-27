@@ -1,0 +1,52 @@
+{
+ "name": "nsnumberformatter-set-negative-format-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setNegativeFormat:]",
+ "shown": [
+  "8181",
+  "8176",
+  "8158",
+  "8184"
+ ],
+ "guards": [],
+ "sealed": [
+  "8159",
+  "8160",
+  "8161",
+  "8163",
+  "8164",
+  "8165",
+  "8166",
+  "8167",
+  "8169",
+  "8170",
+  "8171",
+  "8172",
+  "8173",
+  "8175",
+  "8177",
+  "8178",
+  "8179",
+  "8182",
+  "8183",
+  "8185",
+  "8187"
+ ],
+ "asked": 2,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

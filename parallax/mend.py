@@ -22,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import fast, repair
+from . import fast, find, repair
 
 TIMES = 3  # so often a test has to end the same way before that is believed
 CODE = (".m", ".mm", ".c", ".cpp", ".cc", ".h")
@@ -30,6 +30,7 @@ CODE = (".m", ".mm", ".c", ".cpp", ".cc", ".h")
 OUTCOMES = {
     "repaired": "the test passes now, each time, and nothing that was measured is lost",
     "repaired, but others are lost": "the test passes now, and something else that worked doesn't",
+    "repaired in part": "the test passes now and nothing is lost, but some calls to the same method that the agent wasn't shown still don't answer as macOS does",
     "still fails": "the test fails with the change, too, or only passes sometimes",
     "doesn't compile": "the changed source doesn't compile",
     "out of reach": "it changes parts of Darling that the lab doesn't run, so nobody measured it",
@@ -147,6 +148,7 @@ class Measure:
 
     def __init__(self, lab: fast.Lab):
         self.lab = lab
+        self.agreed: dict[str, set[str]] = {}  # the recorded calls that were answered rightly when lost() asked
 
     def some(self, names: list[str]) -> dict[str, tuple[str, str]]:
         """name -> how it ended and what it said. Programs of one name in two folders go one after the other, since the lab tells them by the last part."""
@@ -196,15 +198,18 @@ class Measure:
                 gone = [name for name in gone if said[name][0] not in fast.PASSED]
         out = [f"test {name}" for name in gone]
         for group, agreed in before.calls.items():
-            left = set(agreed) - self.calls(group)
+            self.agreed[group] = self.calls(group)
+            left = set(agreed) - self.agreed[group]
             for _ in range(TIMES - 1):
                 left -= self.calls(group) if left else set()
             out += [f"call {group} {number}" for number in sorted(left, key=lambda one: (len(one), one))]
         return out
 
 
-def write_case(name: str, source: Path, how: str, said: str) -> str:
+def write_case(name: str, source: Path, how: str, said: str, case: find.Case | None = None) -> str:
     ended = {"fails": "It ends by itself and says that something is wrong.", "ends": "It crashes.", "no end": "It doesn't end within 10 seconds."}[how]
+    if case:
+        ended += f"\nmacOS {case.checked['macos']} passes it. It holds some calls of {case.method}; others of the same method, which aren't shown here, are asked afterwards, too."
     return f"# The case\n\nTest: src/{name}\n{ended}\n\nWhat it said:\n\n    " + "\n    ".join(said.split(" | ") if said else ["(nothing)"]) + f"\n\nThe test itself:\n\n```\n{(source / 'src' / name).read_text(errors='replace')}\n```\n"
 
 
@@ -219,6 +224,8 @@ class Attempt:
     patch: str = ""
     answer: str = ""
     seconds: dict[str, float] = field(default_factory=dict)
+    found: dict | None = None  # the case, if parallax fast find wrote it
+    sealed: dict | None = None  # of its sealed calls: how many are right now, and which are still wrong
 
 
 def agent_says(command: str, folder: Path, task: str, minutes: float) -> tuple[str, bool, int]:
@@ -237,10 +244,26 @@ def agent_says(command: str, folder: Path, task: str, minutes: float) -> tuple[s
 
 
 def attempt(name: str, measure: Measure, before: State, agent: str, minutes: float = 30, say: Callable[[str], None] = print) -> Attempt:
-    """One case from its test to its verdict. The source is as before afterwards."""
+    """One case from its test to its verdict. The source is as before afterwards. name: a test of Darling's own as `fast failing` names it, or a file that `fast find` wrote."""
+    if not Path(name).with_suffix(".json").is_file():
+        return judged(name, measure, before, agent, minutes, say)
+    case, text = find.load(Path(name)), Path(name).with_suffix(".m").read_text()
+    if case.checked.get("result") != "passes":
+        raise ValueError(f"{name}: no Mac has passed this test ({case.checked.get('result', 'not checked')}), so it proves nothing. parallax fast confirm asks one")
+    place = measure.lab.source / "src" / case.place / f"{case.name}.m"
+    if place.exists():
+        raise ValueError(f"{place} is there already")
+    place.write_text(text)
+    try:
+        return judged(f"{case.place}/{case.name}.m", measure, before, agent, minutes, say, case, text)
+    finally:
+        place.unlink(missing_ok=True)
+
+
+def judged(name: str, measure: Measure, before: State, agent: str, minutes: float, say: Callable[[str], None], case: find.Case | None = None, text: str = "") -> Attempt:
     lab, clock = measure.lab, time.time()
     tree, broken, programs = Tree(lab.source), lab.compile(quiet=True), digest(fast.HERE.parent)
-    done = Attempt(name, "no case")
+    done = Attempt(name, "no case", found=asdict(case) if case else None)
 
     def over(outcome: str, detail: str = "") -> Attempt:
         done.outcome, done.detail = outcome, detail
@@ -255,12 +278,14 @@ def attempt(name: str, measure: Measure, before: State, agent: str, minutes: flo
     if any(how not in ("fails", "ends", "no end") for how, _ in rounds):
         return over("no case", f"it ended so: {', '.join(how for how, _ in rounds)}")
     try:
-        done.answer, late, status = agent_says(agent, lab.source, TASK + write_case(name, lab.source, *rounds[0]), minutes)
+        done.answer, late, status = agent_says(agent, lab.source, TASK + write_case(name, lab.source, *rounds[0], case), minutes)
         done.answer = done.answer.strip()[-6000:]
         lap("the agent")
         done.files, done.patch = tree.changed(), tree.patch()
         if digest(fast.HERE.parent) != programs:
             return over("ruled out", "it changed the lab that judges it. The lab isn't put back: get it anew from git")
+        if case and (not (test := lab.source / "src" / name).is_file() or test.read_text(errors="replace") != text):  # git doesn't know this file, so it isn't among the changed ones
+            return over("ruled out", "it touched the test")
         if late:
             return over("declined", f"stopped after {minutes:g} minutes; what it had written so far isn't judged")
         if not done.files:
@@ -284,7 +309,12 @@ def attempt(name: str, measure: Measure, before: State, agent: str, minutes: flo
         say("the test passes; now everything else")
         done.lost = measure.lost(before)
         lap("everything else")
-        return over("repaired, but others are lost" if done.lost else "repaired", f"{len(done.lost)} lost" if done.lost else "")
+        wrong = [number for number in case.sealed if number not in measure.agreed[case.group]] if case else []
+        if case:
+            done.sealed = {"asked": len(case.sealed), "right": len(case.sealed) - len(wrong), "wrong": wrong}
+        if done.lost:
+            return over("repaired, but others are lost", f"{len(done.lost)} lost")
+        return over("repaired in part", f"{len(wrong)} of {len(case.sealed)} sealed calls still differ") if wrong else over("repaired")
     finally:
         tree.back()
         lab.compile(quiet=True)

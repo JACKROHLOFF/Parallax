@@ -1,0 +1,47 @@
+{
+ "name": "nsstring-substring-with-range-macos",
+ "group": "foundation",
+ "method": "-[NSString substringWithRange:]",
+ "shown": [
+  "13085",
+  "13101",
+  "13081",
+  "13095"
+ ],
+ "guards": [
+  "13088",
+  "13093",
+  "13102"
+ ],
+ "sealed": [
+  "13078",
+  "13079",
+  "13080",
+  "13086",
+  "13090",
+  "13091",
+  "13096",
+  "13100",
+  "13105",
+  "13106",
+  "13110",
+  "13111"
+ ],
+ "asked": 149,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

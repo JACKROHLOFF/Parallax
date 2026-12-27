@@ -1,0 +1,47 @@
+{
+ "name": "nsurl-property-for-key-macos",
+ "group": "foundation",
+ "method": "-[NSURL propertyForKey:]",
+ "shown": [
+  "13849",
+  "13861",
+  "13858",
+  "13865"
+ ],
+ "guards": [],
+ "sealed": [
+  "13847",
+  "13848",
+  "13850",
+  "13852",
+  "13853",
+  "13854",
+  "13855",
+  "13856",
+  "13859",
+  "13860",
+  "13862",
+  "13864",
+  "13866",
+  "13867",
+  "13868",
+  "13870"
+ ],
+ "asked": 8,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

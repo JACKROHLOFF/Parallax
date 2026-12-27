@@ -1,0 +1,30 @@
+{
+ "name": "nsprogress-remove-subscriber-macos",
+ "group": "foundation",
+ "method": "+[NSProgress removeSubscriber:]",
+ "shown": [
+  "9494"
+ ],
+ "guards": [],
+ "sealed": [
+  "9491",
+  "9492"
+ ],
+ "asked": 16,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

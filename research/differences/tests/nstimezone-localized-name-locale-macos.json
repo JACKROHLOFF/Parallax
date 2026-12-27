@@ -1,0 +1,33 @@
+{
+ "name": "nstimezone-localized-name-locale-macos",
+ "group": "foundation",
+ "method": "-[NSTimeZone localizedName:locale:]",
+ "shown": [
+  "13412"
+ ],
+ "guards": [
+  "13400",
+  "13408",
+  "13407"
+ ],
+ "sealed": [
+  "13397"
+ ],
+ "asked": 25,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

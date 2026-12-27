@@ -1,0 +1,42 @@
+{
+ "name": "nsstring-string-by-appending-path-extension-macos",
+ "group": "foundation",
+ "method": "-[NSString stringByAppendingPathExtension:]",
+ "shown": [
+  "12449",
+  "12447",
+  "12481",
+  "12463"
+ ],
+ "guards": [
+  "12464",
+  "12476",
+  "12479"
+ ],
+ "sealed": [
+  "12444",
+  "12445",
+  "12446",
+  "12451",
+  "12457",
+  "12469",
+  "12475"
+ ],
+ "asked": 129,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

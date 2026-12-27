@@ -1,0 +1,38 @@
+{
+ "name": "nsstring-data-using-encoding-allow-lossy-conversion-macos",
+ "group": "foundation",
+ "method": "-[NSString dataUsingEncoding:allowLossyConversion:]",
+ "shown": [
+  "11114",
+  "11107",
+  "11115"
+ ],
+ "guards": [
+  "11087",
+  "11089",
+  "11090"
+ ],
+ "sealed": [
+  "11094",
+  "11100",
+  "11121",
+  "11128"
+ ],
+ "asked": 94,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   139,
+   1
+  ]
+ }
+}

@@ -1,0 +1,47 @@
+{
+ "name": "nsnumberformatter-set-minimum-fraction-digits-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setMinimumFractionDigits:]",
+ "shown": [
+  "8020",
+  "8019",
+  "8006",
+  "8012"
+ ],
+ "guards": [],
+ "sealed": [
+  "7994",
+  "7995",
+  "7996",
+  "7997",
+  "7999",
+  "8000",
+  "8002",
+  "8003",
+  "8007",
+  "8008",
+  "8009",
+  "8013",
+  "8014",
+  "8015",
+  "8018",
+  "8021"
+ ],
+ "asked": 21,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

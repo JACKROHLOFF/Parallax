@@ -6,6 +6,8 @@ Each folder in [`patches/`](patches) is one small change to [Darling](https://ww
 
 None of them has been reviewed by a Darling developer, unless the list says so.
 
+**Looking for something to repair instead?** [differences/](differences/README.md) has 130 tests that macOS passes and Darling fails.
+
 ## The list
 
 <!-- list: written by index.py -->

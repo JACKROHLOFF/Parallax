@@ -1,0 +1,36 @@
+{
+ "name": "nsstring-data-using-encoding-macos",
+ "group": "foundation",
+ "method": "-[NSString dataUsingEncoding:]",
+ "shown": [
+  "11062",
+  "11056"
+ ],
+ "guards": [
+  "11053",
+  "11044",
+  "11077"
+ ],
+ "sealed": [
+  "11050",
+  "11074",
+  "11080"
+ ],
+ "asked": 149,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

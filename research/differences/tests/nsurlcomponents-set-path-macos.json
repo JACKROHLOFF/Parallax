@@ -1,0 +1,35 @@
+{
+ "name": "nsurlcomponents-set-path-macos",
+ "group": "foundation",
+ "method": "-[NSURLComponents setPath:]",
+ "shown": [
+  "14143",
+  "14145"
+ ],
+ "guards": [
+  "14149",
+  "14154",
+  "14152"
+ ],
+ "sealed": [
+  "14146",
+  "14148"
+ ],
+ "asked": 72,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   139,
+   139,
+   139
+  ]
+ }
+}

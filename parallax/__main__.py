@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
 from . import __doc__ as purpose
-from . import bisect, build, case, fast, mend, repair, report, runner, runs, screen, survey, trial, verdict
+from . import bisect, build, case, fast, find, mend, repair, report, runner, runs, screen, survey, trial, verdict
 from .runner import Layer
 
 CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
@@ -201,6 +203,8 @@ def cmd_mend(lab: fast.Lab, args) -> int:
         one = mend.attempt(name, measure, before, args.agent, args.minutes)
         kept = mend.record(args.out, one, args.agent)
         print(f"{one.outcome:30} {name}\n{'':30} {mend.OUTCOMES[one.outcome]}" + (f"\n{'':30} {one.detail}" if one.detail else ""))
+        if one.sealed:
+            print(f"{'':30} sealed calls: {one.sealed['right']} of {one.sealed['asked']} are right now")
         for remark in one.remarks:
             print(f"{'':30} to be read by a person: {remark}")
         for lost in one.lost[:10]:
@@ -210,7 +214,31 @@ def cmd_mend(lab: fast.Lab, args) -> int:
     return 0 if good else 1
 
 
+def cmd_find(args) -> int:
+    if args.what == "confirm":
+        paths = sorted({path for given in args.cases for path in (given.glob("*.json") if given.is_dir() else [given.with_suffix(".json")])})
+        with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
+            said = list(pool.map(find.confirm, [path.with_suffix(".m") for path in paths]))
+        cases = [find.load(path) for path in paths]
+        for path, one, one.checked in zip(paths, cases, said):
+            find.keep(path.parent, one)
+            print(f"{one.checked['result']:16} {one.name}" + (f"\n{'':16} {one.checked['said'][:300]}" if one.checked["said"] else ""))
+        print(find.summary(cases), file=sys.stderr)
+        return 0
+    lab = fast.Lab(args.work)
+    lab.compile()
+    lab.call("bash", fast.HERE / "calls.sh", args.group, env={"TOP": "0"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    table = find.Table(args.group, lab.work / "calls", json.loads(args.sent.read_text()) if args.sent else None)
+    drawn = find.draw(table, args.draw, args.seed, args.least, args.classes)
+    for one, *texts in drawn:
+        print(f"{find.keep(args.out, one, *texts)}  {one.method}: {len(one.shown)} shown, {len(one.sealed)} sealed")
+    print(f"{len(drawn)} tests. Before one is worth anything, a Mac has to pass it: parallax fast confirm {args.out}", file=sys.stderr)
+    return 0
+
+
 def cmd_fast(args) -> int:
+    if args.what in ("find", "confirm"):
+        return cmd_find(args)
     if args.what == "setup":
         if gone := fast.missing():
             print("missing: " + ", ".join(gone) + "\non Ubuntu 24.04:  sudo apt install " + " ".join(sorted(set(gone.values()))), file=sys.stderr)
@@ -360,6 +388,8 @@ def main(argv=None) -> int:
         "calls": "compare Darling's answers with those of macOS",
         "prove": "does a patch's own test fail without it and pass with it? The source is as before afterwards",
         "failing": "which of Darling's own tests fail here, each time? Measures everything twice the first time",
+        "find": "EXPERIMENT: write tests from calls that Darling answers otherwise than macOS. Some calls of each method stay sealed",
+        "confirm": "on a Mac: does macOS pass the tests that find wrote? In a sandbox without a network and without writing",
         "repair": "EXPERIMENT: let a coding agent repair what makes one of Darling's own tests fail, and judge its change. Nothing is merged",
     }.items():
         sub = some.add_parser(name, help=text, description=text[0].upper() + text[1:] + ".")
@@ -373,11 +403,21 @@ def main(argv=None) -> int:
         elif name == "calls":
             sub.add_argument("group", choices=fast.GROUPS)
             sub.add_argument("classes", nargs="?", default="", metavar="CLASS,CLASS", help="only these")
+        elif name == "find":
+            sub.add_argument("group", choices=["foundation"])
+            sub.add_argument("classes", nargs="?", default="", metavar="CLASS,CLASS", help="only these")
+            sub.add_argument("--draw", type=int, metavar="N", help="only N methods, by lot")
+            sub.add_argument("--seed", default="1", help="the same seed draws the same ones (default: %(default)s)")
+            sub.add_argument("--sent", type=Path, metavar="FILE", help="JSON: how many applications send each message")
+            sub.add_argument("--least", type=int, default=0, metavar="N", help="only messages that at least N of them send")
+            sub.add_argument("--out", type=Path, default=Path("cases"), metavar="FOLDER", help="(default: %(default)s)")
+        elif name == "confirm":
+            sub.add_argument("cases", nargs="+", type=Path, metavar="CASE", help="what find wrote: files or folders. The answer is written beside them")
         elif name == "failing":
             sub.add_argument("--draw", type=int, metavar="N", help="only N of them, by lot")
             sub.add_argument("--seed", type=int, default=1, help="the same seed draws the same ones (default: %(default)s)")
         elif name == "repair":
-            sub.add_argument("tests", nargs="+", metavar="TEST", help="as fast failing names them")
+            sub.add_argument("tests", nargs="+", metavar="TEST", help="as fast failing names them, or files that fast find wrote and a Mac has passed")
             sub.add_argument("--agent", required=True, metavar="COMMAND", help="reads a task from its input and works in the current folder, which is Darling's source. It isn't walled in: that is up to you")
             sub.add_argument("--minutes", type=float, default=30, help="for the agent, each time (default: %(default)g)")
             sub.add_argument("--out", type=Path, default=Path("attempts"), metavar="FOLDER", help="a record of each attempt, and its patch (default: %(default)s)")

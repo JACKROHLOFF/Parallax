@@ -1,0 +1,37 @@
+{
+ "name": "nsstring-can-be-converted-to-encoding-macos",
+ "group": "foundation",
+ "method": "-[NSString canBeConvertedToEncoding:]",
+ "shown": [
+  "10522",
+  "10498",
+  "10516"
+ ],
+ "guards": [
+  "10507",
+  "10514",
+  "10501"
+ ],
+ "sealed": [
+  "10504",
+  "10510",
+  "10528"
+ ],
+ "asked": 18,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

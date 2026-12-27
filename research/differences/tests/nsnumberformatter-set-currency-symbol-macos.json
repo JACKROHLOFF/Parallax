@@ -1,0 +1,41 @@
+{
+ "name": "nsnumberformatter-set-currency-symbol-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setCurrencySymbol:]",
+ "shown": [
+  "7529",
+  "7544",
+  "7546",
+  "7531"
+ ],
+ "guards": [
+  "7540",
+  "7535",
+  "7549"
+ ],
+ "sealed": [
+  "7530",
+  "7532",
+  "7534",
+  "7541",
+  "7542",
+  "7543"
+ ],
+ "asked": 2,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

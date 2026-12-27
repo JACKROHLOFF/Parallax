@@ -1,0 +1,40 @@
+{
+ "name": "nscalendar-is-date-equal-to-date-to-unit-granularity-macos",
+ "group": "foundation",
+ "method": "-[NSCalendar isDate:equalToDate:toUnitGranularity:]",
+ "shown": [
+  "1804",
+  "1812",
+  "1827",
+  "1807"
+ ],
+ "guards": [
+  "1811",
+  "1808"
+ ],
+ "sealed": [
+  "1816",
+  "1817",
+  "1818",
+  "1821",
+  "1824",
+  "1825"
+ ],
+ "asked": 8,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

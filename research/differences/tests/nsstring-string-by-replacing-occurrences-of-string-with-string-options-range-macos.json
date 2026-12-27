@@ -1,0 +1,58 @@
+{
+ "name": "nsstring-string-by-replacing-occurrences-of-string-with-string-options-range-macos",
+ "group": "foundation",
+ "method": "-[NSString stringByReplacingOccurrencesOfString:withString:options:range:]",
+ "shown": [
+  "12828",
+  "12853",
+  "12836",
+  "12872"
+ ],
+ "guards": [
+  "12839",
+  "12831",
+  "12858"
+ ],
+ "sealed": [
+  "12820",
+  "12821",
+  "12822",
+  "12825",
+  "12827",
+  "12829",
+  "12833",
+  "12845",
+  "12848",
+  "12849",
+  "12851",
+  "12857",
+  "12861",
+  "12866",
+  "12869",
+  "12873",
+  "12875",
+  "12881",
+  "12885",
+  "12893",
+  "12896",
+  "12898",
+  "12899"
+ ],
+ "asked": 22,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

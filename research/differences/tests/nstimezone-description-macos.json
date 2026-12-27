@@ -1,0 +1,30 @@
+{
+ "name": "nstimezone-description-macos",
+ "group": "foundation",
+ "method": "-[NSTimeZone description]",
+ "shown": [
+  "13371"
+ ],
+ "guards": [],
+ "sealed": [
+  "13372",
+  "13373"
+ ],
+ "asked": 52,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

@@ -1,0 +1,13 @@
+diff --git a/src/external/foundation/src/NSString.m b/src/external/foundation/src/NSString.m
+index 1ba540a..bc4b9c9 100644
+--- a/src/external/foundation/src/NSString.m
++++ b/src/external/foundation/src/NSString.m
+@@ -1559,7 +1559,7 @@ static CFStringCompareFlags _NSStringCanonicalSearchFlags(NSStringCompareOptions
+         return nil;
+     }
+ 
+-    if (padIndex > padLength - 1)
++    if (newLength > length && padIndex > padLength - 1)
+     {
+         [NSException raise:NSInvalidArgumentException format:@"out of range padIndex"];
+         return nil;

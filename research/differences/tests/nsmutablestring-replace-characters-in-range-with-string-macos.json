@@ -1,0 +1,37 @@
+{
+ "name": "nsmutablestring-replace-characters-in-range-with-string-macos",
+ "group": "foundation",
+ "method": "-[NSMutableString replaceCharactersInRange:withString:]",
+ "shown": [
+  "6614",
+  "6619",
+  "6615"
+ ],
+ "guards": [
+  "6612",
+  "6611",
+  "6616"
+ ],
+ "sealed": [
+  "6617",
+  "6618",
+  "6620"
+ ],
+ "asked": 94,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   139,
+   139,
+   139
+  ]
+ }
+}

@@ -1,0 +1,65 @@
+{
+ "test": "external/foundation/tests/nsstring-string-by-padding-to-length-with-string-starting-at-index-macos.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/foundation/src/NSString.m"
+ ],
+ "patch": "diff --git a/src/external/foundation/src/NSString.m b/src/external/foundation/src/NSString.m\nindex 1ba540a..73a1ffd 100644\n--- a/src/external/foundation/src/NSString.m\n+++ b/src/external/foundation/src/NSString.m\n@@ -1553,13 +1553,13 @@ static CFStringCompareFlags _NSStringCanonicalSearchFlags(NSStringCompareOptions\n {\n     NSUInteger length = [self length];\n     NSUInteger padLength = [padString length];\n-    if (padLength == 0)\n+    if (newLength > length && padLength == 0)\n     {\n         [NSException raise:NSInvalidArgumentException format:@\"nil or empty pad string\"];\n         return nil;\n     }\n \n-    if (padIndex > padLength - 1)\n+    if (newLength > length && padIndex > padLength - 1)\n     {\n         [NSException raise:NSInvalidArgumentException format:@\"out of range padIndex\"];\n         return nil;\n",
+ "answer": "",
+ "seconds": {
+  "the test before": 9.6,
+  "the agent": 0.0,
+  "compiling": 8.0,
+  "the test after": 1.6,
+  "everything else": 295.7
+ },
+ "found": {
+  "name": "nsstring-string-by-padding-to-length-with-string-starting-at-index-macos",
+  "group": "foundation",
+  "method": "-[NSString stringByPaddingToLength:withString:startingAtIndex:]",
+  "shown": [
+   "12680",
+   "12705",
+   "12663",
+   "12703"
+  ],
+  "guards": [
+   "12674",
+   "12654",
+   "12672"
+  ],
+  "sealed": [
+   "12665",
+   "12669",
+   "12673",
+   "12675",
+   "12683",
+   "12685",
+   "12691",
+   "12693",
+   "12695",
+   "12700",
+   "12710",
+   "12713",
+   "12715"
+  ],
+  "asked": 28,
+  "macos": "27.3.1",
+  "place": "external/foundation/tests",
+  "checked": {
+   "macos": "27.3",
+   "machine": "arm64",
+   "result": "passes",
+   "said": ""
+  }
+ },
+ "sealed": {
+  "asked": 13,
+  "right": 13,
+  "wrong": []
+ },
+ "agent": "python3 stand/whole.py"
+}

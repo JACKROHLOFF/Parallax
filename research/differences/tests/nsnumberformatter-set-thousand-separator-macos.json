@@ -1,0 +1,36 @@
+{
+ "name": "nsnumberformatter-set-thousand-separator-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setThousandSeparator:]",
+ "shown": [
+  "8848",
+  "8851"
+ ],
+ "guards": [
+  "8839",
+  "8852",
+  "8830"
+ ],
+ "sealed": [
+  "8846",
+  "8847",
+  "8849"
+ ],
+ "asked": 1,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

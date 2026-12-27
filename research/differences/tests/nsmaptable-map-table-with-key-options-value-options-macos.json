@@ -1,0 +1,36 @@
+{
+ "name": "nsmaptable-map-table-with-key-options-value-options-macos",
+ "group": "foundation",
+ "method": "+[NSMapTable mapTableWithKeyOptions:valueOptions:]",
+ "shown": [
+  "5683",
+  "5685"
+ ],
+ "guards": [
+  "5681",
+  "5688",
+  "5682"
+ ],
+ "sealed": [
+  "5684",
+  "5686",
+  "5687"
+ ],
+ "asked": 14,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

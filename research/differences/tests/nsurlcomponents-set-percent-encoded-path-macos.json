@@ -1,0 +1,35 @@
+{
+ "name": "nsurlcomponents-set-percent-encoded-path-macos",
+ "group": "foundation",
+ "method": "-[NSURLComponents setPercentEncodedPath:]",
+ "shown": [
+  "14191",
+  "14194"
+ ],
+ "guards": [
+  "14200",
+  "14197",
+  "14202"
+ ],
+ "sealed": [
+  "14193",
+  "14196"
+ ],
+ "asked": 10,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   139,
+   139,
+   139
+  ]
+ }
+}

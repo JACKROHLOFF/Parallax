@@ -1,0 +1,33 @@
+{
+ "name": "nslinguistictagger-available-tag-schemes-for-unit-language-macos",
+ "group": "foundation",
+ "method": "+[NSLinguisticTagger availableTagSchemesForUnit:language:]",
+ "shown": [
+  "5195",
+  "5198",
+  "5193"
+ ],
+ "guards": [],
+ "sealed": [
+  "5194",
+  "5196",
+  "5197"
+ ],
+ "asked": 1,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

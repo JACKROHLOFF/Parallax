@@ -1,0 +1,47 @@
+{
+ "name": "nsstring-string-by-replacing-characters-in-range-with-string-macos",
+ "group": "foundation",
+ "method": "-[NSString stringByReplacingCharactersInRange:withString:]",
+ "shown": [
+  "12761",
+  "12762",
+  "12731",
+  "12742"
+ ],
+ "guards": [
+  "12750",
+  "12753",
+  "12739"
+ ],
+ "sealed": [
+  "12729",
+  "12730",
+  "12732",
+  "12736",
+  "12737",
+  "12741",
+  "12746",
+  "12747",
+  "12751",
+  "12752",
+  "12756",
+  "12757"
+ ],
+ "asked": 59,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   139,
+   139,
+   139
+  ]
+ }
+}

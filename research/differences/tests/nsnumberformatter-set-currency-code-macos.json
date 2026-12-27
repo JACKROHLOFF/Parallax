@@ -1,0 +1,52 @@
+{
+ "name": "nsnumberformatter-set-currency-code-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setCurrencyCode:]",
+ "shown": [
+  "7435",
+  "7452",
+  "7439",
+  "7448"
+ ],
+ "guards": [],
+ "sealed": [
+  "7433",
+  "7434",
+  "7436",
+  "7438",
+  "7440",
+  "7441",
+  "7442",
+  "7444",
+  "7445",
+  "7446",
+  "7447",
+  "7450",
+  "7451",
+  "7453",
+  "7454",
+  "7456",
+  "7457",
+  "7458",
+  "7459",
+  "7460",
+  "7462"
+ ],
+ "asked": 10,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

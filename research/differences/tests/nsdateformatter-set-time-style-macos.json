@@ -1,0 +1,37 @@
+{
+ "name": "nsdateformatter-set-time-style-macos",
+ "group": "foundation",
+ "method": "-[NSDateFormatter setTimeStyle:]",
+ "shown": [
+  "3518",
+  "3519",
+  "3517"
+ ],
+ "guards": [
+  "3520",
+  "3529",
+  "3523"
+ ],
+ "sealed": [
+  "3516",
+  "3525",
+  "3531"
+ ],
+ "asked": 108,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

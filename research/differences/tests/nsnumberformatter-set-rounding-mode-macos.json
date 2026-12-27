@@ -1,0 +1,48 @@
+{
+ "name": "nsnumberformatter-set-rounding-mode-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setRoundingMode:]",
+ "shown": [
+  "8685",
+  "8668",
+  "8682",
+  "8684"
+ ],
+ "guards": [
+  "8676",
+  "8688",
+  "8677"
+ ],
+ "sealed": [
+  "8663",
+  "8666",
+  "8669",
+  "8672",
+  "8674",
+  "8675",
+  "8678",
+  "8680",
+  "8683",
+  "8686",
+  "8687",
+  "8690",
+  "8692"
+ ],
+ "asked": 19,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

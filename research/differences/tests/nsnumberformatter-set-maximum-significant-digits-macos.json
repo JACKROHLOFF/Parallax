@@ -1,0 +1,52 @@
+{
+ "name": "nsnumberformatter-set-maximum-significant-digits-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setMaximumSignificantDigits:]",
+ "shown": [
+  "7958",
+  "7966",
+  "7962",
+  "7954"
+ ],
+ "guards": [],
+ "sealed": [
+  "7948",
+  "7949",
+  "7950",
+  "7951",
+  "7952",
+  "7955",
+  "7956",
+  "7957",
+  "7960",
+  "7961",
+  "7963",
+  "7964",
+  "7967",
+  "7968",
+  "7969",
+  "7970",
+  "7972",
+  "7973",
+  "7974",
+  "7975",
+  "7976"
+ ],
+ "asked": 9,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

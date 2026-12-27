@@ -1,0 +1,32 @@
+{
+ "name": "nsnumberformatter-set-uses-grouping-separator-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setUsesGroupingSeparator:]",
+ "shown": [
+  "8866",
+  "8863"
+ ],
+ "guards": [],
+ "sealed": [
+  "8859",
+  "8861",
+  "8864"
+ ],
+ "asked": 64,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

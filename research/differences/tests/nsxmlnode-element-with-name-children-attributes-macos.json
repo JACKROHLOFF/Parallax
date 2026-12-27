@@ -1,0 +1,32 @@
+{
+ "name": "nsxmlnode-element-with-name-children-attributes-macos",
+ "group": "foundation",
+ "method": "+[NSXMLNode elementWithName:children:attributes:]",
+ "shown": [
+  "15375"
+ ],
+ "guards": [
+  "15382"
+ ],
+ "sealed": [
+  "15377",
+  "15378"
+ ],
+ "asked": 3,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   139,
+   139,
+   139
+  ]
+ }
+}

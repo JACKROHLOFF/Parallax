@@ -1,0 +1,47 @@
+{
+ "name": "nslocale-localized-string-for-locale-identifier-macos",
+ "group": "foundation",
+ "method": "-[NSLocale localizedStringForLocaleIdentifier:]",
+ "shown": [
+  "5547",
+  "5556",
+  "5550",
+  "5558"
+ ],
+ "guards": [],
+ "sealed": [
+  "5539",
+  "5540",
+  "5541",
+  "5542",
+  "5544",
+  "5545",
+  "5546",
+  "5548",
+  "5551",
+  "5552",
+  "5553",
+  "5554",
+  "5557",
+  "5559",
+  "5560",
+  "5562"
+ ],
+ "asked": 58,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

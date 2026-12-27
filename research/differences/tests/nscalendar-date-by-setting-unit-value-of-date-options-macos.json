@@ -1,0 +1,49 @@
+{
+ "name": "nscalendar-date-by-setting-unit-value-of-date-options-macos",
+ "group": "foundation",
+ "method": "-[NSCalendar dateBySettingUnit:value:ofDate:options:]",
+ "shown": [
+  "1642",
+  "1638",
+  "1646",
+  "1650"
+ ],
+ "guards": [
+  "1647",
+  "1639",
+  "1671"
+ ],
+ "sealed": [
+  "1637",
+  "1641",
+  "1643",
+  "1648",
+  "1649",
+  "1652",
+  "1653",
+  "1660",
+  "1661",
+  "1663",
+  "1667",
+  "1668",
+  "1669",
+  "1670"
+ ],
+ "asked": 8,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

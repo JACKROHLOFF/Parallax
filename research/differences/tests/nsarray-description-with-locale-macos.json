@@ -1,0 +1,34 @@
+{
+ "name": "nsarray-description-with-locale-macos",
+ "group": "foundation",
+ "method": "-[NSArray descriptionWithLocale:]",
+ "shown": [
+  "306"
+ ],
+ "guards": [
+  "294",
+  "293",
+  "302"
+ ],
+ "sealed": [
+  "305",
+  "308"
+ ],
+ "asked": 16,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}

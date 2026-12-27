@@ -1,0 +1,41 @@
+{
+ "name": "nsnumberformatter-set-currency-decimal-separator-macos",
+ "group": "foundation",
+ "method": "-[NSNumberFormatter setCurrencyDecimalSeparator:]",
+ "shown": [
+  "7483",
+  "7482",
+  "7474",
+  "7484"
+ ],
+ "guards": [
+  "7466",
+  "7475",
+  "7478"
+ ],
+ "sealed": [
+  "7469",
+  "7470",
+  "7471",
+  "7472",
+  "7481",
+  "7486"
+ ],
+ "asked": 2,
+ "macos": "27.3.1",
+ "place": "external/foundation/tests",
+ "checked": {
+  "macos": "27.3",
+  "machine": "arm64 x86_64",
+  "result": "passes",
+  "said": ""
+ },
+ "darling": {
+  "commit": "375a89756",
+  "ends": [
+   1,
+   1,
+   1
+  ]
+ }
+}
