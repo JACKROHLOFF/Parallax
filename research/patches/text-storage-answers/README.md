@@ -1,16 +1,16 @@
 # Text storages and paragraph styles start with the wrong values
 
-Text without a font didn't say which one it is drawn in, an edit beyond the end of a text ended the program, and paragraphs began left to right even in Hebrew and Arabic.
+Text without a font didn't say which one it is drawn in, and an edit beyond the end of a text ended the program. Some values of a paragraph style differ from macOS, too.
 
 ## What it changes
 
-Text without a font is in Helvetica 12 and says so, such an edit is refused with an exception, and the writing direction is natural to begin with.
+Text without a font is in Helvetica 12 and says so, such an edit is refused with an exception, and paragraph styles start with the values of macOS. That paragraphs begin in their natural direction was a part of this patch, too; Darling did that itself on 27 December 2026, so it was taken out.
 
 From the top of Darling's source. It touches 2 parts that are repositories of their own or belong to Darling's main one, so it can't be one pull request: `patch -p1 < change.patch`. It is made for the version below; newer ones may need it adapted.
 
 ## Evidence
 
-Darling `7dad90bb` (27 December 2026) without other changes, x86-64.
+Darling `818e43f8` (27 December 2026, evening) without other changes, x86-64.
 
 | Test | without the change | with it |
 |---|---|---|

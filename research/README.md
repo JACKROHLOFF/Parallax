@@ -19,7 +19,7 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 | [Calendars are equal although they differ](patches/equal-calendars) | Foundation | proven | passes | wanted |
 | [After Return a text field takes no more keys](patches/field-after-return) | AppKit | proven | passes | wanted |
 | [Tab doesn't reach the replace field](patches/find-bar-tab) | AppKit | proven | passes | wanted |
-| [Undo doesn't bring back what Replace All changed](patches/find-bar-undo) | AppKit | proven | passes | wanted |
+| [Undo doesn't bring back what Replace All changed](patches/find-bar-undo) | AppKit | proven | passes | [withdrawn](https://github.com/darlinghq/darling-cocotron/commit/8861570db) |
 | [Bold is wrong in the menu after an undo](patches/font-menu-after-undo) | AppKit | proven | passes | wanted |
 | [The ISO 8601 calendar has no names for months](patches/iso8601-names) | Foundation | proven | passes | wanted |
 | [A menu can be freed while its item acts](patches/menu-during-action) | AppKit | proven | passes | wanted |

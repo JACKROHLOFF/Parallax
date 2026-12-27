@@ -4,9 +4,10 @@
  "folders": [
   "src/external/cocotron"
  ],
- "state": "wanted",
+ "state": "withdrawn",
  "result": "proven",
  "darling": "ade0a52cb with darling-cocotron 4f43d7d",
  "date": "2026-12-27",
- "macos": "passes"
+ "macos": "passes",
+ "link": "https://github.com/darlinghq/darling-cocotron/commit/8861570db"
 }

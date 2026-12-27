@@ -1,8 +1,8 @@
 diff --git a/src/external/cocotron/AppKit/NSMutableAttributedString.m b/src/external/cocotron/AppKit/NSMutableAttributedString.m
-index 3e8e2bce8..8abc75f60 100644
+index 863d0b3..8a312fd 100644
 --- a/src/external/cocotron/AppKit/NSMutableAttributedString.m
 +++ b/src/external/cocotron/AppKit/NSMutableAttributedString.m
-@@ -128,7 +128,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+@@ -168,7 +168,7 @@ - (void) fixAttributesInRange: (NSRange) range {
  }
  
  - (void) invalidateAttributesInRange: (NSRange) range {
@@ -12,7 +12,7 @@ index 3e8e2bce8..8abc75f60 100644
  
  // An empty range does nothing and does not start an editing batch. Any other
 diff --git a/src/external/cocotron/tests/appkit-paragraph-style.m b/src/external/cocotron/tests/appkit-paragraph-style.m
-index 929843fea..d387d836a 100644
+index 929843f..d387d83 100644
 --- a/src/external/cocotron/tests/appkit-paragraph-style.m
 +++ b/src/external/cocotron/tests/appkit-paragraph-style.m
 @@ -25,7 +25,7 @@ static void testParagraphStyle(void)
@@ -26,6 +26,7 @@ index 929843fea..d387d836a 100644
      NSMutableParagraphStyle *style = [defaults mutableCopy];
 diff --git a/src/external/cocotron/tests/appkit-text-storage-answers.m b/src/external/cocotron/tests/appkit-text-storage-answers.m
 new file mode 100644
+index 0000000..25cbefb
 --- /dev/null
 +++ b/src/external/cocotron/tests/appkit-text-storage-answers.m
 @@ -0,0 +1,37 @@
@@ -67,10 +68,10 @@ new file mode 100644
 +    return failures != 0;
 +}
 diff --git a/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m b/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m
-index 5ded1eeec..d6ac10f8a 100644
+index c64d936..bba59e2 100644
 --- a/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m
 +++ b/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m
-@@ -69,8 +69,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+@@ -64,8 +64,10 @@ - (void) setParagraphStyle: (NSParagraphStyle *) other {
      UIF_EXTRA_NSParagraphStyle(self)->_spansAllLines = UIF_EXTRA_NSParagraphStyle(other)->_spansAllLines;
  }
  
@@ -82,7 +83,7 @@ index 5ded1eeec..d6ac10f8a 100644
  }
  
  - (void) setHorizontalAlignment: (NSInteger) alignment {
-@@ -181,11 +183,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+@@ -176,11 +178,17 @@ - (void) setHyphenationFactor: (float) factor {
      UIF_EXTRA_NSParagraphStyle(self)->_hyphenationFactor = factor;
  }
  
@@ -101,40 +102,23 @@ index 5ded1eeec..d6ac10f8a 100644
  }
  
 diff --git a/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m b/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m
-index bd242a0e8..b7e34a936 100644
+index 1f0a720..54bb96d 100644
 --- a/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m
 +++ b/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m
-@@ -74,7 +74,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
- }
- 
- - (void) _initWithDefaults {
--    UIF_EXTRA_NSParagraphStyle(self)->_writingDirection = NSWritingDirectionLeftToRight;
-+    UIF_EXTRA_NSParagraphStyle(self)->_writingDirection = NSWritingDirectionNatural; // this and the tightening: macOS 27.3.1, Darling's compat/calls
-     UIF_EXTRA_NSParagraphStyle(self)->_paragraphSpacing = 0;
-     UIF_EXTRA_NSParagraphStyle(self)->_paragraphSpacingBefore = 0;
-     UIF_EXTRA_NSParagraphStyle(self)->_textBlocks = nil;
-@@ -94,13 +94,14 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+@@ -94,7 +94,7 @@ - (void) _initWithDefaults {
      UIF_EXTRA_NSParagraphStyle(self)->_hyphenationFactor = 0;
      UIF_EXTRA_NSParagraphStyle(self)->_tighteningFactorForTruncation = 0;
      UIF_EXTRA_NSParagraphStyle(self)->_usesDefaultHyphenation = NO;
 -    UIF_EXTRA_NSParagraphStyle(self)->_allowsDefaultTighteningForTruncation = NO;
-+    UIF_EXTRA_NSParagraphStyle(self)->_allowsDefaultTighteningForTruncation = YES;
++    UIF_EXTRA_NSParagraphStyle(self)->_allowsDefaultTighteningForTruncation = YES; // macOS 27.3.1, Darling's compat/calls
      UIF_EXTRA_NSParagraphStyle(self)->_lineBreakStrategy = NSLineBreakStrategyNone;
  }
  
- - initWithCoder: (NSCoder *) coder {
-     if ([coder allowsKeyedCoding]) {
--        UIF_EXTRA_NSParagraphStyle(self)->_writingDirection = [coder decodeIntForKey: @"BaseWritingDirection"];
-+        UIF_EXTRA_NSParagraphStyle(self)->_writingDirection =
-+                [coder containsValueForKey: @"BaseWritingDirection"] ? [coder decodeIntForKey: @"BaseWritingDirection"] : NSWritingDirectionNatural;
-         UIF_EXTRA_NSParagraphStyle(self)->_paragraphSpacing = [coder decodeFloatForKey: @"ParagraphSpacing"];
-         UIF_EXTRA_NSParagraphStyle(self)->_paragraphSpacingBefore =
-                 [coder decodeFloatForKey: @"ParagraphSpacingBefore"];
 diff --git a/src/private-frameworks/UIFoundation/src/NSTextStorage.m b/src/private-frameworks/UIFoundation/src/NSTextStorage.m
-index 96e08f252..ea69b7c82 100644
+index 23eb718..2793285 100644
 --- a/src/private-frameworks/UIFoundation/src/NSTextStorage.m
 +++ b/src/private-frameworks/UIFoundation/src/NSTextStorage.m
-@@ -219,6 +219,14 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+@@ -219,6 +219,14 @@ - (void) removeLayoutManager: (NSLayoutManager *) layoutManager {
      [_layoutManagers removeObjectIdenticalTo: layoutManager];
  }
  
@@ -149,7 +133,7 @@ index 96e08f252..ea69b7c82 100644
  - (void) beginEditing {
  
      if (_beginEditing == 0) {
-@@ -237,6 +245,7 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+@@ -237,6 +245,7 @@ - (void) endEditing {
          _beginEditing++;
          [self processEditing];
          _beginEditing--;
@@ -157,8 +141,8 @@ index 96e08f252..ea69b7c82 100644
      }
  }
  
-@@ -255,6 +264,24 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
-     return NS_EXTRA(NSTextStorage, self)->_editedRange;
+@@ -260,6 +269,24 @@ static NSRange rangeForLayout(NSTextStorage *self, NSRange edited, NSInteger del
+     return [self changeInLength] == delta ? edited : [self editedRange];
  }
  
 +// QUIRK: text without a font is in Helvetica 12 as soon as it lies in a text storage, and its attributes say so.
@@ -182,7 +166,7 @@ index 96e08f252..ea69b7c82 100644
  - (void) processEditing {
      NSUInteger i, count;
  
-@@ -269,6 +296,7 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+@@ -279,6 +306,7 @@ - (void) processEditing {
  
      // Attribute fixing (font substitution, paragraph styles) is implemented
      // by AppKit; without AppKit loaded the attributes are left as they are.
@@ -190,7 +174,7 @@ index 96e08f252..ea69b7c82 100644
      if ([self respondsToSelector: @selector(fixAttributesInRange:)])
          [self fixAttributesInRange: NS_EXTRA(NSTextStorage, self)->_editedRange];
  
-@@ -305,6 +333,10 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+@@ -317,6 +345,10 @@ - (void) edited: (NSTextStorageEditActions) editedMask
  {
  
      if (_beginEditing == 0) {
@@ -201,7 +185,7 @@ index 96e08f252..ea69b7c82 100644
          _editedMask = editedMask;
          _changeInLength = delta;
          range.length += delta;
-@@ -314,6 +346,7 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+@@ -326,6 +358,7 @@ - (void) edited: (NSTextStorageEditActions) editedMask
          _beginEditing++;
          [self processEditing];
          _beginEditing--;
@@ -209,7 +193,7 @@ index 96e08f252..ea69b7c82 100644
      } else {
          _editedMask |= editedMask;
          _changeInLength += delta;
-@@ -350,9 +383,11 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+@@ -362,9 +395,11 @@ - (NSFont *) font {
  }
  
  - (void) setFont: (NSFont *) font {
@@ -221,7 +205,7 @@ index 96e08f252..ea69b7c82 100644
  }
  
  - (NSColor *) foregroundColor {
-@@ -361,9 +396,11 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+@@ -373,9 +408,11 @@ - (NSColor *) foregroundColor {
  }
  
  - (void) setForegroundColor: (NSColor *) color {
@@ -233,7 +217,7 @@ index 96e08f252..ea69b7c82 100644
  }
  
  // The scripting property: the attribute runs, in order, each a text storage that is a window onto its stretch of this
-@@ -392,6 +429,43 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+@@ -404,6 +441,43 @@ - (NSArray *) attributeRuns {
  // runs of another storage, an attributed string, a plain string or an empty array, the storage kept its text and attributes
  // and nothing was raised.
  // Test: tests/src/uifoundation_text_storage_attribute_runs.m
@@ -278,10 +262,10 @@ index 96e08f252..ea69b7c82 100644
  }
  
 diff --git a/src/private-frameworks/UIFoundation/src/NSTextStorage_concrete.m b/src/private-frameworks/UIFoundation/src/NSTextStorage_concrete.m
-index c82698832..f3a1d4f69 100644
+index c826988..f3a1d4f 100644
 --- a/src/private-frameworks/UIFoundation/src/NSTextStorage_concrete.m
 +++ b/src/private-frameworks/UIFoundation/src/NSTextStorage_concrete.m
-@@ -91,14 +91,14 @@ static NSTextStorage_concrete *setUpStorage(NSTextStorage_concrete *self, NSStri
+@@ -91,14 +91,14 @@ + (BOOL) supportsSecureCoding {
  }
  
  - initWithString: (NSString *) string {
@@ -298,7 +282,7 @@ index c82698832..f3a1d4f69 100644
          [self setAttributes: attributes range: NSMakeRange(0, [string length])];
      return self;
  }
-@@ -255,6 +255,11 @@ replaceCharactersInRangeWithAttributedString(NSTextStorage_concrete *self,
+@@ -255,6 +255,11 @@ - (NSMutableString *) mutableString {
                   withObject: self] autorelease];
  }
  

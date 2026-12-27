@@ -1,5 +1,7 @@
 # Undo doesn't bring back what Replace All changed
 
+> **No longer needed.** Darling repaired this itself in darling-cocotron [`8861570db`](https://github.com/darlinghq/darling-cocotron/commit/8861570db) on 27 December 2026. With that version this patch does harm: its test passes without it and fails with it. The page stays as a record.
+
 On 27 December 2026 Darling learned that a text view records no undo for changes that the application makes (darling-cocotron `4f43d7d`), as on macOS. The find bar replaces text with the method that is meant for applications, so since then neither Replace nor Replace All in the find bar can be undone.
 
 ## What it changes
