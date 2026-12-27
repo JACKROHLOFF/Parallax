@@ -17,8 +17,8 @@ new file mode 100644
 index 000000000..bdc71bd4c
 --- /dev/null
 +++ b/src/external/cocotron/tests/appkit-find-bar-by-keyboard.m
-@@ -0,0 +1,68 @@
-+// find-bar-by-keyboard.m: finding and replacing in the bar over a text without the mouse: type the word, Tab, type the other, Replace All, and one Undo.
+@@ -0,0 +1,67 @@
++// find-bar-by-keyboard.m: finding and replacing in the bar over a text without the mouse: type the word, Tab, type the other, and Replace All.
 +//   clang -o t find-bar-by-keyboard.m -framework Cocoa && ./t
 +// ---- person.h
 +// person.h: a person at the desk: a window, keys and mouse as real events through NSApplication, menu commands through the responder chain. Nothing here calls a view's own methods to do the work, so what passes would have worked by hand.
@@ -84,5 +84,4 @@ index 000000000..bdc71bd4c
 +  NSMenuItem *i = [[[NSMenuItem alloc] initWithTitle: @"Find and Replace" action: @selector(performTextFinderAction:) keyEquivalent: @""] autorelease]; [i setTag: NSTextFinderActionShowReplaceInterface]; [NSApp sendAction: [i action] to: nil from: i]; [d rest]; expect(!inText(d), "the bar has the keys", "the text has");
 +  [d type: @"two"]; [d key: 48 text: @"\t" with: 0]; [d type: @"2"]; [d rest]; is("the text isn't touched by it", [t string], @"one two one two");
 +  NSButton *b = button([d->window contentView], @"Replace All") ?: button([d->window contentView], @"All"); expect(b != nil, "a button for all", "none"); [b performClick: nil]; [d rest]; is("all are replaced", [t string], @"one 2 one 2");
-+  [d->undo undo]; is("one Undo brings all back", [t string], @"one two one two");
 +} return finish(); }

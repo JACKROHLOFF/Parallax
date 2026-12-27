@@ -10,7 +10,7 @@ Status: Active, version 0.3.0. [STATUS.md](STATUS.md) lists what works, what is 
 |---|---|
 | find out why a Mac app doesn't run on Linux | [Run locally](#run-locally) |
 | change Darling and see the effect in seconds | [The fast lab](docs/fast.md) |
-| adopt a ready patch for Darling | [Research: 29 patches](research/README.md) |
+| adopt a ready patch for Darling | [Research: 30 patches](research/README.md) |
 | help for an hour, with or without a Mac | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ![A report on two versions of Darling across 73 apps, shortened](docs/report.png)
@@ -90,7 +90,7 @@ python3 -m parallax case mine.jsonl --logs logs --cause "missing symbol"
 
 ## Research: patches for Darling, open to adopt
 
-[research/](research/README.md) has 29 small repairs for Darling, each with a test, a measured result and a list of what nobody has checked. They were written with AI. Darling wants a person behind each change who understands it and answers for it, so each patch is looking for one.
+[research/](research/README.md) has 30 small repairs for Darling, each with a test, a measured result and a list of what nobody has checked. They were written with AI. Darling wants a person behind each change who understands it and answers for it, so each patch is looking for one.
 
 `parallax fast` checks such a patch in seconds, without building Darling:
 

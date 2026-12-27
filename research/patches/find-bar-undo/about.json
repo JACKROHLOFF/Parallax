@@ -1,0 +1,11 @@
+{
+ "title": "Undo doesn't bring back what Replace All changed",
+ "part": "AppKit",
+ "folders": [
+  "src/external/cocotron"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb with darling-cocotron 4f43d7d",
+ "date": "2026-12-27"
+}

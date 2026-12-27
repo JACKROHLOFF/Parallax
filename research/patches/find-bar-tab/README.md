@@ -26,6 +26,8 @@ python3 -m parallax fast prove research/patches/find-bar-tab/change.patch
 
 The test was not run on macOS, and the change was not tried alone in a Darling that was built and started. Only its own test was run here, not the rest of Darling's.
 
+On newer versions Undo after Replace All needs [find-bar-undo](../find-bar-undo/README.md), too.
+
 ## Where it comes from
 
 Found by a test in which a person's keys and clicks are sent through a window. What is expected is our knowledge of the Mac, not a recording. The change, the test and this page were written with AI; no person has reviewed them line by line. No Apple program was disassembled.

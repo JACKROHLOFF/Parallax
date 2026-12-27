@@ -273,6 +273,7 @@ class Lab:
         if not change.tests:
             return proof("no test")
         names = [root / name for name in change.tests]
+        self.compile(quiet=True)  # the source is whole again after an earlier proof, but its objects still hold that patch
         with Applied(root, change, self.journal) as applied:
             applied.put(tests=True)
             before = self.tests(names)

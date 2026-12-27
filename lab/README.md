@@ -18,7 +18,7 @@ What to expect:
 | [`compat/calls`](compat/calls), [`compat/asked`](compat/asked) | **What does macOS answer?** Some 33,000 generated calls to Foundation and AppKit and about a hundred small programs, with the answers of macOS 27.3 (`macos/`, `*.macos`) | the answers are complete; running them is easiest through `bare/calls.sh` |
 | [`parallel/laws`](parallel/laws/README.md) | **When does macOS call an application back, and in which order?** 1,151 rules in `laws.tsv` | each line is a lead, not a proof |
 | [`bugs`](bugs/README.md) | **About 160 reports of what Darling does otherwise**, one file each, many with a test. `INDEX.md` ranks them | written on 25 December 2026; some are repaired upstream by now, so check first |
-| [`../research`](../research/README.md) | **29 patches for Darling with a page each**, tried on an unmodified Darling of 27 December 2026 | looking for people to adopt them |
+| [`../research`](../research/README.md) | **30 patches for Darling with a page each**, tried on an unmodified Darling of 27 December 2026 | looking for people to adopt them |
 | `*.patch` | **Over 200 changes to Darling** from two weeks of repairs: `parallel/lead/patches` is the main line, `upstream/` has larger packages | [PATCHES.md](PATCHES.md) says how each one does on an unmodified Darling: 22 of 222 are proven, 147 no longer fit |
 
 Further in:

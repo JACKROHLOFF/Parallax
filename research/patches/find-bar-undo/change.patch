@@ -1,0 +1,122 @@
+diff --git a/src/external/cocotron/AppKit/NSTextFinder.m b/src/external/cocotron/AppKit/NSTextFinder.m
+index 9d84983..03e38d8 100644
+--- a/src/external/cocotron/AppKit/NSTextFinder.m
++++ b/src/external/cocotron/AppKit/NSTextFinder.m
+@@ -25,10 +25,15 @@
+ #import <AppKit/NSPasteboard.h>
+ #import <AppKit/NSSearchField.h>
+ #import <AppKit/NSTextField.h>
++#import <AppKit/NSTextView.h>
+ #import <AppKit/NSView.h>
+ #import <AppKit/NSWindow.h>
+ #import "NSFindSearch.h"
+ 
++@interface NSTextView (EditsOfThePerson)
++- (void) _replaceCharactersInRange: (NSRange) range withString: (NSString *) string useTypingAttributes: (BOOL) typing; // NSTextView.m
++@end
++
+ // What the find bar view tells its finder.
+ @interface NSTextFinder (NSTextFinderBar)
+ - (void) _barSearchStringDidChange: (NSString *) string;
+@@ -448,8 +453,13 @@ NS_EXTRA_SYNTHESIZE_ASSIGN(NSTextFinder, findIndicatorNeedsUpdate, _findIndicato
+     if ([client respondsToSelector: @selector(shouldReplaceCharactersInRanges:withStrings:)] &&
+         ![client shouldReplaceCharactersInRanges: ranges withStrings: strings])
+         return 0;
+-    for (NSValue *value in [ranges reverseObjectEnumerator])
+-        [client replaceCharactersInRange: [value rangeValue] withString: replacement];
++    // To a text view this is the person's edit, which can be undone; its public method is the application's and can't. Test: appkit-find-bar-replace-undo
++    for (NSValue *value in [ranges reverseObjectEnumerator]) {
++        if ([client isKindOfClass: [NSTextView class]])
++            [client _replaceCharactersInRange: [value rangeValue] withString: replacement useTypingAttributes: NO];
++        else
++            [client replaceCharactersInRange: [value rangeValue] withString: replacement];
++    }
+     if ([client respondsToSelector: @selector(didReplaceCharacters)])
+         [client didReplaceCharacters];
+     return [ranges count];
+diff --git a/src/external/cocotron/tests/appkit-find-bar-replace-undo.m b/src/external/cocotron/tests/appkit-find-bar-replace-undo.m
+new file mode 100644
+index 0000000..6db4cab
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-find-bar-replace-undo.m
+@@ -0,0 +1,80 @@
++// Copyright 2026 The Parallax contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
++//
++// Replace All in the find bar is the person's own edit, so one Undo brings the text back.
++// Expected: what a person sees in TextEdit on a Mac, from memory. Not yet run on macOS.
++//   clang -o t appkit-find-bar-replace-undo.m -framework Cocoa && ./t
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++
++static void is(const char *what, NSString *got, NSString *expected) {
++    if ([got isEqualToString: expected])
++        return;
++    fprintf(stderr, "FAIL %s: \"%s\", expected \"%s\"\n", what, [got UTF8String], [expected UTF8String]);
++    failures++;
++}
++
++static id find(NSView *view, BOOL (^wanted)(NSView *)) {
++    if (wanted(view))
++        return view;
++    for (NSView *one in [view subviews]) {
++        id found = find(one, wanted);
++        if (found != nil)
++            return found;
++    }
++    return nil;
++}
++
++@interface Owner : NSObject <NSWindowDelegate> {
++  @public
++    NSUndoManager *undo;
++}
++@end
++
++@implementation Owner
++- (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) window {
++    return undo;
++}
++@end
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        Owner *owner = [Owner new];
++        owner->undo = [NSUndoManager new];
++        NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 500, 300) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
++        [window setDelegate: owner];
++        NSScrollView *scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 500, 300)];
++        NSTextView *text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 480, 300)];
++        [text setAllowsUndo: YES];
++        [text setUsesFindBar: YES];
++        [scroll setDocumentView: text];
++        [[window contentView] addSubview: scroll];
++        [window makeKeyAndOrderFront: nil];
++        [window makeFirstResponder: text];
++        [text setString: @"one two one two"];
++        [owner->undo removeAllActions];
++
++        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: @"" action: @selector(performTextFinderAction:) keyEquivalent: @""];
++        [text setSelectedRange: NSMakeRange(4, 3)];
++        [item setTag: NSTextFinderActionSetSearchString];
++        [text performTextFinderAction: item];
++        [item setTag: NSTextFinderActionShowReplaceInterface];
++        [text performTextFinderAction: item];
++
++        NSTextField *field = find([window contentView], ^BOOL(NSView *view) {
++            return [view isKindOfClass: [NSTextField class]] && [[(NSTextField *) view placeholderString] isEqual: @"Replace"];
++        });
++        [field setStringValue: @"2"];
++        [item setTag: NSTextFinderActionReplaceAll];
++        [text performTextFinderAction: item];
++        is("after Replace All", [text string], @"one 2 one 2");
++        [owner->undo undo];
++        is("after one Undo", [text string], @"one two one two");
++        [owner->undo redo];
++        is("after Redo", [text string], @"one 2 one 2");
++    }
++    return failures != 0;
++}

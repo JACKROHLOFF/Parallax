@@ -72,6 +72,30 @@ class Patches(unittest.TestCase):
         self.assertEqual(fast.restore(self.top / "work/proof"), 0)
 
 
+class InARow(unittest.TestCase):
+    def test_a_proof_starts_without_the_patch_before_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            top = Path(folder).resolve()
+            (top / "src/external/cocotron/AppKit").mkdir(parents=True)
+            (top / "src/a.m").write_text("one\ntwo\nthree\n")
+            (top / "x.patch").write_text(CHANGE)
+            built = {}
+
+            class Stand(fast.Lab):  # its compiler copies, and its test passes if the copy holds the change
+                def compile(self, quiet=False):
+                    built["a.m"] = (self.source / "src/a.m").read_text()
+                    return []
+
+                def tests(self, names):
+                    return {name.name: ("ok" if "TWO" in built["a.m"] else "fails", "") for name in names}
+
+            with tempfile.TemporaryDirectory() as work:
+                lab = Stand(Path(work), top)
+                known = {str(top / "src/a.m")}
+                self.assertEqual([lab.prove(top / "x.patch", [], known).verdict for _ in range(3)], ["proven"] * 3)
+                self.assertEqual((top / "src/a.m").read_text(), "one\ntwo\nthree\n")
+
+
 class Judging(unittest.TestCase):
     def test_verdicts(self):
         for before, after, verdict in (
