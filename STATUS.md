@@ -1,12 +1,13 @@
 # Status: what works, what is an experiment, what nobody has shown
 
-Version 0.1.0, December 2026. This is a first release: formats and options may still change.
+Version 0.2.0, December 2026. Formats and options may still change.
 
 ## Works, and you can check it yourself
 
-- **All of it, tested without macOS and Darling:** 87 tests, under a minute.
-- **The runner and the explorer on a real Darling**, with its ordinary `darling shell` command. Every function of `garden.m` is tried, and Darling's own TextEdit gives 539 facts about 144 functions in two minutes, the same ones in both of two runs. Tried on one x86-64 computer with software rendering, with a Darling built from source; that Darling carries the research project's changes. No Darling release has been tried yet.
+- **All of it, tested without macOS and Darling:** 88 tests, under a minute.
+- **The runner and the explorer on a real Darling**, with its ordinary `darling shell` command. Every function of `garden.m` is tried, and Darling's own TextEdit gives 539 facts about 144 functions in two minutes, the same ones in both of two runs. Tried on one x86-64 computer with software rendering, with a Darling built from source; that Darling carries the research project's changes.
 - **Calibration:** three of three planted breakages found, nothing found when nothing was planted. The recordings are here ([docs/evidence.md](docs/evidence.md#tried-with-real-damage)). One small application, so a check of the chain more than a measurement of its power.
+- **An unmodified Darling** (its master of 27 December 2026, built from source), with TextEdit and `garden.m`. In all 4 runs TextEdit crashed after its Print panel had been opened and dismissed. The cause isn't known yet, nor whether it happens without the explorer, and Darling hasn't been told. Functions behind such a crash aren't tried: the runner stops when a restart gets no further. Darling's ready-made packages haven't been tried.
 - **Pictures and the report:** tried with TextEdit and `garden.m` on the same Darling, and with the 73 recorded applications.
 - **The survey:** 928 libraries of a Darling and seven applications in about seven seconds.
 - **The error rates of the judge and of `bisect`**, by simulation (`examples/rates.py`, `examples/search_rates.py`).

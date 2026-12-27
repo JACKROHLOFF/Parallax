@@ -2,7 +2,7 @@
 
 Parallax tests Mac apps running on Linux, finds what stops them, and measures whether a fix helped.
 
-Status: Active, version 0.1.0. [STATUS.md](STATUS.md) lists what works, what is experimental and what is unproven.
+Status: Active, version 0.2.0. [STATUS.md](STATUS.md) lists what works, what is experimental and what is unproven.
 
 ![A report on two versions of Darling across 73 apps, shortened](docs/report.png)
 

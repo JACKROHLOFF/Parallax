@@ -80,5 +80,16 @@ class Runner(unittest.TestCase):
             runs.load(file)
 
 
+class FolderTest(unittest.TestCase):
+    def test_the_folder_of_a_run_isnt_part_of_what_it_showed(self):
+        """The explorer writes # for digits, so the name in its answers isn't the name on the disk."""
+        import tempfile
+
+        from parallax.runner import _ANY
+
+        for name in ("parallax-j#jms#v_", "parallax-abc12xyz"):
+            self.assertEqual(_ANY.sub("/parallax", f"shows field: /Volumes/SystemRoot{tempfile.gettempdir()}/{name}/run/home/a.pdf"), "shows field: /Volumes/SystemRoot/parallax/run/home/a.pdf")
+
+
 if __name__ == "__main__":
     unittest.main()

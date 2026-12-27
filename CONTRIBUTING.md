@@ -20,6 +20,7 @@ There is nothing to install. The tests make their own Mach-O files, and a stand-
 - **Run the explorer on a Mac and tell us what happens.** Nobody has yet.
 
 **A weekend**
+- When an application dies in a window that the explorer opened again, go on with the next function instead of stopping.
 - The explorer: context menus, drag and drop, text typed as key events, a second level of windows.
 - Real mouse and key events from outside (XTest) as another way to press things, and a list of what differs.
 - Does a window say that the application can't run? That needs a rule, and would close a real hole.

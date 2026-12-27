@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 import platform
 import plistlib
+import re
 import shlex
 import shutil
 import signal
@@ -151,7 +152,7 @@ def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30
             log += output.read_text(errors="replace").replace(folder, "/parallax")  # its name is another one in every run
             if not explorer:
                 break
-            said = answers.read_text(errors="replace").replace(folder, "/parallax")
+            said = _ANY.sub("/parallax", answers.read_text(errors="replace"))
             broken = broken or next((line for line in said.splitlines() if line.startswith('{"not broken"')), None)
             before = len(tried.effects) + len(tried.ended)
             tried.read(said, over=code is not None)
@@ -179,6 +180,7 @@ def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30
     return Run(name, version, facts, tried.causes + [cause for cause in causes.from_exit(code) + causes.from_log(log)], complete=complete)
 
 
+_ANY = re.compile(re.escape(tempfile.gettempdir()) + r"/parallax-[\w#]{8}(?!\w)")  # the folder of a run, with # for digits, as the explorer writes what windows show
 _REFUSED = "could not load inserted library"  # dyld
 
 
