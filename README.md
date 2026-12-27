@@ -4,7 +4,7 @@ Parallax tests Mac apps running on Linux, finds what stops them, and measures wh
 
 Status: Active, version 0.1.0. [STATUS.md](STATUS.md) lists what works, what is experimental and what is unproven.
 
-<!-- Screenshot: a terminal showing the output of `python3 -m parallax compare examples/before.jsonl examples/after.jsonl --limit 5`. Save it as docs/compare.png and replace this comment with ![Parallax comparing two versions across 73 apps](docs/compare.png) -->
+![Parallax comparing two versions of Darling across 73 apps](docs/compare.png)
 
 ## What it does
 
