@@ -33,8 +33,8 @@ index 00000000..979232ed
 --- /dev/null
 +++ b/tests/appkit-menu-freed-by-its-action.m
 @@ -0,0 +1,50 @@
-+// Copyright (C) 2026 Lubos Dolezel
-+//
++// Copyright 2026 The Parallax contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
 +// The action of an item may build the menu above anew and so give up the menu that the item stands in. That menu is still named in NSMenuDidSendActionNotification,
 +// so it has to live until then. An application that fills its menus in menuNeedsUpdate: does this.
 +#import <AppKit/AppKit.h>

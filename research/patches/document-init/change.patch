@@ -71,8 +71,8 @@ index 00000000..af4b0930
 --- /dev/null
 +++ b/tests/appkit-document-init-other-object.m
 @@ -0,0 +1,70 @@
-+// Copyright (C) 2026 Lubos Dolezel
-+//
++// Copyright 2026 The Parallax contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
 +// -init of a document class may return another object than its receiver, which is then gone. NSDocument's initializers have to go on with the object
 +// that they got, and must not destroy it when somebody else holds it, too.
 +// Build: clang -framework AppKit appkit-document-init-other-object.m

@@ -38,8 +38,8 @@ index 0000000..c7e9deb
 --- /dev/null
 +++ b/src/external/cocotron/tests/appkit-modal-session-order.m
 @@ -0,0 +1,25 @@
-+// Copyright (C) 2026 Darling Developers
-+//
++// Copyright 2026 The Parallax contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
 +// Ending a modal session that isn't the last begun ends that one and leaves the other. Qt does it (seen in SuperCollider), and an exception there ends the application.
 +// GUESS: that macOS lets it pass; not compared with a Mac.
 +#import <AppKit/AppKit.h>

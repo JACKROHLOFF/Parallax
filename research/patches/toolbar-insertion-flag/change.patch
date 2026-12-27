@@ -39,8 +39,8 @@ index 0000000..8508893
 --- /dev/null
 +++ b/src/external/cocotron/tests/appkit-toolbar-will-be-inserted.m
 @@ -0,0 +1,40 @@
-+// Copyright (C) 2026 Darling Developers
-+//
++// Copyright 2026 The Parallax contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
 +// A toolbar that is filled tells its delegate that the item will be inserted. Seen on macOS 27.3 in every call of 37 recorded applications.
 +#import <AppKit/AppKit.h>
 +#include <stdio.h>

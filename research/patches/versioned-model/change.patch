@@ -36,8 +36,8 @@ index 00000000..c48de89e
 --- /dev/null
 +++ b/tests/coredata-container-versioned-model.m
 @@ -0,0 +1,132 @@
-+// Copyright (C) 2026 Lubos Dolezel
-+//
++// Copyright 2026 The Parallax contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
 +// -[NSPersistentContainer initWithName:] with a model that was changed once: a folder (.momd) with a file for each version and VersionInfo.plist, which names the current
 +// one. The test runs itself again inside a bundle that it makes, since the container looks for its model in the main bundle.
 +#import <CoreData/CoreData.h>

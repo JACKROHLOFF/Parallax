@@ -45,8 +45,8 @@ index 00000000..3cb20a82
 --- /dev/null
 +++ b/tests/nsstring-replace-invalid-pattern.m
 @@ -0,0 +1,38 @@
-+// Copyright (C) 2026 Lubos Dolezel
-+//
++// Copyright 2026 The Parallax contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
 +// Replacing with NSRegularExpressionSearch and a pattern that isn't a regular expression replaces nothing and doesn't raise, as searching with it finds
 +// nothing. Expected results: NSMutableString in swift-corelibs-foundation, where no expression means 0 replacements. Not yet run on macOS.
 +// Build: clang -framework Foundation nsstring-replace-invalid-pattern.m

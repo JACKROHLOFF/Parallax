@@ -52,8 +52,8 @@ index 0000000..6bd4c5f
 --- /dev/null
 +++ b/src/external/cocotron/tests/appkit-effect-view-corner-radius.m
 @@ -0,0 +1,39 @@
-+// Copyright (C) 2026 Darling Developers
-+//
++// Copyright 2026 The Parallax contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
 +// NSVisualEffectView takes setCornerRadius: (not in the public headers; applications made with Tauri send it at their start) and leaves its corners free.
 +#import <AppKit/AppKit.h>
 +#include <stdio.h>
