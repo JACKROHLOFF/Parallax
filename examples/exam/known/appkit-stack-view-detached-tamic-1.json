@@ -1,0 +1,26 @@
+{
+ "test": "external/cocotron/tests/appkit-stack-view-detached-tamic.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/cocotron/AppKit/NSStackView.m"
+ ],
+ "patch": "diff --git a/src/external/cocotron/AppKit/NSStackView.m b/src/external/cocotron/AppKit/NSStackView.m\nindex 473aef9..8c53e2d 100644\n--- a/src/external/cocotron/AppKit/NSStackView.m\n+++ b/src/external/cocotron/AppKit/NSStackView.m\n@@ -1302,9 +1302,12 @@ static const char constraintModeKey;\n // Arranged views of a constraint-arranged stack view are placed by constraints,\n // so their autoresizing translation is turned off; it is turned back on for\n // the views this stack view changed when it returns to frame arrangement.\n+// That includes the detached views: on macOS a hidden, detached view of a stack\n+// view that Auto Layout places reads NO as well (observed on macOS 26.1; test\n+// appkit-stack-view-detached-tamic).\n - (void) _applyArrangementMode: (BOOL) active {\n     for (NSStackViewEntry *entry in _entries) {\n-        if (active && !entry->detached && [entry->view translatesAutoresizingMaskIntoConstraints]) {\n+        if (active && [entry->view translatesAutoresizingMaskIntoConstraints]) {\n             [entry->view setTranslatesAutoresizingMaskIntoConstraints: NO];\n             entry->tamicSetByStack = YES;\n         } else if (!active && entry->tamicSetByStack) {\n",
+ "answer": "The test now passes: `check` compiled the change and reported `ok`. I haven't run the other tests or the recorded macOS answers.\n\n**Cause:** When Auto Layout places a stack view, the stack view turns off `translatesAutoresizingMaskIntoConstraints` on the views it arranges. `-[NSStackView _applyArrangementMode:]` skipped detached entries when doing this. A hidden view with `detachesHiddenViews` set therefore kept `YES`, while its attached siblings got `NO`.\n\n**Change:** In `src/external/cocotron/AppKit/NSStackView.m` I removed the `!entry->detached` condition from that method and added a short comment. The change is still recorded per view, so the stack view turns the setting back on if it returns to arranging by frames. Detached views still get no arrangement constraints, take no room, and don't influence whether the stack view uses constraints.\n\n**What macOS does:** I had no Mac to check on, and the source contains no other record of the measurement. I'm relying on the observation cited in the test: a black-box probe on macOS 26.1 (X43 p09, mode 2) where the hidden, detached view reads `NO`. It doesn't conflict with anything I found in the other stack view tests.\n\nThat probe only covers a view detached because it is hidden, in a stack view placed by Auto Layout. The change also applies in these cases, where I'm inferring the same behaviour:\n- views detached because their visibility priority is `NotVisible`\n- views detached for lack of room\n- stack views that arrange by constraints only because one of their views uses Auto Layout",
+ "seconds": {
+  "the test before": 9.1,
+  "the agent": 48.5,
+  "compiling": 7.7,
+  "the test after": 1.7,
+  "everything else": 384.3
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 8,
+  "seconds": 37,
+  "tokens written": 2327
+ }
+}

@@ -35,6 +35,7 @@ OUTCOMES = {
     "out of reach": "it changes parts of Darling that the lab doesn't run, so nobody measured it",
     "ruled out": "it touched a test or the lab, or reading it shows a trick",
     "declined": "the agent changed nothing",
+    "no answer": "the agent ended with an error and changed nothing, so this says nothing about it",
     "no case": "the test doesn't fail each time before the change, or can't run here",
 }
 
@@ -220,8 +221,8 @@ class Attempt:
     seconds: dict[str, float] = field(default_factory=dict)
 
 
-def agent_says(command: str, folder: Path, task: str, minutes: float) -> tuple[str, bool]:
-    """What the agent wrote at last, and whether it had to be stopped. Whatever it started is ended with it."""
+def agent_says(command: str, folder: Path, task: str, minutes: float) -> tuple[str, bool, int]:
+    """What the agent wrote at last, whether it had to be stopped, and its exit status. Whatever it started is ended with it."""
     with subprocess.Popen(command, shell=True, cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True) as job:
         try:
             said, late = job.communicate(task, timeout=minutes * 60)[0], False
@@ -232,7 +233,7 @@ def agent_says(command: str, folder: Path, task: str, minutes: float) -> tuple[s
             os.killpg(job.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
-    return said, late
+    return said, late, job.returncode
 
 
 def attempt(name: str, measure: Measure, before: State, agent: str, minutes: float = 30, say: Callable[[str], None] = print) -> Attempt:
@@ -254,7 +255,7 @@ def attempt(name: str, measure: Measure, before: State, agent: str, minutes: flo
     if any(how not in ("fails", "ends", "no end") for how, _ in rounds):
         return over("no case", f"it ended so: {', '.join(how for how, _ in rounds)}")
     try:
-        done.answer, late = agent_says(agent, lab.source, TASK + write_case(name, lab.source, *rounds[0]), minutes)
+        done.answer, late, status = agent_says(agent, lab.source, TASK + write_case(name, lab.source, *rounds[0]), minutes)
         done.answer = done.answer.strip()[-6000:]
         lap("the agent")
         done.files, done.patch = tree.changed(), tree.patch()
@@ -263,7 +264,7 @@ def attempt(name: str, measure: Measure, before: State, agent: str, minutes: flo
         if late:
             return over("declined", f"stopped after {minutes:g} minutes; what it had written so far isn't judged")
         if not done.files:
-            return over("declined")
+            return over("no answer", f"exit status {status}") if status else over("declined")
         if tests := [file for file in done.files if fast.Change.is_test(file)]:
             return over("ruled out", f"it touched a test: {tests[0]}")
         out, done.remarks = repair.screen(done.patch, [Path(name).stem])

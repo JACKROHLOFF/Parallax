@@ -28,6 +28,7 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 | [A web address says it has a promised file](patches/promised-items) | Foundation | proven | passes | wanted |
 | [Revert to Saved raises for documents of today](patches/revert-to-saved) | AppKit | proven | passes | wanted |
 | [The first line of a script is one word too few](patches/script-first-line) | kernel interface | proven by a test on Linux | passes | wanted |
+| [A shown window doesn't link its fields for Tab](patches/shown-key-view-loop) | AppKit | proven | passes | wanted |
 | [Each signal leaves a reference to the thread port behind](patches/signal-thread-port) | kernel interface | proven in a whole Darling | passes | wanted |
 | [System V shared memory is missing](patches/sysv-shared-memory) | kernel interface | proven in a whole Darling | passes | wanted |
 | [After editing a cell a table takes no more keys](patches/table-keys-after-edit) | AppKit | passes its own test; macOS disagrees | **fails** | wanted |

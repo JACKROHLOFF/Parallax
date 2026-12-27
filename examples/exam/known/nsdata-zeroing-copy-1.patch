@@ -1,0 +1,52 @@
+diff --git a/src/external/foundation/src/NSData.m b/src/external/foundation/src/NSData.m
+index afddef1..847a06e 100644
+--- a/src/external/foundation/src/NSData.m
++++ b/src/external/foundation/src/NSData.m
+@@ -61,6 +61,17 @@ static const NSDataDeallocator NSDataDeallocatorFree = NSDataDeallocatorFreeFunc
+ static const NSDataDeallocator NSDataDeallocatorNone = NSDataDeallocatorNoneFunction;
+ #endif /* __BLOCKS__ */
+ 
++// The writes are volatile so that the compiler cannot drop them as dead stores before the free.
++static void NSDataClearAndFree(void *bytes, NSUInteger length)
++{
++    volatile unsigned char *p = bytes;
++    for (NSUInteger i = 0; i < length; i++)
++    {
++        p[i] = 0;
++    }
++    free(bytes);
++}
++
+ @interface NSData (NSData)
+ - (id)initWithBytes:(void *)bytes length:(NSUInteger)length copy:(BOOL)shouldCopy deallocator:(NSDataDeallocator)deallocator;
+ @end
+@@ -1419,8 +1430,28 @@ static inline size_t _nsdataBase64EncodeChunk(size_t naccum, const uint8_t *accu
+ #endif /* __BLOCKS__ */
+ #endif /* __BLOCKS__ */
+ 
++// Returns a copy of the bytes that the caller owns and that is cleared before its memory is freed. The copy is never
++// stored inline in the object, because only a separate buffer goes through the deallocator.
+ + (id)_newZeroingDataWithBytes:(void const*)bytes length:(size_t)len {
+-     NSLog(@"Stub called: _newZeroingDataWithBytes: in NSData(NSData)");
++    void *copy = NULL;
++    if (len != 0)
++    {
++        copy = malloc(len);
++        if (copy == NULL)
++        {
++            [NSException raise:NSInvalidArgumentException format:@"Length too great for NSData"];
++            return nil;
++        }
++        memcpy(copy, bytes, len);
++    }
++#if __BLOCKS__
++    NSDataDeallocator deallocator = ^(void *buffer, NSUInteger length) {
++        NSDataClearAndFree(buffer, length);
++    };
++#else
++    NSDataDeallocator deallocator = NSDataClearAndFree;
++#endif
++    return [[NSData alloc] initWithBytes:copy length:len copy:NO deallocator:deallocator];
+ }
+ 
+ #if __BLOCKS__

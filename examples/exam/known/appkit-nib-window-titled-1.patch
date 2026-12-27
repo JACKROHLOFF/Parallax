@@ -1,0 +1,40 @@
+diff --git a/src/external/cocotron/AppKit/nib.subproj/NSWindowTemplate.m b/src/external/cocotron/AppKit/nib.subproj/NSWindowTemplate.m
+index c6094ad..068b95b 100644
+--- a/src/external/cocotron/AppKit/nib.subproj/NSWindowTemplate.m
++++ b/src/external/cocotron/AppKit/nib.subproj/NSWindowTemplate.m
+@@ -29,6 +29,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ + (BOOL) _reservesMenuStripForStyleMask: (NSUInteger) styleMask;
+ @end
+ 
++// QUIRK: a window loaded from a nib whose style mask has Resizable but not
++// Titled gets Titled as well; -initWithContentRect:styleMask:backing:defer:
++// leaves the same mask alone. Not documented. Evidence: black-box observation
++// on macOS 26.7.3 (tier 2), of the masks listed in the test.
++// Test: tests/appkit-nib-window-titled.m
++static NSWindowStyleMask styleMaskForLoadedWindow(NSWindowStyleMask stored) {
++    if (stored & NSWindowStyleMaskResizable)
++        return stored | NSWindowStyleMaskTitled;
++    return stored;
++}
++
+ @implementation NSWindowTemplate
+ 
+ @synthesize identifier = _identifier;
+@@ -238,7 +249,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+         windowRect.origin.y -= screenRect.size.height -
+                                 [[NSScreen mainScreen] frame].size.height;
+     if ([NSClassFromString(_windowClass)
+-                _reservesMenuStripForStyleMask: _windowStyleMask])
++                _reservesMenuStripForStyleMask: styleMaskForLoadedWindow(_windowStyleMask)])
+         windowRect.origin.y -= [NSMainMenuView
+                 menuHeight]; // compensation for the additional menu bar
+ 
+@@ -325,7 +336,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+         class = [NSWindow class];
+     }
+     result = [[class alloc] initWithContentRect: windowRect
+-                                      styleMask: _windowStyleMask
++                                      styleMask: styleMaskForLoadedWindow(_windowStyleMask)
+                                         backing: _windowBacking
+                                           defer: self.isDeferred];
+     [result setMinSize: _minSize];

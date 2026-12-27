@@ -47,9 +47,11 @@ The agent is any command that reads the task from its input and works in the cur
 3. After the change the test has to pass three times in a row.
 4. Then all of Darling's tests and the recorded answers of macOS run again. What worked before and doesn't now is asked three times, then named as lost.
 
-The outcome is one of *repaired*, *repaired, but others are lost*, *still fails*, *doesn't compile*, *out of reach*, *ruled out*, *declined* and *no case*. Every attempt is kept in `attempts/` with its patch, also those that came to nothing. Nothing is merged, and the source is put back as it was, in all of the repositories that Darling consists of.
+The outcome is one of *repaired*, *repaired, but others are lost*, *still fails*, *doesn't compile*, *out of reach*, *ruled out*, *declined*, *no answer* and *no case*. Every attempt is kept in `attempts/` with its patch, also those that came to nothing. Nothing is merged, and the source is put back as it was, in all of the repositories that Darling consists of.
 
-**The agent isn't walled in.** It can do whatever its command may do on your computer; run it in a container or on a machine of its own.
+**The agent isn't walled in.** It can do whatever its command may do on your computer; run it in a container or on a machine of its own. [examples/exam/closed.py](../examples/exam/closed.py) is such a container, without git history and with no network but the model's service.
+
+**How well does it work?** In [an exam](../examples/exam/README.md) with 11 cases a language model repaired 10 and rightly declined one. They were small, and each had a test that says what macOS does.
 
 **A test that fails here isn't always a fault of Darling's.** The lab lacks a screen, services and some of Darling's own libraries. Try the test in a whole Darling before you believe that there is something to repair.
 

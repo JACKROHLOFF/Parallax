@@ -1,0 +1,3 @@
+external/cocotron/tests/appkit-application-main-without-nib.m
+external/cocotron/tests/appkit-window-set-key-view-loop-needs-recalc.m
+external/foundation/tests/nsxpc-endpoint-leak.m

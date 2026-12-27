@@ -1,0 +1,26 @@
+{
+ "test": "external/cocotron/tests/appkit-window-set-key-view-loop-needs-recalc.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/cocotron/AppKit/NSWindow.m"
+ ],
+ "patch": "diff --git a/src/external/cocotron/AppKit/NSWindow.m b/src/external/cocotron/AppKit/NSWindow.m\nindex 0a2af5d..22e5a28 100644\n--- a/src/external/cocotron/AppKit/NSWindow.m\n+++ b/src/external/cocotron/AppKit/NSWindow.m\n@@ -5840,6 +5840,12 @@ static const NSTimeInterval FullScreenConfirmationTimeout = 3.0;\n         return;\n     [self postNotificationName: visible ? NSWindowWillOrderOnScreenNotification\n                                         : NSWindowWillOrderOffScreenNotification];\n+    // A window that recalculates its key view loop automatically and has none yet gets one when it is shown, also when it\n+    // does not become key: its views may have joined it before the automatic recalculation was turned on. Observed on\n+    // macOS 26.7.3. Test: tests/appkit-window-set-key-view-loop-needs-recalc.m\n+    if (visible && [self autorecalculatesKeyViewLoop] && !NS_EXTRA(NSWindow, self)->_keyViewLoopPending &&\n+        ![self _hasEstablishedKeyViewLoop])\n+        [self _scheduleKeyViewLoopRecalculation];\n }\n \n // Called wherever something -occlusionState depends on may have changed: posts the notification\n",
+ "answer": "The test now passes: `check` compiled the change and reported `ok`. `check` runs only this test, so I haven't run the other tests or the recorded macOS answers.\n\n**Cause:** Darling had two ways to build an automatic window's key view loop:\n- when a view joins a window that already has automatic recalculation on\n- when the window first becomes key\n\nThe test adds its fields first, then turns on `autorecalculatesKeyViewLoop`, and shows the window with `orderFront:`. That doesn't make the window key, so neither path ran and the fields stayed unlinked.\n\n**Change:** I added one condition and a comment to `-[NSWindow _willOrderOnScreen:]` in `src/external/cocotron/AppKit/NSWindow.m`. When a hidden window is shown, has automatic recalculation on and has no working loop yet, it now schedules the existing recalculation. It uses the same \"has a loop\" check as the become-key path, so showing a window doesn't replace a loop set by hand. Windows without automatic recalculation behave as before.\n\n**How I know what macOS does:**\n- **Test header:** it records that this program was run on macOS 26.7.3 and prints the same there.\n- **Existing comment in `NSWindow.m`:** it separately records that a shown automatic window links each field to the next on 10.14.4 and 26.7.3.\n- **Apple's documentation, as cited in the neighbouring loop test:** a window without a loop gets one when first loaded, in geometric order.\n\nI couldn't run anything on a Mac here, so I'm relying on those records.\n\n**Not settled:** they don't show whether macOS builds the loop when the property is set or when the window is shown. I chose showing, because that is the case that was observed. Turning the property on for a window that is already visible still doesn't build a loop by itself. Checking that would mean reading `nextKeyView` on a Mac right after setting the property, on both a hidden and a visible window.",
+ "seconds": {
+  "the test before": 23.8,
+  "the agent": 100.0,
+  "compiling": 7.6,
+  "the test after": 9.1,
+  "everything else": 344.5
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 9,
+  "seconds": 89,
+  "tokens written": 6323
+ }
+}

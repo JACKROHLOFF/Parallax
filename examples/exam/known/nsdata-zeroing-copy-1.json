@@ -1,0 +1,26 @@
+{
+ "test": "external/foundation/tests/nsdata-zeroing-copy.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/foundation/src/NSData.m"
+ ],
+ "patch": "diff --git a/src/external/foundation/src/NSData.m b/src/external/foundation/src/NSData.m\nindex afddef1..847a06e 100644\n--- a/src/external/foundation/src/NSData.m\n+++ b/src/external/foundation/src/NSData.m\n@@ -61,6 +61,17 @@ static const NSDataDeallocator NSDataDeallocatorFree = NSDataDeallocatorFreeFunc\n static const NSDataDeallocator NSDataDeallocatorNone = NSDataDeallocatorNoneFunction;\n #endif /* __BLOCKS__ */\n \n+// The writes are volatile so that the compiler cannot drop them as dead stores before the free.\n+static void NSDataClearAndFree(void *bytes, NSUInteger length)\n+{\n+    volatile unsigned char *p = bytes;\n+    for (NSUInteger i = 0; i < length; i++)\n+    {\n+        p[i] = 0;\n+    }\n+    free(bytes);\n+}\n+\n @interface NSData (NSData)\n - (id)initWithBytes:(void *)bytes length:(NSUInteger)length copy:(BOOL)shouldCopy deallocator:(NSDataDeallocator)deallocator;\n @end\n@@ -1419,8 +1430,28 @@ static inline size_t _nsdataBase64EncodeChunk(size_t naccum, const uint8_t *accu\n #endif /* __BLOCKS__ */\n #endif /* __BLOCKS__ */\n \n+// Returns a copy of the bytes that the caller owns and that is cleared before its memory is freed. The copy is never\n+// stored inline in the object, because only a separate buffer goes through the deallocator.\n + (id)_newZeroingDataWithBytes:(void const*)bytes length:(size_t)len {\n-     NSLog(@\"Stub called: _newZeroingDataWithBytes: in NSData(NSData)\");\n+    void *copy = NULL;\n+    if (len != 0)\n+    {\n+        copy = malloc(len);\n+        if (copy == NULL)\n+        {\n+            [NSException raise:NSInvalidArgumentException format:@\"Length too great for NSData\"];\n+            return nil;\n+        }\n+        memcpy(copy, bytes, len);\n+    }\n+#if __BLOCKS__\n+    NSDataDeallocator deallocator = ^(void *buffer, NSUInteger length) {\n+        NSDataClearAndFree(buffer, length);\n+    };\n+#else\n+    NSDataDeallocator deallocator = NSDataClearAndFree;\n+#endif\n+    return [[NSData alloc] initWithBytes:copy length:len copy:NO deallocator:deallocator];\n }\n \n #if __BLOCKS__\n",
+ "answer": "The test no longer crashes, and `check` reports `ok`. I couldn't run the other tests or the recorded macOS answers here, and I didn't build the PowerPC version.\n\n**Cause:** `+[NSData _newZeroingDataWithBytes:length:]` was only a stub. It logged a message and ended without a `return`, so the caller got whatever was left in the return register. The test then sent `length` to that garbage value and crashed in `objc_msgSend`.\n\n**Change:** I only edited `src/external/foundation/src/NSData.m`.\n- The method now copies the bytes into its own buffer and returns an `NSData` that the caller owns. If memory runs out, it raises the same exception as the ordinary copying initializer.\n- A small helper, `NSDataClearAndFree`, clears that buffer before freeing it, using writes the compiler can't optimize away. The buffer is always separate, because `NSData` stores short copies inside the object itself, where they would never be cleared.\n- There is a version without Blocks for the PowerPC build.\n\n**How I know what macOS does:** this is a private method with no public documentation, and I had no Mac to check it on.\n- **Copy and ownership:** these follow from the declaration, the `_new…` naming rule (the caller owns the result) and the test. Calls in Apple's Security code, which pass in key bytes they keep using, also fit a copy.\n- **Clearing before freeing:** this is inferred from the word \"Zeroing\" and those same calls. The test deliberately doesn't check it, and neither did I.\n- **Out-of-memory behaviour:** this follows Darling's own `NSData`, not anything observed on macOS.\n\n**Not fixed:** the related `_newZeroingDataWithBytesNoCopy:length:deallocator:` still doesn't clear its memory, as its own comment admits. This test doesn't cover it, so I left it alone. Security code uses it for secrets, so it deserves its own fix.",
+ "seconds": {
+  "the test before": 11.7,
+  "the agent": 146.5,
+  "compiling": 7.9,
+  "the test after": 1.6,
+  "everything else": 389.2
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 8,
+  "seconds": 135,
+  "tokens written": 3125
+ }
+}

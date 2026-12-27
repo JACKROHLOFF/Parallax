@@ -1,0 +1,48 @@
+diff --git a/src/external/cocotron/AppKit/NSPopUpButtonCell.m b/src/external/cocotron/AppKit/NSPopUpButtonCell.m
+index 4fd8046..f0760a3 100644
+--- a/src/external/cocotron/AppKit/NSPopUpButtonCell.m
++++ b/src/external/cocotron/AppKit/NSPopUpButtonCell.m
+@@ -84,9 +84,32 @@ NSNotificationName NSPopUpButtonCellWillPopUpNotification =
+     }
+ }
+ 
++// QUIRK: an item added to the menu of a pop-up that has no selected item makes the first item the selected one, and a
++// selected item stays selected when another one is inserted before it. A pull-down does not select an item added to its
++// menu. Not documented. Evidence: black-box observation on macOS 26.7.3 (tier 2).
++// Test: appkit-popup-selects-added-item
++- (void) _updateSelectionForItemAddedAtIndex: (NSInteger) index {
++    NSInteger count = [_menu numberOfItems];
++
++    if (NS_EXTRA(NSPopUpButtonCell, self)->_pullsDown)
++        return;
++    if (_selectedIndex < 0 || _selectedIndex >= count) {
++        _selectedIndex = 0;
++    } else if (index <= _selectedIndex && _selectedIndex < count - 1) {
++        // The index named an item before this one was added: that item has moved up by one.
++        _selectedIndex++;
++        return;
++    } else if (index != _selectedIndex) {
++        return;
++    }
++    [self _setStateOfItemAtIndex: _selectedIndex to: NSControlStateValueOn];
++    [self synchronizeTitleAndSelectedItem];
++}
++
+ - (void) _menuDidAddItem: (NSNotification *) note {
+     NSNumber *index = [[note userInfo] objectForKey: @"NSMenuItemIndex"];
+     [self _adoptItem: [_menu itemAtIndex: [index integerValue]]];
++    [self _updateSelectionForItemAddedAtIndex: [index integerValue]];
+ }
+ 
+ // Takes over the items the menu has now and the ones it is given later.
+@@ -347,8 +370,9 @@ NSNotificationName NSPopUpButtonCellWillPopUpNotification =
+     return [[self selectedItem] title];
+ }
+ 
++// -1 also when the stored index names no item, as after decoding a cell with an empty menu.
+ - (NSInteger) indexOfSelectedItem {
+-    return _selectedIndex;
++    return _selectedIndex < [_menu numberOfItems] ? _selectedIndex : -1;
+ }
+ 
+ - (void) setPullsDown: (BOOL) flag {

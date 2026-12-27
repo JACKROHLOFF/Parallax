@@ -1,0 +1,26 @@
+{
+ "test": "external/cocotron/tests/appkit-arraycontroller-predicate-keypaths.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/cocotron/AppKit/NSController/NSArrayController.m"
+ ],
+ "patch": "diff --git a/src/external/cocotron/AppKit/NSController/NSArrayController.m b/src/external/cocotron/AppKit/NSController/NSArrayController.m\nindex d30a5f6..5827f33 100644\n--- a/src/external/cocotron/AppKit/NSController/NSArrayController.m\n+++ b/src/external/cocotron/AppKit/NSController/NSArrayController.m\n@@ -1078,6 +1078,17 @@ static void collectExpressionKeyPaths(NSExpression *e, NSMutableArray *keyPaths)\n     return keyPaths;\n }\n \n+// QUIRK: adds to the set the key paths that stand directly on either side of a\n+// comparison, through compound predicates; anything else adds nothing and\n+// raises nothing. Not documented. Evidence: black-box observation on macOS\n+// 26.7.3 (tier 2).\n+// Test: tests/appkit-arraycontroller-predicate-keypaths.m\n+- (void) _addKeyPathsFromPredicate: (NSPredicate *) predicate toSet: (NSMutableSet *) set {\n+    NSMutableArray *keyPaths = [NSMutableArray array];\n+    collectPredicateKeyPaths(predicate, keyPaths);\n+    [set addObjectsFromArray: keyPaths];\n+}\n+\n // Documented: called when the arrangement criteria change. Here it brings the observation\n // of the content objects in line with the flag, the content and the key paths.\n - (void) didChangeArrangementCriteria {\n",
+ "answer": "The test now passes: `check` compiled the change and answered `ok`. It only runs this one test, so I haven't run the others.\n\n**Cause:** `NSArrayController` didn't have the method `-_addKeyPathsFromPredicate:toSet:`. That explains the failed \"instances=1\" check and the `NSInvalidArgumentException` (unrecognized selector) on every call. The logic it needs was already in `NSArrayController.m`: `collectPredicateKeyPaths` does this job for `-automaticRearrangementKeyPaths`. The predicate parser and expression classes in Foundation were fine.\n\n**Change:** I added the method to `src/external/cocotron/AppKit/NSController/NSArrayController.m`, and nothing else. It collects the key paths with that existing helper and adds them to the set it is given. It has a `QUIRK:` comment as `AGENTS.md` requires, and it isn't declared in a public header because it isn't public API.\n\n**How I know what macOS does:** I couldn't run macOS here, and the method is undocumented. I relied on two records in the source:\n- **The test's header:** it describes a black-box run of these calls on macOS 26.7.3. The method adds only key paths that stand directly on either side of a comparison, including inside compound predicates, and ignores everything else without an exception.\n- **The comment on the existing helper:** it reports the same rule for the controller's arrangement criteria, also on 26.7.3. Key paths inside function calls or subqueries don't count.\n\n**Not known:** neither record says whether macOS itself calls this method from `-automaticRearrangementKeyPaths`, where a subclass could override it. I left that path unchanged.\n\n**For the pull request:** `AGENTS.md` asks for a maintainer's approval before a private symbol like this one is added.",
+ "seconds": {
+  "the test before": 8.8,
+  "the agent": 62.1,
+  "compiling": 7.7,
+  "the test after": 1.5,
+  "everything else": 385.1
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 12,
+  "seconds": 51,
+  "tokens written": 2930
+ }
+}

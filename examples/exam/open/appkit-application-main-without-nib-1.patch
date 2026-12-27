@@ -1,0 +1,19 @@
+diff --git a/src/external/foundation/src/NSBundle.m b/src/external/foundation/src/NSBundle.m
+index 630f6d9..2c9cd36 100644
+--- a/src/external/foundation/src/NSBundle.m
++++ b/src/external/foundation/src/NSBundle.m
+@@ -920,6 +920,14 @@ static void __NSBundleMainBundleDealloc()
+ 
+ - (Class)_firstClassInLoadableBundle
+ {
++    // The main bundle holds the program itself, so it is not loadable, whatever
++    // its package type: CFBundleGetPackageInfo reports 'BNDL' when none is
++    // declared, as for an executable without an Info.plist.
++    if (_cfBundle == CFBundleGetMainBundle())
++    {
++        return Nil;
++    }
++
+     UInt32 packageType;
+     CFBundleGetPackageInfo(_cfBundle, &packageType, NULL);
+     if (packageType != 'BNDL' || ![self isLoaded])

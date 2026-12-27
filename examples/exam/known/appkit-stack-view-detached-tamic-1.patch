@@ -1,0 +1,18 @@
+diff --git a/src/external/cocotron/AppKit/NSStackView.m b/src/external/cocotron/AppKit/NSStackView.m
+index 473aef9..8c53e2d 100644
+--- a/src/external/cocotron/AppKit/NSStackView.m
++++ b/src/external/cocotron/AppKit/NSStackView.m
+@@ -1302,9 +1302,12 @@ static const char constraintModeKey;
+ // Arranged views of a constraint-arranged stack view are placed by constraints,
+ // so their autoresizing translation is turned off; it is turned back on for
+ // the views this stack view changed when it returns to frame arrangement.
++// That includes the detached views: on macOS a hidden, detached view of a stack
++// view that Auto Layout places reads NO as well (observed on macOS 26.1; test
++// appkit-stack-view-detached-tamic).
+ - (void) _applyArrangementMode: (BOOL) active {
+     for (NSStackViewEntry *entry in _entries) {
+-        if (active && !entry->detached && [entry->view translatesAutoresizingMaskIntoConstraints]) {
++        if (active && [entry->view translatesAutoresizingMaskIntoConstraints]) {
+             [entry->view setTranslatesAutoresizingMaskIntoConstraints: NO];
+             entry->tamicSetByStack = YES;
+         } else if (!active && entry->tamicSetByStack) {

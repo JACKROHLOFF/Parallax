@@ -1,0 +1,26 @@
+{
+ "test": "external/cocotron/tests/appkit-application-main-without-nib.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/foundation/src/NSBundle.m"
+ ],
+ "patch": "diff --git a/src/external/foundation/src/NSBundle.m b/src/external/foundation/src/NSBundle.m\nindex 630f6d9..2c9cd36 100644\n--- a/src/external/foundation/src/NSBundle.m\n+++ b/src/external/foundation/src/NSBundle.m\n@@ -920,6 +920,14 @@ static void __NSBundleMainBundleDealloc()\n \n - (Class)_firstClassInLoadableBundle\n {\n+    // The main bundle holds the program itself, so it is not loadable, whatever\n+    // its package type: CFBundleGetPackageInfo reports 'BNDL' when none is\n+    // declared, as for an executable without an Info.plist.\n+    if (_cfBundle == CFBundleGetMainBundle())\n+    {\n+        return Nil;\n+    }\n+\n     UInt32 packageType;\n     CFBundleGetPackageInfo(_cfBundle, &packageType, NULL);\n     if (packageType != 'BNDL' || ![self isLoaded])\n",
+ "answer": "The test now passes: `check` ended with `ok`. I haven't run any other tests; `check` only covers this one.\n\n**Cause:** `NSApplicationMain` asks the main bundle for its `principalClass` and falls back to `NSApplication` when there is none. For a bundle that names no usable `NSPrincipalClass`, `NSBundle` uses the first class in the executable, but only if the package type is `BNDL`, meaning a loadable bundle. `CFBundleGetPackageInfo` also reports `BNDL` when no type is declared at all, as with a bare executable that has no Info.plist. So the program's own first class, `Stopper`, was taken as the principal class and sent `+sharedApplication`.\n\n**Change:** I made one change, in `_firstClassInLoadableBundle` in `src/external/foundation/src/NSBundle.m`. It now returns `Nil` for the main bundle, because that bundle is the program itself and not loadable code. An `NSPrincipalClass` named in the Info.plist still works for the main bundle, and plug-ins still fall back to their first class. `NSApplicationMain` itself is unchanged, since its existing fallback was already right.\n\n**How I know what macOS does:** I had no Mac here, so this rests on documentation and one existing observation, not on a new check:\n- **Documentation:** as I recall it (I couldn't look it up offline), Apple's `principalClass` documentation says the property is nil for nonloadable bundles such as applications when the property list names no class. The first-class rule is only for loadable code.\n- **Existing observation:** `appkit-application-process-arguments.m` notes that `NSApplicationMain` on macOS 10.14 wants an Info.plist with `NSPrincipalClass`. That suggests macOS doesn't pick the program's first class there either.\n- **Less certain:** that 10.14 note also means this test, which has no Info.plist, may not pass on macOS that old. That newer versions start such a program with `NSApplication` comes from this test and Darling's existing fallback. I didn't confirm it independently, so run the test on a current Mac before submitting this upstream.",
+ "seconds": {
+  "the test before": 9.4,
+  "the agent": 58.7,
+  "compiling": 7.7,
+  "the test after": 1.7,
+  "everything else": 279.6
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 9,
+  "seconds": 47,
+  "tokens written": 3608
+ }
+}

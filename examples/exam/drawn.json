@@ -1,0 +1,90 @@
+[
+ {
+  "repo": "cocotron",
+  "commit": "4aaf8f21",
+  "date": "2026-12-21T19:42:37+01:00",
+  "title": "fix(appkit): a stack view clears autoresizing translation on detached views too",
+  "test": "external/cocotron/tests/appkit-stack-view-detached-tamic.m",
+  "files": [
+   "AppKit/NSStackView.m"
+  ],
+  "lines": 8
+ },
+ {
+  "repo": "cocotron",
+  "commit": "f6ff0d3a",
+  "date": "2026-12-26T14:57:00+01:00",
+  "title": "fix(appkit): drop constraints on the layout guides of a removed view",
+  "test": "external/cocotron/tests/appkit-remove-view-layout-guide-constraint.m",
+  "files": [
+   "AppKit/NSView.m"
+  ],
+  "lines": 10
+ },
+ {
+  "repo": "cocotron",
+  "commit": "f6503817",
+  "date": "2026-12-26T17:48:42+01:00",
+  "title": "AppKit: a resizable window loaded from a nib is titled",
+  "test": "external/cocotron/tests/appkit-nib-window-titled.m",
+  "files": [
+   "AppKit/nib.subproj/NSWindowTemplate.m"
+  ],
+  "lines": 6
+ },
+ {
+  "repo": "foundation",
+  "commit": "59984ef",
+  "date": "2026-12-22T03:46:35+01:00",
+  "title": "fix(data): implement _newZeroingDataWithBytes:length:",
+  "test": "external/foundation/tests/nsdata-zeroing-copy.m",
+  "files": [
+   "src/NSData.m"
+  ],
+  "lines": 16
+ },
+ {
+  "repo": "cocotron",
+  "commit": "8fd8e1b8",
+  "date": "2026-12-26T23:12:42+01:00",
+  "title": "feat(NSArrayController): collect the key paths of a predicate into a set",
+  "test": "external/cocotron/tests/appkit-arraycontroller-predicate-keypaths.m",
+  "files": [
+   "AppKit/NSController/NSArrayController.m"
+  ],
+  "lines": 8
+ },
+ {
+  "repo": "cocotron",
+  "commit": "92282a02",
+  "date": "2026-12-26T19:48:54+01:00",
+  "title": "AppKit: a pop-up selects an item added to its menu when nothing is selected",
+  "test": "external/cocotron/tests/appkit-popup-selects-added-item.m",
+  "files": [
+   "AppKit/NSPopUpButtonCell.m"
+  ],
+  "lines": 21
+ },
+ {
+  "repo": "cocotron",
+  "commit": "c3dc1e6b",
+  "date": "2026-12-23T12:16:56+01:00",
+  "title": "AppKit: keep a released window alive until it has left the window list",
+  "test": "external/cocotron/tests/appkit-released-window-leaves-list.m",
+  "files": [
+   "AppKit/NSApplication.m"
+  ],
+  "lines": 7
+ },
+ {
+  "repo": "cocotron",
+  "commit": "cb5586c5",
+  "date": "2026-12-23T18:22:19+01:00",
+  "title": "CALayer: answer regionBeingDrawn",
+  "test": "external/cocotron/tests/quartzcore-region-being-drawn.m",
+  "files": [
+   "QuartzCore/CALayer.m"
+  ],
+  "lines": 9
+ }
+]

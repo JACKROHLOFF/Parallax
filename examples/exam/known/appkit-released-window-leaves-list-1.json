@@ -1,0 +1,26 @@
+{
+ "test": "external/cocotron/tests/appkit-released-window-leaves-list.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/cocotron/AppKit/NSApplication.m"
+ ],
+ "patch": "diff --git a/src/external/cocotron/AppKit/NSApplication.m b/src/external/cocotron/AppKit/NSApplication.m\nindex df74dd9..e59ddfa 100644\n--- a/src/external/cocotron/AppKit/NSApplication.m\n+++ b/src/external/cocotron/AppKit/NSApplication.m\n@@ -2083,7 +2083,12 @@ static void applicationDelegateNotifications(NSDelegateNotification notes[16]) {\n                 [self _setMainWindow: nil];\n             }\n \n+            // CFArray releases a value before it takes it out of the array. If that were the last reference, code\n+            // that runs while the window is deallocated would still find it in -windows, so the last reference is\n+            // given up only after the window has left the list.\n+            [check retain];\n             [_windows removeObjectAtIndex: count];\n+            [check release];\n             [self _updateOcclusionState];\n         }\n     }\n",
+ "answer": "The crash is fixed: the test now passes, on two `check` runs. `check` only runs this one test, so I haven't run the rest of the suite or compared against the recorded macOS answers.\n\n**Cause:** `NSApplication` notices when it holds the last reference to a window and drops it in `-_checkForReleasedWindows` using `removeObjectAtIndex:`. The underlying CFArray releases a value before taking it out of the array. The window's `-dealloc` therefore ran while `[NSApp windows]` still listed it. The test's view copies that list during its own deallocation, so the copy held a dying window. When the copy was later released, it messaged a freed object, which is the crash you saw.\n\n**Change:** in `src/external/cocotron/AppKit/NSApplication.m`, that method now retains the window, removes it from the list, and then releases it. Deallocation only starts once the window has left the list. The change is two lines plus a comment, and nothing is special-cased or hidden.\n\n**What macOS does:**\n- **Documented behaviour:** I had no Mac here, so this rests on the public contract, not on observation. `-[NSApplication windows]` returns an array of the app's existing windows, and an `NSArray` owns its elements. Copying that list must therefore never give you an object that is already being deallocated.\n- **Not verified:** I don't know the exact moment macOS takes a window off its list. This test should still be run on a real Mac to confirm it.\n- **Why not fix CFArray:** the release-then-remove order is in the CFArray source Apple published, which Darling uses. Changing it would affect every array on a guess about macOS.",
+ "seconds": {
+  "the test before": 23.1,
+  "the agent": 93.4,
+  "compiling": 7.8,
+  "the test after": 12.0,
+  "everything else": 389.7
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 13,
+  "seconds": 82,
+  "tokens written": 4539
+ }
+}

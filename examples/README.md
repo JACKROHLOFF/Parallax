@@ -7,6 +7,8 @@
 | `planted/` | a calibration with `garden.m`: `0` nothing planted, `1` `-[NSWindow setTitle:]`, `2` `-[NSControl setStringValue:]`, `3` `-[NSAlert runModal]`, each before and after |
 | `rates.py` | the error rates of the judge, simulated |
 | `search_rates.py` | how often `bisect` names the right change, and how often `git bisect` does, simulated |
+| `repair-trial/` | `fast repair` with five stand-ins for the agent: does it judge rightly? |
+| `exam/` | `fast repair` with a language model, 11 cases: what it repaired, what it declined, and why that proves less than it seems |
 | `check.py` | do the recordings still give the numbers that the documents name? |
 
 ## The 73 applications

@@ -1,0 +1,21 @@
+{
+ "test": "external/foundation/tests/nsxpc-endpoint-leak.m",
+ "outcome": "declined",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [],
+ "patch": "",
+ "answer": "I changed nothing. The test still fails, but the cause isn't in Darling's source: the lab's stand-in for libxpc can't do what this test needs.\n\n**Cause**\n- **Missing function:** `xpc_data_create_with_dispatch_data` is in Darling, declared in `xpc.h` and exported at `src/external/libxpc/src/data.m:237`. In this lab, though, `xpc_dictionary_create` came from the lab's own program (`.../fast/bare`). A print I put in Darling's own `xpc_connection_send_message` never appeared, so its libxpc isn't what runs here.\n- **Effect:** the call returned NULL, so NSXPC's message goes out without its `root` data.\n- **No delivery either:** I temporarily used `xpc_data_create` instead, and the test still didn't end. One message was sent, but no listener or connection handler ran.\n- **Same without NSXPC:** a small plain C exchange (anonymous listener, endpoint, client, one message) wasn't delivered within 2 seconds either. The test needs 40,500 such deliveries.\n\n**Why I didn't work around it**\nMaking Foundation avoid the function would only remove the lab's message; the test would still hang. It would also add a copy that the current code deliberately tries to avoid.\n\nI removed all my temporary probes, and the four files I edited or backed up are byte-identical to the originals. Their modification times are newer, because `check` otherwise kept running my old probe build. The final `check` gives the original failure again.\n\n**What macOS does**\nI had no Mac or recorded answers to check against. The public XPC API includes this function, and delivers messages sent to a connection made from an anonymous listener's endpoint. The test's expectations fit that, so I don't think it is wrong about macOS. I haven't confirmed its limit of 20 bytes kept per message.\n\n**What is still needed**\n- **To judge this test:** run it against Darling's real libxpc, or give the stand-in this function and anonymous endpoint delivery.\n- **Still unknown:** whether Darling leaks memory per message. I saw no obvious leak reading the main send and receive code, but the test never got far enough to measure it.",
+ "seconds": {
+  "the test before": 39.3,
+  "the agent": 353.8
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 31,
+  "seconds": 342,
+  "tokens written": 8709
+ }
+}

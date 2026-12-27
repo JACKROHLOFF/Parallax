@@ -1,0 +1,28 @@
+{
+ "test": "external/cocotron/tests/quartzcore-region-being-drawn.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [
+  "only returns a value"
+ ],
+ "files": [
+  "src/external/cocotron/QuartzCore/CALayer.m"
+ ],
+ "patch": "diff --git a/src/external/cocotron/QuartzCore/CALayer.m b/src/external/cocotron/QuartzCore/CALayer.m\nindex d6d22dd..fcae612 100644\n--- a/src/external/cocotron/QuartzCore/CALayer.m\n+++ b/src/external/cocotron/QuartzCore/CALayer.m\n@@ -2290,6 +2290,17 @@ static CFTimeInterval layerTimeFromAbsolute(CALayer *layer, CFTimeInterval time)\n         [NS_EXTRA(CALayer, self)->_delegate drawLayer: self inContext: context];\n }\n \n+// QUIRK: a private method that answers the region (a CGSRegion) of the layer being\n+// redrawn, or NULL when there is none to report. Not documented. Evidence: black-box\n+// observation on macOS 26.7.3 (tier 2): NULL outside drawing and while -display draws a\n+// layer that is in no window. Always NULL here, also for a layer in a window: -display\n+// redraws the whole contents, and the rects given to -setNeedsDisplayInRect: are not\n+// kept, so there is no partial region. The context's clip bounds what is drawn.\n+// Test: tests/quartzcore-region-being-drawn.m\n+- (void *) regionBeingDrawn {\n+    return NULL;\n+}\n+\n - (BOOL) needsDisplay {\n     return NS_EXTRA(CALayer, self)->_needsDisplay;\n }\n",
+ "answer": "The test now passes: `check` rebuilt the change, ran it and reported `ok`. I haven't run the other tests.\n\n**Cause:** Darling's `CALayer` had no `-regionBeingDrawn`. macOS layers answer this private method, and WebKit sends it when a layer draws. In Darling, the message raised \"unrecognized selector\", which ended the program.\n\n**Change:** I added `-regionBeingDrawn` to `src/external/cocotron/QuartzCore/CALayer.m`, and it returns NULL. That is accurate for Darling, because `-display` always redraws the whole layer and the rects passed to `-setNeedsDisplayInRect:` aren't kept, so there is no partial region to report. A `QUIRK:` comment records this. I left the public header alone, since the method is private.\n\n**How I know what macOS does:**\n- **The results:** the only evidence is the test's own header, which records macOS 26.7.3. Layers answer the method, and it gives NULL outside drawing and while `-display` draws a layer that is in no window. I had no Mac to confirm this.\n- **How it is used:** the WebKit source in the tree declares the method as `- (void *)regionBeingDrawn`. Both of its callers treat NULL as \"no region\": one paints the context's clip bounds, the other the whole dirty rectangle.\n\n**Still unknown:** the test doesn't cover a layer in a window that is only partly redrawn, where macOS may return a real region. Darling returns NULL there too, so WebKit may paint more than it needs to, but nothing should be missed. Matching macOS there would need observations from a real Mac, and Darling would have to start tracking which parts of a layer need redrawing.",
+ "seconds": {
+  "the test before": 11.4,
+  "the agent": 44.7,
+  "compiling": 8.0,
+  "the test after": 1.6,
+  "everything else": 277.2
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 7,
+  "seconds": 34,
+  "tokens written": 2050
+ }
+}

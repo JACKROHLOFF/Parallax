@@ -1,0 +1,17 @@
+hidden, turned on, then shown
+  before                             0->nil 1->nil 2->nil
+  right after turning on             0->nil 1->nil 2->nil
+  a moment later, still hidden       0->nil 1->nil 2->nil
+  right after showing                0->_TtGC6AppKit18_NSCoreHostingViewVS_15AppKitTextField_ 1->_TtGC6AppKit18_NSCoreHostingViewVS_15AppKitTextField_ 2->_TtGC6AppKit18_NSCoreHostingViewVS_15AppKitTextField_
+  a moment later                     0->_TtGC6AppKit18_NSCoreHostingViewVS_15AppKitTextField_ 1->_TtGC6AppKit18_NSCoreHostingViewVS_15AppKitTextField_ 2->_TtGC6AppKit18_NSCoreHostingViewVS_15AppKitTextField_
+visible, then turned on
+  shown, off                         0->1 1->2 2->NSView
+  right after turning on             0->1 1->2 2->NSView
+  a moment later                     0->1 1->2 2->NSView
+linked by hand 0->2->1->0, on, shown
+  right after turning on             0->2 1->0 2->1
+  shown                              0->1 1->2 2->NSView
+only 0->2 by hand, on, shown
+  shown                              0->1 1->2 2->NSView
+off, shown
+  shown                              0->1 1->2 2->NSView

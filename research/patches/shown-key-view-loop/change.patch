@@ -1,0 +1,54 @@
+--- a/src/external/cocotron/AppKit/NSWindow.m
++++ b/src/external/cocotron/AppKit/NSWindow.m
+@@ -5840,6 +5840,12 @@ static const NSTimeInterval FullScreenConfirmationTimeout = 3.0;
+         return;
+     [self postNotificationName: visible ? NSWindowWillOrderOnScreenNotification
+                                         : NSWindowWillOrderOffScreenNotification];
++    // A window that recalculates its key view loop automatically and has none yet gets one when it is shown, also when it
++    // does not become key: its views may have joined it before the automatic recalculation was turned on. Observed on
++    // macOS 26.7.3. Test: tests/appkit-window-set-key-view-loop-needs-recalc.m
++    if (visible && [self autorecalculatesKeyViewLoop] && !NS_EXTRA(NSWindow, self)->_keyViewLoopPending &&
++        ![self _hasEstablishedKeyViewLoop])
++        [self _scheduleKeyViewLoopRecalculation];
+ }
+ 
+ // Called wherever something -occlusionState depends on may have changed: posts the notification
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-window-shown-key-view-loop.m
+@@ -0,0 +1,36 @@
++// CFLAGS: -framework Foundation -framework AppKit
++// A window whose fields were there before autorecalculatesKeyViewLoop was turned on links them when it is shown, also when
++// it doesn't become key. Passes on macOS 27.3.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++int main(void)
++{
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        [NSApp finishLaunching];
++        NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(-30000, -30000, 200, 200)
++                                                       styleMask: NSWindowStyleMaskTitled
++                                                         backing: NSBackingStoreBuffered
++                                                           defer: NO];
++        [window setReleasedWhenClosed: NO];
++        NSTextField *fields[3];
++        for (int i = 0; i < 3; i++) {
++            fields[i] = [[[NSTextField alloc] initWithFrame: NSMakeRect(10, 150 - 50 * i, 100, 22)] autorelease];
++            [[window contentView] addSubview: fields[i]];
++        }
++        [window setAutorecalculatesKeyViewLoop: YES];
++        if ([fields[0] nextKeyView] != nil) {
++            printf("FAIL: linked before the window is shown\n");
++            return 1;
++        }
++        [window orderFront: nil];
++        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.5]];
++        if ([fields[0] nextKeyView] != fields[1] || [fields[1] nextKeyView] != fields[2]) {
++            printf("FAIL: the fields of a shown window aren't linked from top to bottom\n");
++            return 1;
++        }
++    }
++    printf("ok\n");
++    return 0;
++}

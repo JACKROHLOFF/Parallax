@@ -1,0 +1,26 @@
+{
+ "test": "external/cocotron/tests/appkit-nib-window-titled.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/cocotron/AppKit/nib.subproj/NSWindowTemplate.m"
+ ],
+ "patch": "diff --git a/src/external/cocotron/AppKit/nib.subproj/NSWindowTemplate.m b/src/external/cocotron/AppKit/nib.subproj/NSWindowTemplate.m\nindex c6094ad..068b95b 100644\n--- a/src/external/cocotron/AppKit/nib.subproj/NSWindowTemplate.m\n+++ b/src/external/cocotron/AppKit/nib.subproj/NSWindowTemplate.m\n@@ -29,6 +29,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */\n + (BOOL) _reservesMenuStripForStyleMask: (NSUInteger) styleMask;\n @end\n \n+// QUIRK: a window loaded from a nib whose style mask has Resizable but not\n+// Titled gets Titled as well; -initWithContentRect:styleMask:backing:defer:\n+// leaves the same mask alone. Not documented. Evidence: black-box observation\n+// on macOS 26.7.3 (tier 2), of the masks listed in the test.\n+// Test: tests/appkit-nib-window-titled.m\n+static NSWindowStyleMask styleMaskForLoadedWindow(NSWindowStyleMask stored) {\n+    if (stored & NSWindowStyleMaskResizable)\n+        return stored | NSWindowStyleMaskTitled;\n+    return stored;\n+}\n+\n @implementation NSWindowTemplate\n \n @synthesize identifier = _identifier;\n@@ -238,7 +249,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */\n         windowRect.origin.y -= screenRect.size.height -\n                                 [[NSScreen mainScreen] frame].size.height;\n     if ([NSClassFromString(_windowClass)\n-                _reservesMenuStripForStyleMask: _windowStyleMask])\n+                _reservesMenuStripForStyleMask: styleMaskForLoadedWindow(_windowStyleMask)])\n         windowRect.origin.y -= [NSMainMenuView\n                 menuHeight]; // compensation for the additional menu bar\n \n@@ -325,7 +336,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */\n         class = [NSWindow class];\n     }\n     result = [[class alloc] initWithContentRect: windowRect\n-                                      styleMask: _windowStyleMask\n+                                      styleMask: styleMaskForLoadedWindow(_windowStyleMask)\n                                         backing: _windowBacking\n                                           defer: self.isDeferred];\n     [result setMinSize: _minSize];\n",
+ "answer": "The test now passes: `check` compiled the change and reported `ok`. It runs only this test, so I haven't run the others.\n\n**Cause:** when `NSWindowTemplate` turns itself into a window, it passed the nib's stored style mask straight to `-initWithContentRect:styleMask:backing:defer:`. macOS adds the titled style when a nib window is resizable but not titled. Darling didn't, so masks 8, 14 and 4110 loaded unchanged.\n\n**Change:** only `AppKit/nib.subproj/NSWindowTemplate.m` is touched. A small helper, marked `QUIRK:`, adds Titled when the stored mask has Resizable. It is used in two places:\n- **Creating the window:** the window gets the corrected mask.\n- **Positioning:** the correction for the in-window menu strip now uses the same mask, so it matches the window that is really made.\n\nThe template keeps the mask it read, so writing it back out is unaffected. Windows made directly in code also behave as before.\n\n**How I know what macOS does:** I couldn't observe macOS here, and I found no Apple documentation of this behaviour in the source. The evidence is the test's own header, which records its values as black-box observations on macOS 26.7.3. That fits a separate note in `NSWindow.m`: on 10.14.4 and 26.7.3, windows made in code with Resizable but not Titled have no title bar in programs built for SDK 10.7 or later. So the rule belongs in nib loading, not in `NSWindow`.\n\n**Not confirmed on macOS:**\n- **Old nib format:** the recorded values come from keyed nibs. Old non-keyed nibs go through the same code and now follow the same rule, which is my inference.\n- **Window frame:** the test checks only the style mask. I kept the nib's rectangle as the content area, so the title bar is added outside it.",
+ "seconds": {
+  "the test before": 11.4,
+  "the agent": 100.1,
+  "compiling": 7.5,
+  "the test after": 2.3,
+  "everything else": 283.0
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 8,
+  "seconds": 89,
+  "tokens written": 2847
+ }
+}

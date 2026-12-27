@@ -1,0 +1,31 @@
+diff --git a/src/external/cocotron/AppKit/NSView.m b/src/external/cocotron/AppKit/NSView.m
+index ab61e85..f5edcf5 100644
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -3051,6 +3051,14 @@ static char inputContextKey;
+     [self _removeFromSuperviewSendingMoveHooks: YES];
+ }
+ 
++// Whether a constraint item is this view, a view below it, or a layout guide that one of these owns.
++// Test: tests/appkit-remove-view-layout-guide-constraint.m
++- (BOOL) _subtreeContainsLayoutItem: (id) item {
++    NSView *view = [item isKindOfClass: [NSLayoutGuide class]] ? [(NSLayoutGuide *) item owningView] : item;
++
++    return [view isKindOfClass: [NSView class]] && [view isDescendantOf: self];
++}
++
+ // With hooks the superview change is announced to the view itself, as
+ // -viewWillMoveToSuperview: nil and -viewDidMoveToSuperview. Adding the view
+ // to another superview announces its own move and passes NO.
+@@ -3066,9 +3074,8 @@ static char inputContextKey;
+ 
+     for (NSView *ancestor = _superview; ancestor != nil; ancestor = [ancestor superview]) {
+         for (NSLayoutConstraint *constraint in [ancestor constraints]) {
+-            NSView *first = [constraint firstItem], *second = [constraint secondItem];
+-            if (([first isKindOfClass:[NSView class]] && [first isDescendantOf:self]) ||
+-                ([second isKindOfClass:[NSView class]] && [second isDescendantOf:self]))
++            if ([self _subtreeContainsLayoutItem: [constraint firstItem]] ||
++                [self _subtreeContainsLayoutItem: [constraint secondItem]])
+                 [constraint setActive:NO];
+         }
+     }

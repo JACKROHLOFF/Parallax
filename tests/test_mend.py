@@ -93,6 +93,11 @@ class Loop(unittest.TestCase):
         self.assertEqual(self.attempt("echo 'int x;' > src/elsewhere.c").outcome, "out of reach")
         self.assertEqual(self.attempt("true", name=OTHER).outcome, "no case")
 
+    def test_an_agent_that_never_got_to_work_hasnt_declined(self):
+        self.assertEqual(self.attempt("echo 'not signed in'; exit 1").outcome, "no answer")
+        self.assertEqual(self.attempt("no-such-agent").outcome, "no answer")
+        self.assertEqual(self.attempt("echo 'other a + b' > src/external/part/add.m; exit 1").outcome, "repaired")
+
     def test_a_touched_test_is_ruled_out(self):
         for agent in ("echo 'int main() {}' > src/external/part/tests/adds.m", "rm src/external/part/tests/adds.m", "echo x > src/external/part/tests/more.m"):
             self.assertEqual(self.attempt(agent).outcome, "ruled out")

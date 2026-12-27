@@ -1,0 +1,26 @@
+{
+ "test": "external/cocotron/tests/appkit-popup-selects-added-item.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/cocotron/AppKit/NSPopUpButtonCell.m"
+ ],
+ "patch": "diff --git a/src/external/cocotron/AppKit/NSPopUpButtonCell.m b/src/external/cocotron/AppKit/NSPopUpButtonCell.m\nindex 4fd8046..f0760a3 100644\n--- a/src/external/cocotron/AppKit/NSPopUpButtonCell.m\n+++ b/src/external/cocotron/AppKit/NSPopUpButtonCell.m\n@@ -84,9 +84,32 @@ NSNotificationName NSPopUpButtonCellWillPopUpNotification =\n     }\n }\n \n+// QUIRK: an item added to the menu of a pop-up that has no selected item makes the first item the selected one, and a\n+// selected item stays selected when another one is inserted before it. A pull-down does not select an item added to its\n+// menu. Not documented. Evidence: black-box observation on macOS 26.7.3 (tier 2).\n+// Test: appkit-popup-selects-added-item\n+- (void) _updateSelectionForItemAddedAtIndex: (NSInteger) index {\n+    NSInteger count = [_menu numberOfItems];\n+\n+    if (NS_EXTRA(NSPopUpButtonCell, self)->_pullsDown)\n+        return;\n+    if (_selectedIndex < 0 || _selectedIndex >= count) {\n+        _selectedIndex = 0;\n+    } else if (index <= _selectedIndex && _selectedIndex < count - 1) {\n+        // The index named an item before this one was added: that item has moved up by one.\n+        _selectedIndex++;\n+        return;\n+    } else if (index != _selectedIndex) {\n+        return;\n+    }\n+    [self _setStateOfItemAtIndex: _selectedIndex to: NSControlStateValueOn];\n+    [self synchronizeTitleAndSelectedItem];\n+}\n+\n - (void) _menuDidAddItem: (NSNotification *) note {\n     NSNumber *index = [[note userInfo] objectForKey: @\"NSMenuItemIndex\"];\n     [self _adoptItem: [_menu itemAtIndex: [index integerValue]]];\n+    [self _updateSelectionForItemAddedAtIndex: [index integerValue]];\n }\n \n // Takes over the items the menu has now and the ones it is given later.\n@@ -347,8 +370,9 @@ NSNotificationName NSPopUpButtonCellWillPopUpNotification =\n     return [[self selectedItem] title];\n }\n \n+// -1 also when the stored index names no item, as after decoding a cell with an empty menu.\n - (NSInteger) indexOfSelectedItem {\n-    return _selectedIndex;\n+    return _selectedIndex < [_menu numberOfItems] ? _selectedIndex : -1;\n }\n \n - (void) setPullsDown: (BOOL) flag {\n",
+ "answer": "The test now passes with `check`. I couldn't run the other tests here, only read the pop-up ones, so those are unconfirmed.\n\n**Cause:** `NSPopUpButtonCell` was already notified when an item was added to its menu, but it only set the item's action and target. The selection was handled only in the cell's own `-addItemWithTitle:` path. Adding directly to `[cell menu]` therefore selected nothing, and inserting before the selected item left the old index pointing at a different item. A cell decoded with an empty menu and no stored index also reported item 0 as selected.\n\n**Change:** everything is in `src/external/cocotron/AppKit/NSPopUpButtonCell.m`.\n- **Adding an item to a pop-up's menu:**\n  - If nothing is selected, the first item becomes selected, with its state and the cell's title updated.\n  - If an item is inserted at or before the selected one, the selection moves along with its item.\n  - Pull-downs keep their old behaviour. The rule is marked with a `QUIRK:` comment that names the test.\n- **`-indexOfSelectedItem`:** it now returns -1 when the stored index doesn't match any item. This also applies after items are removed directly from the menu, where it used to return the outdated index.\n\n**How I know what macOS does:** I have no Mac here, and Apple's documentation doesn't settle this as far as I know. The evidence is the test's own header, which records black-box results from macOS 26.7.3. It agrees with what the source already did and tested: the first item added through the cell gets selected (`appkit-popup-alters-state`), and an index with no item behind it reads as -1 (`appkit-popup-cell-index-beyond-items`).\n\n**Not observed on macOS:**\n- Whether a pull-down's selection follows its item when another is inserted before it; I left that as it was.\n- What stays selected when an item before the selected one is removed directly from the menu; Darling still doesn't adjust the index there.",
+ "seconds": {
+  "the test before": 11.9,
+  "the agent": 110.3,
+  "compiling": 7.6,
+  "the test after": 2.3,
+  "everything else": 382.0
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 14,
+  "seconds": 99,
+  "tokens written": 8848
+ }
+}

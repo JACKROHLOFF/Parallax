@@ -1,0 +1,17 @@
+diff --git a/src/external/cocotron/AppKit/NSApplication.m b/src/external/cocotron/AppKit/NSApplication.m
+index df74dd9..e59ddfa 100644
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -2083,7 +2083,12 @@ static void applicationDelegateNotifications(NSDelegateNotification notes[16]) {
+                 [self _setMainWindow: nil];
+             }
+ 
++            // CFArray releases a value before it takes it out of the array. If that were the last reference, code
++            // that runs while the window is deallocated would still find it in -windows, so the last reference is
++            // given up only after the window has left the list.
++            [check retain];
+             [_windows removeObjectAtIndex: count];
++            [check release];
+             [self _updateOcclusionState];
+         }
+     }

@@ -90,7 +90,7 @@ python3 -m parallax case mine.jsonl --logs logs --cause "missing symbol"
 
 ## Research: patches for Darling, open to adopt
 
-[research/](research/README.md) has 30 small repairs for Darling, each with a test, a measured result and a list of what nobody has checked. They were written with AI. Darling wants a person behind each change who understands it and answers for it, so each patch is looking for one.
+[research/](research/README.md) has 31 small repairs for Darling, each with a test, a measured result and a list of what nobody has checked. They were written with AI. Darling wants a person behind each change who understands it and answers for it, so each patch is looking for one.
 
 `parallax fast` checks such a patch in seconds, without building Darling:
 

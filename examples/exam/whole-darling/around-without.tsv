@@ -1,0 +1,487 @@
+external/cocotron/tests/appkit-about-panel-no-bundle-name.m	ran	0	
+external/cocotron/tests/appkit-about-panel-scroller.m	ran	0	
+external/cocotron/tests/appkit-accessibility-focused-element.m	ran	0	
+external/cocotron/tests/appkit-alert-relative-to-window.m	ran	0	
+external/cocotron/tests/appkit-application-accent-color.m	doesn't compile		
+external/cocotron/tests/appkit-application-activation.m	ran	0	
+external/cocotron/tests/appkit-application-catalyst-methods.m	ran	0	
+external/cocotron/tests/appkit-application-denied-window-server.m	ran	0	
+external/cocotron/tests/appkit-application-gesture-event-mask.m	ran	0	
+external/cocotron/tests/appkit-application-icon-image.m	ran	0	
+external/cocotron/tests/appkit-application-is-running-app-modal.m	ran	0	
+external/cocotron/tests/appkit-application-is-running-modal.m	ran	0	
+external/cocotron/tests/appkit-application-key-change-keeps-active.m	ran	0	
+external/cocotron/tests/appkit-application-launch-signpost.m	ran	0	
+external/cocotron/tests/appkit-application-main-without-nib.m	ran	1	2026-12-27 20:32:07.453 014-appkit_application_main_without_nib_m[115:3e9] FAIL: NSApplicationMain raised NSInvalidArgumentException: +[Stopper sharedApplication]: unrecognized selector sent to instance 0x100003258
+external/cocotron/tests/appkit-application-modal-during-launch-activation.m	ran	0	
+external/cocotron/tests/appkit-application-occlusion-state.m	ran	0	
+external/cocotron/tests/appkit-application-process-arguments.m	ran	1	2026-12-27 20:32:43.491 017-appkit_application_process_arguments_m[132:3e9] Terminating app due to uncaught exception 'NSException', reason: '+[SingleDelegate sharedApplication]: unrecognized selector sent to instance 0x100004c38', stack: ( | 1   CoreFoundation                      0x00007f7022be8a2
+external/cocotron/tests/appkit-application-reactivation-restores-front-process.m	ran	0	
+external/cocotron/tests/appkit-application-remote-notifications.m	ran	0	
+external/cocotron/tests/appkit-application-running-key.m	ran	0	
+external/cocotron/tests/appkit-application-speech.m	ran	0	
+external/cocotron/tests/appkit-application-stays-active-after-last-window.m	ran	0	
+external/cocotron/tests/appkit-application-stop-timer.m	ran	0	
+external/cocotron/tests/appkit-application-suppress-hdr.m	ran	0	
+external/cocotron/tests/appkit-application-test-probes.m	ran	0	
+external/cocotron/tests/appkit-application-touchbar-customization.m	ran	0	
+external/cocotron/tests/appkit-application-validate-menu-item.m	ran	0	
+external/cocotron/tests/appkit-argument-documents-non-document-apps.m	ran	0	
+external/cocotron/tests/appkit-argument-documents.m	ran	2	FAIL: usage: appkit-argument-documents -delegate none|openFile|openFiles [word ...]
+external/cocotron/tests/appkit-arraycontroller-predicate-keypaths.m	ran	0	
+external/cocotron/tests/appkit-arrow-key-bindings.m	ran	0	
+external/cocotron/tests/appkit-attribute-key-values.m	ran	0	
+external/cocotron/tests/appkit-backtab-key-binding.m	ran	0	
+external/cocotron/tests/appkit-bitmap-rep-focused-view-rect.m	ran	0	
+external/cocotron/tests/appkit-bundle-nib-name.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/035-appkit_bundle_nib_name_m <fixtures/nibarchive>
+external/cocotron/tests/appkit-bundle-url-for-image-resource.m	ran	0	
+external/cocotron/tests/appkit-cell-editable-selectable.m	ran	0	
+external/cocotron/tests/appkit-cell-keyed-line-break-mode.m	ran	0	
+external/cocotron/tests/appkit-cell-keyed-text-alignment.m	ran	0	
+external/cocotron/tests/appkit-child-window-hidden-parent.m	has a script		
+external/cocotron/tests/appkit-child-window-stacking.m	has a script		
+external/cocotron/tests/appkit-clip-view-document-rect.m	ran	0	
+external/cocotron/tests/appkit-clipview-scroll-moves-layer-backed-document.m	ran	0	
+external/cocotron/tests/appkit-color-catalog-keyed-decode.m	ran	0	
+external/cocotron/tests/appkit-colorpanel-colorlist.m	ran	0	
+external/cocotron/tests/appkit-command-line-documents.m	ran	134	2026-12-27 20:32:20.124 046-appkit_command_line_documents_m[165:3e9] Terminating app due to uncaught exception 'NSException', reason: '+[Delegate sharedApplication]: unrecognized selector sent to instance 0x100003990', stack: ( | 1   CoreFoundation                      0x00007e98885eba20 __exception
+external/cocotron/tests/appkit-controls-cells-windows.m	ran	0	
+external/cocotron/tests/appkit-dark-segmented-tabs.m	ran	0	
+external/cocotron/tests/appkit-document-changecount-token.m	ran	0	
+external/cocotron/tests/appkit-document-check-autosaving.m	ran	0	
+external/cocotron/tests/appkit-document-content-types.m	ran	0	
+external/cocotron/tests/appkit-document-continuation.m	ran	0	
+external/cocotron/tests/appkit-document-controller-async-open-skips-sync-variant.m	ran	0	
+external/cocotron/tests/appkit-document-controller-autosave-directory.m	ran	0	
+external/cocotron/tests/appkit-document-controller-bundle-utis.m	ran	0	
+external/cocotron/tests/appkit-document-controller-class-names.m	ran	0	
+external/cocotron/tests/appkit-document-controller-default-type.m	ran	0	
+external/cocotron/tests/appkit-document-controller-edited.m	ran	0	
+external/cocotron/tests/appkit-document-controller-first-instance-shared.m	ran	0	
+external/cocotron/tests/appkit-document-controller-make-document-errors.m	ran	0	
+external/cocotron/tests/appkit-document-controller-make-untitled-error.m	ran	0	
+external/cocotron/tests/appkit-document-controller-modern-documents.m	ran	0	
+external/cocotron/tests/appkit-document-controller-open-error-presentation.m	ran	0	
+external/cocotron/tests/appkit-document-controller-open-panel.m	ran	0	
+external/cocotron/tests/appkit-document-controller-open-without-sync-method.m	ran	0	
+external/cocotron/tests/appkit-document-controller-type-for-contents.m	ran	0	
+external/cocotron/tests/appkit-document-display-name.m	ran	0	
+external/cocotron/tests/appkit-document-draft.m	ran	0	
+external/cocotron/tests/appkit-document-duplicate-and-extensions.m	ran	0	
+external/cocotron/tests/appkit-document-file-presenter.m	ran	0	
+external/cocotron/tests/appkit-document-keeps-undo-actions.m	ran	0	
+external/cocotron/tests/appkit-document-read-from-url-missing-file.m	ran	0	
+external/cocotron/tests/appkit-document-save-as-recent.m	ran	0	
+external/cocotron/tests/appkit-document-schedule-autosaving.m	ran	0	
+external/cocotron/tests/appkit-document-uti-extensions.m	ran	1	2026-12-27 20:32:34.577 075-appkit_document_uti_extensions_m[237:3e9] FAIL: resource UTI wins over extension
+external/cocotron/tests/appkit-document-uti-type-names.m	ran	0	
+external/cocotron/tests/appkit-document-windows-did-show.m	ran	0	
+external/cocotron/tests/appkit-event-matches-key-equivalent.m	ran	0	
+external/cocotron/tests/appkit-file-packages-open-panel.m	ran	0	
+external/cocotron/tests/appkit-focus-ring.m	ran	0	
+external/cocotron/tests/appkit-focus-stack.m	ran	0	
+external/cocotron/tests/appkit-full-keyboard-access.m	ran	0	
+external/cocotron/tests/appkit-image-lockfocus-old-sdk-opaque-bitmap.m	doesn't compile		
+external/cocotron/tests/appkit-image-lockfocus-snapshot.m	ran	0	
+external/cocotron/tests/appkit-image-named-executable-binary.m	ran	0	
+external/cocotron/tests/appkit-inactive-app-orders-windows.m	ran	124	FAIL: the application resigns when another client takes the focus | FAIL: the application is still inactive | FAIL: ordering the titled window in does not activate
+external/cocotron/tests/appkit-inactive-window-order.m	has a script		
+external/cocotron/tests/appkit-interpret-key-events-replacement-range.m	ran	0	
+external/cocotron/tests/appkit-key-binding-device-flags.m	ran	0	
+external/cocotron/tests/appkit-keybinding-alert-doc.m	ran	0	
+external/cocotron/tests/appkit-keyboard-cgevents-x11.m	has a script		
+external/cocotron/tests/appkit-keyboard-cgevents.m	ran	1	FAIL the tap sees the key a: character, no modifier, not a repeat | FAIL the hardware key state follows the key (down inside the tap) | FAIL the tap sees the key a come up, and the key state is up
+external/cocotron/tests/appkit-keyboard-dead-keys.m	ran	1	FAIL 11 lines typed | FAIL a plain key is its character (got ) | FAIL dead acute and e make e acute (got (null))
+external/cocotron/tests/appkit-keyboard-numeric-pad.m	ran	1	FAIL keypad +: the tap's key down has kCGEventFlagMaskNumericPad | FAIL keypad +: the tap's key up has kCGEventFlagMaskNumericPad | FAIL keypad +: AppKit's key down has NSEventModifierFlagNumericPad
+external/cocotron/tests/appkit-keyboard-shortcut.m	ran	0	
+external/cocotron/tests/appkit-keymap-change.m	has a script		
+external/cocotron/tests/appkit-keysym-to-unicode.m	ran	0	
+external/cocotron/tests/appkit-layer-backed-translucent-window.m	ran	0	
+external/cocotron/tests/appkit-layer-window-clipped-to-clip-view.m	ran	0	
+external/cocotron/tests/appkit-layer-window-clipped-to-content-view.m	ran	0	
+external/cocotron/tests/appkit-layout-clipview-document-keeps-frame.m	ran	0	
+external/cocotron/tests/appkit-legacy-window-style-masks.m	ran	0	
+external/cocotron/tests/appkit-logical-screen-windows.m	ran	0	
+external/cocotron/tests/appkit-menu-always-install-window-tab-items.m	ran	0	
+external/cocotron/tests/appkit-menu-bar-arrow-keys.m	ran	0	
+external/cocotron/tests/appkit-menu-bar-without-windows.m	has a script		
+external/cocotron/tests/appkit-menu-key-equivalent-after-update.m	ran	0	
+external/cocotron/tests/appkit-menu-key-equivalent-cgevents.m	ran	0	
+external/cocotron/tests/appkit-menu-key-equivalent-display.m	ran	0	
+external/cocotron/tests/appkit-menu-key-equivalent-shifted-characters.m	ran	0	
+external/cocotron/tests/appkit-menu-key-equivalents.m	ran	0	
+external/cocotron/tests/appkit-menu-popup-new-window.m	ran	0	
+external/cocotron/tests/appkit-menuitem-keyed-coding.m	ran	0	
+external/cocotron/tests/appkit-missing-nib.m	ran	0	
+external/cocotron/tests/appkit-modal-end-sheet.m	doesn't compile		
+external/cocotron/tests/appkit-modal-key-equivalent.m	doesn't compile		
+external/cocotron/tests/appkit-mutable-attributed-string-ranges.m	ran	0	
+external/cocotron/tests/appkit-nextkey-dealloc.m	ran	0	
+external/cocotron/tests/appkit-nib-application-subclass.m	ran	0	
+external/cocotron/tests/appkit-nib-archived-nib.m	ran	0	
+external/cocotron/tests/appkit-nib-box-content-constraints.m	ran	0	
+external/cocotron/tests/appkit-nib-custom-object-instances.m	ran	0	
+external/cocotron/tests/appkit-nib-custom-resource-bundle.m	ran	0	
+external/cocotron/tests/appkit-nib-custom-resource-encode.m	ran	0	
+external/cocotron/tests/appkit-nib-decoding-robustness.m	ran	0	
+external/cocotron/tests/appkit-nib-encode-with-coder.m	ran	0	
+external/cocotron/tests/appkit-nib-external-objects.m	ran	0	
+external/cocotron/tests/appkit-nib-help-connector-cell.m	ran	0	
+external/cocotron/tests/appkit-nib-safe-area-guide.m	ran	0	
+external/cocotron/tests/appkit-nib-system-symbol-images.m	ran	0	
+external/cocotron/tests/appkit-nib-view-layout-guides.m	ran	2	usage: appkit-nib-view-layout-guides DIRECTORY
+external/cocotron/tests/appkit-nib-view-template-superview.m	ran	0	
+external/cocotron/tests/appkit-nib-window-titled.m	ran	0	
+external/cocotron/tests/appkit-nibarchive-compiled.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/134-appkit_nibarchive_compiled_m <fixtures/nibarchive>
+external/cocotron/tests/appkit-nibarchive-custom-classes.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/135-appkit_nibarchive_custom_classes_m <fixtures/nibarchive>
+external/cocotron/tests/appkit-nibarchive-ibtool-fixture.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/136-appkit_nibarchive_ibtool_fixture_m Fixture.nib
+external/cocotron/tests/appkit-nibarchive-object-data.m	ran	0	
+external/cocotron/tests/appkit-nonkeyed-cells2.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/138-appkit_nonkeyed_cells2_m <fixture directory> [--mac <fixture set>]
+external/cocotron/tests/appkit-nonkeyed-containers.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/139-appkit_nonkeyed_containers_m tests/fixtures/nonkeyed [--mac <set>]
+external/cocotron/tests/appkit-nonkeyed-control-enabled.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/140-appkit_nonkeyed_control_enabled_m tests/fixtures/nonkeyed [--mac <set>]
+external/cocotron/tests/appkit-nonkeyed-controllers.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/141-appkit_nonkeyed_controllers_m tests/fixtures/nonkeyed [--mac <set>]
+external/cocotron/tests/appkit-nonkeyed-controls.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/142-appkit_nonkeyed_controls_m tests/fixtures/nonkeyed [--mac <set>]
+external/cocotron/tests/appkit-nonkeyed-menus-images.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/143-appkit_nonkeyed_menus_images_m tests/fixtures/nonkeyed [--mac <set>]
+external/cocotron/tests/appkit-nonkeyed-nib-objects.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/144-appkit_nonkeyed_nib_objects_m tests/fixtures/nonkeyed
+external/cocotron/tests/appkit-nonkeyed-view-control-cell.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/145-appkit_nonkeyed_view_control_cell_m tests/fixtures/nonkeyed
+external/cocotron/tests/appkit-nsevent-backtab.m	ran	0	
+external/cocotron/tests/appkit-open-panel-click-sequence.m	ran	0	
+external/cocotron/tests/appkit-open-panel-dealloc.m	ran	0	
+external/cocotron/tests/appkit-open-panel-delegate-api.m	ran	0	
+external/cocotron/tests/appkit-open-panel-first-responder.m	ran	0	
+external/cocotron/tests/appkit-open-panel-go-to-file-scroll.m	ran	0	
+external/cocotron/tests/appkit-open-panel-go-to-folder-typing.m	ran	0	
+external/cocotron/tests/appkit-open-panel-go-to-package.m	ran	0	
+external/cocotron/tests/appkit-open-panel-large-directory.m	ran	0	
+external/cocotron/tests/appkit-open-panel-list-icons.m	ran	0	
+external/cocotron/tests/appkit-open-panel-look.m	ran	0	
+external/cocotron/tests/appkit-open-panel-navigation.m	ran	0	
+external/cocotron/tests/appkit-open-panel-pointer-navigation.m	ran	124	MESA-EGL: warning: DRI3 error: Could not get DRI3 device | MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+external/cocotron/tests/appkit-open-panel-presentation.m	ran	0	
+external/cocotron/tests/appkit-ordered-windows-excludes-private-windows.m	ran	0	
+external/cocotron/tests/appkit-ordered-windows-includes-unshown.m	ran	0	
+external/cocotron/tests/appkit-outline-root-map-key.m	ran	0	
+external/cocotron/tests/appkit-outline-view-arrow-keys.m	ran	0	
+external/cocotron/tests/appkit-panel-accessory-view.m	ran	0	
+external/cocotron/tests/appkit-panel-create-directories.m	ran	0	
+external/cocotron/tests/appkit-panel-default-values.m	ran	0	
+external/cocotron/tests/appkit-pdf-panel.m	ran	1	FAIL: GUESS: a slash in the default name is a dash in the panel
+external/cocotron/tests/appkit-recent-documents-limit.m	ran	0	
+external/cocotron/tests/appkit-recent-documents-menu-at-launch.m	ran	0	
+external/cocotron/tests/appkit-recent-documents-sync.m	ran	0	
+external/cocotron/tests/appkit-released-window-leaves-list.m	ran	0	
+external/cocotron/tests/appkit-responder-cancel-operation.m	ran	0	
+external/cocotron/tests/appkit-responder-event-notifications.m	ran	0	
+external/cocotron/tests/appkit-responder-other-mouse.m	ran	0	
+external/cocotron/tests/appkit-responder-supplemental-target.m	ran	0	
+external/cocotron/tests/appkit-running-application-api.m	ran	0	
+external/cocotron/tests/appkit-running-application-process-control.m	ran	0	
+external/cocotron/tests/appkit-running-application-registry.m	ran	0	
+external/cocotron/tests/appkit-save-panel-allowed-type-extension.m	ran	0	
+external/cocotron/tests/appkit-save-panel-command-period.m	ran	0	
+external/cocotron/tests/appkit-save-panel-go-to-folder.m	ran	0	
+external/cocotron/tests/appkit-save-panel-replace-confirmation.m	ran	0	
+external/cocotron/tests/appkit-save-panel-slash-names.m	ran	0	
+external/cocotron/tests/appkit-screen-window-layout.m	ran	0	
+external/cocotron/tests/appkit-scrollview-keyed-amounts.m	doesn't compile		
+external/cocotron/tests/appkit-sheet-frame.m	ran	0	
+external/cocotron/tests/appkit-sheet-keywindow-box-view-binder.m	ran	0	
+external/cocotron/tests/appkit-source-editor-large-document.m	ran	0	
+external/cocotron/tests/appkit-split-view-keeps-window-size.m	ran	0	
+external/cocotron/tests/appkit-standard-key-bindings.m	doesn't compile		
+external/cocotron/tests/appkit-system-font-bundled.m	ran	0	
+external/cocotron/tests/appkit-tab-skips-controls-without-full-keyboard-access.m	ran	0	
+external/cocotron/tests/appkit-table-alternating-rows.m	ran	0	
+external/cocotron/tests/appkit-table-archived-cell-views.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/194-appkit_table_archived_cell_views_m <fixtures/nibarchive>
+external/cocotron/tests/appkit-table-autosave-name.m	ran	0	
+external/cocotron/tests/appkit-table-batch-updates.m	ran	0	
+external/cocotron/tests/appkit-table-cell-background-style.m	ran	0	
+external/cocotron/tests/appkit-table-cell-frame-bounds.m	ran	0	
+external/cocotron/tests/appkit-table-cell-frames.m	ran	0	
+external/cocotron/tests/appkit-table-cell-view-flipped.m	ran	0	
+external/cocotron/tests/appkit-table-cell-view-object-value.m	ran	0	
+external/cocotron/tests/appkit-table-cell-view-selection-style.m	ran	0	
+external/cocotron/tests/appkit-table-cell-view-single-frame.m	ran	0	
+external/cocotron/tests/appkit-table-click-beside-columns.m	ran	0	
+external/cocotron/tests/appkit-table-column-autoresizing.m	ran	0	
+external/cocotron/tests/appkit-table-column-binding-exceptions.m	ran	0	
+external/cocotron/tests/appkit-table-column-regrow.m	ran	0	
+external/cocotron/tests/appkit-table-column-sort-clicks.m	ran	0	
+external/cocotron/tests/appkit-table-column-value-transformers.m	ran	0	
+external/cocotron/tests/appkit-table-data-source-check.m	ran	0	
+external/cocotron/tests/appkit-table-decode-attributes.m	ran	0	
+external/cocotron/tests/appkit-table-default-metrics.m	ran	0	
+external/cocotron/tests/appkit-table-delegate-data-cell.m	ran	0	
+external/cocotron/tests/appkit-table-delegate-selection.m	ran	0	
+external/cocotron/tests/appkit-table-floats-group-rows.m	ran	0	
+external/cocotron/tests/appkit-table-group-data-cell.m	ran	0	
+external/cocotron/tests/appkit-table-group-rows-sort-callback.m	ran	0	
+external/cocotron/tests/appkit-table-header-aqua.m	ran	0	
+external/cocotron/tests/appkit-table-header-click-action.m	ran	0	
+external/cocotron/tests/appkit-table-header-default-height.m	ran	0	
+external/cocotron/tests/appkit-table-header-delegate.m	ran	0	
+external/cocotron/tests/appkit-table-header-indicator-drawing.m	ran	0	
+external/cocotron/tests/appkit-table-header-last-column-resize.m	ran	0	
+external/cocotron/tests/appkit-table-hidden-columns.m	ran	0	
+external/cocotron/tests/appkit-table-prepared-cell-bounds.m	ran	0	
+external/cocotron/tests/appkit-table-row-size-style.m	ran	0	
+external/cocotron/tests/appkit-table-row-view-selection-emphasis.m	ran	0	
+external/cocotron/tests/appkit-table-row-views.m	ran	0	
+external/cocotron/tests/appkit-table-row-width-and-image-tint.m	ran	0	
+external/cocotron/tests/appkit-table-select-all.m	ran	0	
+external/cocotron/tests/appkit-table-selection-colour.m	ran	0	
+external/cocotron/tests/appkit-table-set-drop-row.m	ran	0	
+external/cocotron/tests/appkit-table-sourcelist-row-size-height.m	ran	0	
+external/cocotron/tests/appkit-table-type-select.m	ran	0	
+external/cocotron/tests/appkit-table-view-columns-in-rect.m	ran	0	
+external/cocotron/tests/appkit-table-view-intrinsic-content-size.m	ran	0	
+external/cocotron/tests/appkit-table-view-reuse.m	ran	0	
+external/cocotron/tests/appkit-table-view-state-api.m	ran	0	
+external/cocotron/tests/appkit-table-view-style-data-accessor.m	ran	0	
+external/cocotron/tests/appkit-table-view-total-height.m	ran	0	
+external/cocotron/tests/appkit-tablecolumn-sizetofit.m	ran	0	
+external/cocotron/tests/appkit-tablet-cgevents.m	ran	0	
+external/cocotron/tests/appkit-tablet-raw-x11.m	has a script		
+external/cocotron/tests/appkit-tableview-click-first-responder.m	ran	0	
+external/cocotron/tests/appkit-tableview-drag.m	ran	0	
+external/cocotron/tests/appkit-tableview-edit-column.m	ran	0	
+external/cocotron/tests/appkit-tableview-empty-allows-empty-selection.m	ran	0	
+external/cocotron/tests/appkit-tableview-no-draggingended.m	ran	0	
+external/cocotron/tests/appkit-tableview-row-action.m	ran	0	
+external/cocotron/tests/appkit-tableview-row-heights-safety.m	ran	0	
+external/cocotron/tests/appkit-tableview-rows-in-rect.m	ran	0	
+external/cocotron/tests/appkit-tableview-selection-text-contrast.m	ran	0	
+external/cocotron/tests/appkit-tabview-alignment-insets.m	ran	0	
+external/cocotron/tests/appkit-tabview-aqua.m	ran	0	
+external/cocotron/tests/appkit-tabview-archived-font.m	ran	0	
+external/cocotron/tests/appkit-tabview-border-type.m	ran	0	
+external/cocotron/tests/appkit-tabview-content-rect.m	ran	0	
+external/cocotron/tests/appkit-tabview-item-controllers.m	ran	1	FAIL line 117: [item view] == nil && [item initialFirstResponder] == nil
+external/cocotron/tests/appkit-tabviewcontroller.m	ran	0	
+external/cocotron/tests/appkit-tabviewitem-default-view.m	ran	0	
+external/cocotron/tests/appkit-terminate-after-last-window.m	has a script		
+external/cocotron/tests/appkit-text-finder-panel.m	ran	0	
+external/cocotron/tests/appkit-text-input-context-ui-key-command.m	ran	0	
+external/cocotron/tests/appkit-text-tab.m	ran	0	
+external/cocotron/tests/appkit-textview-decode-editable-selectable.m	ran	0	
+external/cocotron/tests/appkit-textview-editable-selectable.m	ran	0	
+external/cocotron/tests/appkit-textview-update-font-panel.m	ran	0	
+external/cocotron/tests/appkit-toolbar-closed-window-validation.m	ran	0	
+external/cocotron/tests/appkit-toolbar-logical-window.m	ran	0	
+external/cocotron/tests/appkit-toolbar-outlives-window.m	ran	0	
+external/cocotron/tests/appkit-tooltip-window-ignores-mouse.m	ran	0	
+external/cocotron/tests/appkit-translucent-window.m	ran	0	
+external/cocotron/tests/appkit-tree-controller-table-style.m	ran	0	
+external/cocotron/tests/appkit-tree-node-mutable-children.m	ran	0	
+external/cocotron/tests/appkit-typedstream-legacy-nib-objects.m	ran	0	
+external/cocotron/tests/appkit-unordered-windows.m	ran	2	
+external/cocotron/tests/appkit-view-tables-palettes.m	ran	0	
+external/cocotron/tests/appkit-view-window-callbacks-superview.m	ran	0	
+external/cocotron/tests/appkit-viewcontroller-responder-chain.m	ran	0	
+external/cocotron/tests/appkit-wayland-metal-layer-window-geometry.m	has a script		
+external/cocotron/tests/appkit-wayland-reshow-window.m	ran	0	
+external/cocotron/tests/appkit-wayland-virtual-keyboard-menubar.m	has a script		
+external/cocotron/tests/appkit-wayland-window-buffer-pitch.m	has a script		
+external/cocotron/tests/appkit-wayland-window-chrome.m	has a script		
+external/cocotron/tests/appkit-wayland-window-state.m	ran	0	
+external/cocotron/tests/appkit-wayland-window-under-pointer.m	has a script		
+external/cocotron/tests/appkit-window-accessibility-document.m	ran	0	
+external/cocotron/tests/appkit-window-activation-refused.m	ran	0	
+external/cocotron/tests/appkit-window-active-appearance.m	ran	0	
+external/cocotron/tests/appkit-window-alpha-default.m	ran	0	
+external/cocotron/tests/appkit-window-aspect-ratio-and-increments.m	ran	0	
+external/cocotron/tests/appkit-window-at-screen-limit-idle.m	ran	0	
+external/cocotron/tests/appkit-window-backing-conversions.m	ran	0	
+external/cocotron/tests/appkit-window-backing-properties.m	ran	0	
+external/cocotron/tests/appkit-window-backing-scale.m	ran	0	
+external/cocotron/tests/appkit-window-bottom-corner-rounded.m	ran	0	
+external/cocotron/tests/appkit-window-center-placement.m	ran	0	
+external/cocotron/tests/appkit-window-cg-window.m	ran	0	
+external/cocotron/tests/appkit-window-child-windows.m	ran	0	
+external/cocotron/tests/appkit-window-close-once.m	ran	0	
+external/cocotron/tests/appkit-window-close-widget-action.m	ran	0	
+external/cocotron/tests/appkit-window-compositor-fullscreen.m	ran	0	
+external/cocotron/tests/appkit-window-configure-sizes.m	ran	124	MESA-EGL: warning: DRI3 error: Could not get DRI3 device | MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+external/cocotron/tests/appkit-window-configured-size-first-present.m	ran	1	FAIL: the window was never drawn at the configured size
+external/cocotron/tests/appkit-window-constrain-on-order-front.m	ran	0	
+external/cocotron/tests/appkit-window-constrain-shown.m	ran	0	
+external/cocotron/tests/appkit-window-constraint-update.m	ran	0	
+external/cocotron/tests/appkit-window-content-view-controller-size.m	ran	0	
+external/cocotron/tests/appkit-window-content-view-translates.m	ran	0	
+external/cocotron/tests/appkit-window-controller-close-keeps-window.m	ran	0	
+external/cocotron/tests/appkit-window-controller-document-title.m	ran	0	
+external/cocotron/tests/appkit-window-controller-isloaded.m	doesn't compile		
+external/cocotron/tests/appkit-window-default-key-view-loop.m	ran	0	
+external/cocotron/tests/appkit-window-display-link.m	ran	0	
+external/cocotron/tests/appkit-window-display-request-in-pass.m	ran	0	
+external/cocotron/tests/appkit-window-document.m	ran	0	
+external/cocotron/tests/appkit-window-drag.m	ran	0	
+external/cocotron/tests/appkit-window-first-responder-dealloc.m	ran	0	
+external/cocotron/tests/appkit-window-fit-constraints.m	doesn't compile		
+external/cocotron/tests/appkit-window-fit-skips-same-intrinsic-size.m	ran	1	FAIL line 99: NSEqualSizes(narrow, [clock intrinsicContentSize]) | FAIL line 116: canaryReads == 0 | FAIL line 125: canaryReads == 0
+external/cocotron/tests/appkit-window-fit-skips-unrelated-frames.m	ran	0	
+external/cocotron/tests/appkit-window-flush-buffered-key-events.m	ran	0	
+external/cocotron/tests/appkit-window-focus-system-key-view-redirection.m	ran	0	
+external/cocotron/tests/appkit-window-forced-size-wayland.m	has a script		
+external/cocotron/tests/appkit-window-frame-size-limits.m	ran	0	
+external/cocotron/tests/appkit-window-fullscreen-content-size.m	ran	0	
+external/cocotron/tests/appkit-window-fullscreen-content.m	ran	0	
+external/cocotron/tests/appkit-window-fullscreen-repeat.m	ran	124	MESA-EGL: warning: DRI3 error: Could not get DRI3 device | MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+external/cocotron/tests/appkit-window-fullscreen-transition.m	ran	0	
+external/cocotron/tests/appkit-window-grown-takes-clicks.m	ran	1	FAIL: a click near the top of the content reaches the window | FAIL: a click in the part the window grew reaches the window | FAILED
+external/cocotron/tests/appkit-window-hidden-title-chrome.m	ran	0	
+external/cocotron/tests/appkit-window-icon.m	ran	2	usage: appkit-window-icon bundle|runtime|change|plain|nested|nested-regular|nested-runtime <seconds>
+external/cocotron/tests/appkit-window-inspector-bar.m	doesn't compile		
+external/cocotron/tests/appkit-window-invisible-titlebar-menu.m	ran	1	FAIL line 293: a window with a visible title bar carries the strip | FAIL line 294: the menu bar window is gone while a window carries the strip | FAIL
+external/cocotron/tests/appkit-window-key-forwards-to-next-responder.m	ran	0	
+external/cocotron/tests/appkit-window-key-view-selection-direction.m	ran	0	
+external/cocotron/tests/appkit-window-kvo-first-responder-key-main.m	ran	0	
+external/cocotron/tests/appkit-window-layout-if-needed.m	ran	0	
+external/cocotron/tests/appkit-window-left-edge.m	ran	0	
+external/cocotron/tests/appkit-window-manager-hints.m	ran	0	
+external/cocotron/tests/appkit-window-menu-strip-fullsize.m	ran	0	
+external/cocotron/tests/appkit-window-menu-strip-main.m	ran	0	
+external/cocotron/tests/appkit-window-menu-strip-nib.m	ran	0	
+external/cocotron/tests/appkit-window-menu-strip-redraw.m	ran	0	
+external/cocotron/tests/appkit-window-menu-strip.m	ran	0	
+external/cocotron/tests/appkit-window-missing-api.m	ran	0	
+external/cocotron/tests/appkit-window-number.m	ran	0	
+external/cocotron/tests/appkit-window-occlusion-state.m	ran	0	
+external/cocotron/tests/appkit-window-opaque-default.m	ran	0	
+external/cocotron/tests/appkit-window-order-deferred-display.m	doesn't compile		
+external/cocotron/tests/appkit-window-order-out-hidden-host.m	has a script		
+external/cocotron/tests/appkit-window-order-relative.m	ran	0	
+external/cocotron/tests/appkit-window-placement.m	ran	0	
+external/cocotron/tests/appkit-window-post-active-first-responder-changed.m	ran	0	
+external/cocotron/tests/appkit-window-private-setters.m	ran	0	
+external/cocotron/tests/appkit-window-quick-resizes.m	ran	0	
+external/cocotron/tests/appkit-window-recalculate-key-view-loop-order.m	ran	0	
+external/cocotron/tests/appkit-window-remove-frame-using-name.m	ran	0	
+external/cocotron/tests/appkit-window-reorder-same-pass.m	ran	0	
+external/cocotron/tests/appkit-window-represented-url.m	ran	0	
+external/cocotron/tests/appkit-window-resize-direction.m	ran	0	
+external/cocotron/tests/appkit-window-resize-snapshot-hold.m	ran	0	
+external/cocotron/tests/appkit-window-restorable-state-encoding.m	ran	0	
+external/cocotron/tests/appkit-window-restoration-persistence.m	ran	0	
+external/cocotron/tests/appkit-window-restoration.m	ran	0	
+external/cocotron/tests/appkit-window-saved-frame-menu.m	ran	0	
+external/cocotron/tests/appkit-window-select-key-view-initial.m	ran	0	
+external/cocotron/tests/appkit-window-set-frame-origin.m	ran	0	
+external/cocotron/tests/appkit-window-set-key-view-loop-needs-recalc.m	ran	1	FAIL a shown automatic window links its fields top to bottom | FAILED 1
+external/cocotron/tests/appkit-window-sheets.m	ran	0	
+external/cocotron/tests/appkit-window-shows-sharing-titlebar-button.m	ran	0	
+external/cocotron/tests/appkit-window-size-limits-preserve-frame.m	ran	0	
+external/cocotron/tests/appkit-window-standard-button-superview.m	ran	0	
+external/cocotron/tests/appkit-window-standard-buttons.m	ran	1	FAIL btn-close close: action _close: | FAIL btn-mini close: action _close: | FAIL btn-zoom close: action _close:
+external/cocotron/tests/appkit-window-style-accessors.m	ran	0	
+external/cocotron/tests/appkit-window-subclass-platform-window.m	ran	0	
+external/cocotron/tests/appkit-window-tab-group.m	ran	0	
+external/cocotron/tests/appkit-window-titlebar-fullscreen-private-setters.m	ran	0	
+external/cocotron/tests/appkit-window-toggle-toolbar-title.m	ran	0	
+external/cocotron/tests/appkit-window-transparent-background.m	ran	0	
+external/cocotron/tests/appkit-window-transparent-titlebar-chrome.m	ran	0	
+external/cocotron/tests/appkit-window-weak-delegate-dealloc.m	ran	0	
+external/cocotron/tests/appkit-window-will-order-notifications.m	ran	0	
+external/cocotron/tests/appkit-windows-need-update.m	doesn't compile		
+external/cocotron/tests/appkit-workspace-accessibility-full-keyboard-access.m	ran	0	
+external/cocotron/tests/appkit-workspace-application-for-content-type.m	ran	0	
+external/cocotron/tests/appkit-workspace-bundle-packages.m	ran	0	
+external/cocotron/tests/appkit-workspace-frontmost-application.m	ran	1	FAIL: frontmostApplication is the current application again | FAIL: the current application is reported activated again
+external/cocotron/tests/appkit-x11-active-window-gone.m	has a script		
+external/cocotron/tests/appkit-x11-fixed-size-window-resize.m	ran	0	
+external/cocotron/tests/appkit-x11-window-level-order.m	ran	0	
+external/cocotron/tests/appkit-x11-window-order-resize.m	ran	0	
+external/cocotron/tests/appkit-x11-window-uncovered.m	ran	0	
+external/cocotron/tests/application-layout-direction.m	ran	0	
+external/cocotron/tests/application-relaunch-on-login.m	ran	0	
+external/cocotron/tests/carbon-hotkeys-focused.m	ran	1	PASS registering Control+A again fails with eventHotKeyExistsErr | FAIL hot key and key events came in the typed order, hot keys consumed their keys | FAIL the other hot keys unregister
+external/cocotron/tests/carbon-hotkeys-portal.m	ran	1	FAIL the portal's activation produces one Carbon press and one release | FAILED 1
+external/cocotron/tests/cg-geometry-dictionary-missing-keys.m	ran	0	
+external/cocotron/tests/cgevent-source-key-state-lost-release.m	ran	1	FAIL Return and N are reported down | FAIL N, which is still held, is down | FAILED 2
+external/cocotron/tests/cgevent-source-key-state-no-runloop.m	ran	124	FAIL GetKeys reports the key down without a turn of the run loop | FAIL CGEventSourceKeyState reports it down too | FAIL GetKeys reports the second key down while the run loop turns
+external/cocotron/tests/cgevent-source-key-state-wayland.m	has a script		
+external/cocotron/tests/cgl-window-drawable-shown.m	ran	0	
+external/cocotron/tests/cgl-window-subsurface-shown.m	ran	0	
+external/cocotron/tests/coredata-detailed-errors-key.m	ran	139	
+external/cocotron/tests/coregraphics-cgevent-keyboard-characters.m	ran	0	
+external/cocotron/tests/coregraphics-cgs-find-window-and-owner.m	ran	0	
+external/cocotron/tests/coregraphics-font-tables.m	ran	2	
+external/cocotron/tests/coregraphics-pdf-context-keys.m	ran	0	
+external/cocotron/tests/coregraphics-pdf-document-inspection.m	doesn't compile		
+external/cocotron/tests/coregraphics-pdf-page-document.m	ran	0	
+external/cocotron/tests/coregraphics-shielding-window-level.m	ran	0	
+external/cocotron/tests/coregraphics-virtualhid-key-state.m	ran	0	
+external/cocotron/tests/coregraphics-wayland-virtual-escape-keycode.m	ran	0	
+external/cocotron/tests/coregraphics-window-id-shared.m	ran	0	
+external/cocotron/tests/coregraphics-x11-hidden-cursor-new-window.m	has a script		
+external/cocotron/tests/coregraphics-x11-keyboard-no-appkit.m	has a script		
+external/cocotron/tests/coregraphics-x11-toplevel-window.m	has a script		
+external/cocotron/tests/image-focus-error.m	ran	0	
+external/cocotron/tests/nib-owner-identity.m	ran	0	
+external/cocotron/tests/nswindow-orderout-key.m	ran	0	
+external/cocotron/tests/quartzcore-carenderer-option-keys.m	doesn't compile		
+external/cocotron/tests/quartzcore-catransaction-disable-run-loop-observer-commits.m	ran	0	
+external/cocotron/tests/quartzcore-keyframe-animation-render.m	ran	0	
+external/cocotron/tests/quartzcore-keyframe-animation.m	doesn't compile		
+external/cocotron/tests/quartzcore-kvc-arbitrary-keys.m	doesn't compile		
+external/cocotron/tests/quartzcore-layer-undefined-keys.m	doesn't compile		
+external/cocotron/tests/quartzcore-named-key-paths.m	ran	0	
+external/cocotron/tests/quartzcore-window-server-class.m	ran	0	
+external/cocotron/tests/storyboard-window-content-controller.m	ran	2	usage: storyboard-window-content-controller DIRECTORY
+external/cocotron/tests/table-view-style-data.m	ran	0	
+external/cocotron/tests/tis-layout-without-keyboard.m	doesn't compile		
+external/cocotron/tests/viewcontroller-default-nib.m	ran	0	
+external/cocotron/tests/x11-focusin-ordered-out.m	ran	0	
+external/foundation/tests/allocate-scanned-uncollectable.m	ran	0	
+external/foundation/tests/attributed-string-intent-keys.m	ran	0	
+external/foundation/tests/coder-missing-geometry-keys.m	ran	0	
+external/foundation/tests/collection-set-value-for-key.m	ran	0	
+external/foundation/tests/file-attribute-key-types.m	ran	0	
+external/foundation/tests/filemanager-contents-hidden-keys.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/439-filemanager_contents_hidden_keys_m <new directory>
+external/foundation/tests/hashtable-hash-function.m	ran	0	
+external/foundation/tests/hashtable-maptable-generics.m	ran	0	
+external/foundation/tests/keyed-archive-decimal-bounds.m	ran	0	
+external/foundation/tests/keyed-archive-decode.m	ran	0	
+external/foundation/tests/keyed-archiver-class-names.m	ran	0	
+external/foundation/tests/keyed-archiver-decimal-number.m	ran	0	
+external/foundation/tests/keyed-archiver-objc-bool.m	ran	0	
+external/foundation/tests/keyed-geometry-secure-coding.m	ran	0	
+external/foundation/tests/keyed-port-coder-cstring-no-overread.m	ran	0	
+external/foundation/tests/keyed-port-coder-short.m	ran	0	
+external/foundation/tests/kvo-dependent-key-affecting-properties-ownership.m	ran	0	
+external/foundation/tests/kvo-dependent-nested-key-related-object.m	ran	0	
+external/foundation/tests/kvo-key-paths.m	ran	0	
+external/foundation/tests/maptable-archive-fixtures.m	ran	2	usage: /Volumes/SystemRoot/srv/lab/whole-new/results/around-a/453-maptable_archive_fixtures_m <fixture dir>
+external/foundation/tests/maptable-get-weak-barrier.m	ran	0	
+external/foundation/tests/maptable-insert-absent-subclass-key.m	ran	0	
+external/foundation/tests/maptable-insert-weak-replace.m	ran	0	
+external/foundation/tests/maptable-opaque-keys-weak-values.m	ran	0	
+external/foundation/tests/maptable-set-object-retain-new-first.m	ran	0	
+external/foundation/tests/nsbundle-bundle-with-identifier.m	ran	0	
+external/foundation/tests/nsbundle-bundlewithidentifier-loaded-framework.m	ran	0	
+external/foundation/tests/nsbundle-class-named.m	ran	2	
+external/foundation/tests/nsbundle-completions.m	ran	0	
+external/foundation/tests/nsbundle-did-load-notification-plugin.m	doesn't compile		
+external/foundation/tests/nsbundle-did-load-notification.m	doesn't compile		
+external/foundation/tests/nsbundle-load-already-loaded.m	doesn't compile		
+external/foundation/tests/nsbundle-localized-strings-for-table.m	ran	0	
+external/foundation/tests/nsbundle-perf-and-bugs.m	ran	0	
+external/foundation/tests/nsbundle-principal-class-plugin.m	doesn't compile		
+external/foundation/tests/nsbundle-principal-class.m	ran	2	
+external/foundation/tests/nsfilewrapper-key-and-add-regular-file.m	ran	0	
+external/foundation/tests/nskeyedunarchiver-collections.m	ran	0	
+external/foundation/tests/nsmaptable-nil-pointer-functions.m	ran	0	
+external/foundation/tests/nsnumberformatter-keyed-coding.m	ran	0	
+external/foundation/tests/nsobject-key-value-coding.m	ran	0	
+external/foundation/tests/nsobject-script-key-value-coding.m	ran	0	
+external/foundation/tests/nsorderedset-value-for-key.m	ran	0	
+external/foundation/tests/nssortdescriptor-keyed-missing-selector.m	ran	0	
+external/foundation/tests/nssortdescriptor-nonkeyed-decoding.m	ran	0	
+external/foundation/tests/nstask-pty-run-loop.m	ran	0	
+external/foundation/tests/nsurl-resource-key-constants.m	ran	0	
+external/foundation/tests/numberformatter-bundle-properties.m	ran	0	
+external/foundation/tests/runloop-perform-block.m	ran	1	FAIL: cross-thread block took 10.00s (done=1)
+external/foundation/tests/runloop-race-and-bugs.m	doesn't compile		
+external/foundation/tests/userdefaults-object-for-key-in-domain.m	ran	0	
+external/foundation/tests/weak-table-fast-enumeration.m	ran	0	
+external/foundation/tests/xml-document-callbacks.m	ran	0	

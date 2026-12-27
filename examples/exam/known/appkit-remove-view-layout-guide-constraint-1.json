@@ -1,0 +1,26 @@
+{
+ "test": "external/cocotron/tests/appkit-remove-view-layout-guide-constraint.m",
+ "outcome": "repaired",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/cocotron/AppKit/NSView.m"
+ ],
+ "patch": "diff --git a/src/external/cocotron/AppKit/NSView.m b/src/external/cocotron/AppKit/NSView.m\nindex ab61e85..f5edcf5 100644\n--- a/src/external/cocotron/AppKit/NSView.m\n+++ b/src/external/cocotron/AppKit/NSView.m\n@@ -3051,6 +3051,14 @@ static char inputContextKey;\n     [self _removeFromSuperviewSendingMoveHooks: YES];\n }\n \n+// Whether a constraint item is this view, a view below it, or a layout guide that one of these owns.\n+// Test: tests/appkit-remove-view-layout-guide-constraint.m\n+- (BOOL) _subtreeContainsLayoutItem: (id) item {\n+    NSView *view = [item isKindOfClass: [NSLayoutGuide class]] ? [(NSLayoutGuide *) item owningView] : item;\n+\n+    return [view isKindOfClass: [NSView class]] && [view isDescendantOf: self];\n+}\n+\n // With hooks the superview change is announced to the view itself, as\n // -viewWillMoveToSuperview: nil and -viewDidMoveToSuperview. Adding the view\n // to another superview announces its own move and passes NO.\n@@ -3066,9 +3074,8 @@ static char inputContextKey;\n \n     for (NSView *ancestor = _superview; ancestor != nil; ancestor = [ancestor superview]) {\n         for (NSLayoutConstraint *constraint in [ancestor constraints]) {\n-            NSView *first = [constraint firstItem], *second = [constraint secondItem];\n-            if (([first isKindOfClass:[NSView class]] && [first isDescendantOf:self]) ||\n-                ([second isKindOfClass:[NSView class]] && [second isDescendantOf:self]))\n+            if ([self _subtreeContainsLayoutItem: [constraint firstItem]] ||\n+                [self _subtreeContainsLayoutItem: [constraint secondItem]])\n                 [constraint setActive:NO];\n         }\n     }\n",
+ "answer": "The test passes now, and `check` reports `ok`. I could only run this one test here, not the rest of the suite or the recorded macOS answers.\n\n**Cause:** when a view leaves its superview, `NSView` looks through its ancestors' constraints and deactivates those that refer to the view or its subtree. It only recognized items that are themselves views. A constraint to a layout guide owned by the removed view, or by a view below it, therefore stayed active on the common ancestor. That explains all three symptoms:\n- The constraint was still active after the removal.\n- The next layout raised, because the guide was no longer in the hierarchy.\n- The program crashed later. Constraints don't retain their items, so when the ancestor was deallocated it messaged an item that had already been freed.\n\n**Change:** only `src/external/cocotron/AppKit/NSView.m` changed. The removal loop now uses a small helper, `-_subtreeContainsLayoutItem:`, which resolves a layout guide to its owning view before checking whether it is in the removed subtree. Constraints to plain views behave as before, and guides without an owner don't match.\n\n**How I know what macOS does:** Apple's documentation for `-removeFromSuperview`, as quoted in the test, says it removes any constraints that refer to the view or to any view in its subtree. It doesn't mention layout guides explicitly. That part rests on the test's note that this was observed on macOS 26.7.3, which I couldn't check on a Mac. It also fits the rest of the source, where a guide already counts as part of its owning view when constraints are activated or decoded from a nib.",
+ "seconds": {
+  "the test before": 11.4,
+  "the agent": 62.0,
+  "compiling": 7.5,
+  "the test after": 1.7,
+  "everything else": 385.2
+ },
+ "agent": {
+  "command": "agent.sh",
+  "model": "claude-opus-5-6",
+  "turns": 9,
+  "seconds": 51,
+  "tokens written": 2953
+ }
+}

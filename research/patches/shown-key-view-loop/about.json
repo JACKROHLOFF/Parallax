@@ -1,0 +1,12 @@
+{
+ "title": "A shown window doesn't link its fields for Tab",
+ "part": "AppKit",
+ "folders": [
+  "src/external/cocotron"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "7dad90bb",
+ "date": "2026-12-27",
+ "macos": "passes"
+}

@@ -1,0 +1,22 @@
+diff --git a/src/external/cocotron/AppKit/NSController/NSArrayController.m b/src/external/cocotron/AppKit/NSController/NSArrayController.m
+index d30a5f6..5827f33 100644
+--- a/src/external/cocotron/AppKit/NSController/NSArrayController.m
++++ b/src/external/cocotron/AppKit/NSController/NSArrayController.m
+@@ -1078,6 +1078,17 @@ static void collectExpressionKeyPaths(NSExpression *e, NSMutableArray *keyPaths)
+     return keyPaths;
+ }
+ 
++// QUIRK: adds to the set the key paths that stand directly on either side of a
++// comparison, through compound predicates; anything else adds nothing and
++// raises nothing. Not documented. Evidence: black-box observation on macOS
++// 26.7.3 (tier 2).
++// Test: tests/appkit-arraycontroller-predicate-keypaths.m
++- (void) _addKeyPathsFromPredicate: (NSPredicate *) predicate toSet: (NSMutableSet *) set {
++    NSMutableArray *keyPaths = [NSMutableArray array];
++    collectPredicateKeyPaths(predicate, keyPaths);
++    [set addObjectsFromArray: keyPaths];
++}
++
+ // Documented: called when the arrangement criteria change. Here it brings the observation
+ // of the content objects in line with the flag, the content and the key paths.
+ - (void) didChangeArrangementCriteria {

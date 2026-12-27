@@ -1,0 +1,22 @@
+diff --git a/src/external/cocotron/QuartzCore/CALayer.m b/src/external/cocotron/QuartzCore/CALayer.m
+index d6d22dd..fcae612 100644
+--- a/src/external/cocotron/QuartzCore/CALayer.m
++++ b/src/external/cocotron/QuartzCore/CALayer.m
+@@ -2290,6 +2290,17 @@ static CFTimeInterval layerTimeFromAbsolute(CALayer *layer, CFTimeInterval time)
+         [NS_EXTRA(CALayer, self)->_delegate drawLayer: self inContext: context];
+ }
+ 
++// QUIRK: a private method that answers the region (a CGSRegion) of the layer being
++// redrawn, or NULL when there is none to report. Not documented. Evidence: black-box
++// observation on macOS 26.7.3 (tier 2): NULL outside drawing and while -display draws a
++// layer that is in no window. Always NULL here, also for a layer in a window: -display
++// redraws the whole contents, and the rects given to -setNeedsDisplayInRect: are not
++// kept, so there is no partial region. The context's clip bounds what is drawn.
++// Test: tests/quartzcore-region-being-drawn.m
++- (void *) regionBeingDrawn {
++    return NULL;
++}
++
+ - (BOOL) needsDisplay {
+     return NS_EXTRA(CALayer, self)->_needsDisplay;
+ }
