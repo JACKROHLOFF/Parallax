@@ -22,10 +22,14 @@ On `ade0a52cb` itself, before that commit, the test passes without the change. M
 python3 -m parallax fast prove research/patches/find-bar-undo/change.patch
 ```
 
+### On macOS
+
+macOS 27.3 (26C62): the test passes 3 of 3 times on arm64 and 3 of 3 as x86-64 under Rosetta. So Undo and Redo after Replace All do there what the test expects. The test replaces what is in the Mac's shared Find field.
+
 ## Not checked
 
-The test was not run on macOS, and the change was not tried in a Darling that was built and started. The older find panel, and replacing in text with several fonts, weren't looked at.
+The change was not tried in a Darling that was built and started. The older find panel, and replacing in text with several fonts, weren't looked at.
 
 ## Where it comes from
 
-Found when the check of this folder on the newest Darling ran on that day's Darling: the test of another patch, [find-bar-tab](../find-bar-tab/README.md), failed at its Undo. That check now lives here. What is expected is our knowledge of the Mac, not a recording. The change, the test and this page were written with AI; no person has reviewed them line by line. No Apple program was disassembled.
+Found when the check of this folder on the newest Darling ran on that day's Darling: the test of another patch, [find-bar-tab](../find-bar-tab/README.md), failed at its Undo. That check now lives here. What is expected was our knowledge of the Mac at first, and was confirmed there. The change, the test and this page were written with AI; no person has reviewed them line by line. No Apple program was disassembled.

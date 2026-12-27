@@ -11,7 +11,7 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 <!-- list: written by index.py -->
 | Patch | Part of Darling | Result | Its test on macOS | State |
 |---|---|---|---|---|
-| [A bitmap context counts too few bits](patches/bits-per-pixel) | Core Graphics | proven | not run | [withdrawn](https://github.com/darlinghq/darling-cocotron/commit/68097b429) |
+| [A bitmap context counts too few bits](patches/bits-per-pixel) | Core Graphics | proven | passes | [withdrawn](https://github.com/darlinghq/darling-cocotron/commit/68097b429) |
 | [Searching a calendar can end the program](patches/calendar-search) | Foundation | proven | passes | wanted |
 | [NSDocument goes on with a freed document](patches/document-init) | AppKit | proven | passes | wanted |
 | [A document window made in code has no title](patches/document-window-title) | AppKit | proven | passes | wanted |
@@ -19,7 +19,7 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 | [Calendars are equal although they differ](patches/equal-calendars) | Foundation | proven | passes | wanted |
 | [After Return a text field takes no more keys](patches/field-after-return) | AppKit | proven | passes | wanted |
 | [Tab doesn't reach the replace field](patches/find-bar-tab) | AppKit | proven | **fails** | wanted |
-| [Undo doesn't bring back what Replace All changed](patches/find-bar-undo) | AppKit | proven | not run | wanted |
+| [Undo doesn't bring back what Replace All changed](patches/find-bar-undo) | AppKit | proven | passes | wanted |
 | [Bold is wrong in the menu after an undo](patches/font-menu-after-undo) | AppKit | proven | passes | wanted |
 | [The ISO 8601 calendar has no names for months](patches/iso8601-names) | Foundation | proven | passes | wanted |
 | [A menu can be freed while its item acts](patches/menu-during-action) | AppKit | proven | passes | wanted |

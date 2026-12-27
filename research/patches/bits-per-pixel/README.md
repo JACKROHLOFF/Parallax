@@ -24,9 +24,13 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/bits-per-pixel/change.patch
 ```
 
+### On macOS
+
+macOS 27.3 (26C62): the test passes, one run on arm64 and one as x86-64 under Rosetta.
+
 ## Not checked
 
-The test was not run on macOS. In a Darling that was built and started, 213 related tests ended the same way with and without this change (together with four others): 197 pass and 16 fail in both.
+In a Darling that was built and started, 213 related tests ended the same way with and without this change (together with four others): 197 pass and 16 fail in both.
 
 ## Where it comes from
 

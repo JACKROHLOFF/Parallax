@@ -44,7 +44,7 @@ index 0000000..6db4cab
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +//
 +// Replace All in the find bar is the person's own edit, so one Undo brings the text back.
-+// Expected: what a person sees in TextEdit on a Mac, from memory. Not yet run on macOS.
++// Expected: macOS 27.3 passes this test.
 +//   clang -o t appkit-find-bar-replace-undo.m -framework Cocoa && ./t
 +#import <AppKit/AppKit.h>
 +#include <stdio.h>
