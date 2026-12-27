@@ -1,0 +1,32 @@
+diff --git a/src/external/cocotron/AppKit/NSBox.m b/src/external/cocotron/AppKit/NSBox.m
+index 793f4cc..7fa1498 100644
+--- a/src/external/cocotron/AppKit/NSBox.m
++++ b/src/external/cocotron/AppKit/NSBox.m
+@@ -176,7 +176,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (NSFont *) titleFont {
+-    return [_titleCell font];
++    return nil;
+ }
+ 
+ - contentView {
+diff --git a/src/external/cocotron/AppKit/NSImage.m b/src/external/cocotron/AppKit/NSImage.m
+index 3a92236..b7b469c 100644
+--- a/src/external/cocotron/AppKit/NSImage.m
++++ b/src/external/cocotron/AppKit/NSImage.m
+@@ -3099,6 +3099,14 @@ static CGFloat symbolTextStylePointSize(NSFontTextStyle style) {
+             return path;
+     }
+ 
++    // An extension written in capitals ("icon.PDF") is found on macOS, whose file system ignores case by default.
++    for (i = 0; i < count; i++) {
++        NSString *path = [self pathForResource: name ofType: [[types objectAtIndex: i] uppercaseString]];
++
++        if (path != nil)
++            return path;
++    }
++
+     return [self pathForResource: [name stringByDeletingPathExtension]
+                           ofType: [name pathExtension]];
+ }

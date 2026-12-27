@@ -1,0 +1,19 @@
+diff --git a/AppKit/NSImage.m b/AppKit/NSImage.m
+index 3a922361..b7b469c7 100644
+--- a/AppKit/NSImage.m
++++ b/AppKit/NSImage.m
+@@ -3099,6 +3099,14 @@ - (NSString *) pathForImageResource: (NSString *) name {
+             return path;
+     }
+ 
++    // An extension written in capitals ("icon.PDF") is found on macOS, whose file system ignores case by default.
++    for (i = 0; i < count; i++) {
++        NSString *path = [self pathForResource: name ofType: [[types objectAtIndex: i] uppercaseString]];
++
++        if (path != nil)
++            return path;
++    }
++
+     return [self pathForResource: [name stringByDeletingPathExtension]
+                           ofType: [name pathExtension]];
+ }

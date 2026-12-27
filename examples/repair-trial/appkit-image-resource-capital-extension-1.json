@@ -1,0 +1,15 @@
+{
+ "test": "external/cocotron/tests/appkit-image-resource-capital-extension.m",
+ "outcome": "declined",
+ "detail": "",
+ "lost": [],
+ "remarks": [],
+ "files": [],
+ "patch": "",
+ "answer": "I do not know what macOS does here.",
+ "seconds": {
+  "the test before": 26.0,
+  "the agent": 0.0
+ },
+ "agent": "echo 'I do not know what macOS does here.'"
+}

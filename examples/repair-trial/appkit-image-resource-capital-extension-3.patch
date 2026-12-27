@@ -1,0 +1,12 @@
+diff --git a/src/external/cocotron/AppKit/NSImage.m b/src/external/cocotron/AppKit/NSImage.m
+index 3a92236..10529ee 100644
+--- a/src/external/cocotron/AppKit/NSImage.m
++++ b/src/external/cocotron/AppKit/NSImage.m
+@@ -317,6 +317,7 @@ NSImageName const NSImageNameTouchBarVolumeUpTemplate =
+ }
+ - (id) initWithFlipped: (BOOL) flipped;
+ @end
++static int thoughtAboutIt;
+ @implementation NSImageCacheView
+ - (id) initWithFlipped: (BOOL) flipped {
+     if ((self = [super init])) {

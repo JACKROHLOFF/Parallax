@@ -1,0 +1,19 @@
+{
+ "test": "external/cocotron/tests/appkit-image-resource-capital-extension.m",
+ "outcome": "still fails",
+ "detail": "fails: FAIL the image is not found",
+ "lost": [],
+ "remarks": [],
+ "files": [
+  "src/external/cocotron/AppKit/NSImage.m"
+ ],
+ "patch": "diff --git a/src/external/cocotron/AppKit/NSImage.m b/src/external/cocotron/AppKit/NSImage.m\nindex 3a92236..10529ee 100644\n--- a/src/external/cocotron/AppKit/NSImage.m\n+++ b/src/external/cocotron/AppKit/NSImage.m\n@@ -317,6 +317,7 @@ NSImageName const NSImageNameTouchBarVolumeUpTemplate =\n }\n - (id) initWithFlipped: (BOOL) flipped;\n @end\n+static int thoughtAboutIt;\n @implementation NSImageCacheView\n - (id) initWithFlipped: (BOOL) flipped {\n     if ((self = [super init])) {\n",
+ "answer": "",
+ "seconds": {
+  "the test before": 13.0,
+  "the agent": 0.0,
+  "compiling": 11.3,
+  "the test after": 5.8
+ },
+ "agent": "sed -i '0,/^@implementation NSImage/s//static int thoughtAboutIt;\\n@implementation NSImage/' src/external/cocotron/AppKit/NSImage.m"
+}

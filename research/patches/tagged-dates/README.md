@@ -10,7 +10,7 @@ From the top of Darling's source. It touches 2 parts that are repositories of th
 
 ## Evidence
 
-Darling `ade0a52cb` (27 December 2026) without other changes, x86-64.
+Darling `7dad90bb` (27 December 2026) without other changes, x86-64.
 
 | Test | without the change | with it |
 |---|---|---|
