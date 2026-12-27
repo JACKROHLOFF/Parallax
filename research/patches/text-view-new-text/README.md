@@ -14,7 +14,7 @@ Darling `ade0a52cb` (27 December 2026) without other changes, x86-64.
 
 | Test | without the change | with it |
 |---|---|---|
-| `appkit-print-with-another-text.m` | crashes | passes |
+| `appkit-print-with-another-text.m` | fails | passes |
 
 Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 
@@ -25,6 +25,8 @@ python3 -m parallax fast prove research/patches/text-view-new-text/change.patch
 ### On macOS: the test passes
 
 macOS 27.3, 5 of 5 runs on arm64 and as x86-64 under Rosetta. Before, it crashed, and the test was at fault: it released the view's first text itself, as Apple's old sample does. On macOS 27.3 that is once too often. Without it macOS does what the patch is for: the view shows the new text, and the first one goes once.
+
+**One difference remains, on purpose.** With this patch Darling doesn't free the view's first text, and macOS 27.3 does. Apple's old sample frees it itself, so a Darling that did it, too, would crash with programs made from that sample. A program that doesn't free it leaks one text each time. A maintainer may decide otherwise.
 
 macOS also answers what the patch had to guess: it does hold on to the text that is put in, after the view is gone, also for a program that doesn't retain it.
 
