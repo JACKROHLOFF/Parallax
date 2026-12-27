@@ -27,7 +27,7 @@ Version 0.3.0, December 2026. Formats and options may still change.
 - **`parallax bisect`.** Tested in simulation and on a small git history with a program that fails two times out of three. It hasn't found a change in Darling's own history yet.
 - **`parallax repair`.** Its screen, its git work and its verdicts are tested with stand-ins. This public version has never carried a real repair through.
 - **`parallax fast repair`**: from a failing test of Darling's own to a judged change, with nobody in between. On Darling's real source five stand-ins for an agent all got the right verdict, among them one that repaired the test and broke something else ([recordings](examples/repair-trial/README.md)). No language model has been tried with it. A change that passes its test costs 7 to 11 minutes of checking on 12 processors.
-- **Most of Darling's tests that fail in the fast lab aren't faults of Darling's.** Of 305 on 27 December 2026, 191 pass in a whole Darling, 77 fail there, 5 change, and 32 weren't compiled. So a test that fails in the lab has to fail in a whole Darling, too, before it is a case.
+- **Most of Darling's tests that fail in the fast lab aren't faults of Darling's.** Of 305 on 27 December 2026, 196 pass in a whole Darling (5 of them skip some or all of their checks), 75 fail there, 2 change, and 32 weren't compiled. Many of the 75 want an argument, a server or a screen that they weren't given. So a test that fails in the lab has to fail in a whole Darling, too, before it is a case.
 - **`survey` for ranking work.** It says what is missing, not what matters: many missing names are never called.
 
 ## Not shown
