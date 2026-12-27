@@ -1,0 +1,11 @@
+{
+ "title": "Core Data refuses a model with more than one version",
+ "part": "Core Data",
+ "folders": [
+  "src/external/cocotron"
+ ],
+ "state": "wanted",
+ "result": "proven in a whole Darling",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

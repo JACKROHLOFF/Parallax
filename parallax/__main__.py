@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from . import __doc__ as purpose
-from . import bisect, build, case, repair, report, runner, runs, screen, survey, trial, verdict
+from . import bisect, build, case, fast, repair, report, runner, runs, screen, survey, trial, verdict
 from .runner import Layer
 
 CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
@@ -183,6 +185,33 @@ def cmd_build(args) -> int:
     return 0
 
 
+def cmd_fast(args) -> int:
+    if args.what == "setup":
+        if gone := fast.missing():
+            print("missing: " + ", ".join(gone) + "\non Ubuntu 24.04:  sudo apt install " + " ".join(sorted(set(gone.values()))), file=sys.stderr)
+            if not args.anyway:
+                return 3
+        lab = fast.Lab(args.work, args.source)
+        if not lab.setup():
+            return 3
+        print("ready. Try:  parallax fast run examples/hello.m")
+        return 0
+    lab = fast.Lab(args.work)
+    broken = lab.compile()
+    if args.what != "prove":
+        for line in broken[:10]:
+            print("doesn't compile:", line, file=sys.stderr)
+        return lab.run(args.program, args.words) if args.what == "run" else lab.calls(args.group, args.classes)
+    known, proofs = lab.compiled(), []
+    for patch in args.patches:
+        proofs.append(one := lab.prove(patch, broken, known))
+        print(f"{one.verdict:20} {patch}" + (f"\n{'':20} {one.detail}" if one.detail and one.verdict != "proven" else ""), flush=True)
+        if args.json:
+            args.json.write_text(json.dumps([asdict(proof) for proof in proofs], indent=1) + "\n")
+    lab.compile(quiet=True)
+    return 0 if all(proof.verdict == "proven" for proof in proofs) else 1
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="parallax", description=purpose)
     commands = parser.add_subparsers(required=True, metavar="COMMAND")
@@ -290,6 +319,29 @@ def main(argv=None) -> int:
     one.add_argument("--name", required=True, help="the change goes to the branch parallax/NAME")
     pair(one)
     looks(one)
+
+    one = command("fast", cmd_fast, "Darling's Foundation and AppKit without building Darling: try a change in seconds. Works from a clone of Parallax.")
+    some = one.add_subparsers(dest="what", required=True, metavar="WHAT")
+    for name, text in {
+        "setup": "compile Darling's source once, some minutes",
+        "run": "compile what changed in Darling, then run a program of yours",
+        "calls": "compare Darling's answers with those of macOS",
+        "prove": "does a patch's own test fail without it and pass with it? The source is as before afterwards",
+    }.items():
+        sub = some.add_parser(name, help=text, description=text[0].upper() + text[1:] + ".")
+        sub.add_argument("--work", type=Path, default=fast.WORK, metavar="FOLDER", help="for the objects, about 1 GB (default: %(default)s)")
+        if name == "setup":
+            sub.add_argument("--source", type=Path, required=True, metavar="FOLDER", help="Darling's source with its submodules. You can edit it afterwards; setup itself may add links to headers")
+            sub.add_argument("--anyway", action="store_true", help="also when something is missing on this computer")
+        elif name == "run":
+            sub.add_argument("program", type=Path, help="a source file (.m or .c) that uses Foundation or AppKit")
+            sub.add_argument("words", nargs="*", help="for the program")
+        elif name == "calls":
+            sub.add_argument("group", choices=fast.GROUPS)
+            sub.add_argument("classes", nargs="?", default="", metavar="CLASS,CLASS", help="only these")
+        else:
+            sub.add_argument("patches", nargs="+", type=Path)
+            sub.add_argument("--json", type=Path, metavar="FILE", help="write the results there, too")
 
     one = command("build", cmd_build, "Build the explorer, or a small Objective-C program of your own, for macOS. Needs clang and lld, no SDK.")
     one.add_argument("source", nargs="?", type=Path)

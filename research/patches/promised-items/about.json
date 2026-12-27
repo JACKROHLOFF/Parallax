@@ -1,0 +1,11 @@
+{
+ "title": "A web address says it has a promised file",
+ "part": "Foundation",
+ "folders": [
+  "src/external/corefoundation"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

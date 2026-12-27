@@ -2,7 +2,16 @@
 
 Parallax tests Mac apps running on Linux, finds what stops them, and measures whether a fix helped.
 
-Status: Active, version 0.2.0. [STATUS.md](STATUS.md) lists what works, what is experimental and what is unproven.
+Status: Active, version 0.3.0. [STATUS.md](STATUS.md) lists what works, what is experimental and what is unproven.
+
+**Pick your way in**
+
+| You want to | Go to |
+|---|---|
+| find out why a Mac app doesn't run on Linux | [Run locally](#run-locally) |
+| change Darling and see the effect in seconds | [The fast lab](docs/fast.md) |
+| adopt a ready patch for Darling | [Research: 29 patches](research/README.md) |
+| help for an hour, with or without a Mac | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ![A report on two versions of Darling across 73 apps, shortened](docs/report.png)
 
@@ -79,9 +88,22 @@ python3 -m parallax case mine.jsonl --logs logs --cause "missing symbol"
 
 `python3 -m parallax build examples/garden.m` makes a small app to practice on. `pip install .` adds a `parallax` command.
 
+## Research: patches for Darling, open to adopt
+
+[research/](research/README.md) has 29 small repairs for Darling, each with a test, a measured result and a list of what nobody has checked. They were written with AI. Darling wants a person behind each change who understands it and answers for it, so each patch is looking for one.
+
+`parallax fast` checks such a patch in seconds, without building Darling:
+
+```sh
+python3 -m parallax fast setup --source ~/darling    # once, about three minutes
+python3 -m parallax fast prove research/patches/document-init/change.patch
+```
+
+[docs/fast.md](docs/fast.md) says how it works and what it can't show.
+
 ## The lab: unfinished work, help wanted
 
-[lab/](lab/README.md) holds the laboratory that Parallax comes from, published as it is. Parts of it are rough. The one to look at first runs Darling's Foundation and AppKit as an ordinary Linux process, so a change can be tried in seconds without building Darling. There are also about 160 bug reports, over 200 draft patches for Darling and thousands of answers of macOS to compare with.
+[lab/](lab/README.md) holds the laboratory that Parallax comes from, published as it is. Parts of it are rough. There are about 160 bug reports, over 200 draft patches for Darling and thousands of answers of macOS to compare with.
 
 If something in there interests you, open an issue and say which folder.
 

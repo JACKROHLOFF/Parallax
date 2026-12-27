@@ -1,0 +1,12 @@
+{
+ "title": "The ISO 8601 calendar has no names for months",
+ "part": "Foundation",
+ "folders": [
+  "src/external/corefoundation",
+  "src/external/foundation"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

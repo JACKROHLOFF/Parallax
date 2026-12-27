@@ -1,0 +1,12 @@
+{
+ "title": "Text storages and paragraph styles start with the wrong values",
+ "part": "AppKit, text",
+ "folders": [
+  "src/external/cocotron",
+  "src/private-frameworks/UIFoundation"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

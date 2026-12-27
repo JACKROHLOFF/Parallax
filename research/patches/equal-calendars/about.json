@@ -1,0 +1,11 @@
+{
+ "title": "Calendars are equal although they differ",
+ "part": "Foundation",
+ "folders": [
+  "src/external/corefoundation"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

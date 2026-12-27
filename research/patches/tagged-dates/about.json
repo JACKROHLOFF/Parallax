@@ -1,0 +1,12 @@
+{
+ "title": "The Objective-C runtime can't handle tagged pointers",
+ "part": "Foundation, Objective-C runtime",
+ "folders": [
+  "src/external/corefoundation",
+  "src/external/objc4"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

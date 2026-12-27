@@ -1,0 +1,50 @@
+--- a/src/external/corefoundation/CFCalendar.c
++++ b/src/external/corefoundation/CFCalendar.c
+@@ -45,10 +45,22 @@ struct __CFCalendar {
+     UCalendar *_cal;
+ };
+ 
++static void __CFCalendarSetupCal(CFCalendarRef calendar);
++
++// Equal only with the same locale, time zone, first weekday and least days in the first week; the hash knows the kind of calendar alone.
++// Observed on macOS 27.3.1 (factory/objc/learned, "equal"). Test: tests/cfcalendar-equal.m
+ static Boolean __CFCalendarEqual(CFTypeRef cf1, CFTypeRef cf2) {
+-    CFCalendarRef calendar1 = (CFCalendarRef)cf1;
+-    CFCalendarRef calendar2 = (CFCalendarRef)cf2;
+-    return CFEqual(calendar1->_identifier, calendar2->_identifier);
++    CFCalendarRef a = (CFCalendarRef)cf1;
++    CFCalendarRef b = (CFCalendarRef)cf2;
++    if (!CFEqual(a->_identifier, b->_identifier)) return false;
++    if (a->_localeID != b->_localeID && (!a->_localeID || !b->_localeID || !CFEqual(a->_localeID, b->_localeID))) return false;
++    if (a->_tz != b->_tz && (!a->_tz || !b->_tz || !CFEqual(a->_tz, b->_tz))) return false;
++    if (!a->_cal && !b->_cal) return true; // nobody has set anything
++    if (!a->_cal) __CFCalendarSetupCal(a);
++    if (!b->_cal) __CFCalendarSetupCal(b);
++    if (!a->_cal || !b->_cal) return true;
++    return ucal_getAttribute(a->_cal, UCAL_FIRST_DAY_OF_WEEK) == ucal_getAttribute(b->_cal, UCAL_FIRST_DAY_OF_WEEK) &&
++        ucal_getAttribute(a->_cal, UCAL_MINIMAL_DAYS_IN_FIRST_WEEK) == ucal_getAttribute(b->_cal, UCAL_MINIMAL_DAYS_IN_FIRST_WEEK);
+ }
+ 
+ static CFHashCode __CFCalendarHash(CFTypeRef cf) {
+--- /dev/null
++++ b/src/external/corefoundation/tests/cfcalendar-equal.m
+@@ -0,0 +1,19 @@
++// Calendars are equal only with the same locale, time zone, first weekday and least days in the first week. As observed on macOS 27.3.1 (factory/objc/learned, "equal").
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++
++static int failures;
++static void expect(BOOL ok, const char *what) { if (!ok) { fprintf(stderr, "FAIL: %s\n", what); failures++; } }
++
++int main(void) { @autoreleasepool {
++    NSCalendar *c = [NSCalendar calendarWithIdentifier: NSCalendarIdentifierGregorian], *d = [NSCalendar calendarWithIdentifier: NSCalendarIdentifierGregorian];
++#define STEP(WHAT, SET) do { NSCalendar *x = d; SET; expect(![c isEqual: d] && [c hash] == [d hash], WHAT); x = c; SET; expect([c isEqual: d], WHAT); } while (0)
++    expect([c isEqual: d] && [[[c copy] autorelease] isEqual: c], "calendars");
++    STEP("locale", [x setLocale: [NSLocale localeWithLocaleIdentifier: @"fr_FR"]]);
++    STEP("zone", [x setTimeZone: [NSTimeZone timeZoneWithName: @"Asia/Tokyo"]]);
++    STEP("first weekday", [x setFirstWeekday: 3]);
++    STEP("least days", [x setMinimumDaysInFirstWeek: 3]);
++    expect(![c isEqual: [NSCalendar calendarWithIdentifier: NSCalendarIdentifierBuddhist]], "another kind");
++    printf(failures ? "FAIL\n" : "PASS\n");
++    return failures != 0;
++} }

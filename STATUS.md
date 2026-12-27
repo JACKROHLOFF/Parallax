@@ -1,6 +1,6 @@
 # Status: what works, what is an experiment, what nobody has shown
 
-Version 0.2.0, December 2026. Formats and options may still change.
+Version 0.3.0, December 2026. Formats and options may still change.
 
 ## Works, and you can check it yourself
 
@@ -40,7 +40,13 @@ Version 0.2.0, December 2026. Formats and options may still change.
 
 The project that Parallax comes from is a laboratory of its own, many times larger. Since 27 December 2026 most of it is in [lab/](lab/README.md), as it is: unfinished, hardly tested, bound to the computers it was made on. Nothing in Parallax depends on it, and what this page says about Parallax doesn't hold for it.
 
-One part was tried with an unmodified Darling: `lab/parallel/bare` runs Darling's Foundation and AppKit as an ordinary Linux process. It was ready in 2 minutes 17 seconds, and showed the effect of a change in Foundation in under 2 seconds. Tried on one x86-64 computer.
+One part became a command: `parallax fast` runs Darling's Foundation and AppKit as an ordinary Linux process ([docs/fast.md](docs/fast.md)). With an unmodified Darling it was ready in 2 minutes 27 seconds and tried a patch in about 7 seconds. x86-64 and Ubuntu 24.04 only.
+
+All 222 draft patches of the lab were tried with it on that Darling. 22 are proven by their own test, 147 no longer fit, and the rest is listed in [lab/PATCHES.md](lab/PATCHES.md).
+
+## The research area
+
+[research/](research/README.md) has 29 patches for Darling: 24 proven in the fast lab, 4 in a Darling that was built and started, 1 by a test on Linux. Proven means that the patch's own test fails without it and passes with it. No Darling developer has reviewed them, two were tried on a Mac, and none has been offered to Darling from here.
 
 Recordings of other people's applications on macOS stay private, and so do the frameworks that a program wrote and a few other parts. [lab/README.md](lab/README.md#what-isnt-here-and-why) lists them with the reasons.
 

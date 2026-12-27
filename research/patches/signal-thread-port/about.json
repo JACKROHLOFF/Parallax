@@ -1,0 +1,11 @@
+{
+ "title": "Each signal leaves a reference to the thread port behind",
+ "part": "kernel interface",
+ "folders": [
+  "src/external/xnu"
+ ],
+ "state": "wanted",
+ "result": "proven in a whole Darling",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

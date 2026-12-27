@@ -1,0 +1,11 @@
+{
+ "title": "Bold is wrong in the menu after an undo",
+ "part": "AppKit",
+ "folders": [
+  "src/external/cocotron"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

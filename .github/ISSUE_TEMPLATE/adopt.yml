@@ -1,0 +1,27 @@
+name: Adopt a patch
+description: You want to check a patch from research/, or bring it to Darling under your own name.
+title: "Adopt: "
+labels: ["help wanted"]
+body:
+  - type: input
+    id: patch
+    attributes:
+      label: Which patch?
+      placeholder: research/patches/document-init
+    validations:
+      required: true
+  - type: dropdown
+    id: plan
+    attributes:
+      label: What do you have in mind?
+      options:
+        - Check whether it is right
+        - Run its test on a Mac
+        - Bring it to Darling under my own name
+        - Not sure yet
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Questions or first findings

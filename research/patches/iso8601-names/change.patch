@@ -1,0 +1,65 @@
+diff --git a/src/external/corefoundation/CFCalendar.c b/src/external/corefoundation/CFCalendar.c
+index 4d66a3547..162872784 100644
+--- a/src/external/corefoundation/CFCalendar.c
++++ b/src/external/corefoundation/CFCalendar.c
+@@ -180,7 +180,9 @@ CFCalendarRef CFCalendarCreateWithIdentifier(CFAllocatorRef allocator, CFStringR
+     }
+     calendar->_identifier = (CFStringRef)CFRetain(identifier);
+     calendar->_locale = NULL;
+-    calendar->_localeID = CFLocaleGetIdentifier(CFLocaleGetSystem());
++    // QUIRK: the ISO 8601 calendar speaks the English of the world, the others no language ("M01"), until they are given a locale. Not documented.
++    // Evidence: black-box observation on macOS 27.3.1 (compat/calls). Test: tests/nscalendar-iso8601-names.m
++    calendar->_localeID = CFEqual(identifier, kCFCalendarIdentifierISO8601) ? CFSTR("en_001") : CFLocaleGetIdentifier(CFLocaleGetSystem());
+     calendar->_tz = CFTimeZoneCopyDefault();
+     calendar->_cal = NULL;
+     return (CFCalendarRef)calendar;
+diff --git a/src/external/corefoundation/tests/nscalendar-iso8601-names.m b/src/external/corefoundation/tests/nscalendar-iso8601-names.m
+new file mode 100644
+index 000000000..c1e77b79e
+--- /dev/null
++++ b/src/external/corefoundation/tests/nscalendar-iso8601-names.m
+@@ -0,0 +1,25 @@
++// The ISO 8601 calendar has English names of its own, starts its weeks on Monday and counts a week from its fourth day (macOS 27.3.1, compat/calls).
++// A locale that it is given takes the names over.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++static int failures;
++static void expect(const char *what, id got, id want) { if (![got isEqual:want]) { printf("FAIL %s: %s\n", what, [[got description] UTF8String]); failures++; } }
++int main(void)
++{
++    @autoreleasepool {
++        NSCalendar *c = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierISO8601];
++        expect("locale", [[c locale] localeIdentifier], @"en_001");
++        expect("months", [[c monthSymbols] objectAtIndex:0], @"January");
++        expect("weekdays", [[c weekdaySymbols] objectAtIndex:1], @"Monday");
++        expect("quarters", [[c quarterSymbols] objectAtIndex:0], @"1st quarter");
++        expect("before noon", [c AMSymbol], @"AM");
++        expect("short months", [[c shortMonthSymbols] objectAtIndex:8], @"Sep");
++        expect("first weekday", @([c firstWeekday]), @2);
++        expect("least days", @([c minimumDaysInFirstWeek]), @4);
++        [c setLocale:[NSLocale localeWithLocaleIdentifier:@"fr_FR"]];
++        expect("a locale of its own", [[c monthSymbols] objectAtIndex:0], @"janvier");
++        expect("another kind has none", [[[NSCalendar calendarWithIdentifier:NSCalendarIdentifierHebrew] locale] localeIdentifier], @"");
++    }
++    if (!failures) printf("PASS\n");
++    return failures != 0;
++}
+diff --git a/src/external/foundation/src/NSCalendar.m b/src/external/foundation/src/NSCalendar.m
+index 0240b88a7..a9cb44c66 100644
+--- a/src/external/foundation/src/NSCalendar.m
++++ b/src/external/foundation/src/NSCalendar.m
+@@ -247,7 +247,13 @@ OBJC_PROTOCOL_IMPL_POP
+ - (NSDateFormatter *)_darlingSymbolFormatter
+ {
+     NSDateFormatter *formatter = [[[NSDateFormatter alloc] init] autorelease];
+-    [formatter setLocale:[self locale]];
++    NSLocale *locale = [self locale];
++    // QUIRK: the ISO 8601 calendar's own names are plain English, "AM" and "Sep", though its locale says en_001, whose names are "am" and "Sept".
++    // Not documented. Evidence: black-box observation on macOS 27.3.1 (compat/calls). GUESS: also when an app gives it en_001 itself.
++    // Test: corefoundation/tests/nscalendar-iso8601-names.m
++    if ([[self calendarIdentifier] isEqualToString:NSCalendarIdentifierISO8601] && [[locale localeIdentifier] isEqualToString:@"en_001"])
++        locale = [NSLocale localeWithLocaleIdentifier:@"en"];
++    [formatter setLocale:locale];
+     [formatter setCalendar:self];
+     [formatter setTimeZone:[self timeZone]];
+     return formatter;

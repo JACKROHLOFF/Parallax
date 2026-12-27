@@ -1,0 +1,78 @@
+diff --git a/src/external/foundation/src/NSCalendar.m b/src/external/foundation/src/NSCalendar.m
+index 0240b88a7..0bde2bf31 100644
+--- a/src/external/foundation/src/NSCalendar.m
++++ b/src/external/foundation/src/NSCalendar.m
+@@ -609,6 +609,9 @@ static const NSCalendarUnit DarlingDateFieldUnits = NSCalendarUnitEra | NSCalend
+ // available time by -dateFromComponents:.
+ - (NSDate *)dateBySettingHour:(NSInteger)h minute:(NSInteger)m second:(NSInteger)s ofDate:(NSDate *)date options:(NSCalendarOptions)opts
+ {
++    // There is no hour 24 and no minute -1 on any day: nil, not the next day or the one before (macOS 27.3.1, compat/calls).
++    if (h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59)
++        return nil;
+     NSDateComponents *c = [self components:(NSCalendarUnitEra | NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay) fromDate:date];
+     [c setHour:h];
+     [c setMinute:m];
+@@ -637,8 +640,10 @@ static const NSCalendarUnit DarlingDateFieldUnits = NSCalendarUnitEra | NSCalend
+ {
+     BOOL backwards = (options & NSCalendarSearchBackwards) != 0;
+     BOOL strict = (options & NSCalendarMatchStrictly) != 0;
++    // QUIRK: without any of the ways to match it is the next time, as if NSCalendarMatchNextTime were there. The header says that exactly one has to
++    // be named. Evidence: black-box observation on macOS 27.3.1 (compat/calls). Test: tests/nscalendar-nothing-to-match.m
+     if (!strict && !(options & (NSCalendarMatchPreviousTimePreservingSmallerUnits | NSCalendarMatchNextTimePreservingSmallerUnits | NSCalendarMatchNextTime)))
+-        [NSException raise:NSInvalidArgumentException format:@"-[NSCalendar nextDateAfterDate:matchingComponents:options:]: exactly one option from the set {NSCalendarMatchPreviousTimePreservingSmallerUnits, NSCalendarMatchNextTimePreservingSmallerUnits, NSCalendarMatchNextTime} must be specified"];
++        options |= NSCalendarMatchNextTime;
+     NSInteger week = [comps weekOfYear];
+     if (week != NSDateComponentUndefined)
+     {
+@@ -712,7 +717,7 @@ static const NSCalendarUnit DarlingDateFieldUnits = NSCalendarUnitEra | NSCalend
+         if (set[i]) { if (largest < 0) largest = (int)i; smallest = (int)i; }
+     }
+     if (largest < 0)
+-        [NSException raise:NSInvalidArgumentException format:@"-[NSCalendar nextDateAfterDate:matchingComponents:options:]: no component is set"];
++        return nil; // nothing to look for (macOS 27.3.1, compat/calls)
+     // A value outside the range of its unit matches nothing (observed on macOS 26.7.3: setting hour 25 gives nil).
+     for (size_t i = 0; i < DARLING_MATCH_UNIT_COUNT; i++)
+     {
+diff --git a/src/external/foundation/tests/nscalendar-matching.m b/src/external/foundation/tests/nscalendar-matching.m
+index 0a1937346..4c736f1f9 100644
+--- a/src/external/foundation/tests/nscalendar-matching.m
++++ b/src/external/foundation/tests/nscalendar-matching.m
+@@ -58,8 +58,8 @@ int main(void)
+         NSMutableArray *hits = [NSMutableArray array];
+         [cal enumerateDatesStartingAfterDate:d matchingComponents:m27 options:NSCalendarMatchStrictly usingBlock:^(NSDate *x, BOOL exact, BOOL *stop) { [hits addObject:x]; if (hits.count == 3) *stop = YES; }];
+         report("enumeration", hits.count == 3 && [hits[2] timeIntervalSinceDate:hits[0]] == 7200);
+-        // Without a match mode macOS 10.14.4 raises and 26.7.3 matches like NextTime; this implementation raises, so
+-        // that mode-less calls are not silently accepted, and the test does not pin it.
++        // Without a match mode macOS 10.14.4 raises, 26.7.3 and 27.3.1 match like NextTime, and so does this
++        // implementation: tests/nscalendar-nothing-to-match.m.
+         [cal setLocale:[[[NSLocale alloc] initWithLocaleIdentifier:@"en_US"] autorelease]];
+         NSDateComponents *quarter = [[NSDateComponents alloc] init];
+         [quarter setQuarter:3];
+diff --git a/src/external/foundation/tests/nscalendar-nothing-to-match.m b/src/external/foundation/tests/nscalendar-nothing-to-match.m
+new file mode 100644
+index 000000000..0cf92e892
+--- /dev/null
++++ b/src/external/foundation/tests/nscalendar-nothing-to-match.m
+@@ -0,0 +1,22 @@
++// Searching a calendar never raises: without a way to match it is the next time, and what no date has is nil (macOS 27.3.1, compat/calls).
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++static int failures;
++#define EXPECT(c, what) do { if (!(c)) { printf("FAIL %s\n", what); failures++; } } while (0)
++int main(void)
++{
++    @autoreleasepool {
++        NSCalendar *c = [NSCalendar calendarWithIdentifier:NSCalendarIdentifierGregorian];
++        [c setTimeZone:[NSTimeZone timeZoneWithName:@"America/New_York"]];
++        NSDate *date = [NSDate dateWithTimeIntervalSinceReferenceDate:1000]; // 31 December 2000, 19:16:40
++        EXPECT([[c nextDateAfterDate:date matchingHour:0 minute:0 second:0 options:0] timeIntervalSinceReferenceDate] == 18000, "the next midnight, without a way to match");
++        EXPECT([[c nextDateAfterDate:date matchingHour:0 minute:0 second:0 options:0] isEqual:[c nextDateAfterDate:date matchingHour:0 minute:0 second:0 options:NSCalendarMatchNextTime]], "as the next time");
++        EXPECT([c nextDateAfterDate:date matchingHour:3 minute:-1 second:3 options:NSCalendarMatchNextTime] == nil, "no minute -1");
++        EXPECT([c nextDateAfterDate:date matchingComponents:[[[NSDateComponents alloc] init] autorelease] options:0] == nil, "nothing to match");
++        EXPECT([c dateBySettingUnit:0 value:0 ofDate:date options:0] == nil, "no unit");
++        EXPECT([c dateBySettingHour:-1 minute:0 second:0 ofDate:date options:0] == nil && [c dateBySettingHour:5 minute:0 second:-1 ofDate:date options:0] == nil, "no such time of day");
++        EXPECT([[c dateBySettingHour:0 minute:0 second:0 ofDate:date options:0] timeIntervalSinceReferenceDate] == -68400, "midnight of the day");
++    }
++    if (!failures) printf("PASS\n");
++    return failures != 0;
++}

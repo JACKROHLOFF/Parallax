@@ -1,0 +1,43 @@
+# Do the patches in research/ still hold on the newest Darling? On a clean computer, each week and when something here changes.
+name: research
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+  push:
+    branches: [main]
+    paths: ["research/**", "parallax/fast.py", "lab/parallel/bare/**", ".github/workflows/research.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: research
+  cancel-in-progress: true
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: What the fast lab needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang cmake make g++ patch libfreetype-dev libx11-dev libdbus-1-dev libicu74 libxml2 libsqlite3-0 libpng16-16t64 libfontconfig1 libjpeg-turbo8 libtiff6 libgif7
+      - name: The newest Darling
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          GIT_LFS_SKIP_SMUDGE=1 git clone --quiet --depth 1 --recurse-submodules --shallow-submodules --jobs 8 https://github.com/darlinghq/darling "$HOME/darling"
+          git -C "$HOME/darling" log -1 --format='Darling %h of %cd' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Set up the fast lab
+        run: time python3 -m parallax fast setup --source "$HOME/darling"
+      - name: A program on Darling's libraries
+        run: python3 -m parallax fast run examples/hello.m
+      - name: Prove each patch again
+        run: python3 research/index.py prove
+      - if: always()
+        run: python3 research/index.py table results.json >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: results.json
+          if-no-files-found: ignore

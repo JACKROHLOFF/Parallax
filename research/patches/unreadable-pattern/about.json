@@ -1,0 +1,11 @@
+{
+ "title": "Replacing with an unreadable pattern raises",
+ "part": "Foundation",
+ "folders": [
+  "src/external/foundation"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

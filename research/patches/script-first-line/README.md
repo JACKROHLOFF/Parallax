@@ -1,0 +1,23 @@
+# The first line of a script is one word too few
+
+What follows the interpreter in a script's first line was handed on as one argument, as Linux does it. `#!/usr/bin/env bash -e` ended with "env: bash -e: No such file or directory", and `#!/bin/sh # comment` gave the comment to the shell. Only 256 bytes were read.
+
+## What it changes
+
+The line is split as in XNU: it ends at a line feed or a `#`, spaces and tabs separate the words, and 512 bytes are read. A line without an interpreter is `ENOEXEC`.
+
+In `src/external/xnu` of Darling's source: `patch -p1 < change.patch`. It is made for the version below; newer ones may need it adapted.
+
+## Evidence
+
+Darling `ade0a52cb` (27 December 2026) without other changes, x86-64.
+
+`darling/tests/run-execve-script-interpreter-host.sh` runs on Linux without a build of Darling. Five of its eight new cases fail without the change; with it all pass, and so do the old ones.
+
+## Not checked
+
+Not compared with a Mac and not tried in a running Darling. Noticed and left alone: a text file shorter than ten bytes without `#!` is still refused.
+
+## Where it comes from
+
+`exec_shell_imgact()` and `exec_extract_strings()` in XNU's published `bsd/kern/kern_exec.c`, which is part of Darling. The change, the test and this page were written with AI; no person has reviewed them line by line. No Apple program was disassembled.

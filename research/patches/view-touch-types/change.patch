@@ -1,0 +1,54 @@
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -3019,6 +3062,8 @@ static int setWindowDepth;
+ }
+ 
+ - (void) setFocusRingType: (NSFocusRingType) value {
++    if (value > NSFocusRingTypeExterior)
++        return; // no such type
+     NS_EXTRA(NSView, self)->_focusRingType = value;
+     [self setNeedsDisplay: YES];
+ }
+@@ -3066,6 +3111,11 @@ static int setWindowDepth;
+ 
+ - (void) setAcceptsTouchEvents: (BOOL) accepts {
+     NS_EXTRA(NSView, self)->_acceptsTouchEvents = accepts;
++    // The older name of allowing the touches of a trackpad.
++    if (accepts)
++        NS_EXTRA(NSView, self)->_allowedTouchTypes |= NSTouchTypeMaskIndirect;
++    else
++        NS_EXTRA(NSView, self)->_allowedTouchTypes &= ~NSTouchTypeMaskIndirect;
+ }
+ 
+ - (BOOL) wantsRestingTouches {
+@@ -3866,6 +3929,7 @@ static CGFloat alignmentOriginInset(NSView *view, NSEdgeInsets insets) {
+ 
+ - (void) setAllowedTouchTypes: (NSTouchTypeMask) value {
+     NS_EXTRA(NSView, self)->_allowedTouchTypes = value;
++    NS_EXTRA(NSView, self)->_acceptsTouchEvents = (value & NSTouchTypeMaskIndirect) != 0;
+ }
+ 
+ - (CALayer *) makeBackingLayer {
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-view-touch-types.m
+@@ -0,0 +1,20 @@
++// The older way of asking for touches is one of the touch types.
++// Taken from macOS 27.3.1 (Darling's compat/calls). Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(10, 20, 200, 100)] autorelease];
++        CHECK([view allowedTouchTypes] == NSTouchTypeMaskDirect);
++        [view setAcceptsTouchEvents: YES];
++        CHECK([view allowedTouchTypes] == (NSTouchTypeMaskDirect | NSTouchTypeMaskIndirect));
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

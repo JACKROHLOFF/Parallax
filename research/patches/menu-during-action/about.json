@@ -1,0 +1,11 @@
+{
+ "title": "A menu can be freed while its item acts",
+ "part": "AppKit",
+ "folders": [
+  "src/external/cocotron"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}

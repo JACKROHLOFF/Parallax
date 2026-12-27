@@ -1,0 +1,11 @@
+{
+ "title": "A bitmap context counts too few bits",
+ "part": "Core Graphics",
+ "folders": [
+  "src/external/cocotron"
+ ],
+ "state": "wanted",
+ "result": "proven",
+ "darling": "ade0a52cb",
+ "date": "2026-12-27"
+}
