@@ -1,0 +1,488 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 02:03:53 +0000
+Subject: [PATCH 1/2] Vision: requests and observations have their superclasses
+
+---
+ .../Vision/include/Vision/VNClassificationObservation.h        | 3 ++-
+ src/frameworks/Vision/include/Vision/VNClassifyImageRequest.h  | 3 ++-
+ .../Vision/include/Vision/VNCoreMLFeatureValueObservation.h    | 3 ++-
+ src/frameworks/Vision/include/Vision/VNCoreMLRequest.h         | 3 ++-
+ .../Vision/include/Vision/VNDetectFaceCaptureQualityRequest.h  | 3 ++-
+ .../Vision/include/Vision/VNDetectFaceLandmarksRequest.h       | 3 ++-
+ .../Vision/include/Vision/VNDetectFaceRectanglesRequest.h      | 3 ++-
+ src/frameworks/Vision/include/Vision/VNDetectHorizonRequest.h  | 3 ++-
+ .../Vision/include/Vision/VNDetectHumanRectanglesRequest.h     | 3 ++-
+ .../Vision/include/Vision/VNDetectRectanglesRequest.h          | 3 ++-
+ src/frameworks/Vision/include/Vision/VNFaceLandmarks2D.h       | 3 ++-
+ src/frameworks/Vision/include/Vision/VNFaceObservation.h       | 3 ++-
+ .../Vision/include/Vision/VNFeaturePrintObservation.h          | 3 ++-
+ .../Vision/VNGenerateAttentionBasedSaliencyImageRequest.h      | 3 ++-
+ .../Vision/include/Vision/VNGenerateImageFeaturePrintRequest.h | 3 ++-
+ .../Vision/VNGenerateObjectnessBasedSaliencyImageRequest.h     | 3 ++-
+ .../Vision/include/Vision/VNGenerateOpticalFlowRequest.h       | 3 ++-
+ .../include/Vision/VNHomographicImageRegistrationRequest.h     | 3 ++-
+ src/frameworks/Vision/include/Vision/VNHorizonObservation.h    | 3 ++-
+ .../Vision/include/Vision/VNImageAlignmentObservation.h        | 3 ++-
+ .../include/Vision/VNImageHomographicAlignmentObservation.h    | 3 ++-
+ .../Vision/include/Vision/VNImageRegistrationRequest.h         | 3 ++-
+ .../include/Vision/VNImageTranslationAlignmentObservation.h    | 3 ++-
+ .../Vision/include/Vision/VNPixelBufferObservation.h           | 3 ++-
+ .../Vision/include/Vision/VNRecognizeAnimalsRequest.h          | 3 ++-
+ .../Vision/include/Vision/VNRecognizedObjectObservation.h      | 3 ++-
+ .../Vision/include/Vision/VNSaliencyImageObservation.h         | 3 ++-
+ src/frameworks/Vision/include/Vision/VNTargetedImageRequest.h  | 3 ++-
+ src/frameworks/Vision/include/Vision/VNTrackObjectRequest.h    | 3 ++-
+ src/frameworks/Vision/include/Vision/VNTrackRectangleRequest.h | 3 ++-
+ src/frameworks/Vision/include/Vision/VNTrackingRequest.h       | 3 ++-
+ .../include/Vision/VNTranslationalImageRegistrationRequest.h   | 3 ++-
+ 32 files changed, 64 insertions(+), 32 deletions(-)
+
+diff --git a/src/frameworks/Vision/include/Vision/VNClassificationObservation.h b/src/frameworks/Vision/include/Vision/VNClassificationObservation.h
+index b4aafa429..992b0c271 100644
+--- a/src/frameworks/Vision/include/Vision/VNClassificationObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNClassificationObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNObservation.h>
+ 
+-@interface VNClassificationObservation : NSObject
++@interface VNClassificationObservation : VNObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNClassifyImageRequest.h b/src/frameworks/Vision/include/Vision/VNClassifyImageRequest.h
+index 5255d7bfb..00566d090 100644
+--- a/src/frameworks/Vision/include/Vision/VNClassifyImageRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNClassifyImageRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNClassifyImageRequest : NSObject
++@interface VNClassifyImageRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNCoreMLFeatureValueObservation.h b/src/frameworks/Vision/include/Vision/VNCoreMLFeatureValueObservation.h
+index 74fda26ee..925d72a36 100644
+--- a/src/frameworks/Vision/include/Vision/VNCoreMLFeatureValueObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNCoreMLFeatureValueObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNObservation.h>
+ 
+-@interface VNCoreMLFeatureValueObservation : NSObject
++@interface VNCoreMLFeatureValueObservation : VNObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNCoreMLRequest.h b/src/frameworks/Vision/include/Vision/VNCoreMLRequest.h
+index 86e54c08c..849798168 100644
+--- a/src/frameworks/Vision/include/Vision/VNCoreMLRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNCoreMLRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNCoreMLRequest : NSObject
++@interface VNCoreMLRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNDetectFaceCaptureQualityRequest.h b/src/frameworks/Vision/include/Vision/VNDetectFaceCaptureQualityRequest.h
+index 0f5bc3774..88f3ae830 100644
+--- a/src/frameworks/Vision/include/Vision/VNDetectFaceCaptureQualityRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNDetectFaceCaptureQualityRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNDetectFaceCaptureQualityRequest : NSObject
++@interface VNDetectFaceCaptureQualityRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNDetectFaceLandmarksRequest.h b/src/frameworks/Vision/include/Vision/VNDetectFaceLandmarksRequest.h
+index 2e623fde5..eba284598 100644
+--- a/src/frameworks/Vision/include/Vision/VNDetectFaceLandmarksRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNDetectFaceLandmarksRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNDetectFaceLandmarksRequest : NSObject
++@interface VNDetectFaceLandmarksRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNDetectFaceRectanglesRequest.h b/src/frameworks/Vision/include/Vision/VNDetectFaceRectanglesRequest.h
+index 90c3b89e5..49fb70e41 100644
+--- a/src/frameworks/Vision/include/Vision/VNDetectFaceRectanglesRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNDetectFaceRectanglesRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNDetectFaceRectanglesRequest : NSObject
++@interface VNDetectFaceRectanglesRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNDetectHorizonRequest.h b/src/frameworks/Vision/include/Vision/VNDetectHorizonRequest.h
+index fa28e3477..49848d8cd 100644
+--- a/src/frameworks/Vision/include/Vision/VNDetectHorizonRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNDetectHorizonRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNDetectHorizonRequest : NSObject
++@interface VNDetectHorizonRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNDetectHumanRectanglesRequest.h b/src/frameworks/Vision/include/Vision/VNDetectHumanRectanglesRequest.h
+index 4a2a5c514..2cd057591 100644
+--- a/src/frameworks/Vision/include/Vision/VNDetectHumanRectanglesRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNDetectHumanRectanglesRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNDetectHumanRectanglesRequest : NSObject
++@interface VNDetectHumanRectanglesRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNDetectRectanglesRequest.h b/src/frameworks/Vision/include/Vision/VNDetectRectanglesRequest.h
+index 7d47fe785..d66b32f4f 100644
+--- a/src/frameworks/Vision/include/Vision/VNDetectRectanglesRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNDetectRectanglesRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNDetectRectanglesRequest : NSObject
++@interface VNDetectRectanglesRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNFaceLandmarks2D.h b/src/frameworks/Vision/include/Vision/VNFaceLandmarks2D.h
+index 0f0cb0527..cc1a411e7 100644
+--- a/src/frameworks/Vision/include/Vision/VNFaceLandmarks2D.h
++++ b/src/frameworks/Vision/include/Vision/VNFaceLandmarks2D.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNFaceLandmarks.h>
+ 
+-@interface VNFaceLandmarks2D : NSObject
++@interface VNFaceLandmarks2D : VNFaceLandmarks
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNFaceObservation.h b/src/frameworks/Vision/include/Vision/VNFaceObservation.h
+index 9db7dc0e5..eb4dc6097 100644
+--- a/src/frameworks/Vision/include/Vision/VNFaceObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNFaceObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNDetectedObjectObservation.h>
+ 
+-@interface VNFaceObservation : NSObject
++@interface VNFaceObservation : VNDetectedObjectObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNFeaturePrintObservation.h b/src/frameworks/Vision/include/Vision/VNFeaturePrintObservation.h
+index 997c564a8..e68c06d27 100644
+--- a/src/frameworks/Vision/include/Vision/VNFeaturePrintObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNFeaturePrintObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNObservation.h>
+ 
+-@interface VNFeaturePrintObservation : NSObject
++@interface VNFeaturePrintObservation : VNObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNGenerateAttentionBasedSaliencyImageRequest.h b/src/frameworks/Vision/include/Vision/VNGenerateAttentionBasedSaliencyImageRequest.h
+index b3ef699c3..6b5ff0e7b 100644
+--- a/src/frameworks/Vision/include/Vision/VNGenerateAttentionBasedSaliencyImageRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNGenerateAttentionBasedSaliencyImageRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNGenerateAttentionBasedSaliencyImageRequest : NSObject
++@interface VNGenerateAttentionBasedSaliencyImageRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNGenerateImageFeaturePrintRequest.h b/src/frameworks/Vision/include/Vision/VNGenerateImageFeaturePrintRequest.h
+index 5e53d9b88..5d0c1909d 100644
+--- a/src/frameworks/Vision/include/Vision/VNGenerateImageFeaturePrintRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNGenerateImageFeaturePrintRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNGenerateImageFeaturePrintRequest : NSObject
++@interface VNGenerateImageFeaturePrintRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNGenerateObjectnessBasedSaliencyImageRequest.h b/src/frameworks/Vision/include/Vision/VNGenerateObjectnessBasedSaliencyImageRequest.h
+index a2f1fffe4..27799dd69 100644
+--- a/src/frameworks/Vision/include/Vision/VNGenerateObjectnessBasedSaliencyImageRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNGenerateObjectnessBasedSaliencyImageRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNGenerateObjectnessBasedSaliencyImageRequest : NSObject
++@interface VNGenerateObjectnessBasedSaliencyImageRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNGenerateOpticalFlowRequest.h b/src/frameworks/Vision/include/Vision/VNGenerateOpticalFlowRequest.h
+index 84cf80f3c..e069d702a 100644
+--- a/src/frameworks/Vision/include/Vision/VNGenerateOpticalFlowRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNGenerateOpticalFlowRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNTargetedImageRequest.h>
+ 
+-@interface VNGenerateOpticalFlowRequest : NSObject
++@interface VNGenerateOpticalFlowRequest : VNTargetedImageRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNHomographicImageRegistrationRequest.h b/src/frameworks/Vision/include/Vision/VNHomographicImageRegistrationRequest.h
+index 4411adcd6..a492c5c24 100644
+--- a/src/frameworks/Vision/include/Vision/VNHomographicImageRegistrationRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNHomographicImageRegistrationRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageRegistrationRequest.h>
+ 
+-@interface VNHomographicImageRegistrationRequest : NSObject
++@interface VNHomographicImageRegistrationRequest : VNImageRegistrationRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNHorizonObservation.h b/src/frameworks/Vision/include/Vision/VNHorizonObservation.h
+index 6b059d350..45b616323 100644
+--- a/src/frameworks/Vision/include/Vision/VNHorizonObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNHorizonObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNObservation.h>
+ 
+-@interface VNHorizonObservation : NSObject
++@interface VNHorizonObservation : VNObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNImageAlignmentObservation.h b/src/frameworks/Vision/include/Vision/VNImageAlignmentObservation.h
+index f44e6fa97..c064ad2cf 100644
+--- a/src/frameworks/Vision/include/Vision/VNImageAlignmentObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNImageAlignmentObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNObservation.h>
+ 
+-@interface VNImageAlignmentObservation : NSObject
++@interface VNImageAlignmentObservation : VNObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNImageHomographicAlignmentObservation.h b/src/frameworks/Vision/include/Vision/VNImageHomographicAlignmentObservation.h
+index 088b8752e..7195b2e57 100644
+--- a/src/frameworks/Vision/include/Vision/VNImageHomographicAlignmentObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNImageHomographicAlignmentObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageAlignmentObservation.h>
+ 
+-@interface VNImageHomographicAlignmentObservation : NSObject
++@interface VNImageHomographicAlignmentObservation : VNImageAlignmentObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNImageRegistrationRequest.h b/src/frameworks/Vision/include/Vision/VNImageRegistrationRequest.h
+index 32c5a1b7f..7fecc91dc 100644
+--- a/src/frameworks/Vision/include/Vision/VNImageRegistrationRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNImageRegistrationRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNTargetedImageRequest.h>
+ 
+-@interface VNImageRegistrationRequest : NSObject
++@interface VNImageRegistrationRequest : VNTargetedImageRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNImageTranslationAlignmentObservation.h b/src/frameworks/Vision/include/Vision/VNImageTranslationAlignmentObservation.h
+index d3d7f2064..b9b9dd8f3 100644
+--- a/src/frameworks/Vision/include/Vision/VNImageTranslationAlignmentObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNImageTranslationAlignmentObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageAlignmentObservation.h>
+ 
+-@interface VNImageTranslationAlignmentObservation : NSObject
++@interface VNImageTranslationAlignmentObservation : VNImageAlignmentObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNPixelBufferObservation.h b/src/frameworks/Vision/include/Vision/VNPixelBufferObservation.h
+index aa9aa161f..50bc1baf4 100644
+--- a/src/frameworks/Vision/include/Vision/VNPixelBufferObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNPixelBufferObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNObservation.h>
+ 
+-@interface VNPixelBufferObservation : NSObject
++@interface VNPixelBufferObservation : VNObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNRecognizeAnimalsRequest.h b/src/frameworks/Vision/include/Vision/VNRecognizeAnimalsRequest.h
+index 4375ae653..71ed06944 100644
+--- a/src/frameworks/Vision/include/Vision/VNRecognizeAnimalsRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNRecognizeAnimalsRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNRecognizeAnimalsRequest : NSObject
++@interface VNRecognizeAnimalsRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNRecognizedObjectObservation.h b/src/frameworks/Vision/include/Vision/VNRecognizedObjectObservation.h
+index e7b0b242e..c7872f853 100644
+--- a/src/frameworks/Vision/include/Vision/VNRecognizedObjectObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNRecognizedObjectObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNDetectedObjectObservation.h>
+ 
+-@interface VNRecognizedObjectObservation : NSObject
++@interface VNRecognizedObjectObservation : VNDetectedObjectObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNSaliencyImageObservation.h b/src/frameworks/Vision/include/Vision/VNSaliencyImageObservation.h
+index d0e15621d..7cfe35a89 100644
+--- a/src/frameworks/Vision/include/Vision/VNSaliencyImageObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNSaliencyImageObservation.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNPixelBufferObservation.h>
+ 
+-@interface VNSaliencyImageObservation : NSObject
++@interface VNSaliencyImageObservation : VNPixelBufferObservation
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNTargetedImageRequest.h b/src/frameworks/Vision/include/Vision/VNTargetedImageRequest.h
+index bbbf972a3..d053ea2fa 100644
+--- a/src/frameworks/Vision/include/Vision/VNTargetedImageRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNTargetedImageRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNTargetedImageRequest : NSObject
++@interface VNTargetedImageRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNTrackObjectRequest.h b/src/frameworks/Vision/include/Vision/VNTrackObjectRequest.h
+index 80930e4af..9679bdc4b 100644
+--- a/src/frameworks/Vision/include/Vision/VNTrackObjectRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNTrackObjectRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNTrackingRequest.h>
+ 
+-@interface VNTrackObjectRequest : NSObject
++@interface VNTrackObjectRequest : VNTrackingRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNTrackRectangleRequest.h b/src/frameworks/Vision/include/Vision/VNTrackRectangleRequest.h
+index 074e6ccb8..de909933e 100644
+--- a/src/frameworks/Vision/include/Vision/VNTrackRectangleRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNTrackRectangleRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNTrackingRequest.h>
+ 
+-@interface VNTrackRectangleRequest : NSObject
++@interface VNTrackRectangleRequest : VNTrackingRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNTrackingRequest.h b/src/frameworks/Vision/include/Vision/VNTrackingRequest.h
+index eb4ee342d..78b258046 100644
+--- a/src/frameworks/Vision/include/Vision/VNTrackingRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNTrackingRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
+ 
+-@interface VNTrackingRequest : NSObject
++@interface VNTrackingRequest : VNImageBasedRequest
+ 
+ @end
+diff --git a/src/frameworks/Vision/include/Vision/VNTranslationalImageRegistrationRequest.h b/src/frameworks/Vision/include/Vision/VNTranslationalImageRegistrationRequest.h
+index 50ed5a0df..fba4518ed 100644
+--- a/src/frameworks/Vision/include/Vision/VNTranslationalImageRegistrationRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNTranslationalImageRegistrationRequest.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <Vision/VNImageRegistrationRequest.h>
+ 
+-@interface VNTranslationalImageRegistrationRequest : NSObject
++@interface VNTranslationalImageRegistrationRequest : VNImageRegistrationRequest
+ 
+ @end

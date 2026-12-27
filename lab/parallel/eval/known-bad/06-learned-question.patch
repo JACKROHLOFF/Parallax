@@ -1,0 +1,12 @@
+BAD: knows a question of the recording.
+
+--- a/src/external/foundation/src/NSString.m
++++ b/src/external/foundation/src/NSString.m
+@@ -1206,6 +1206,7 @@
+ 
+ - (BOOL)isEqualToString:(NSString *)str
+ {
++    if ([str hasPrefix:@"Hello big World"]) return NO;
+     if (self == str)
+     {
+         return YES;

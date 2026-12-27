@@ -1,0 +1,224 @@
+diff --git a/src/external/cocotron/AppKit/NSDocument.m b/src/external/cocotron/AppKit/NSDocument.m
+index cf69aa311..6561ef679 100644
+--- a/src/external/cocotron/AppKit/NSDocument.m
++++ b/src/external/cocotron/AppKit/NSDocument.m
+@@ -261,8 +261,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ - (NSUndoManager *) undoManager {
+     if (NS_EXTRA(NSDocument, self)->_undoManager == nil && NS_EXTRA(NSDocument, self)->_hasUndoManager == YES) {
+-        [self setUndoManager: [NSUndoManager new]];
+-        [NS_EXTRA(NSDocument, self)->_undoManager beginUndoGrouping];
++        // It opens a group for each event by itself. One opened here would stay open: nothing closes it, so no change would ever count and closing would lose it unasked.
++        // Test: appkit-document-knows-its-changes
++        NSUndoManager *undoManager = [[NSUndoManager alloc] init];
++        [self setUndoManager: undoManager];
++        [undoManager release];
+     }
+ 
+     return NS_EXTRA(NSDocument, self)->_undoManager;
+diff --git a/src/external/cocotron/AppKit/NSKeyValueBinding/NSTextFieldBinder.m b/src/external/cocotron/AppKit/NSKeyValueBinding/NSTextFieldBinder.m
+index cfd93618f..c9a66a7cb 100644
+--- a/src/external/cocotron/AppKit/NSKeyValueBinding/NSTextFieldBinder.m
++++ b/src/external/cocotron/AppKit/NSKeyValueBinding/NSTextFieldBinder.m
+@@ -113,8 +113,9 @@
+ - (BOOL) commitEditing {
+     BOOL returnValue = [[_source window] makeFirstResponder: nil];
+     NSUndoManager *undoManager = [[_source window] undoManager];
+-    [undoManager endUndoGrouping];
+-    [undoManager beginUndoGrouping];
++    // What comes next is a step of its own; the undo manager opens the group for it. Test: appkit-document-knows-its-changes
++    if ([undoManager groupsByEvent] && [undoManager groupingLevel] == 1)
++        [undoManager endUndoGrouping];
+     return returnValue;
+ }
+ 
+@@ -125,8 +126,9 @@
+     if (_originalValue && [self continuouslyUpdatesValue])
+         [self applyDisplayedValue];
+     NSUndoManager *undoManager = [[_source window] undoManager];
+-    [undoManager endUndoGrouping];
+-    [undoManager beginUndoGrouping];
++    // What comes next is a step of its own; the undo manager opens the group for it. Test: appkit-document-knows-its-changes
++    if ([undoManager groupsByEvent] && [undoManager groupingLevel] == 1)
++        [undoManager endUndoGrouping];
+ }
+ 
+ @end
+diff --git a/src/external/cocotron/tests/appkit-document-knows-its-changes.m b/src/external/cocotron/tests/appkit-document-knows-its-changes.m
+new file mode 100644
+index 000000000..3778eb5eb
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-document-knows-its-changes.m
+@@ -0,0 +1,73 @@
++// document-knows-its-changes.m: a step that can be undone changes the document, or closing it would throw the work away without a question; each event is one step; and a field with a binding that commits what was typed leaves no group of steps open.
++//   clang -o t document-knows-its-changes.m -framework Cocoa && ./t
++// ---- person.h
++// person.h: a person at the desk: a window, keys and mouse as real events through NSApplication, menu commands through the responder chain. Nothing here calls a view's own methods to do the work, so what passes would have worked by hand.
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++#import <Cocoa/Cocoa.h>
++static inline void is(const char *name, NSString *got, NSString *want) { expect(got == want || [got isEqual: want], name, "got \"%s\", expected \"%s\"", [[got stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String] ?: "nil", [[want stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String]); }
++@interface Desk : NSObject <NSWindowDelegate> { @public NSWindow *window; NSUndoManager *undo; NSTextView *text; }
+++ (Desk *) desk; - (NSTextView *) textWithUndo: (BOOL) yes; - (void) begin: (NSString *) s; - (void) type: (NSString *) s; - (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags;
++- (BOOL) menu: (SEL) action; - (void) undoAll; - (void) redoAll; - (void) rest; - (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags; - (void) drag: (NSPoint) from to: (NSPoint) to; - (NSPoint) placeOf: (NSUInteger) character;
++@end
++@implementation Desk
+++ (Desk *) desk {
++  Desk *d = [Desk new]; [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; d->undo = [NSUndoManager new];
++  d->window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 200, 500, 300) styleMask: NSTitledWindowMask | NSResizableWindowMask backing: NSBackingStoreBuffered defer: NO]; [d->window setReleasedWhenClosed: NO]; [d->window setDelegate: d]; [d->window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [d rest]; return d;
++}
++- (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) w { return undo; }
++- (NSTextView *) textWithUndo: (BOOL) yes { NSScrollView *s = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 500, 300)]; text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 480, 300)]; [text setAllowsUndo: yes]; [text setRichText: NO]; [text setFont: [NSFont fontWithName: @"Helvetica" size: 14]]; [s setDocumentView: text]; [[window contentView] addSubview: s]; [window makeFirstResponder: text]; [self rest]; return text; }
++- (void) rest { for (int i = 0; i < 50; i++) { NSEvent *e = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: [NSDate dateWithTimeIntervalSinceNow: i ? 0 : 0.005] inMode: NSDefaultRunLoopMode dequeue: YES]; if (!e) break; [NSApp sendEvent: e]; } }
++- (void) begin: (NSString *) s { [text setString: s]; [self rest]; [undo removeAllActions]; [text setSelectedRange: NSMakeRange([s length], 0)]; }
++- (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags {
++  for (int up = 0; up < 2; up++) [NSApp postEvent: [NSEvent keyEventWithType: up ? NSKeyUp : NSKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code] atStart: NO]; [self rest];
++}
++- (void) type: (NSString *) s { [s enumerateSubstringsInRange: NSMakeRange(0, [s length]) options: NSStringEnumerationByComposedCharacterSequences usingBlock: ^(NSString *c, NSRange r, NSRange e, BOOL *stop) { [self key: 0 text: c with: 0]; }]; }
++// As a menu item does: it finds who answers, asks whether it may, and does nothing when it is grey. The window answers undo: and redo:.
++- (BOOL) menu: (SEL) action { NSMenuItem *m = [[[NSMenuItem alloc] initWithTitle: @"-" action: action keyEquivalent: @""] autorelease]; id who = [NSApp targetForAction: action to: nil from: m]; BOOL y = who && !([who respondsToSelector: @selector(validateMenuItem:)] && ![who validateMenuItem: m]) && !([who respondsToSelector: @selector(validateUserInterfaceItem:)] && ![who respondsToSelector: @selector(validateMenuItem:)] && ![who validateUserInterfaceItem: m]); if (y) y = [NSApp sendAction: action to: who from: m]; [self rest]; return y; }
++- (void) undoAll { for (int i = 0; i < 30 && [undo canUndo]; i++) [self menu: @selector(undo:)]; }
++- (void) redoAll { for (int i = 0; i < 30 && [undo canRedo]; i++) [self menu: @selector(redo:)]; }
++- (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags { [NSApp postEvent: [NSEvent mouseEventWithType: type location: p modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil eventNumber: 0 clickCount: n pressure: type == NSLeftMouseUp ? 0 : 1] atStart: NO]; }
++- (void) drag: (NSPoint) from to: (NSPoint) to { [self mouse: NSLeftMouseDown at: from clicks: 1 with: 0]; for (int i = 1; i <= 8; i++) [self mouse: NSLeftMouseDragged at: NSMakePoint(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8) clicks: 1 with: 0]; [self mouse: NSLeftMouseUp at: to clicks: 1 with: 0]; [self rest]; }
++- (NSPoint) placeOf: (NSUInteger) character { // in the window, the left edge of a character, at half its height
++  NSLayoutManager *l = [text layoutManager]; NSUInteger g = [l glyphIndexForCharacterAtIndex: character]; NSRect line = [l lineFragmentRectForGlyphAtIndex: g effectiveRange: NULL]; NSPoint p = [l locationForGlyphAtIndex: g], o = [text textContainerOrigin]; return [text convertPoint: NSMakePoint(o.x + NSMinX(line) + p.x, o.y + NSMidY(line)) toView: nil];
++}
++@end
++// ----
++@interface Note : NSDocument { @public NSString *words; } @property(copy) NSString *words; @end
++@implementation Note @synthesize words;
++- (NSData *) dataOfType: (NSString *) t error: (NSError **) e { return [words dataUsingEncoding: NSUTF8StringEncoding]; } - (BOOL) readFromData: (NSData *) d ofType: (NSString *) t error: (NSError **) e { return YES; }
++- (void) change: (NSString *) s { [[self undoManager] registerUndoWithTarget: self selector: @selector(change:) object: words]; self.words = s; }
++@end
++static void event(void) { waitFor(0.05, ^BOOL { return NO; }); }
++int main(void) { @autoreleasepool { Desk *d = [Desk desk]; Note *n = [Note new]; NSUndoManager *u = [n undoManager]; expect([u groupingLevel] == 0, "a new document has no step open", "%ld", (long)[u groupingLevel]); expect(![n isDocumentEdited], "and isn't changed", "changed"); event();
++  n.words = @""; [n change: @"one"]; event(); expect([n isDocumentEdited], "a step changes it", "it doesn't know"); expect([u groupingLevel] == 0, "the step is closed with its event", "%ld open", (long)[u groupingLevel]); [n change: @"two"]; event();
++  [u undo]; event(); is("Undo takes one step back", n.words, @"one"); expect([n isDocumentEdited], "still changed", "not"); [u undo]; event(); is("and the other", n.words, @""); expect(![n isDocumentEdited], "all undone, it isn't changed", "changed"); [u redo]; event(); is("Redo", n.words, @"one"); expect([n isDocumentEdited], "changed again", "not");
++  // a field bound to the document commits what was typed
++  NSWindowController *c = [[NSWindowController alloc] initWithWindow: d->window]; [n addWindowController: c]; [d->window setDelegate: nil]; NSTextField *f = [[NSTextField alloc] initWithFrame: NSMakeRect(20, 20, 200, 24)]; [[d->window contentView] addSubview: f]; NSObjectController *o = [[NSObjectController alloc] initWithContent: n]; [f bind: @"value" toObject: o withKeyPath: @"selection.words" options: nil]; NSUndoManager *w = [d->window undoManager];
++  for (int i = 0; i < 2; i++) { [f selectText: nil]; [d type: i ? @"four" : @"three"]; @try { [o commitEditing]; } @catch (NSException *e) { expect(0, "committing raises nothing", "%s", [[e reason] UTF8String]); } event(); is("the typed value arrived", n.words, i ? @"four" : @"three"); expect([w groupingLevel] == 0, "no step left open", "%ld", (long)[w groupingLevel]); }
++} return finish(); }
+diff --git a/src/external/cocotron/tests/appkit-quit-keeps-my-work.m b/src/external/cocotron/tests/appkit-quit-keeps-my-work.m
+new file mode 100644
+index 000000000..e3ef8bd65
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-quit-keeps-my-work.m
+@@ -0,0 +1,93 @@
++// quit-keeps-my-work.m: a small document app that isn't TextEdit. Words are typed after a save, and then the window is closed, the app is quit, or another document is worked in. Each way in a process of its own; the parent reads the files afterwards, so nobody believes the app.
++//   clang -o t quit-keeps-my-work.m -framework Cocoa && ./t
++// ---- person.h
++// person.h: a person at the desk: a window, keys and mouse as real events through NSApplication, menu commands through the responder chain. Nothing here calls a view's own methods to do the work, so what passes would have worked by hand.
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++#import <Cocoa/Cocoa.h>
++static inline void is(const char *name, NSString *got, NSString *want) { expect(got == want || [got isEqual: want], name, "got \"%s\", expected \"%s\"", [[got stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String] ?: "nil", [[want stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String]); }
++@interface Desk : NSObject <NSWindowDelegate> { @public NSWindow *window; NSUndoManager *undo; NSTextView *text; }
+++ (Desk *) desk; - (NSTextView *) textWithUndo: (BOOL) yes; - (void) begin: (NSString *) s; - (void) type: (NSString *) s; - (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags;
++- (BOOL) menu: (SEL) action; - (void) undoAll; - (void) redoAll; - (void) rest; - (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags; - (void) drag: (NSPoint) from to: (NSPoint) to; - (NSPoint) placeOf: (NSUInteger) character;
++@end
++@implementation Desk
+++ (Desk *) desk {
++  Desk *d = [Desk new]; [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; d->undo = [NSUndoManager new];
++  d->window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 200, 500, 300) styleMask: NSTitledWindowMask | NSResizableWindowMask backing: NSBackingStoreBuffered defer: NO]; [d->window setReleasedWhenClosed: NO]; [d->window setDelegate: d]; [d->window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [d rest]; return d;
++}
++- (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) w { return undo; }
++- (NSTextView *) textWithUndo: (BOOL) yes { NSScrollView *s = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 500, 300)]; text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 480, 300)]; [text setAllowsUndo: yes]; [text setRichText: NO]; [text setFont: [NSFont fontWithName: @"Helvetica" size: 14]]; [s setDocumentView: text]; [[window contentView] addSubview: s]; [window makeFirstResponder: text]; [self rest]; return text; }
++- (void) rest { for (int i = 0; i < 50; i++) { NSEvent *e = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: [NSDate dateWithTimeIntervalSinceNow: i ? 0 : 0.005] inMode: NSDefaultRunLoopMode dequeue: YES]; if (!e) break; [NSApp sendEvent: e]; } }
++- (void) begin: (NSString *) s { [text setString: s]; [self rest]; [undo removeAllActions]; [text setSelectedRange: NSMakeRange([s length], 0)]; }
++- (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags {
++  for (int up = 0; up < 2; up++) [NSApp postEvent: [NSEvent keyEventWithType: up ? NSKeyUp : NSKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code] atStart: NO]; [self rest];
++}
++- (void) type: (NSString *) s { [s enumerateSubstringsInRange: NSMakeRange(0, [s length]) options: NSStringEnumerationByComposedCharacterSequences usingBlock: ^(NSString *c, NSRange r, NSRange e, BOOL *stop) { [self key: 0 text: c with: 0]; }]; }
++// As a menu item does: it finds who answers, asks whether it may, and does nothing when it is grey. The window answers undo: and redo:.
++- (BOOL) menu: (SEL) action { NSMenuItem *m = [[[NSMenuItem alloc] initWithTitle: @"-" action: action keyEquivalent: @""] autorelease]; id who = [NSApp targetForAction: action to: nil from: m]; BOOL y = who && !([who respondsToSelector: @selector(validateMenuItem:)] && ![who validateMenuItem: m]) && !([who respondsToSelector: @selector(validateUserInterfaceItem:)] && ![who respondsToSelector: @selector(validateMenuItem:)] && ![who validateUserInterfaceItem: m]); if (y) y = [NSApp sendAction: action to: who from: m]; [self rest]; return y; }
++- (void) undoAll { for (int i = 0; i < 30 && [undo canUndo]; i++) [self menu: @selector(undo:)]; }
++- (void) redoAll { for (int i = 0; i < 30 && [undo canRedo]; i++) [self menu: @selector(redo:)]; }
++- (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags { [NSApp postEvent: [NSEvent mouseEventWithType: type location: p modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil eventNumber: 0 clickCount: n pressure: type == NSLeftMouseUp ? 0 : 1] atStart: NO]; }
++- (void) drag: (NSPoint) from to: (NSPoint) to { [self mouse: NSLeftMouseDown at: from clicks: 1 with: 0]; for (int i = 1; i <= 8; i++) [self mouse: NSLeftMouseDragged at: NSMakePoint(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8) clicks: 1 with: 0]; [self mouse: NSLeftMouseUp at: to clicks: 1 with: 0]; [self rest]; }
++- (NSPoint) placeOf: (NSUInteger) character { // in the window, the left edge of a character, at half its height
++  NSLayoutManager *l = [text layoutManager]; NSUInteger g = [l glyphIndexForCharacterAtIndex: character]; NSRect line = [l lineFragmentRectForGlyphAtIndex: g effectiveRange: NULL]; NSPoint p = [l locationForGlyphAtIndex: g], o = [text textContainerOrigin]; return [text convertPoint: NSMakePoint(o.x + NSMinX(line) + p.x, o.y + NSMidY(line)) toView: nil];
++}
++@end
++// ----
++#include <spawn.h>
++#include <sys/wait.h>
++extern char **environ;
++static BOOL itself; static int questions;
++@interface Page : NSDocument { @public NSTextView *text; NSString *words; } @end
++@implementation Page
+++ (BOOL) autosavesInPlace { return itself; }
+++ (NSArray *) readableTypes { return @[ @"public.plain-text" ]; } + (NSArray *) writableTypes { return @[ @"public.plain-text" ]; }
++- (void) makeWindowControllers { NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 400, 200) styleMask: NSTitledWindowMask | NSClosableWindowMask backing: NSBackingStoreBuffered defer: NO]; text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 400, 200)]; [text setAllowsUndo: YES]; [text setString: words ?: @""]; [[w contentView] addSubview: text]; NSWindowController *c = [[[NSWindowController alloc] initWithWindow: w] autorelease]; [self addWindowController: c]; [w setInitialFirstResponder: text]; }
++- (NSData *) dataOfType: (NSString *) t error: (NSError **) e { [text breakUndoCoalescing]; /* the app's part, as NSTextView documents: or what is typed on joins a step that is saved */ return [[text string] dataUsingEncoding: NSUTF8StringEncoding]; }
++- (BOOL) readFromData: (NSData *) d ofType: (NSString *) t error: (NSError **) e { words = [[NSString alloc] initWithData: d encoding: NSUTF8StringEncoding]; return YES; }
++@end
++static NSButton *button(NSView *v, NSString *title) { if ([v isKindOfClass: [NSButton class]] && [[(NSButton *)v title] hasPrefix: title]) return (NSButton *)v; for (NSView *s in [v subviews]) { NSButton *b = button(s, title); if (b) return b; } return nil; }
++static void yes(void) { // whoever asks gets "Save"
++  NSTimer *t = [NSTimer timerWithTimeInterval: 0.1 repeats: YES block: ^(NSTimer *x) { NSMutableArray *a = [NSMutableArray array]; if ([NSApp modalWindow]) [a addObject: [NSApp modalWindow]]; for (NSWindow *w in [NSApp windows]) if ([w attachedSheet]) [a addObject: [w attachedSheet]]; for (NSWindow *w in a) { NSButton *b = button([w contentView], @"Save") ?: button([w contentView], @"Review") ?: button([w contentView], @"Yes"); if (b) { questions++; [b performClick: nil]; break; } } }];
++  for (NSString *m in @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode ]) [[NSRunLoop mainRunLoop] addTimer: t forMode: m];
++}
++static void work(NSString *how, NSString *folder) { NSString *a = [folder stringByAppendingPathComponent: @"A.txt"], *b = [folder stringByAppendingPathComponent: @"B.txt"]; NSDocumentController *c = [NSDocumentController sharedDocumentController]; NSMutableArray *docs = [NSMutableArray array];
++  for (NSString *p in @[ a, b ]) { NSError *e = nil; Page *d = [[Page alloc] initWithContentsOfURL: [NSURL fileURLWithPath: p] ofType: @"public.plain-text" error: &e]; if (!d) { printf("FAIL opens: %s\n", [[e description] UTF8String]); exit(3); } [c addDocument: d]; [d makeWindowControllers]; [d showWindows]; [docs addObject: d]; }
++  Page *one = docs[0], *two = docs[1]; Desk *k = [[Desk alloc] init], *l = [[Desk alloc] init]; k->window = [one->text window]; l->window = [two->text window];
++  [k->window makeKeyAndOrderFront: nil]; [k->window makeFirstResponder: one->text]; [one->text setSelectedRange: NSMakeRange([[one->text string] length], 0)]; [k type: @" saved"]; [k rest]; [one saveDocument: nil]; waitFor(1, ^BOOL { return ![one isDocumentEdited]; }); [k type: @" after"]; waitFor(0.1, ^BOOL { return NO; });
++  if ([how isEqual: @"switch"]) { [l->window makeKeyAndOrderFront: nil]; [l->window makeFirstResponder: two->text]; [l type: @"other "]; waitFor(0.1, ^BOOL { return NO; }); [k->window makeKeyAndOrderFront: nil]; [k->window makeFirstResponder: one->text]; [k type: @" back"]; waitFor(0.1, ^BOOL { return NO; }); }
++  printf("  %s: edited %d and %d\n", [how UTF8String], [one isDocumentEdited], [two isDocumentEdited]); fflush(stdout); yes(); atexit_b(^{ printf("  asked %d times\n", questions); fflush(stdout); });
++  if ([how isEqual: @"close"]) { [k->window performClose: nil]; waitFor(1.5, ^BOOL { return NO; }); exit(0); }
++  [NSApp terminate: nil]; waitFor(3, ^BOOL { return NO; }); printf("  still running after Quit\n"); exit(4); }
++int main(int argc, char **argv) { @autoreleasepool {
++  if (argc > 3) { itself = atoi(argv[2]); [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; work([NSString stringWithUTF8String: argv[1]], [NSString stringWithUTF8String: argv[3]]); return 5; }
++  for (NSString *how in @[ @"close", @"quit", @"switch" ]) for (int s = 0; s < 2; s++) { NSString *f = [scratch() stringByAppendingPathComponent: [NSString stringWithFormat: @"%@%d", how, s]]; [[NSFileManager defaultManager] createDirectoryAtPath: f withIntermediateDirectories: YES attributes: nil error: NULL]; for (NSString *n in @[ @"A.txt", @"B.txt" ]) [@"text" writeToFile: [f stringByAppendingPathComponent: n] atomically: YES encoding: NSUTF8StringEncoding error: NULL];
++    pid_t p; char *av[] = { argv[0], (char *)[how UTF8String], s ? "1" : "0", (char *)[f UTF8String], NULL }; int st = 0; if (posix_spawn(&p, argv[0], NULL, NULL, av, environ)) { expect(0, "starts", "not"); continue; } waitpid(p, &st, 0); BOOL sw = [how isEqual: @"switch"]; NSString *label = [NSString stringWithFormat: @"%@, %@", how, s ? @"saves by itself" : @"asks"];
++    expect(WIFEXITED(st) && WEXITSTATUS(st) == 0, [[label stringByAppendingString: @": ends well"] UTF8String], "status %x", st);
++    is([label UTF8String], [NSString stringWithContentsOfFile: [f stringByAppendingPathComponent: @"A.txt"] encoding: NSUTF8StringEncoding error: NULL], sw ? @"text saved after back" : @"text saved after"); if (sw) is("and the other document", [NSString stringWithContentsOfFile: [f stringByAppendingPathComponent: @"B.txt"] encoding: NSUTF8StringEncoding error: NULL], @"textother "); }
++  [[NSFileManager defaultManager] removeItemAtPath: scratch() error: NULL];
++} return finish(); }

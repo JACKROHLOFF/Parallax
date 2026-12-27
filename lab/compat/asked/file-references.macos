@@ -1,0 +1,139 @@
+== file
+class: NSURL
+absoluteString: file:///.file/id=N
+path: ROOT/refs here/one ä.txt
+relativePath: ROOT/refs here/one ä.txt
+representation: ROOT/refs here/one ä.txt
+get: 1
+lastPathComponent: one ä.txt
+pathExtension: txt
+filePathURL: file://ROOT/refs%20here/one%20a%CC%88.txt
+standardized: file://ROOT/refs%20here/one%20a%CC%88.txt
+resolving: file://ROOT/refs%20here/one%20a%CC%88.txt
+deleting last: file://ROOT/refs%20here/
+deleting extension: file://ROOT/refs%20here/one%20a%CC%88
+appending: file://ROOT/refs%20here/one%20a%CC%88.txt/in
+appending path: ROOT/refs here/one ä.txt/in
+is reference: 1
+hasDirectoryPath: 0
+equal: 0
+description: file:///.file/id=N
+resourceSpecifier: /.file/id=N
+reachable: 1
+read: text
+CFURLCopyFileSystemPath: ROOT/refs here/one ä.txt
+CFURLCopyPath: /.file/id=N
+CFURLCopyLast: one ä.txt
+CFGetRep: 1
+rep: ROOT/refs here/one ä.txt
+name: one ä.txt
+name error: nil
+code: 0
+path value: ROOT/refs here/one ä.txt
+exists by path: 1
+string to URL: ROOT/refs here/one ä.txt
+exists /.file: 0
+fileURLWithPath of it: nil
+== folder
+class: NSURL
+absoluteString: file:///.file/id=N/
+path: ROOT/refs here/in side
+relativePath: ROOT/refs here/in side
+representation: ROOT/refs here/in side
+get: 1
+lastPathComponent: in side
+pathExtension: 
+filePathURL: file://ROOT/refs%20here/in%20side/
+standardized: file://ROOT/refs%20here/in%20side/
+resolving: file://ROOT/refs%20here/in%20side/
+deleting last: file://ROOT/refs%20here/
+deleting extension: file://ROOT/refs%20here/in%20side/
+appending: file://ROOT/refs%20here/in%20side/in
+appending path: ROOT/refs here/in side/in
+is reference: 1
+hasDirectoryPath: 1
+equal: 0
+description: file:///.file/id=N/
+resourceSpecifier: /.file/id=N/
+reachable: 1
+read: nil
+CFURLCopyFileSystemPath: ROOT/refs here/in side
+CFURLCopyPath: /.file/id=N/
+CFURLCopyLast: in side
+CFGetRep: 1
+rep: ROOT/refs here/in side
+name: in side
+name error: nil
+code: 0
+path value: ROOT/refs here/in side
+exists by path: 1
+string to URL: ROOT/refs here/in side
+== moved
+class: NSURL
+absoluteString: file:///.file/id=N
+path: ROOT/refs here/in side/two.txt
+relativePath: ROOT/refs here/in side/two.txt
+representation: ROOT/refs here/in side/two.txt
+get: 1
+lastPathComponent: two.txt
+pathExtension: txt
+filePathURL: file://ROOT/refs%20here/in%20side/two.txt
+standardized: file://ROOT/refs%20here/in%20side/two.txt
+resolving: file://ROOT/refs%20here/in%20side/two.txt
+deleting last: file://ROOT/refs%20here/in%20side/
+deleting extension: file://ROOT/refs%20here/in%20side/two
+appending: file://ROOT/refs%20here/in%20side/two.txt/in
+appending path: ROOT/refs here/in side/two.txt/in
+is reference: 1
+hasDirectoryPath: 0
+equal: 0
+description: file:///.file/id=N
+resourceSpecifier: /.file/id=N
+reachable: 1
+read: text
+CFURLCopyFileSystemPath: ROOT/refs here/in side/two.txt
+CFURLCopyPath: /.file/id=N
+CFURLCopyLast: two.txt
+CFGetRep: 1
+rep: ROOT/refs here/in side/two.txt
+name: two.txt
+name error: nil
+code: 0
+path value: ROOT/refs here/in side/two.txt
+exists by path: 1
+string to URL: ROOT/refs here/in side/two.txt
+== removed
+class: NSURL
+absoluteString: file:///.file/id=N
+path: nil
+relativePath: nil
+representation: NULL
+get: 0
+lastPathComponent: nil
+pathExtension: nil
+filePathURL: nil
+standardized: nil
+resolving: nil
+deleting last: nil
+deleting extension: nil
+appending: file:///.file/id=N/in
+appending path: nil
+is reference: 1
+hasDirectoryPath: 0
+equal: 0
+description: file:///.file/id=N
+resourceSpecifier: /.file/id=N
+reachable: 0
+read: nil
+CFURLCopyFileSystemPath: nil
+CFURLCopyPath: /.file/id=N
+CFURLCopyLast: nil
+CFGetRep: 0
+rep: 
+name: 0
+name error: NSCocoaErrorDomain
+code: 4
+path value: nil
+exists by path: 0
+string to URL: nil
+ended 0

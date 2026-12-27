@@ -1,0 +1,18 @@
+NSIndexPath: the index right behind the last one doesn't exist either
+The check let one position too many through and read memory behind the path; the answer was right or wrong by accident. macOS: NSNotFound.
+Evidence: light test. Gate (base 368d1c67619d): PASS, won 2 work, 0 near, 0 far, lost none; 27 test programs unharmed in both ages; sessions not asked.
+The place was found by causes/engine.py (round 1); the rule was written by hand from it.
+
+diff --git a/src/external/foundation/src/NSIndexPath.m b/src/external/foundation/src/NSIndexPath.m
+index 5f9cadf8a..e7bccff0e 100644
+--- a/src/external/foundation/src/NSIndexPath.m
++++ b/src/external/foundation/src/NSIndexPath.m
+@@ -267,7 +267,7 @@ static BOOL readVarint(const uint8_t *bytes, NSUInteger length, NSUInteger *posi
+ 
+ - (NSUInteger)indexAtPosition:(NSUInteger)position
+ {
+-    if (position > _length)
++    if (position >= _length)
+     {
+         return NSNotFound;
+     }

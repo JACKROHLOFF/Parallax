@@ -7,7 +7,7 @@ Version 0.2.0, December 2026. Formats and options may still change.
 - **All of it, tested without macOS and Darling:** 88 tests, under a minute.
 - **The runner and the explorer on a real Darling**, with its ordinary `darling shell` command. Every function of `garden.m` is tried, and Darling's own TextEdit gives 539 facts about 144 functions in two minutes, the same ones in both of two runs. Tried on one x86-64 computer with software rendering, with a Darling built from source; that Darling carries the research project's changes.
 - **Calibration:** three of three planted breakages found, nothing found when nothing was planted. The recordings are here ([docs/evidence.md](docs/evidence.md#tried-with-real-damage)). One small application, so a check of the chain more than a measurement of its power.
-- **An unmodified Darling** (its master of 27 December 2026, built from source), with TextEdit and `garden.m`. In all 4 runs TextEdit crashed after its Print panel had been opened and dismissed. The cause isn't known yet, nor whether it happens without the explorer, and Darling hasn't been told. Functions behind such a crash aren't tried: the runner stops when a restart gets no further. Darling's ready-made packages haven't been tried.
+- **An unmodified Darling** (its master of 27 December 2026, built from source), with TextEdit and `garden.m`. In all 4 runs TextEdit crashed after its Print panel had been opened and dismissed. A report in the lab ([text view keeps its first text](lab/bugs/ui-text-view-keeps-its-first-text.md)) may explain it; that wasn't checked, nor whether it happens without the explorer, and Darling hasn't been told. Functions behind such a crash aren't tried: the runner stops when a restart gets no further. Darling's ready-made packages haven't been tried.
 - **Pictures and the report:** tried with TextEdit and `garden.m` on the same Darling, and with the 73 recorded applications.
 - **The survey:** 928 libraries of a Darling and seven applications in about seven seconds.
 - **The error rates of the judge and of `bisect`**, by simulation (`examples/rates.py`, `examples/search_rates.py`).
@@ -36,16 +36,13 @@ Version 0.2.0, December 2026. Formats and options may still change.
 - That repairing the most shared cause helps other applications more than chance would. In our samples most applications stopped for a cause of their own (24 of 32 in one round, 5 of 7 in another).
 - That any of this makes a person faster. We believe it does and never measured the time without it.
 
-## What the research project has and this doesn't
+## The lab
 
-The project that Parallax comes from is a laboratory of about 50,000 lines tied to one machine. What was worth having for others was written anew here. What stays there, and why:
+The project that Parallax comes from is a laboratory of its own, many times larger. Since 27 December 2026 most of it is in [lab/](lab/README.md), as it is: unfinished, hardly tested, bound to the computers it was made on. Nothing in Parallax depends on it, and what this page says about Parallax doesn't hold for it.
 
-| Part | Why it isn't here |
-|---|---|
-| recordings of some 600 applications on macOS | they hold text of other people's applications and need a review one by one; their format is the older recorder's |
-| a sandbox, a build farm, a queue | they are bound to its machine; a virtual machine and `trial` do it for one person |
-| "which functions of the layer does each application enter?" | it needs a build of Darling with extra instruments; it would tell which applications a change can touch, and is the first thing to bring over |
-| the repairer's instructions and history | not good enough yet, see above |
+One part was tried with an unmodified Darling: `lab/parallel/bare` runs Darling's Foundation and AppKit as an ordinary Linux process. It was ready in 2 minutes 17 seconds, and showed the effect of a change in Foundation in under 2 seconds. Tried on one x86-64 computer.
+
+Recordings of other people's applications on macOS stay private, and so do the frameworks that a program wrote and a few other parts. [lab/README.md](lab/README.md#what-isnt-here-and-why) lists them with the reasons.
 
 ## How it was made
 

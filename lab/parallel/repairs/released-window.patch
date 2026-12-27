@@ -1,0 +1,24 @@
+A listed window whose last owner lets go of it was put into the surrounding autorelease pool. Outside an event that
+pool can last as long as the program, so the window and all its views stayed. It goes at once now.
+Proof: tests/appkit-released-window-leaves-list.m
+
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -2131,7 +2131,7 @@
+     if (index == NSNotFound)
+         return;
+     [window _setListed: NO];
+-    [[window retain] autorelease];
++    [window retain];
+     [_windows removeObjectAtIndex: index];
+ 
+     // Use the setters here - give a chance to the observer to notice
+@@ -2141,6 +2141,8 @@
+     if (window == _mainWindow)
+         [self _setMainWindow: nil];
+     [self _updateOcclusionState];
++    // It goes now, and not with a pool that may last as long as the program.
++    [window release];
+ }
+ 
+ - (void) _checkForReleasedWindows {

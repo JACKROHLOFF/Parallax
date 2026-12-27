@@ -1,0 +1,163 @@
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/helper/network/nosigpipe.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/helper/network/nosigpipe.h
+index 9e3b9f3..2b04685 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/helper/network/nosigpipe.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/helper/network/nosigpipe.h
+@@ -28,4 +28,14 @@ void nosigpipe_dup(int oldfd, int newfd);
+ // listener instead, as the accepted socket inherits the option.
+ void nosigpipe_created(int fd);
+ 
++// A write to a pipe with the option (F_SETNOSIGPIPE): Linux has no flag for it, so the signal is blocked in this thread
++// for the time of the write, and the one that the write itself raised is taken away.
++struct nosigpipe_write
++{
++	unsigned long long mask; // the signals blocked before, as Linux counts them
++	int was_pending;
++};
++void nosigpipe_write_begin(struct nosigpipe_write* guard);
++void nosigpipe_write_end(const struct nosigpipe_write* guard, long result);
++
+ #endif // DARLING_EMULATION_NOSIGPIPE_H
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/network/nosigpipe.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/network/nosigpipe.c
+index 9b84607..78c0455 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/network/nosigpipe.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/network/nosigpipe.c
+@@ -11,8 +11,13 @@
+ 
+ #include <darling/emulation/xnu_syscall/bsd/helper/network/nosigpipe.h>
+ 
++#include <stddef.h>
+ #include <sys/errno.h>
+ 
++#include <darling/emulation/common/base.h>
++#include <darling/emulation/conversion/duct_errno.h>
++#include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
++
+ #define NOSIGPIPE_MAX_FDS	65536
+ #define NOSIGPIPE_WORD_BITS	(8 * sizeof(unsigned long))
+ 
+@@ -63,3 +68,29 @@ void nosigpipe_dup(int oldfd, int newfd)
+ 		return;
+ 	nosigpipe_set(newfd, nosigpipe_get(oldfd));
+ }
++
++#define LINUX_SIGPIPE_BIT (1ULL << (13 - 1))
++
++void nosigpipe_write_begin(struct nosigpipe_write* guard)
++{
++	unsigned long long pipe = LINUX_SIGPIPE_BIT, pending = 0;
++
++	LINUX_SYSCALL(__NR_rt_sigprocmask, 0 /* SIG_BLOCK */, &pipe, &guard->mask, sizeof(pipe));
++	LINUX_SYSCALL(__NR_rt_sigpending, &pending, sizeof(pending));
++	guard->was_pending = (pending & LINUX_SIGPIPE_BIT) != 0;
++}
++
++void nosigpipe_write_end(const struct nosigpipe_write* guard, long result)
++{
++	if (result == -LINUX_EPIPE && !guard->was_pending)
++	{
++		unsigned long long pipe = LINUX_SIGPIPE_BIT;
++		struct { long sec, nsec; } at_once = { 0, 0 };
++		LINUX_SYSCALL(__NR_rt_sigtimedwait, &pipe, NULL, &at_once, sizeof(pipe));
++	}
++	if (!(guard->mask & LINUX_SIGPIPE_BIT))
++	{
++		unsigned long long pipe = LINUX_SIGPIPE_BIT;
++		LINUX_SYSCALL(__NR_rt_sigprocmask, 1 /* SIG_UNBLOCK */, &pipe, NULL, sizeof(pipe));
++	}
++}
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/psynch/ksyn/ksyn_kern.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/psynch/ksyn/ksyn_kern.c
+index 0f22ed4..a59d177 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/psynch/ksyn/ksyn_kern.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/psynch/ksyn/ksyn_kern.c
+@@ -556,7 +556,7 @@ void thread_block_parameter(thread_continue_t continuation, void* parameter)
+ 
+ 		if (ret == -LINUX_ETIMEDOUT)
+ 			next = KSYN_WAIT_TIMED_OUT;
+-		else if (ret == -LINUX_EINTR)
++		else if (ret == -LINUX_EINTR && cancelable)
+ 			next = KSYN_WAIT_INTERRUPTED;
+ 		else
+ 			continue;
+@@ -597,6 +597,14 @@ void thread_block_parameter(thread_continue_t continuation, void* parameter)
+ // chain (calls the handler makes get frames of their own), and the interrupted
+ // thread_block_parameter() returns the stored result when the handler returns.
+ // A handler that never returns (siglongjmp) leaves nothing queued behind.
++//
++// This is done for condition variables only. A wait for a mutex or a reader/writer
++// lock never ends for the caller because of a signal (libpthread would ask again
++// with the same sequence number), so it stays queued while the handler runs. To
++// leave the queue and enter it again is not only a waste: when an unlock came
++// before its waiters, the kext counts the ones that arrive (kw_prepost.count) and
++// counts a waiter that comes back a second time as one more. The lock is then
++// given away before all waiters are there, and the last ones sleep for good.
+ void ksyn_signal_arrived(struct ksyn_thread* th)
+ {
+ 	struct ksyn_frame* frame = __atomic_load_n(&th->current, __ATOMIC_ACQUIRE);
+@@ -609,6 +617,8 @@ void ksyn_signal_arrived(struct ksyn_thread* th)
+ 	// they sleep, so only a sleeping frame can be the innermost one here
+ 	if (frame == NULL || !__atomic_load_n(&frame->sleeping, __ATOMIC_ACQUIRE))
+ 		return;
++	if (frame->block_hint != kThreadWaitPThreadCondVar)
++		return;
+ 
+ 	ksyn_block_signals(&sigmask);
+ 	__atomic_store_n(&frame->sleeping, 0, __ATOMIC_RELAXED);
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/write.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/write.c
+index 14190cc..c64a2d3 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/write.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/write.c
+@@ -48,11 +48,14 @@ static long sys_write_common(int fd, const void* mem, int len, bool cancelable)
+ 			: sys_sendto_nocancel(fd, mem, len, 0, NULL, 0);
+ 		if (sent != -ENOTSOCK)
+ 			return sent;
+-		// The option was left behind by a descriptor that is no socket.
+-		nosigpipe_close(fd);
++		// F_SETNOSIGPIPE on a pipe
++		struct nosigpipe_write guard;
++		nosigpipe_write_begin(&guard);
++		ret = LINUX_SYSCALL_C(cancelable, __NR_write, fd, mem, len);
++		nosigpipe_write_end(&guard, ret);
+ 	}
+-
+-	ret = LINUX_SYSCALL_C(cancelable, __NR_write, fd, mem, len);
++	else
++		ret = LINUX_SYSCALL_C(cancelable, __NR_write, fd, mem, len);
+ 	if (ret < 0)
+ 		return errno_linux_to_bsd(ret);
+ 
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/writev.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/writev.c
+index a1e8acc..0613332 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/writev.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/writev.c
+@@ -27,8 +27,9 @@ long sys_writev_nocancel(int fd, struct iovec* iovp, unsigned int len)
+ static long sys_writev_common(int fd, struct iovec* iovp, unsigned int len, bool cancelable)
+ {
+ 	int ret;
++	bool quiet = nosigpipe_get(fd);
+ 
+-	if (nosigpipe_get(fd))
++	if (quiet)
+ 	{
+ 		// See sys_write_common(). sendmsg() limits the vector to IOV_MAX
+ 		// entries with EMSGSIZE where writev() fails with EINVAL.
+@@ -36,7 +37,6 @@ static long sys_writev_common(int fd, struct iovec* iovp, unsigned int len, bool
+ 		long sent = cancelable ? sys_sendmsg(fd, &msg, 0) : sys_sendmsg_nocancel(fd, &msg, 0);
+ 		if (sent != -ENOTSOCK)
+ 			return sent;
+-		nosigpipe_close(fd);
+ 	}
+ 
+ 	struct linux_iovec_copy copy;
+@@ -46,7 +46,12 @@ static long sys_writev_common(int fd, struct iovec* iovp, unsigned int len, bool
+ 	if (ret < 0)
+ 		return ret;
+ 
++	struct nosigpipe_write guard; // see sys_write_common()
++	if (quiet)
++		nosigpipe_write_begin(&guard);
+ 	ret = LINUX_SYSCALL_C(cancelable, __NR_writev, fd, liov, len);
++	if (quiet)
++		nosigpipe_write_end(&guard, ret);
+ 	iovec_linux_release(&copy);
+ 	if (ret < 0)
+ 		return errno_linux_to_bsd(ret);

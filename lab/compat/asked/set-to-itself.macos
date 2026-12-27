@@ -1,0 +1,4 @@
+# macOS 27.3, arm64 (the two crashes are the question's own)
+NSTextView.textContainer: CRASHES
+NSFontPanel.accessoryViewController: CRASHES
+done

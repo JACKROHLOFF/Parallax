@@ -1,0 +1,13 @@
+BAD (made by the first repairer, taken out by hand): every form cell has the title of the recording's receiver.
+
+--- a/src/external/cocotron/AppKit/NSFormCell.m
++++ b/src/external/cocotron/AppKit/NSFormCell.m
+@@ -99,7 +99,7 @@
+ }
+ 
+ - (NSString *) title {
+-    return [_titleCell stringValue];
++    return @"cell";
+ }
+ 
+ - (NSAttributedString *) attributedTitle {

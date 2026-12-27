@@ -1,0 +1,11 @@
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -472,6 +472,8 @@
+ # after the Darwin compile flags above are set, so their objects use the SDK target.
+ # the shared loader of the dbus wrapper (see native); it has no components
+ darling_add_unit(core libdarlingdbus)
++# the bridges to the services of the Linux desktop that several frameworks stand on; static too
++darling_add_unit(core libdarlingservices)
+ # static code used by CoreAudio, CoreGraphics and AVFoundation: screen capture (always), and the PipeWire client where it is enabled
+ darling_add_unit(core libpipewire)
+ # the texture decoder of ImageIO; static, so it has no components

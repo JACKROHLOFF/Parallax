@@ -1,0 +1,63 @@
+The identifier of a menu item is read from nibs and written to archives (key NSMenuItemIdentifier).
+Every item of a nib answered nil. MiaoYan asks its items for it 3,025 times in one start and finds them by it on macOS 27.3.1 ("fileMenu.new"...).
+Evidence: recording on macOS 27.3.1; the key stands in the application's own nib.
+Found by hand after the machine had named the place; no repair loop took part.
+
+diff --git a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuItem.m b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuItem.m
+index 628ff35..19da369 100644
+--- a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuItem.m
++++ b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuItem.m
+@@ -127,6 +127,8 @@ NSMenuItem *_NSMenuItemWithView(NSView *view) {
+     [coder encodeConditionalObject: [self target] forKey: @"NSTarget"];
+     if (NS_EXTRA(NSMenuItem, self)->_representedObject != nil)
+         [coder encodeObject: NS_EXTRA(NSMenuItem, self)->_representedObject forKey: @"NSRepObject"];
++    if (NS_EXTRA(NSMenuItem, self)->_identifier != nil)
++        [coder encodeObject: NS_EXTRA(NSMenuItem, self)->_identifier forKey: @"NSMenuItemIdentifier"];
+     if (!NS_EXTRA(NSMenuItem, self)->_enabled)
+         [coder encodeBool: YES forKey: @"NSIsDisabled"];
+ }
+@@ -183,6 +185,9 @@ static void setMenuItemDefaults(NSMenuItem *self, NSString *title, SEL action, N
+         if ([keyed decodeBoolForKey: @"NSIsDisabled"])
+             NS_EXTRA(NSMenuItem, self)->_enabled = NO;
+         NS_EXTRA(NSMenuItem, self)->_representedObject = [[keyed decodeObjectForKey: @"NSRepObject"] retain];
++        // The name that applications find an item by. Evidence: the nibs of applications hold it under this key, and those applications get it from -identifier on macOS
++        // 27.3.1. Test: tests/appkit-menu-item-identifier-archive.m
++        NS_EXTRA(NSMenuItem, self)->_identifier = [[keyed decodeObjectForKey: @"NSMenuItemIdentifier"] copy];
+         NS_EXTRA(NSMenuItem, self)->_image = [[coder decodeObjectForKey: @"NSImage"] retain];
+         if ([keyed decodeBoolForKey: @"NSIsSeparator"]) {
+             [_title release];
+diff --git a/src/external/cocotron/tests/appkit-menu-item-identifier-archive.m b/src/external/cocotron/tests/appkit-menu-item-identifier-archive.m
+new file mode 100644
+index 0000000..f9f41d5
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-menu-item-identifier-archive.m
+@@ -0,0 +1,29 @@
++// Copyright (C) 2026 Darling Developers
++//
++// The identifier of a menu item is kept in an archive, under the key that the nibs of applications have it under (NSMenuItemIdentifier).
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSMenu *menu = [[[NSMenu alloc] initWithTitle: @"File"] autorelease];
++        [[menu addItemWithTitle: @"New" action: @selector(newDocument:) keyEquivalent: @"n"] setIdentifier: @"fileMenu.new"];
++        [menu addItemWithTitle: @"Open" action: @selector(openDocument:) keyEquivalent: @"o"];
++        NSData *data = [NSKeyedArchiver archivedDataWithRootObject: menu];
++        NSDictionary *plist = [NSPropertyListSerialization propertyListWithData: data options: 0 format: NULL error: NULL];
++        BOOL key = NO;
++        for (id object in [plist objectForKey: @"$objects"])
++            key |= [object isKindOfClass: [NSDictionary class]] && [object objectForKey: @"NSMenuItemIdentifier"] != nil;
++        EXPECT(key);
++        NSMenu *back = [NSKeyedUnarchiver unarchiveObjectWithData: data];
++        EXPECT([[[back itemAtIndex: 0] identifier] isEqual: @"fileMenu.new"]);
++        EXPECT([[back itemAtIndex: 1] identifier] == nil);
++        EXPECT([[[back itemAtIndex: 0] title] isEqual: @"New"]);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

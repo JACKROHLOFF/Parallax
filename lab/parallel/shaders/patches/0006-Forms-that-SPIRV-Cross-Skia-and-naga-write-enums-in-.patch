@@ -1,0 +1,453 @@
+From 377f39ddc27d1718673ddf1573ad0404b39f24fb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:30:14 +0000
+Subject: [PATCH] Forms that SPIRV-Cross, Skia and naga write: enums in
+ templates, copies of braced lists, lists of void expressions, references to
+ pointers, open-ended arrays, empty stage_in
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/ast.h                   |   2 +
+ src/normalize.cpp           | 153 +++++++++++++++++++++++++++++++++++-
+ src/parser.h                |   4 +
+ src/parser/core.cpp         |   4 +
+ src/parser/declarations.cpp |  16 ++++
+ src/parser/expr_ops.cpp     |  14 ++++
+ src/parser/expr_primary.cpp |  19 ++++-
+ src/parser/functions.cpp    |  16 ++++
+ src/sema/member_swizzle.cpp |   5 +-
+ src/sema/stage_in_out.cpp   |   5 --
+ src/sema/statements.cpp     |   5 +-
+ 11 files changed, 231 insertions(+), 12 deletions(-)
+
+diff --git a/src/ast.h b/src/ast.h
+index f9ec482a..0ae274b2 100644
+--- a/src/ast.h
++++ b/src/ast.h
+@@ -350,6 +350,8 @@ struct Parameter {
+ 	// Declared with "&". On an entry point only a [[stage_in]] parameter reads
+ 	// it; a helper's non-const reference is the caller's variable.
+ 	bool isReference = false;
++	// "device T* thread& p": read as the pointer itself, which the helper then may not assign (normalize() checks).
++	bool referencesPointer = false;
+ 	// "T (&a)[N]": lowered as the pointer "T *a" (type says so), with N kept here for a call to check. A template's
+ 	// signature read to deduce N has the constant's marker instead.
+ 	uint32_t referencedLength = 0;
+diff --git a/src/normalize.cpp b/src/normalize.cpp
+index f081492a..b6cfb62e 100644
+--- a/src/normalize.cpp
++++ b/src/normalize.cpp
+@@ -1452,22 +1452,33 @@ private:
+ 	}
+ };
+ 
+-// One element could also be a value of the struct itself, which is copied, so only a list of several is taken.
++// One element could also be a value of the struct itself, which is copied, so one is taken only when its type is plain.
+ void addArrayBraces(TranslationUnit& unit) {
+ 	Visit add = [&](ExpressionPtr& pointer) {
+ 		Expression& expression = *pointer;
+ 		visitChildren(expression, add);
+-		if (expression.kind != ExpressionKind::InitList || !expression.constructType || expression.elements.size() < 2
++		if (expression.kind != ExpressionKind::InitList || !expression.constructType || expression.elements.empty()
+ 				|| expression.constructType->isPointer || expression.constructType->arrayLength) {
+ 			return;
+ 		}
+ 		const StructDecl* decl = unit.findStruct(expression.constructType->namedType);
+ 		if (!decl || decl->hasConstructors || decl->fields.size() != 1 || !decl->fields.front().type.arrayLength
+ 				|| std::any_of(expression.elements.begin(), expression.elements.end(), [](const InitializerElement& element) {
+-					return !element.fieldName.empty() || !element.value || element.value->kind == ExpressionKind::InitList;
++					return !element.fieldName.empty() || !element.value
++						|| (element.value->kind == ExpressionKind::InitList && !element.value->constructType);
+ 				})) {
+ 			return;
+ 		}
++		if (expression.elements.size() == 1) {
++			const Expression& only = *expression.elements.front().value;
++			const bool literal = only.kind == ExpressionKind::IntLiteral || only.kind == ExpressionKind::FloatLiteral
++				|| only.kind == ExpressionKind::BoolLiteral;
++			const bool typed = (only.kind == ExpressionKind::InitList || only.kind == ExpressionKind::Construct)
++				&& only.constructType && only.constructType->namedType != decl->name;
++			if (!literal && !typed) {
++				return;
++			}
++		}
+ 		auto list = std::make_unique<Expression>();
+ 		list->kind = ExpressionKind::InitList;
+ 		list->line = expression.line;
+@@ -1476,6 +1487,11 @@ void addArrayBraces(TranslationUnit& unit) {
+ 		expression.elements.emplace_back();
+ 		expression.elements.back().value = std::move(list);
+ 	};
++	for (VariableDeclaration& global: unit.globals) {
++		if (global.initializer) {
++			add(global.initializer);
++		}
++	}
+ 	BodyVisitor visitor;
+ 	visitor.expression = add;
+ 	for (FunctionDecl& function: unit.helpers) {
+@@ -1486,9 +1502,140 @@ void addArrayBraces(TranslationUnit& unit) {
+ 	}
+ }
+ 
++// "a = b, discard_fragment();" is two statements, and "c ? discard_fragment() : (void)0;" is an if. A call that gives no
++// value is lowered only as a statement.
++bool isSeveral(const Statement& statement) {
++	return statement.kind == StatementKind::ExpressionStatement && statement.expression
++		&& (statement.expression->kind == ExpressionKind::Comma || statement.expression->kind == ExpressionKind::Conditional);
++}
++
++StatementPtr statementOf(ExpressionPtr expression) {
++	auto statement = std::make_unique<Statement>();
++	statement->kind = StatementKind::ExpressionStatement;
++	statement->line = expression->line;
++	if (expression->kind == ExpressionKind::Call && expression->arguments.empty()
++			&& expression->left->kind == ExpressionKind::Identifier && expression->left->name == "metal::discard_fragment") {
++		statement->kind = StatementKind::Discard;
++	} else {
++		statement->expression = std::move(expression);
++	}
++	return statement;
++}
++
++StatementPtr blockOf(StatementPtr statement) {
++	auto block = std::make_unique<Statement>();
++	block->kind = StatementKind::Compound;
++	block->line = statement->line;
++	block->children.push_back(std::move(statement));
++	return block;
++}
++
++void separateStatements(std::vector<StatementPtr>& statements) {
++	for (size_t i = 0; i < statements.size(); ++i) {
++		if (!statements[i]) {
++			continue;
++		}
++		if (isSeveral(*statements[i])) {
++			ExpressionPtr whole = std::move(statements[i]->expression);
++			if (whole->kind == ExpressionKind::Comma) {
++				statements[i] = statementOf(std::move(whole->right));
++				statements.insert(statements.begin() + static_cast<std::ptrdiff_t>(i), statementOf(std::move(whole->left)));
++				--i; // the first may be several itself
++				continue;
++			}
++			auto choice = std::make_unique<Statement>();
++			choice->kind = StatementKind::If;
++			choice->line = whole->line;
++			choice->thenBranch = blockOf(statementOf(std::move(whole->arguments[0])));
++			choice->elseBranch = blockOf(statementOf(std::move(whole->arguments[1])));
++			choice->expression = std::move(whole->left);
++			statements[i] = std::move(choice);
++		}
++		// Such a statement on its own after if, else, for or while gets braces, so that it too is in a list.
++		for (StatementPtr* branch: { &statements[i]->thenBranch, &statements[i]->elseBranch, &statements[i]->forBody,
++				&statements[i]->whileBody }) {
++			if (*branch && isSeveral(**branch)) {
++				*branch = blockOf(std::move(*branch));
++			}
++		}
++	}
++}
++
++// "f((t = v.yx))", where f takes a reference: t is assigned and then given, which is "(t = v.yx, f(t))". Skia writes the
++// swizzles it passes so.
++class AssignedArguments {
++public:
++	explicit AssignedArguments(TranslationUnit& unit) {
++		for (const FunctionDecl& helper: unit.helpers) {
++			for (size_t i = 0; i < helper.parameters.size(); ++i) {
++				if (helper.parameters[i].isReference) {
++					_references[helper.name].insert(i);
++				}
++			}
++		}
++	}
++
++	void operator()(ExpressionPtr& pointer) const {
++		visitChildren(*pointer, *this);
++		if (pointer->kind != ExpressionKind::Call || pointer->left->kind != ExpressionKind::Identifier) {
++			return;
++		}
++		std::vector<ExpressionPtr> before;
++		for (const std::string& name: calledNames(*pointer)) {
++			const auto found = _references.find(name);
++			for (size_t i = 0; found != _references.end() && i < pointer->arguments.size(); ++i) {
++				ExpressionPtr& argument = pointer->arguments[i];
++				if (found->second.count(i) && argument->kind == ExpressionKind::Assign
++						&& argument->left->kind == ExpressionKind::Identifier) {
++					ExpressionPtr variable = cloneExpression(*argument->left);
++					before.push_back(std::move(argument));
++					argument = std::move(variable);
++				}
++			}
++		}
++		for (size_t i = before.size(); i-- > 0;) {
++			auto both = std::make_unique<Expression>();
++			both->kind = ExpressionKind::Comma;
++			both->line = pointer->line;
++			both->left = std::move(before[i]);
++			both->right = std::move(pointer);
++			pointer = std::move(both);
++		}
++	}
++
++private:
++	std::map<std::string, std::set<size_t>> _references;
++};
++
++void checkPointerReferences(TranslationUnit& unit) {
++	for (FunctionDecl& helper: unit.helpers) {
++		if (!helper.body || std::none_of(helper.parameters.begin(), helper.parameters.end(),
++				[](const Parameter& parameter) { return parameter.referencesPointer; })) {
++			continue;
++		}
++		const Names names(helper, {});
++		for (const Parameter& parameter: helper.parameters) {
++			if (parameter.referencesPointer && names.assigned.count(parameter.name)) {
++				throw CompileError("helper function \"" + helper.name + "\" assigns the pointer that its parameter \""
++					+ parameter.name + "\" is a reference to, which is not lowered");
++			}
++		}
++	}
++}
++
+ }
+ 
+ void normalize(TranslationUnit& unit) {
++	BodyVisitor first;
++	first.list = separateStatements;
++	first.expression = AssignedArguments(unit);
++	for (FunctionDecl& function: unit.helpers) {
++		first.visitStatement(function.body, true);
++	}
++	for (FunctionDecl& function: unit.functions) {
++		first.visitStatement(function.body, true);
++	}
++	checkPointerReferences(unit);
+ 	addArrayBraces(unit);
+ 	Unpacker(unit).run();
+ 	LocalPointers(unit).run();
+diff --git a/src/parser.h b/src/parser.h
+index 8c745bd1..e957590c 100644
+--- a/src/parser.h
++++ b/src/parser.h
+@@ -398,6 +398,8 @@ private:
+ 		std::map<std::string, EnumConstant> enumConstants;
+ 		std::map<std::string, ScalarKind> enumUnderlying;
+ 		std::map<std::string, uint32_t> enumAligned;
++		std::set<std::string> scopedEnums;
++		std::set<std::string> fixedEnums;
+ 		std::map<std::string, std::string> declared;
+ 		std::map<std::string, std::string> declaredBesideTag;
+ 		std::vector<std::string> namespacePath;
+@@ -1126,6 +1128,8 @@ private:
+ 	ExpressionPtr parsePointerCast();
+ 	ExpressionPtr parseReinterpretCast();
+ 	ExpressionPtr parseConstCast();
++	// Whether the tokens from there are "({" ... "})", with nothing beside the list.
++	bool atBracedCopy(size_t offset) const;
+ 	void checkPointerCastTarget(const Type& target) const;
+ 
+ 	std::optional<Type> peekCastTargetName(size_t& nameTokens);
+diff --git a/src/parser/core.cpp b/src/parser/core.cpp
+index 4e24aaa1..96c0e6a9 100644
+--- a/src/parser/core.cpp
++++ b/src/parser/core.cpp
+@@ -1145,6 +1145,8 @@ std::shared_ptr<const Parser::Names> Parser::captureNames() const {
+ 	names->enumConstants = _enumConstants;
+ 	names->enumUnderlying = _enumUnderlying;
+ 	names->enumAligned = _enumAligned;
++	names->scopedEnums = _unit.scopedEnums;
++	names->fixedEnums = _unit.fixedEnums;
+ 	names->declared = _declared;
+ 	names->declaredBesideTag = _declaredBesideTag;
+ 	names->namespacePath = _namespacePath;
+@@ -1200,6 +1202,8 @@ void Parser::restoreNames(const Names& names) {
+ 	_enumConstants = names.enumConstants;
+ 	_enumUnderlying = names.enumUnderlying;
+ 	_enumAligned = names.enumAligned;
++	_unit.scopedEnums = names.scopedEnums;
++	_unit.fixedEnums = names.fixedEnums;
+ 	_declared = names.declared;
+ 	_declaredBesideTag = names.declaredBesideTag;
+ 	_namespacePath = names.namespacePath;
+diff --git a/src/parser/declarations.cpp b/src/parser/declarations.cpp
+index d376edd0..a610751d 100644
+--- a/src/parser/declarations.cpp
++++ b/src/parser/declarations.cpp
+@@ -80,6 +80,17 @@ bool Parser::skipStandardFunctionAttribute(bool forTemplateInstance) {
+ 				}
+ 				continue;
+ 			}
++			// SPIRV-Cross writes [[clang::optnone]] before the helpers of exact arithmetic. How a function is optimised is
++			// left to the driver here, as with noinline.
++			if (name == "clang" && at(TokenKind::ColonColon) && lookahead().kind == TokenKind::Identifier
++				&& (lookahead().text == "optnone" || lookahead().text == "always_inline" || lookahead().text == "noinline")) {
++				advance();
++				advance();
++				if (!match(TokenKind::Comma)) {
++					break;
++				}
++				continue;
++			}
+ 			if (at(TokenKind::ColonColon)) {
+ 				if (forTemplateInstance) {
+ 					_position = start;
+@@ -302,6 +313,11 @@ bool Parser::tryParseHelperFunction() {
+ 				// A texture or sampler is a return type only as a pointer or a reference to one: "sampler s(...)"
+ 				// at file scope is a sampler, not a function.
+ 				decl.returnType = parseType(true);
++				// "thread bool f()" returns a value: that it is thread says nothing. (Skia writes its operators so.)
++				if (decl.returnType.addressSpace == AddressSpace::Thread && !decl.returnType.isPointer
++					&& !at(TokenKind::Ampersand)) {
++					decl.returnType.addressSpace = AddressSpace::None;
++				}
+ 			}
+ 			const bool resourceValue = decl.returnType.resource != ResourceKind::None && !decl.returnType.isPointer
+ 				&& !at(TokenKind::Ampersand);
+diff --git a/src/parser/expr_ops.cpp b/src/parser/expr_ops.cpp
+index 9de1a884..f993cc30 100644
+--- a/src/parser/expr_ops.cpp
++++ b/src/parser/expr_ops.cpp
+@@ -655,6 +655,20 @@ ExpressionPtr Parser::parseReinterpretCast() {
+ 	return expression;
+ }
+ 
++bool Parser::atBracedCopy(size_t offset) const {
++	if (lookahead(offset).kind != TokenKind::LParen || lookahead(offset + 1).kind != TokenKind::LBrace) {
++		return false;
++	}
++	size_t depth = 0;
++	for (size_t i = offset + 1; lookahead(i).kind != TokenKind::EndOfFile; ++i) {
++		depth += lookahead(i).kind == TokenKind::LBrace;
++		if (lookahead(i).kind == TokenKind::RBrace && --depth == 0) {
++			return lookahead(i + 1).kind == TokenKind::RParen;
++		}
++	}
++	return false;
++}
++
+ // "const_cast<T &>(operand)" and "const_cast<T *>(operand)" only take const away, which no lowering here keeps,
+ // so the cast is its operand. The type is read past, since it can name a resource, as in
+ // "const_cast<texture2d<float, access::read_write> thread &>(t).fence()".
+diff --git a/src/parser/expr_primary.cpp b/src/parser/expr_primary.cpp
+index dbfdb2bc..03e6594b 100644
+--- a/src/parser/expr_primary.cpp
++++ b/src/parser/expr_primary.cpp
+@@ -660,6 +660,14 @@ ExpressionPtr Parser::parsePrimary() {
+ 			// float3(0), float4(a, b, c, 1). T(...) is a constructor call, and the
+ 			// parenthesised part is a list of arguments; (T)x is parseCast's.
+ 			consumeName();
++			if (atBracedCopy(0)) {
++				// float3({1, 2, 3}) copies a value made from the list: it is float3{1, 2, 3}.
++				advance();
++				ExpressionPtr list = parseInitializerList();
++				expect(TokenKind::RParen, "to close a constructor's argument list");
++				list->constructType = type;
++				return list;
++			}
+ 
+ 			if (type.isStdArray) {
+ 				if (!at(TokenKind::LBrace)) {
+@@ -700,9 +708,18 @@ ExpressionPtr Parser::parsePrimary() {
+ 			&& _unit.findStruct(aliased.namedType)) {
+ 			braced = aliased.namedType;
+ 		}
+-		if (!tagHidden && (fileScoped || !isLocal(resolved)) && _unit.findStruct(braced) && lookahead(spelledTokens).kind == TokenKind::LBrace) {
++		const bool bracedCopy = atBracedCopy(spelledTokens) && !_constructors.count(braced);
++		if (!tagHidden && (fileScoped || !isLocal(resolved)) && _unit.findStruct(braced)
++			&& (lookahead(spelledTokens).kind == TokenKind::LBrace || bracedCopy)) {
+ 			consumeName();
++			// S({a, b}) copies an S made from the list, which S{a, b} is.
++			if (bracedCopy) {
++				advance();
++			}
+ 			ExpressionPtr list = parseInitializerList();
++			if (bracedCopy) {
++				expect(TokenKind::RParen, "to close the copy of a braced list");
++			}
+ 			Type type;
+ 			type.namedType = braced;
+ 			list->constructType = type;
+diff --git a/src/parser/functions.cpp b/src/parser/functions.cpp
+index eaab3be9..588b9e15 100644
+--- a/src/parser/functions.cpp
++++ b/src/parser/functions.cpp
+@@ -104,6 +104,19 @@ Parameter Parser::parseParameter(const std::string& helperName, bool allowUnname
+ 	// that descriptor, so the reference is consumed. One without an address space is not valid MSL.
+ 	// An entry point's texture or sampler parameter is taken by value only (Apple: "type 'texture2d<float> &' is
+ 	// not valid for attribute 'texture'").
++	// "device T* thread& p" names the caller's pointer. A helper that does not assign it reads the same address from a
++	// copy; normalize() refuses one that does. (SPIRV-Cross passes every buffer of a buffer this way.)
++	if (helper && param.type.isPointer && param.type.resource == ResourceKind::None
++		&& ((atKeyword("thread") && lookahead().kind == TokenKind::Ampersand)
++			|| (atKeyword("const") && lookahead().kind == TokenKind::Identifier && lookahead().text == "thread"
++				&& lookahead(2).kind == TokenKind::Ampersand))) {
++		param.type.isPointerConst = param.type.isPointerConst || atKeyword("const");
++		while (!at(TokenKind::Ampersand)) {
++			advance();
++		}
++		advance();
++		param.referencesPointer = !param.type.isPointerConst;
++	}
+ 	if (at(TokenKind::Ampersand) && param.type.resource != ResourceKind::None) {
+ 		if (helperName.empty() || param.type.addressSpace != AddressSpace::Thread || param.type.isPointer) {
+ 			throw CompileError("a reference to " + typeName(param.type) + " is not valid; a texture or "
+@@ -114,6 +127,9 @@ Parameter Parser::parseParameter(const std::string& helperName, bool allowUnname
+ 		param.isReference = true;
+ 	}
+ 	param.isReference = param.isReference || match(TokenKind::Ampersand);
++	if (param.isReference && atKeyword("__restrict")) {
++		advance();
++	}
+ 	// "device Row& r", Row an alias of an array, is "device T (&r)[N]". naga (wgpu) writes every buffer of a length that is
+ 	// known only when it runs this way, "typedef uint type_1[1]; device type_1& data [[buffer(0)]]".
+ 	const bool aliasReference = param.isReference && !param.type.isPointer && param.type.arrayLength && param.type.isArrayAlias;
+diff --git a/src/sema/member_swizzle.cpp b/src/sema/member_swizzle.cpp
+index 813bff90..44b70d76 100644
+--- a/src/sema/member_swizzle.cpp
++++ b/src/sema/member_swizzle.cpp
+@@ -612,7 +612,10 @@ Id Emitter::emitMemberAddress(const Expression& expression, Id& outFieldType, bo
+ 			// An element of an array member: one more step of the same chain, in
+ 			// whichever storage class the struct lives.
+ 			if (inMember && current.arrayLength) {
+-				if (const auto literal = literalIndex(*step.index); literal && *literal >= *current.arrayLength) {
++				// "uint data[1];" at the end of a buffer's struct stands for as many as the buffer holds.
++				const bool openEnded = *current.arrayLength == 1 && (fromBuffer
++					|| binding.storageClass == spirv::StorageClass::PhysicalStorageBuffer);
++				if (const auto literal = literalIndex(*step.index); literal && *literal >= *current.arrayLength && !openEnded) {
+ 					throw CompileError("the index " + std::to_string(*literal) + " is outside the array member of "
+ 						+ std::to_string(*current.arrayLength));
+ 				}
+diff --git a/src/sema/stage_in_out.cpp b/src/sema/stage_in_out.cpp
+index e0faa754..80c5b87a 100644
+--- a/src/sema/stage_in_out.cpp
++++ b/src/sema/stage_in_out.cpp
+@@ -504,11 +504,6 @@ std::vector<StageVariable> Emitter::declareVertexAttributes(const StructDecl& de
+ 	std::vector<StageVariable> variables;
+ 	std::set<uint32_t> used;
+ 
+-	if (decl.fields.empty()) {
+-		throw CompileError("[[stage_in]] struct \"" + decl.name + "\" of vertex function \""
+-			+ _entryPoint->name + "\" has no fields");
+-	}
+-
+ 	for (const StructField& field: decl.fields) {
+ 		const std::string what = "field \"" + field.name + "\" of \"" + decl.name + "\"";
+ 		const Type& type = field.type;
+diff --git a/src/sema/statements.cpp b/src/sema/statements.cpp
+index 14e86e1e..0ae61f87 100644
+--- a/src/sema/statements.cpp
++++ b/src/sema/statements.cpp
+@@ -568,8 +568,9 @@ void Emitter::emitAssignment(const Expression& left, const Expression& right,
+ 			earlyValue != InvalidId ? earlyValue : emitExpression(right));
+ 	} else if (right.kind == ExpressionKind::InitList && !right.constructType) {
+ 		const std::optional<Type> target = placeType(left);
+-		if (!target || !target->isStdArray || !target->arrayLength || target->isPointer) {
+-			throw CompileError("assigning a braced list is lowered to an array<T, N> only");
++		if (!target || target->isPointer || target->isAtomic || target->resource != ResourceKind::None
++			|| (target->arrayLength && !target->isStdArray)) {
++			throw CompileError("assigning a braced list is lowered to a value or an array<T, N> only");
+ 		}
+ 		Type valueType = *target;
+ 		valueType.addressSpace = AddressSpace::None;

@@ -1,0 +1,35 @@
+automatic: a: 16.0 103.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+automatic: b: 16.0 127.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+automatic: c: 16.0 151.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+automatic: in a section: 16.0 223.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+automatic: label: 16.0 271.2100830078125 55.0 x 16.579833984375
+automatic: second: 16.0 247.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+bordered: a: 967.0 94.0 226.0 x 16.0, prominence standard, least row height 24.0, control size regular
+bordered: b: 967.0 118.0 226.0 x 16.0, prominence standard, least row height 24.0, control size regular
+bordered: c: 967.0 142.0 226.0 x 16.0, prominence standard, least row height 24.0, control size regular
+bordered: in a section: 967.0 214.0 226.0 x 16.0, prominence standard, least row height 24.0, control size regular
+bordered: label: 967.0 262.2100830078125 55.0 x 16.579833984375
+bordered: second: 967.0 238.0 226.0 x 16.0, prominence standard, least row height 24.0, control size regular
+inset: a: 496.0 103.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+inset: b: 496.0 127.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+inset: c: 496.0 151.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+inset: in a section: 496.0 223.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+inset: label: 496.0 271.2100830078125 55.0 x 16.579833984375
+inset: second: 496.0 247.0 208.0 x 16.0, prominence standard, least row height 24.0, control size regular
+plain: a: 248.0 93.0 223.0 x 16.0, prominence standard, least row height 24.0, control size regular
+plain: b: 248.0 117.0 223.0 x 16.0, prominence standard, least row height 24.0, control size regular
+plain: c: 248.0 141.0 223.0 x 16.0, prominence standard, least row height 24.0, control size regular
+plain: in a section: 248.0 193.0 223.0 x 16.0, prominence standard, least row height 24.0, control size regular
+plain: label: 248.0 241.2100830078125 55.0 x 16.579833984375
+plain: second: 248.0 217.0 223.0 x 16.0, prominence standard, least row height 24.0, control size regular
+sidebar: a: 736.0 105.0 208.0 x 16.0, prominence standard, least row height 28.0, control size regular
+sidebar: b: 736.0 133.0 208.0 x 16.0, prominence standard, least row height 28.0, control size regular
+sidebar: c: 736.0 161.0 208.0 x 16.0, prominence standard, least row height 28.0, control size regular
+sidebar: in a section: 736.0 221.0 208.0 x 16.0, prominence standard, least row height 28.0, control size regular
+sidebar: label: 736.0 275.0 57.0 x 20.5
+sidebar: second: 736.0 249.0 208.0 x 16.0, prominence standard, least row height 28.0, control size regular
+Lists: table 240 x 300, style 2 shown 2, row height 24.0, space (17.0, 0.0), rows ["(0.0, 10.0, 240.0, 24.0)", "(0.0, 34.0, 240.0, 24.0)", "(0.0, 58.0, 240.0, 24.0)", "(0.0, 102.0, 240.0, 28.0)", "(0.0, 130.0, 240.0, 24.0)", "(0.0, 154.0, 240.0, 24.0)", "(0.0, 178.0, 240.0, 25.0)"], background Catalog color: System controlBackgroundColor, scroll insets NSEdgeInsets(top: 0.0, left: 0.0, bottom: 0.0, right: 0.0)
+Lists: table 240 x 300, style 4 shown 4, row height 24.0, space (17.0, 0.0), rows ["(0.0, 0.0, 240.0, 24.0)", "(0.0, 24.0, 240.0, 24.0)", "(0.0, 48.0, 240.0, 24.0)", "(0.0, 72.0, 240.0, 28.0)", "(0.0, 100.0, 240.0, 24.0)", "(0.0, 124.0, 240.0, 24.0)", "(0.0, 148.0, 240.0, 25.0)"], background Catalog color: System controlBackgroundColor, scroll insets NSEdgeInsets(top: 0.0, left: 0.0, bottom: 0.0, right: 0.0)
+Lists: table 240 x 300, style 2 shown 2, row height 24.0, space (17.0, 0.0), rows ["(0.0, 10.0, 240.0, 24.0)", "(0.0, 34.0, 240.0, 24.0)", "(0.0, 58.0, 240.0, 24.0)", "(0.0, 102.0, 240.0, 28.0)", "(0.0, 130.0, 240.0, 24.0)", "(0.0, 154.0, 240.0, 24.0)", "(0.0, 178.0, 240.0, 25.0)"], background Catalog color: System controlBackgroundColor, scroll insets NSEdgeInsets(top: 0.0, left: 0.0, bottom: 0.0, right: 0.0)
+Lists: table 240 x 300, style 3 shown 3, row height 28.0, space (3.0, 0.0), rows ["(0.0, 10.0, 240.0, 28.0)", "(0.0, 38.0, 240.0, 28.0)", "(0.0, 66.0, 240.0, 28.0)", "(0.0, 107.0, 240.0, 19.0)", "(0.0, 126.0, 240.0, 28.0)", "(0.0, 154.0, 240.0, 28.0)", "(0.0, 182.0, 240.0, 28.5)"], background Catalog color: System _sourceListBackgroundColor, scroll insets NSEdgeInsets(top: 0.0, left: 0.0, bottom: 0.0, right: 0.0)
+Lists: table 238 x 298, style 1 shown 1, row height 24.0, space (17.0, 0.0), rows ["(0.0, 0.0, 238.0, 24.0)", "(0.0, 24.0, 238.0, 24.0)", "(0.0, 48.0, 238.0, 24.0)", "(0.0, 92.0, 238.0, 28.0)", "(0.0, 120.0, 238.0, 24.0)", "(0.0, 144.0, 238.0, 24.0)", "(0.0, 168.0, 238.0, 25.0)"], background Catalog color: System controlBackgroundColor, scroll insets NSEdgeInsets(top: 0.0, left: 0.0, bottom: 0.0, right: 0.0)

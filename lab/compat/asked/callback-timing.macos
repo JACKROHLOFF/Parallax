@@ -1,0 +1,280 @@
+macOS 27.3.1 (26C91), arm64
+plain: a new window with a content view and a view in it, not shown
+    during: child didChangeAppearance, root setFrameSize, root willMoveToWindow, child willMoveToWindow, child didMoveToWindow, root didMoveToWindow, root didChangeBacking, child didChangeBacking
+    later: child updateConstraints, root updateConstraints, root layout, child layout, root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+plain: makeKeyAndOrderFront: for the first time
+    during: window didBecomeKey, window didBecomeMain, root becomeFirstResponder
+    later: window didChangeOcclusion
+plain: setNeedsDisplay: YES of the child
+    during: nothing
+    later: child viewWillDraw, child drawRect
+plain: setNeedsDisplay: YES, then displayIfNeeded of the child
+    during: child viewWillDraw, child drawRect, child viewWillDraw
+    later: nothing
+plain: setNeedsDisplay: YES, then displayIfNeeded of the window
+    during: nothing
+    later: child viewWillDraw, child drawRect
+plain: display of the child
+    during: child viewWillDraw, child drawRect, child viewWillDraw
+    later: nothing
+plain: display of the window
+    during: nothing
+    later: nothing
+plain: setNeedsLayout: YES of the child
+    during: nothing
+    later: child layout
+plain: setNeedsLayout: YES, then layoutSubtreeIfNeeded of the root
+    during: child layout
+    later: nothing
+plain: setNeedsLayout: YES, then layoutIfNeeded of the window
+    during: child layout
+    later: nothing
+plain: setFrame:display: YES of the window, larger
+    during: root setFrameSize, root layout, root setFrameSize, window didResize
+    later: root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+plain: setFrame:display: NO of the window, larger
+    during: root setFrameSize, root layout, root setFrameSize, window didResize
+    later: root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+plain: setFrame:display: YES of the window, moved
+    during: window didMove
+    later: nothing
+plain: setFrameOrigin: of the window
+    during: window didMove
+    later: nothing
+plain: setContentSize: of the window
+    during: root setFrameSize, root layout, root setFrameSize, window didResize
+    later: root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+plain: setFrameSize: of the child
+    during: child setFrameSize
+    later: child layout, child viewWillDraw, child drawRect
+plain: setHidden: YES of the child
+    during: child didHide
+    later: child viewWillDraw
+plain: setHidden: NO of the child
+    during: child didUnhide
+    later: child viewWillDraw
+plain: makeFirstResponder: the child
+    during: root resignFirstResponder, child becomeFirstResponder
+    later: nothing
+plain: setTitle: of the window
+    during: nothing
+    later: nothing
+plain: setAppearance: dark of the window
+    during: root didChangeAppearance, child didChangeAppearance
+    later: root layout, child layout, root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+plain: orderOut: of the window
+    during: window didResignMain, window didResignKey
+    later: window didChangeOcclusion
+plain: setNeedsDisplay: YES of the child while the window is out
+    during: nothing
+    later: child viewWillDraw, child drawRect
+plain: orderFront: again
+    during: nothing
+    later: window didChangeOcclusion
+plain: orderFront: of a window that is there
+    during: nothing
+    later: nothing
+plain: makeKeyWindow
+    during: window didBecomeKey, window didBecomeMain
+    later: nothing
+plain: removeFromSuperview of the child
+    during: child willMoveToNoWindow, child didMoveToWindow
+    later: nothing
+plain: addSubview: of the child
+    during: child willMoveToWindow, child didMoveToWindow, child didChangeBacking
+    later: child updateConstraints, child viewWillDraw, child drawRect
+plain: close of the window
+    during: window willClose, window didResignMain, window didResignKey
+    later: window didChangeOcclusion
+plain: orderFrontRegardless of a new window
+    during: other updateConstraints, other layout, other becomeFirstResponder
+    later: other viewWillDraw, other drawRect, window didChangeOcclusion
+plain: close of that window
+    during: window willClose
+    later: window didChangeOcclusion
+layer: a new window with a content view and a view in it, not shown
+    during: child didChangeAppearance, root setFrameSize, root willMoveToWindow, child willMoveToWindow, child didMoveToWindow, root didMoveToWindow, root didChangeBacking, child didChangeBacking
+    later: child updateConstraints, root updateConstraints, root layout, child layout, root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+layer: makeKeyAndOrderFront: for the first time
+    during: window didBecomeKey, window didBecomeMain, root becomeFirstResponder
+    later: window didChangeOcclusion
+layer: setNeedsDisplay: YES of the child
+    during: nothing
+    later: child viewWillDraw, child drawRect
+layer: setNeedsDisplay: YES, then displayIfNeeded of the child
+    during: child viewWillDraw, child drawRect, child viewWillDraw
+    later: nothing
+layer: setNeedsDisplay: YES, then displayIfNeeded of the window
+    during: nothing
+    later: child viewWillDraw, child drawRect
+layer: display of the child
+    during: child viewWillDraw, child drawRect, child viewWillDraw
+    later: nothing
+layer: display of the window
+    during: nothing
+    later: nothing
+layer: setNeedsLayout: YES of the child
+    during: nothing
+    later: child layout
+layer: setNeedsLayout: YES, then layoutSubtreeIfNeeded of the root
+    during: child layout
+    later: nothing
+layer: setNeedsLayout: YES, then layoutIfNeeded of the window
+    during: child layout
+    later: nothing
+layer: setFrame:display: YES of the window, larger
+    during: root setFrameSize, root layout, root setFrameSize, window didResize
+    later: root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+layer: setFrame:display: NO of the window, larger
+    during: root setFrameSize, root layout, root setFrameSize, window didResize
+    later: root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+layer: setFrame:display: YES of the window, moved
+    during: window didMove
+    later: nothing
+layer: setFrameOrigin: of the window
+    during: window didMove
+    later: nothing
+layer: setContentSize: of the window
+    during: root setFrameSize, root layout, root setFrameSize, window didResize
+    later: root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+layer: setFrameSize: of the child
+    during: child setFrameSize
+    later: child layout, child viewWillDraw, child drawRect
+layer: setHidden: YES of the child
+    during: child didHide
+    later: child viewWillDraw
+layer: setHidden: NO of the child
+    during: child didUnhide
+    later: child viewWillDraw
+layer: makeFirstResponder: the child
+    during: root resignFirstResponder, child becomeFirstResponder
+    later: nothing
+layer: setTitle: of the window
+    during: nothing
+    later: nothing
+layer: setAppearance: dark of the window
+    during: root didChangeAppearance, child didChangeAppearance
+    later: root layout, child layout, root viewWillDraw, root drawRect, child viewWillDraw, child drawRect
+layer: orderOut: of the window
+    during: window didResignMain, window didResignKey
+    later: window didChangeOcclusion
+layer: setNeedsDisplay: YES of the child while the window is out
+    during: nothing
+    later: child viewWillDraw, child drawRect
+layer: orderFront: again
+    during: nothing
+    later: window didChangeOcclusion
+layer: orderFront: of a window that is there
+    during: nothing
+    later: nothing
+layer: makeKeyWindow
+    during: window didBecomeKey, window didBecomeMain
+    later: nothing
+layer: removeFromSuperview of the child
+    during: child willMoveToNoWindow, child didMoveToWindow
+    later: nothing
+layer: addSubview: of the child
+    during: child willMoveToWindow, child didMoveToWindow, child didChangeBacking
+    later: child updateConstraints, child viewWillDraw, child drawRect
+layer: close of the window
+    during: window willClose, window didResignMain, window didResignKey
+    later: window didChangeOcclusion
+layer: orderFrontRegardless of a new window
+    during: other updateConstraints, other layout, other becomeFirstResponder
+    later: other viewWillDraw, other drawRect, window didChangeOcclusion
+layer: close of that window
+    during: window willClose
+    later: window didChangeOcclusion
+update: a new window with a content view and a view in it, not shown
+    during: child didChangeAppearance, root setFrameSize, root willMoveToWindow, child willMoveToWindow, child didMoveToWindow, root didMoveToWindow, root didChangeBacking, child didChangeBacking
+    later: child updateConstraints, root updateConstraints, root layout, child layout x2, root viewWillDraw, root updateLayer, child viewWillDraw, child updateLayer
+update: makeKeyAndOrderFront: for the first time
+    during: window didBecomeKey, window didBecomeMain, root becomeFirstResponder
+    later: window didChangeOcclusion
+update: setNeedsDisplay: YES of the child
+    during: nothing
+    later: child viewWillDraw, child updateLayer
+update: setNeedsDisplay: YES, then displayIfNeeded of the child
+    during: child viewWillDraw, child updateLayer, child viewWillDraw
+    later: child viewWillDraw, child updateLayer
+update: setNeedsDisplay: YES, then displayIfNeeded of the window
+    during: nothing
+    later: child viewWillDraw, child updateLayer
+update: display of the child
+    during: child viewWillDraw, child updateLayer, child viewWillDraw
+    later: child viewWillDraw, child updateLayer
+update: display of the window
+    during: nothing
+    later: nothing
+update: setNeedsLayout: YES of the child
+    during: nothing
+    later: child layout
+update: setNeedsLayout: YES, then layoutSubtreeIfNeeded of the root
+    during: child layout
+    later: nothing
+update: setNeedsLayout: YES, then layoutIfNeeded of the window
+    during: child layout
+    later: nothing
+update: setFrame:display: YES of the window, larger
+    during: root setFrameSize, root layout, root setFrameSize, window didResize
+    later: root viewWillDraw, root updateLayer
+update: setFrame:display: NO of the window, larger
+    during: root setFrameSize, root layout, root setFrameSize, window didResize
+    later: root viewWillDraw, root updateLayer
+update: setFrame:display: YES of the window, moved
+    during: window didMove
+    later: nothing
+update: setFrameOrigin: of the window
+    during: window didMove
+    later: nothing
+update: setContentSize: of the window
+    during: root setFrameSize, root layout, root setFrameSize, window didResize
+    later: root viewWillDraw, root updateLayer
+update: setFrameSize: of the child
+    during: child setFrameSize
+    later: child layout, child viewWillDraw, child updateLayer
+update: setHidden: YES of the child
+    during: child didHide
+    later: nothing
+update: setHidden: NO of the child
+    during: child didUnhide
+    later: nothing
+update: makeFirstResponder: the child
+    during: root resignFirstResponder, child becomeFirstResponder
+    later: nothing
+update: setTitle: of the window
+    during: nothing
+    later: nothing
+update: setAppearance: dark of the window
+    during: root didChangeAppearance, child didChangeAppearance
+    later: root layout, child layout, root viewWillDraw, root updateLayer, child viewWillDraw, child updateLayer
+update: orderOut: of the window
+    during: window didResignMain, window didResignKey
+    later: window didChangeOcclusion
+update: setNeedsDisplay: YES of the child while the window is out
+    during: nothing
+    later: child viewWillDraw, child updateLayer
+update: orderFront: again
+    during: nothing
+    later: window didChangeOcclusion
+update: orderFront: of a window that is there
+    during: nothing
+    later: nothing
+update: makeKeyWindow
+    during: window didBecomeKey, window didBecomeMain
+    later: nothing
+update: removeFromSuperview of the child
+    during: child willMoveToNoWindow, child didMoveToWindow
+    later: nothing
+update: addSubview: of the child
+    during: child willMoveToWindow, child didMoveToWindow, child didChangeBacking
+    later: child updateConstraints, child viewWillDraw, child updateLayer
+update: close of the window
+    during: window willClose, window didResignMain, window didResignKey
+    later: window didChangeOcclusion
+update: orderFrontRegardless of a new window
+    during: other updateConstraints, other layout, other becomeFirstResponder
+    later: other viewWillDraw, other updateLayer, window didChangeOcclusion
+update: close of that window
+    during: window willClose
+    later: window didChangeOcclusion

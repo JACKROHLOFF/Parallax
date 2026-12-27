@@ -1,0 +1,102 @@
+Views: constraintsAffectingLayoutForOrientation: and four kept properties were missing. Left out of fix-appkit-2's wip/07: hasAmbiguousLayout and candidateListTouchBarItem, which would have been fixed answers.
+Gate, recorded calls only (light test): work +6, near +1, far +6; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+diff --git a/src/external/cocotron/AppKit/NSView.m b/src/external/cocotron/AppKit/NSView.m
+index 913732f78..8ce9eb4d7 100644
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -6467,6 +6467,61 @@ static NSMutableArray *installedViewLayoutGuides(NSView *view, BOOL create) {
+     [self _updateSafeAreaLayoutGuide];
+ }
+ 
++// The constraints that decide this view's place and size along an axis: those of it and of the views around it that name it.
++- (NSArray *) constraintsAffectingLayoutForOrientation: (NSLayoutConstraintOrientation) orientation {
++    NSMutableArray *found = [NSMutableArray array];
++
++    for (NSView *view = self; view != nil; view = [view superview])
++        for (NSLayoutConstraint *constraint in NS_EXTRA(NSView, view)->_constraints) {
++            NSLayoutAttribute attribute = [constraint firstItem] == self ? [constraint firstAttribute]
++                                          : [constraint secondItem] == self ? [constraint secondAttribute] : NSLayoutAttributeNotAnAttribute;
++            BOOL vertical = attribute == NSLayoutAttributeTop || attribute == NSLayoutAttributeBottom ||
++                            attribute == NSLayoutAttributeHeight || attribute == NSLayoutAttributeCenterY ||
++                            attribute == NSLayoutAttributeLastBaseline || attribute == NSLayoutAttributeFirstBaseline;
++
++            if (attribute != NSLayoutAttributeNotAnAttribute && vertical == (orientation == NSLayoutConstraintOrientationVertical))
++                [found addObject: constraint];
++        }
++    return found;
++}
++
++static char horizontalContentSizeKey, verticalContentSizeKey, dynamicRangeKey, pressureKey;
++
++// Documented: whether the intrinsic size takes part in the layout. They are kept, and followed by nothing yet.
++- (BOOL) isHorizontalContentSizeConstraintActive {
++    NSNumber *value = objc_getAssociatedObject(self, &horizontalContentSizeKey);
++    return value == nil || [value boolValue];
++}
++
++- (void) setHorizontalContentSizeConstraintActive: (BOOL) active {
++    objc_setAssociatedObject(self, &horizontalContentSizeKey, active ? nil : [NSNumber numberWithBool: NO], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++- (BOOL) isVerticalContentSizeConstraintActive {
++    NSNumber *value = objc_getAssociatedObject(self, &verticalContentSizeKey);
++    return value == nil || [value boolValue];
++}
++
++- (void) setVerticalContentSizeConstraintActive: (BOOL) active {
++    objc_setAssociatedObject(self, &verticalContentSizeKey, active ? nil : [NSNumber numberWithBool: NO], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++- (BOOL) wantsExtendedDynamicRangeOpenGLSurface {
++    return objc_getAssociatedObject(self, &dynamicRangeKey) != nil;
++}
++
++- (void) setWantsExtendedDynamicRangeOpenGLSurface: (BOOL) wants {
++    objc_setAssociatedObject(self, &dynamicRangeKey, wants ? [NSNumber numberWithBool: YES] : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++- (NSPressureConfiguration *) pressureConfiguration {
++    return objc_getAssociatedObject(self, &pressureKey);
++}
++
++- (void) setPressureConfiguration: (NSPressureConfiguration *) configuration {
++    objc_setAssociatedObject(self, &pressureKey, configuration, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
+ static char safeAreaLayoutGuideKey, safeAreaConstraintsKey;
+ 
+ // Documented (macOS 11): a guide that covers the part of the view that nothing hides. Four constraints hold it there; their
+diff --git a/src/external/cocotron/tests/appkit-view-constraints-that-affect-it.m b/src/external/cocotron/tests/appkit-view-constraints-that-affect-it.m
+new file mode 100644
+index 000000000..3ac0d6aef
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-view-constraints-that-affect-it.m
+@@ -0,0 +1,26 @@
++// The constraints that name a view, wherever they are kept.
++// Taken from macOS 27.3.1 (Darling's compat/calls). Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(10, 20, 200, 100)] autorelease];
++        NSView *outer = [[[NSView alloc] initWithFrame: NSMakeRect(0, 0, 300, 300)] autorelease];
++        NSView *inner = [[[NSView alloc] init] autorelease];
++        [outer addSubview: inner];
++        [inner setTranslatesAutoresizingMaskIntoConstraints: NO];
++        [NSLayoutConstraint activateConstraints: [NSArray arrayWithObjects: [[inner widthAnchor] constraintEqualToConstant: 10],
++                                                  [[inner leftAnchor] constraintEqualToAnchor: [outer leftAnchor]],
++                                                  [[inner topAnchor] constraintEqualToAnchor: [outer topAnchor]], nil]];
++        CHECK([[inner constraintsAffectingLayoutForOrientation: NSLayoutConstraintOrientationHorizontal] count] == 2);
++        CHECK([[inner constraintsAffectingLayoutForOrientation: NSLayoutConstraintOrientationVertical] count] == 1);
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

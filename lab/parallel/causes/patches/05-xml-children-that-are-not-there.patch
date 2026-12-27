@@ -1,0 +1,44 @@
+NSXMLDocument, NSXMLElement, NSXMLDTD: removing a child that isn't there does nothing
+They raised NSRangeException; macOS 27.3.1 goes on in every recorded call.
+Evidence: light test. Gate (base 368d1c67619d): PASS, won 11 work, 4 near, 0 far, lost none; 6 test programs unharmed in both ages; sessions not asked.
+The place was found by causes/engine.py (round 1); the rule was written by hand from it.
+
+diff --git a/src/external/foundation/src/NSXMLDTD.m b/src/external/foundation/src/NSXMLDTD.m
+index 9d7c7960f..78c076d80 100644
+--- a/src/external/foundation/src/NSXMLDTD.m
++++ b/src/external/foundation/src/NSXMLDTD.m
+@@ -146,6 +146,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (void) removeChildAtIndex: (NSUInteger) index {
++    if (index >= [_dtdChildren count])
++        return;
+     [_dtdChildren removeObjectAtIndex: index];
+ }
+ 
+diff --git a/src/external/foundation/src/NSXMLDocument.m b/src/external/foundation/src/NSXMLDocument.m
+index bfdaf6056..9ac4b8d33 100644
+--- a/src/external/foundation/src/NSXMLDocument.m
++++ b/src/external/foundation/src/NSXMLDocument.m
+@@ -243,6 +243,8 @@ static void setDocString(const xmlChar **field, NSString *value)
+ }
+ 
+ - (void) removeChildAtIndex: (NSUInteger) index {
++    if (index >= [self childCount])
++        return;
+     _NSXMLRemoveChildAtIndex(self, index);
+ }
+ 
+diff --git a/src/external/foundation/src/NSXMLElement.m b/src/external/foundation/src/NSXMLElement.m
+index 0a27964ff..136db7dce 100644
+--- a/src/external/foundation/src/NSXMLElement.m
++++ b/src/external/foundation/src/NSXMLElement.m
+@@ -241,6 +241,8 @@ static xmlAttrPtr attributeNamed(xmlNodePtr node, NSString *name)
+ }
+ 
+ - (void) removeChildAtIndex: (NSUInteger) index {
++    if (index >= [self childCount])
++        return;
+     _NSXMLRemoveChildAtIndex(self, index);
+ }
+ 

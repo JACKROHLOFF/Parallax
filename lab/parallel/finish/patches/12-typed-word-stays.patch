@@ -1,0 +1,21 @@
+Spelling panel: a word that the user typed into it stays, with its guesses, when "Find Next" finds nothing. macOS 27.3.1 in 34 recorded programs; ours emptied the field, and 120 recorded steps come after it.
+fix-panels' wip/08 as it was. Its proof is the walks of fix-panels, not the gate: no recorded call reaches the panel.
+Gate, recorded calls only (light test): no recorded call tells the difference.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+diff --git a/src/external/cocotron/AppKit/NSSpellingPanel.m b/src/external/cocotron/AppKit/NSSpellingPanel.m
+index 084289b93..074e3ebb2 100644
+--- a/src/external/cocotron/AppKit/NSSpellingPanel.m
++++ b/src/external/cocotron/AppKit/NSSpellingPanel.m
+@@ -238,6 +238,11 @@ static NSUInteger utilityStyle(BOOL resizable) {
+ - (void) showMisspelledWord: (NSString *) word {
+     BOOL found = [word length] > 0;
+ 
++    // Nothing more is wrong: what the user has typed into the panel himself stays, and so do its guesses. Seen on macOS 27.3.1 in 34 programs ("Find Next" after "Guess").
++    if (!found && _misspelled == nil) {
++        [[_parts objectForKey: @"hint"] setStringValue: @""];
++        return;
++    }
+     [_misspelled autorelease];
+     _misspelled = found ? [word copy] : nil;
+     [[_parts objectForKey: @"hint"] setStringValue: found ? NSSystemPanelString("This word was not found in the spelling dictionary.") : @""];

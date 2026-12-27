@@ -1,0 +1,134 @@
+Properties that AppKit's headers promise not to be nil were nil on objects that were given nothing, and a Swift program ends when it reads nil there: the background colour of NSImage (clear), NSMatrix, NSDatePicker and
+its cell (white), the picker's text colour, and an image's symbol configuration (macOS 27.3.1). First of fix-appkit-1's list of causes found and not begun.
+Gate, recorded calls only (light test): work +6, near +0, far +1; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+diff --git a/src/external/cocotron/AppKit/NSDatePickerCell.m b/src/external/cocotron/AppKit/NSDatePickerCell.m
+index c8b51f636..87d3def80 100644
+--- a/src/external/cocotron/AppKit/NSDatePickerCell.m
++++ b/src/external/cocotron/AppKit/NSDatePickerCell.m
+@@ -130,12 +130,14 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     return _drawsBackground;
+ }
+ 
++// Neither is ever nil: those of controls, white and black in the light look, until one is set (macOS 27.3.1, compat/calls). GUESS: the ones
++// that follow the look. Test: tests/appkit-values-that-are-never-nil.m
+ - (NSColor *) backgroundColor {
+-    return _backgroundColor;
++    return _backgroundColor ?: [NSColor controlBackgroundColor];
+ }
+ 
+ - (NSColor *) textColor {
+-    return _textColor;
++    return _textColor ?: [NSColor controlTextColor];
+ }
+ 
+ - (void) setDelegate: delegate {
+diff --git a/src/external/cocotron/AppKit/NSImage.m b/src/external/cocotron/AppKit/NSImage.m
+index e7e41b711..2988dbee2 100644
+--- a/src/external/cocotron/AppKit/NSImage.m
++++ b/src/external/cocotron/AppKit/NSImage.m
+@@ -1192,8 +1192,10 @@ static void drawAddRemoveTemplate(NSSize size, BOOL add) {
+     NS_EXTRA(NSImage, self)->_hasCustomAlignmentRect = YES;
+ }
+ 
++// Never nil: clear, until one is set (documented; macOS 27.3.1, compat/calls). Nothing is drawn behind the image then.
++// Test: tests/appkit-values-that-are-never-nil.m
+ - (NSColor *) backgroundColor {
+-    return NS_EXTRA(NSImage, self)->_backgroundColor;
++    return NS_EXTRA(NSImage, self)->_backgroundColor ?: [NSColor clearColor];
+ }
+ 
+ - (BOOL) isFlipped {
+@@ -2062,7 +2064,7 @@ static CGFloat repScale(NSImageRep *rep, NSSize imageSize) {
+ {
+     NSColor *bg = [self backgroundColor];
+ 
+-    if (bg != nil) {
++    if (bg != nil && ![bg isEqual: [NSColor clearColor]]) {
+         [bg setFill];
+         NSRectFill(rect);
+     }
+@@ -2948,8 +2950,9 @@ static NSUInteger scaledRepCacheBytes(NSArray *cache) {
+                       configuration: merged];
+ }
+ 
++// Never nil: one that says nothing, for an image without (macOS 27.3.1, compat/calls).
+ - (NSImageSymbolConfiguration *) symbolConfiguration {
+-    return NS_EXTRA(NSImage, self)->_symbolConfiguration;
++    return NS_EXTRA(NSImage, self)->_symbolConfiguration ?: [[[NSImageSymbolConfiguration alloc] init] autorelease];
+ }
+ 
+ - (NSEdgeInsets) capInsets {
+diff --git a/src/external/cocotron/AppKit/NSMatrix.m b/src/external/cocotron/AppKit/NSMatrix.m
+index 8dda0a3bc..4a4c34e92 100644
+--- a/src/external/cocotron/AppKit/NSMatrix.m
++++ b/src/external/cocotron/AppKit/NSMatrix.m
+@@ -469,8 +469,10 @@ static char cellToolTipKey, hasCellToolTipsKey, cellToolTipTagKey;
+     return NS_EXTRA(NSMatrix, self)->_drawsBackground;
+ }
+ 
++// Never nil: that of controls, white in the light look, until one is set (macOS 27.3.1, compat/calls). GUESS: the one that follows the look.
++// Test: tests/appkit-values-that-are-never-nil.m
+ - (NSColor *) backgroundColor {
+-    return _backgroundColor;
++    return _backgroundColor ?: [NSColor controlBackgroundColor];
+ }
+ 
+ - (BOOL) drawsCellBackground {
+diff --git a/src/external/cocotron/tests/appkit-values-that-are-never-nil.m b/src/external/cocotron/tests/appkit-values-that-are-never-nil.m
+new file mode 100644
+index 000000000..6f73bed98
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-values-that-are-never-nil.m
+@@ -0,0 +1,50 @@
++// Properties that AppKit's headers promise not to be nil, on objects that were given nothing: a Swift program ends when it reads nil there.
++// The values are macOS 27.3.1's in the light look (Darling's compat/calls). No ARC.
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++static BOOL isGray(NSColor *color, double white, double alpha) {
++    NSColor *s = [color colorUsingColorSpace: [NSColorSpace sRGBColorSpace]];
++    return s != nil && fabs([s redComponent] - white) < 0.01 && fabs([s blueComponent] - white) < 0.01 && fabs([s alphaComponent] - alpha) < 0.01;
++}
++
++int main(void) {
++    @autoreleasepool {
++        [[NSApplication sharedApplication] setAppearance: [NSAppearance appearanceNamed: NSAppearanceNameAqua]];
++        NSImage *image = [[[NSImage alloc] initWithSize: NSMakeSize(4, 4)] autorelease];
++        CHECK(isGray([image backgroundColor], 0, 0));
++        CHECK([[image symbolConfiguration] isKindOfClass: [NSImageSymbolConfiguration class]]);
++        CHECK([[[image copy] autorelease] symbolConfiguration] != nil);
++
++        NSDatePicker *picker = [[[NSDatePicker alloc] initWithFrame: NSMakeRect(0, 0, 100, 24)] autorelease];
++        CHECK(isGray([picker backgroundColor], 1, 1) && isGray([[picker cell] backgroundColor], 1, 1));
++        CHECK([picker textColor] != nil && isGray([picker textColor], 0, [[picker textColor] alphaComponent]));
++        NSMatrix *matrix = [[[NSMatrix alloc] initWithFrame: NSMakeRect(0, 0, 50, 50)] autorelease];
++        CHECK(isGray([matrix backgroundColor], 1, 1));
++
++        // what is set stays
++        [image setBackgroundColor: [NSColor blueColor]];
++        [picker setTextColor: [NSColor redColor]];
++        CHECK([[image backgroundColor] isEqual: [NSColor blueColor]] && [[picker textColor] isEqual: [NSColor redColor]]);
++
++        // a clear background takes nothing away from what is there already
++        NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL pixelsWide: 4 pixelsHigh: 4 bitsPerSample: 8 samplesPerPixel: 4 hasAlpha: YES
++                                                                           isPlanar: NO colorSpaceName: NSDeviceRGBColorSpace bytesPerRow: 0 bitsPerPixel: 0] autorelease];
++        NSImage *empty = [[[NSImage alloc] initWithSize: NSMakeSize(4, 4)] autorelease];
++        [empty addRepresentation: rep];
++        NSBitmapImageRep *target = [[rep copy] autorelease];
++        [NSGraphicsContext saveGraphicsState];
++        [NSGraphicsContext setCurrentContext: [NSGraphicsContext graphicsContextWithBitmapImageRep: target]];
++        [[NSColor blackColor] setFill];
++        NSRectFill(NSMakeRect(0, 0, 4, 4));
++        [empty drawRepresentation: rep inRect: NSMakeRect(0, 0, 4, 4)];
++        [NSGraphicsContext restoreGraphicsState];
++        CHECK([[target colorAtX: 1 y: 1] alphaComponent] == 1);
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

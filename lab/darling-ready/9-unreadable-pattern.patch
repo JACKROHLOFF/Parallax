@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 19:24:48 +0000
+Subject: [PATCH] NSMutableString: replace nothing when the pattern is no
+ regular expression
+
+-replaceOccurrencesOfString:withString:options:range: with NSRegularExpressionSearch put nil into its cache and raised. The key of the cache was leaked in every call, too.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/NSString.m                           |  8 +++++
+ tests/nsstring-replace-invalid-pattern.m | 38 ++++++++++++++++++++++++
+ 2 files changed, 46 insertions(+)
+ create mode 100644 tests/nsstring-replace-invalid-pattern.m
+
+diff --git a/src/NSString.m b/src/NSString.m
+index df197dfc..fb7b4f2e 100644
+--- a/src/NSString.m
++++ b/src/NSString.m
+@@ -190,6 +190,13 @@ OBJC_PROTOCOL_IMPL_POP
+             regexOpts |= NSRegularExpressionCaseInsensitive;
+         }
+         regex = [[NSRegularExpression alloc] initWithPattern:pattern options:regexOpts error:&err];
++        if (regex == nil)
++        {
++            // Nothing matches a pattern that isn't a regular expression, as in -rangeOfString:options: and in swift-corelibs-foundation.
++            // Test: tests/nsstring-replace-invalid-pattern.m
++            [key release];
++            return 0;
++        }
+         [regexCache setObject:regex forKey:key];
+     }
+     NSMatchingOptions opts = 0;
+@@ -199,6 +206,7 @@ OBJC_PROTOCOL_IMPL_POP
+     }
+     NSUInteger found = [regex replaceMatchesInString:self options:opts range:searchRange withTemplate:replacementTemplate];
+     [regex release];
++    [key release];
+     return found;
+ }
+ 
+diff --git a/tests/nsstring-replace-invalid-pattern.m b/tests/nsstring-replace-invalid-pattern.m
+new file mode 100644
+index 00000000..3cb20a82
+--- /dev/null
++++ b/tests/nsstring-replace-invalid-pattern.m
+@@ -0,0 +1,38 @@
++// Copyright (C) 2026 Lubos Dolezel
++//
++// Replacing with NSRegularExpressionSearch and a pattern that isn't a regular expression replaces nothing and doesn't raise, as searching with it finds
++// nothing. Expected results: NSMutableString in swift-corelibs-foundation, where no expression means 0 replacements. Not yet run on macOS.
++// Build: clang -framework Foundation nsstring-replace-invalid-pattern.m
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { printf("FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        for (NSString *pattern in @[ @"(", @"[a", @"a{2,1}", @"*" ]) {
++            NSError *error = nil;
++            EXPECT([NSRegularExpression regularExpressionWithPattern: pattern options: 0 error: &error] == nil && error != nil);
++            for (int turn = 0; turn < 2; turn++) { // expressions are cached: the second time isn't the first
++                NSMutableString *text = [NSMutableString stringWithString: @"a(b[a*c"];
++                NSUInteger count = NSNotFound;
++                @try {
++                    count = [text replaceOccurrencesOfString: pattern withString: @"-" options: NSRegularExpressionSearch range: NSMakeRange(0, [text length])];
++                } @catch (NSException *exception) {
++                    printf("%s: %s\n", [pattern UTF8String], [[exception reason] UTF8String]);
++                }
++                EXPECT(count == 0 && [text isEqual: @"a(b[a*c"]);
++            }
++        }
++        // A pattern that can be read goes on working, also the second time.
++        for (int turn = 0; turn < 2; turn++) {
++            NSMutableString *text = [NSMutableString stringWithString: @"a1b22c"];
++            EXPECT([text replaceOccurrencesOfString: @"[0-9]+" withString: @"-" options: NSRegularExpressionSearch range: NSMakeRange(0, [text length])] == 2);
++            EXPECT([text isEqual: @"a-b-c"]);
++        }
++    }
++    if (failures == 0)
++        puts("PASS nsstring-replace-invalid-pattern");
++    return failures != 0;
++}

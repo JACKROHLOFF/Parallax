@@ -14,12 +14,14 @@ There is nothing to install. The tests make their own Mach-O files, and a stand-
 ## Good places to start
 
 **An hour**
+- Pick a report in [lab/bugs](lab/bugs/README.md) and see whether it still happens on the newest Darling.
 - `causes.py`: run an application that fails, and add a pattern for a message that isn't recognized yet.
 - `survey.py`: show the readable form of Swift names (`swift-demangle`, if it is there).
 - Run `survey` or `run` on an application that you use, and report what surprised you.
 - **Run the explorer on a Mac and tell us what happens.** Nobody has yet.
 
 **A weekend**
+- Take a folder of [lab/](lab/README.md) further. The fast lab (`lab/parallel/bare`) as a command of Parallax would help the most.
 - When an application dies in a window that the explorer opened again, go on with the next function instead of stopping.
 - The explorer: context menus, drag and drop, text typed as key events, a second level of windows.
 - Real mouse and key events from outside (XTest) as another way to press things, and a list of what differs.

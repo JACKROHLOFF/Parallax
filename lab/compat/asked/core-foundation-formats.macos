@@ -1,0 +1,58 @@
+dictionary: {|    k = "v w";|    l = 1;|}
+  with a locale: {|    k = "v w";|    l = 1;|}
+  CFCopyDescription: {|    k = "v w";|    l = 1;|}
+mutable, nested: {|    in =     {|        k = "v w";|        l = 1;|    };|}
+  with a locale: {|    in =     {|        k = "v w";|        l = 1;|    };|}
+  CFCopyDescription: {|    in =     {|        k = "v w";|        l = 1;|    };|}
+array: (|    "v w",|    1|)
+  with a locale: (|    "v w",|    1|)
+  CFCopyDescription: (|    "v w",|    1|)
+set: <CFBasicHash 0x104ee07e0 [0x1f2e2d9f0]>{type = immutable set, count = 1,|entries =>|	0 : <CFString 0x104974010 [0x1f2e2d9f0]>{contents = "k"}|}|
+  with a locale: <CFBasicHash 0x104ee07e0 [0x1f2e2d9f0]>{type = immutable set, count = 1,|entries =>|	0 : <CFString 0x104974010 [0x1f2e2d9f0]>{contents = "k"}|}|
+  CFCopyDescription: <CFBasicHash 0x104ee07e0 [0x1f2e2d9f0]>{type = immutable set
+array of plain numbers: <CFArray 0x76e703c040 [0x1f2e2d9f0]>{type = immutable, count = 2, values = (|	0 : <0x1>|	1 : <0x2>|)}
+  with a locale: <CFArray 0x76e703c040 [0x1f2e2d9f0]>{type = immutable, count = 2, values = (|	0 : <0x1>|	1 : <0x2>|)}
+  CFCopyDescription: <CFArray 0x76e703c040 [0x1f2e2d9f0]>{type = immutable, count
+dictionary of plain numbers: <CFBasicHash 0x76e703c080 [0x1f2e2d9f0]>{type = immutable dict, count = 1,|entries =>|	1 : <0x1> = <0x1>|}|
+  with a locale: <CFBasicHash 0x76e703c080 [0x1f2e2d9f0]>{type = immutable dict, count = 1,|entries =>|	1 : <0x1> = <0x1>|}|
+  CFCopyDescription: <CFBasicHash 0x76e703c080 [0x1f2e2d9f0]>{type = immutable di
+bag: <CFBasicHash 0x76e703c0c0 [0x1f2e2d9f0]>{type = mutable multiset, count = 1,|entries =>|	0 : <CFString 0x104974090 [0x1f2e2d9f0]>{contents = "x"} (1)|}|
+  with a locale: <CFBasicHash 0x76e703c0c0 [0x1f2e2d9f0]>{type = mutable multiset, count = 1,|entries =>|	0 : <CFString 0x104974090 [0x1f2e2d9f0]>{contents = "x"} (1)|}|
+  CFCopyDescription: <CFBasicHash 0x76e703c0c0 [0x1f2e2d9f0]>{type = mutable mult
+attributed: t 0x104ee2d80 {l=true, k=v w} Len 1|
+  with a locale: t 0x104ee2d80 {l=true, k=v w} Len 1|
+  CFCopyDescription: t 0x104ee2d80 {l=true, k=v w} Len 1|
+data: <CFData 0x76e70400a0 [0x1f2e2d9f0]>{length = 4, capacity = 4, bytes = 0x61626364}
+  with a locale: <CFData 0x76e70400a0 [0x1f2e2d9f0]>{length = 4, capacity = 4, bytes = 0x61626364}
+  CFCopyDescription: <CFData 0x76e70400a0 [0x1f2e2d9f0]>{length = 4, capacity = 4
+date: 2001-01-01 00:00:00 +0000
+  with a locale: 2001-01-01 00:00:00 +0000
+  CFCopyDescription: 2001-01-01 00:00:00 +0000
+url: http://a.b/c
+  with a locale: http://a.b/c
+  CFCopyDescription: <CFURL 0x104ee4670 [0x1f2e2d9f0]>{string = http://a.b/c, enc
+number: 5
+  with a locale: 5
+  CFCopyDescription: <CFNumber 0x9860d72ffbf8789b [0x1f2e2d9f0]>{value = +5, type
+true: true
+  with a locale: true
+  CFCopyDescription: <CFBoolean 0x1f2f175d0 [0x1f2e2d9f0]>{value = true}
+null: null
+  with a locale: null
+  CFCopyDescription: <CFNull 0x1f2e2dd70 [0x1f2e2d9f0]>
+error: Error Domain=dom Code=4 "(null)"
+  with a locale: Error Domain=dom Code=4 "(null)"
+  CFCopyDescription: Error Domain=dom Code=4 "(null)"
+time zone: Europe/Berlin (GMT+1) offset 3600
+  with a locale: Europe/Berlin (GMT+1) offset 3600
+  CFCopyDescription: Europe/Berlin (GMT+1) offset 3600
+allocator: (null)
+  with a locale: (null)
+  CFCopyDescription: (null)
+character set: <Foundation._NSSwiftImmortalCharacterSetBridge: 0x104ee47c0>
+  with a locale: <Foundation._NSSwiftImmortalCharacterSetBridge: 0x104ee47c0>
+  CFCopyDescription: <Foundation._NSSwiftImmortalCharacterSetBridge: 0x104ee47c0>
+run loop: 00000000-0000-0000-0000-000000000001
+  with a locale: 00000000-0000-0000-0000-000000000001
+  CFCopyDescription: <CFUUID 0x76e7090040> 00000000-0000-0000-0000-000000000001
+ended 0

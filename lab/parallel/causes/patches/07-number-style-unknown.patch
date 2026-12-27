@@ -1,0 +1,17 @@
+CFNumberFormatter: a style that isn't known formats as decimal, but is still the style that was asked for
+numberStyle gave back 1 after setNumberStyle: with an unknown value; macOS 27.3.1 gives back the value.
+Evidence: light test. Gate (base 368d1c67619d): PASS, won 3 work, 1 near, 0 far, lost none; 30 test programs unharmed in both ages; sessions not asked.
+The place was found by causes/engine.py (round 1); the rule was written by hand from it.
+
+diff --git a/src/external/corefoundation/CFNumberFormatter.c b/src/external/corefoundation/CFNumberFormatter.c
+index 886c473d8..d5ec6c829 100644
+--- a/src/external/corefoundation/CFNumberFormatter.c
++++ b/src/external/corefoundation/CFNumberFormatter.c
+@@ -129,7 +129,6 @@ CFNumberFormatterRef CFNumberFormatterCreate(CFAllocatorRef allocator, CFLocaleR
+     default:
+ 	CFAssert2(0, __kCFLogAssertion, "%s(): unknown style %d", __PRETTY_FUNCTION__, style);
+ 	ustyle = UNUM_DECIMAL;
+-	memory->_style = kCFNumberFormatterDecimalStyle;
+ 	break;
+     }
+     CFStringRef localeName = locale ? CFLocaleGetIdentifier(locale) : CFSTR("");

@@ -1,0 +1,920 @@
+# macOS 27.3, arm64
+D debug: Error Domain=D Code=2 "inner" UserInfo={NSDebugDescription=inner}
+    The operation couldn’t be completed. (D error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (D error 2.) | Error Domain=D Code=2 "inner" UserInfo={NSDebugDescription=inner}
+D debug+description: Error Domain=D Code=2 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=D Code=2 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+D description: Error Domain=D Code=2 "text" UserInfo={NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=D Code=2 "text" UserInfo={NSLocalizedDescription=text}
+D empty: Error Domain=D Code=2 "" UserInfo={NSLocalizedDescription=}
+     | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF  | Error Domain=D Code=2 "" UserInfo={NSLocalizedDescription=}
+D failure: Error Domain=D Code=2 "(null)" UserInfo={NSLocalizedFailure=It failed.}
+    It failed. | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. | Error Domain=D Code=2 "(null)" UserInfo={NSLocalizedFailure=It failed.}
+D failure+reason: Error Domain=D Code=2 "why." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+    It failed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. why. | Error Domain=D Code=2 "why." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+D link: Error Domain=D Code=2 "(null)" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+    The operation couldn’t be completed. (D error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (D error 2.) | Error Domain=D Code=2 "(null)" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+D nothing: Error Domain=D Code=2 "(null)"
+    The operation couldn’t be completed. (D error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (D error 2.) | Error Domain=D Code=2 "(null)"
+D options: Error Domain=D Code=2 "(null)" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+    The operation couldn’t be completed. (D error 2.) | reason nil | suggestion nil | options (\n    A,\n    B\n) | attempter nil | help h | underlying 0
+    CF The operation couldn’t be completed. (D error 2.) | Error Domain=D Code=2 "(null)" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+D path: Error Domain=D Code=2 "(null)" UserInfo={NSFilePath=/x/y}
+    The operation couldn’t be completed. (D error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (D error 2.) | Error Domain=D Code=2 "(null)" UserInfo={NSFilePath=/x/y}
+D reason: Error Domain=D Code=2 "why." UserInfo={NSLocalizedFailureReason=why.}
+    The operation couldn’t be completed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. why. | Error Domain=D Code=2 "why." UserInfo={NSLocalizedFailureReason=why.}
+D suggestion: Error Domain=D Code=2 "(null)" UserInfo={NSLocalizedRecoverySuggestion=do this}
+    The operation couldn’t be completed. (D error 2.) | reason nil | suggestion do this | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (D error 2.) | Error Domain=D Code=2 "(null)" UserInfo={NSLocalizedRecoverySuggestion=do this}
+D underlying: Error Domain=D Code=2 "(null)" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+    The operation couldn’t be completed. (D error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 1
+    CF The operation couldn’t be completed. (D error 2.) | Error Domain=D Code=2 "(null)" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+D url: Error Domain=D Code=2 "(null)" UserInfo={NSURL=file:///x/z}
+    The operation couldn’t be completed. (D error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (D error 2.) | Error Domain=D Code=2 "(null)" UserInfo={NSURL=file:///x/z}
+NSCocoaErrorDomain debug: Error Domain=NSCocoaErrorDomain Code=4 "inner" UserInfo={NSDebugDescription=inner}
+    The file doesn’t exist. | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The file doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "inner" UserInfo={NSDebugDescription=inner}
+NSCocoaErrorDomain debug+description: Error Domain=NSCocoaErrorDomain Code=4 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+    text | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSCocoaErrorDomain Code=4 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+NSCocoaErrorDomain description: Error Domain=NSCocoaErrorDomain Code=4 "text" UserInfo={NSLocalizedDescription=text}
+    text | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSCocoaErrorDomain Code=4 "text" UserInfo={NSLocalizedDescription=text}
+NSCocoaErrorDomain empty: Error Domain=NSCocoaErrorDomain Code=4 "" UserInfo={NSLocalizedDescription=}
+     | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF  | Error Domain=NSCocoaErrorDomain Code=4 "" UserInfo={NSLocalizedDescription=}
+NSCocoaErrorDomain failure: Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSLocalizedFailure=It failed.}
+    It failed. The file doesn’t exist. | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. The file doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSLocalizedFailure=It failed.}
+NSCocoaErrorDomain failure+reason: Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+    It failed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. why. | Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+NSCocoaErrorDomain link: Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSErrorFailingURLKey=http://a.b/c}
+    The file doesn’t exist. | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The file doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSErrorFailingURLKey=http://a.b/c}
+NSCocoaErrorDomain nothing: Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist."
+    The file doesn’t exist. | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The file doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist."
+NSCocoaErrorDomain options: Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+    The file doesn’t exist. | reason The file doesn’t exist. | suggestion nil | options (\n    A,\n    B\n) | attempter nil | help h | underlying 0
+    CF The file doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+NSCocoaErrorDomain path: Error Domain=NSCocoaErrorDomain Code=4 "The file “y” doesn’t exist." UserInfo={NSFilePath=/x/y}
+    The file “y” doesn’t exist. | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The file “y” doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "The file “y” doesn’t exist." UserInfo={NSFilePath=/x/y}
+NSCocoaErrorDomain reason: Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSLocalizedFailureReason=why.}
+    The file doesn’t exist. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The file doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSLocalizedFailureReason=why.}
+NSCocoaErrorDomain suggestion: Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSLocalizedRecoverySuggestion=do this}
+    The file doesn’t exist. | reason The file doesn’t exist. | suggestion do this | options nil | attempter nil | help nil | underlying 0
+    CF The file doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSLocalizedRecoverySuggestion=do this}
+NSCocoaErrorDomain underlying: Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+    The file doesn’t exist. | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 1
+    CF The file doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "The file doesn’t exist." UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+NSCocoaErrorDomain url: Error Domain=NSCocoaErrorDomain Code=4 "The file “z” doesn’t exist." UserInfo={NSURL=file:///x/z}
+    The file “z” doesn’t exist. | reason The file doesn’t exist. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The file “z” doesn’t exist. | Error Domain=NSCocoaErrorDomain Code=4 "The file “z” doesn’t exist." UserInfo={NSURL=file:///x/z}
+NSPOSIXErrorDomain debug: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" (inner) UserInfo={NSDebugDescription=inner}
+    The operation couldn’t be completed. No such file or directory | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. No such file or directory | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" (inner) UserInfo={NSDebugDescription=inner}
+NSPOSIXErrorDomain debug+description: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" (inner) UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+    text | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" (inner) UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+NSPOSIXErrorDomain description: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedDescription=text}
+    text | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedDescription=text}
+NSPOSIXErrorDomain empty: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedDescription=}
+     | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF  | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedDescription=}
+NSPOSIXErrorDomain failure: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedFailure=It failed.}
+    It failed. No such file or directory | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. No such file or directory | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedFailure=It failed.}
+NSPOSIXErrorDomain failure+reason: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+    It failed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. why. | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+NSPOSIXErrorDomain link: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+    The operation couldn’t be completed. No such file or directory | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. No such file or directory | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+NSPOSIXErrorDomain nothing: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"
+    The operation couldn’t be completed. No such file or directory | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. No such file or directory | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"
+NSPOSIXErrorDomain options: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+    The operation couldn’t be completed. No such file or directory | reason No such file or directory | suggestion nil | options (\n    A,\n    B\n) | attempter nil | help h | underlying 0
+    CF The operation couldn’t be completed. No such file or directory | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+NSPOSIXErrorDomain path: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSFilePath=/x/y}
+    The operation couldn’t be completed. No such file or directory | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. No such file or directory | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSFilePath=/x/y}
+NSPOSIXErrorDomain reason: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedFailureReason=why.}
+    The operation couldn’t be completed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. why. | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedFailureReason=why.}
+NSPOSIXErrorDomain suggestion: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedRecoverySuggestion=do this}
+    The operation couldn’t be completed. No such file or directory | reason No such file or directory | suggestion do this | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. No such file or directory | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSLocalizedRecoverySuggestion=do this}
+NSPOSIXErrorDomain underlying: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+    The operation couldn’t be completed. No such file or directory | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 1
+    CF The operation couldn’t be completed. No such file or directory | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+NSPOSIXErrorDomain url: Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSURL=file:///x/z}
+    The operation couldn’t be completed. No such file or directory | reason No such file or directory | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. No such file or directory | Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory" UserInfo={NSURL=file:///x/z}
+NSOSStatusErrorDomain debug: Error Domain=NSOSStatusErrorDomain Code=-43 "inner" UserInfo={NSDebugDescription=inner}
+    The operation couldn’t be completed. (OSStatus error -43.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (OSStatus error -43.) | Error Domain=NSOSStatusErrorDomain Code=-43 "inner" UserInfo={NSDebugDescription=inner}
+NSOSStatusErrorDomain debug+description: Error Domain=NSOSStatusErrorDomain Code=-43 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSOSStatusErrorDomain Code=-43 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+NSOSStatusErrorDomain description: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedDescription=text}
+NSOSStatusErrorDomain empty: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedDescription=}
+     | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF  | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedDescription=}
+NSOSStatusErrorDomain failure: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedFailure=It failed.}
+    It failed. | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedFailure=It failed.}
+NSOSStatusErrorDomain failure+reason: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+    It failed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. why. | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+NSOSStatusErrorDomain link: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+    The operation couldn’t be completed. (OSStatus error -43.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (OSStatus error -43.) | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+NSOSStatusErrorDomain nothing: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found"
+    The operation couldn’t be completed. (OSStatus error -43.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (OSStatus error -43.) | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found"
+NSOSStatusErrorDomain options: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+    The operation couldn’t be completed. (OSStatus error -43.) | reason nil | suggestion nil | options (\n    A,\n    B\n) | attempter nil | help h | underlying 0
+    CF The operation couldn’t be completed. (OSStatus error -43.) | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+NSOSStatusErrorDomain path: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSFilePath=/x/y}
+    The operation couldn’t be completed. (OSStatus error -43.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (OSStatus error -43.) | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSFilePath=/x/y}
+NSOSStatusErrorDomain reason: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedFailureReason=why.}
+    The operation couldn’t be completed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. why. | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedFailureReason=why.}
+NSOSStatusErrorDomain suggestion: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedRecoverySuggestion=do this}
+    The operation couldn’t be completed. (OSStatus error -43.) | reason nil | suggestion do this | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (OSStatus error -43.) | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSLocalizedRecoverySuggestion=do this}
+NSOSStatusErrorDomain underlying: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+    The operation couldn’t be completed. (OSStatus error -43.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 1
+    CF The operation couldn’t be completed. (OSStatus error -43.) | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+NSOSStatusErrorDomain url: Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSURL=file:///x/z}
+    The operation couldn’t be completed. (OSStatus error -43.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (OSStatus error -43.) | Error Domain=NSOSStatusErrorDomain Code=-43 "fnfErr: File not found" UserInfo={NSURL=file:///x/z}
+NSMachErrorDomain debug: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" (inner) UserInfo={NSDebugDescription=inner}
+    The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" (inner) UserInfo={NSDebugDescription=inner}
+NSMachErrorDomain debug+description: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" (inner) UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" (inner) UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+NSMachErrorDomain description: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedDescription=text}
+NSMachErrorDomain empty: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedDescription=}
+     | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF  | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedDescription=}
+NSMachErrorDomain failure: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedFailure=It failed.}
+    It failed. | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedFailure=It failed.}
+NSMachErrorDomain failure+reason: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+    It failed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. why. | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+NSMachErrorDomain link: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+    The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+NSMachErrorDomain nothing: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure"
+    The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure"
+NSMachErrorDomain options: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+    The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | reason nil | suggestion nil | options (\n    A,\n    B\n) | attempter nil | help h | underlying 0
+    CF The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+NSMachErrorDomain path: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSFilePath=/x/y}
+    The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSFilePath=/x/y}
+NSMachErrorDomain reason: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedFailureReason=why.}
+    The operation couldn’t be completed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. why. | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedFailureReason=why.}
+NSMachErrorDomain suggestion: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedRecoverySuggestion=do this}
+    The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | reason nil | suggestion do this | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSLocalizedRecoverySuggestion=do this}
+NSMachErrorDomain underlying: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+    The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 1
+    CF The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+NSMachErrorDomain url: Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSURL=file:///x/z}
+    The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | Error Domain=NSMachErrorDomain Code=2 "(os/kern) protection failure" UserInfo={NSURL=file:///x/z}
+NSURLErrorDomain debug: Error Domain=NSURLErrorDomain Code=-1009 "inner" UserInfo={NSDebugDescription=inner}
+    The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | Error Domain=NSURLErrorDomain Code=-1009 "inner" UserInfo={NSDebugDescription=inner}
+NSURLErrorDomain debug+description: Error Domain=NSURLErrorDomain Code=-1009 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSURLErrorDomain Code=-1009 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+NSURLErrorDomain description: Error Domain=NSURLErrorDomain Code=-1009 "text" UserInfo={NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSURLErrorDomain Code=-1009 "text" UserInfo={NSLocalizedDescription=text}
+NSURLErrorDomain empty: Error Domain=NSURLErrorDomain Code=-1009 "" UserInfo={NSLocalizedDescription=}
+     | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF  | Error Domain=NSURLErrorDomain Code=-1009 "" UserInfo={NSLocalizedDescription=}
+NSURLErrorDomain failure: Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSLocalizedFailure=It failed.}
+    It failed. | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. | Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSLocalizedFailure=It failed.}
+NSURLErrorDomain failure+reason: Error Domain=NSURLErrorDomain Code=-1009 "why." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+    It failed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. why. | Error Domain=NSURLErrorDomain Code=-1009 "why." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+NSURLErrorDomain link: Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+    The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+NSURLErrorDomain nothing: Error Domain=NSURLErrorDomain Code=-1009 "(null)"
+    The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | Error Domain=NSURLErrorDomain Code=-1009 "(null)"
+NSURLErrorDomain options: Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+    The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | reason nil | suggestion nil | options (\n    A,\n    B\n) | attempter nil | help h | underlying 0
+    CF The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+NSURLErrorDomain path: Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSFilePath=/x/y}
+    The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSFilePath=/x/y}
+NSURLErrorDomain reason: Error Domain=NSURLErrorDomain Code=-1009 "why." UserInfo={NSLocalizedFailureReason=why.}
+    The operation couldn’t be completed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. why. | Error Domain=NSURLErrorDomain Code=-1009 "why." UserInfo={NSLocalizedFailureReason=why.}
+NSURLErrorDomain suggestion: Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSLocalizedRecoverySuggestion=do this}
+    The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | reason nil | suggestion do this | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSLocalizedRecoverySuggestion=do this}
+NSURLErrorDomain underlying: Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+    The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 1
+    CF The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+NSURLErrorDomain url: Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSURL=file:///x/z}
+    The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | Error Domain=NSURLErrorDomain Code=-1009 "(null)" UserInfo={NSURL=file:///x/z}
+NSXMLParserErrorDomain debug: Error Domain=NSXMLParserErrorDomain Code=2 "inner" UserInfo={NSDebugDescription=inner}
+    The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | Error Domain=NSXMLParserErrorDomain Code=2 "inner" UserInfo={NSDebugDescription=inner}
+NSXMLParserErrorDomain debug+description: Error Domain=NSXMLParserErrorDomain Code=2 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSXMLParserErrorDomain Code=2 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+NSXMLParserErrorDomain description: Error Domain=NSXMLParserErrorDomain Code=2 "text" UserInfo={NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=NSXMLParserErrorDomain Code=2 "text" UserInfo={NSLocalizedDescription=text}
+NSXMLParserErrorDomain empty: Error Domain=NSXMLParserErrorDomain Code=2 "" UserInfo={NSLocalizedDescription=}
+     | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF  | Error Domain=NSXMLParserErrorDomain Code=2 "" UserInfo={NSLocalizedDescription=}
+NSXMLParserErrorDomain failure: Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSLocalizedFailure=It failed.}
+    It failed. | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. | Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSLocalizedFailure=It failed.}
+NSXMLParserErrorDomain failure+reason: Error Domain=NSXMLParserErrorDomain Code=2 "why." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+    It failed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. why. | Error Domain=NSXMLParserErrorDomain Code=2 "why." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+NSXMLParserErrorDomain link: Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+    The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+NSXMLParserErrorDomain nothing: Error Domain=NSXMLParserErrorDomain Code=2 "(null)"
+    The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | Error Domain=NSXMLParserErrorDomain Code=2 "(null)"
+NSXMLParserErrorDomain options: Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+    The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | reason nil | suggestion nil | options (\n    A,\n    B\n) | attempter nil | help h | underlying 0
+    CF The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+NSXMLParserErrorDomain path: Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSFilePath=/x/y}
+    The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSFilePath=/x/y}
+NSXMLParserErrorDomain reason: Error Domain=NSXMLParserErrorDomain Code=2 "why." UserInfo={NSLocalizedFailureReason=why.}
+    The operation couldn’t be completed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. why. | Error Domain=NSXMLParserErrorDomain Code=2 "why." UserInfo={NSLocalizedFailureReason=why.}
+NSXMLParserErrorDomain suggestion: Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSLocalizedRecoverySuggestion=do this}
+    The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | reason nil | suggestion do this | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSLocalizedRecoverySuggestion=do this}
+NSXMLParserErrorDomain underlying: Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+    The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 1
+    CF The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+NSXMLParserErrorDomain url: Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSURL=file:///x/z}
+    The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | Error Domain=NSXMLParserErrorDomain Code=2 "(null)" UserInfo={NSURL=file:///x/z}
+kCFErrorDomainCFNetwork debug: Error Domain=kCFErrorDomainCFNetwork Code=2 "inner" UserInfo={NSDebugDescription=inner}
+    The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | Error Domain=kCFErrorDomainCFNetwork Code=2 "inner" UserInfo={NSDebugDescription=inner}
+kCFErrorDomainCFNetwork debug+description: Error Domain=kCFErrorDomainCFNetwork Code=2 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=kCFErrorDomainCFNetwork Code=2 "inner" UserInfo={NSDebugDescription=inner, NSLocalizedDescription=text}
+kCFErrorDomainCFNetwork description: Error Domain=kCFErrorDomainCFNetwork Code=2 "text" UserInfo={NSLocalizedDescription=text}
+    text | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF text | Error Domain=kCFErrorDomainCFNetwork Code=2 "text" UserInfo={NSLocalizedDescription=text}
+kCFErrorDomainCFNetwork empty: Error Domain=kCFErrorDomainCFNetwork Code=2 "" UserInfo={NSLocalizedDescription=}
+     | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF  | Error Domain=kCFErrorDomainCFNetwork Code=2 "" UserInfo={NSLocalizedDescription=}
+kCFErrorDomainCFNetwork failure: Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSLocalizedFailure=It failed.}
+    It failed. | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. | Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSLocalizedFailure=It failed.}
+kCFErrorDomainCFNetwork failure+reason: Error Domain=kCFErrorDomainCFNetwork Code=2 "why." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+    It failed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF It failed. why. | Error Domain=kCFErrorDomainCFNetwork Code=2 "why." UserInfo={NSLocalizedFailure=It failed., NSLocalizedFailureReason=why.}
+kCFErrorDomainCFNetwork link: Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+    The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSErrorFailingURLKey=http://a.b/c}
+kCFErrorDomainCFNetwork nothing: Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)"
+    The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)"
+kCFErrorDomainCFNetwork options: Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+    The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | reason nil | suggestion nil | options (\n    A,\n    B\n) | attempter nil | help h | underlying 0
+    CF The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSHelpAnchor=h, NSLocalizedRecoveryOptions=(\n    A,\n    B\n)}
+kCFErrorDomainCFNetwork path: Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSFilePath=/x/y}
+    The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSFilePath=/x/y}
+kCFErrorDomainCFNetwork reason: Error Domain=kCFErrorDomainCFNetwork Code=2 "why." UserInfo={NSLocalizedFailureReason=why.}
+    The operation couldn’t be completed. why. | reason why. | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. why. | Error Domain=kCFErrorDomainCFNetwork Code=2 "why." UserInfo={NSLocalizedFailureReason=why.}
+kCFErrorDomainCFNetwork suggestion: Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSLocalizedRecoverySuggestion=do this}
+    The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | reason nil | suggestion do this | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSLocalizedRecoverySuggestion=do this}
+kCFErrorDomainCFNetwork underlying: Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+    The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 1
+    CF The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSUnderlyingError=0x* {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+kCFErrorDomainCFNetwork url: Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSURL=file:///x/z}
+    The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 0
+    CF The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | Error Domain=kCFErrorDomainCFNetwork Code=2 "(null)" UserInfo={NSURL=file:///x/z}
+errors under: Error Domain=D Code=1 "(null)" UserInfo={NSMultipleUnderlyingErrorsKey=(\n    "Error Domain=E Code=1 \"(null)\""\n)}
+    The operation couldn’t be completed. (D error 1.) | reason nil | suggestion nil | options nil | attempter nil | help nil | underlying 1
+    CF The operation couldn’t be completed. (D error 1.) | Error Domain=D Code=1 "(null)" UserInfo={NSMultipleUnderlyingErrorsKey=(\n    "Error Domain=E Code=1 \"(null)\""\n)}
+NSPOSIXErrorDomain 0: The operation couldn’t be completed. Undefined error: 0 | Undefined error: 0 | nil
+NSPOSIXErrorDomain 1: The operation couldn’t be completed. Operation not permitted | Operation not permitted | nil
+NSPOSIXErrorDomain 2: The operation couldn’t be completed. No such file or directory | No such file or directory | nil
+NSPOSIXErrorDomain 3: The operation couldn’t be completed. No such process | No such process | nil
+NSPOSIXErrorDomain 4: The operation couldn’t be completed. Interrupted system call | Interrupted system call | nil
+NSPOSIXErrorDomain 5: The operation couldn’t be completed. Input/output error | Input/output error | nil
+NSPOSIXErrorDomain 6: The operation couldn’t be completed. Device not configured | Device not configured | nil
+NSPOSIXErrorDomain 7: The operation couldn’t be completed. Argument list too long | Argument list too long | nil
+NSPOSIXErrorDomain 8: The operation couldn’t be completed. Exec format error | Exec format error | nil
+NSPOSIXErrorDomain 9: The operation couldn’t be completed. Bad file descriptor | Bad file descriptor | nil
+NSPOSIXErrorDomain 10: The operation couldn’t be completed. No child processes | No child processes | nil
+NSPOSIXErrorDomain 11: The operation couldn’t be completed. Resource deadlock avoided | Resource deadlock avoided | nil
+NSPOSIXErrorDomain 12: The operation couldn’t be completed. Cannot allocate memory | Cannot allocate memory | nil
+NSPOSIXErrorDomain 13: The operation couldn’t be completed. Permission denied | Permission denied | nil
+NSPOSIXErrorDomain 14: The operation couldn’t be completed. Bad address | Bad address | nil
+NSPOSIXErrorDomain 15: The operation couldn’t be completed. Block device required | Block device required | nil
+NSPOSIXErrorDomain 16: The operation couldn’t be completed. Resource busy | Resource busy | nil
+NSPOSIXErrorDomain 17: The operation couldn’t be completed. File exists | File exists | nil
+NSPOSIXErrorDomain 18: The operation couldn’t be completed. Cross-device link | Cross-device link | nil
+NSPOSIXErrorDomain 19: The operation couldn’t be completed. Operation not supported by device | Operation not supported by device | nil
+NSPOSIXErrorDomain 20: The operation couldn’t be completed. Not a directory | Not a directory | nil
+NSPOSIXErrorDomain 21: The operation couldn’t be completed. Is a directory | Is a directory | nil
+NSPOSIXErrorDomain 22: The operation couldn’t be completed. Invalid argument | Invalid argument | nil
+NSPOSIXErrorDomain 23: The operation couldn’t be completed. Too many open files in system | Too many open files in system | nil
+NSPOSIXErrorDomain 24: The operation couldn’t be completed. Too many open files | Too many open files | nil
+NSPOSIXErrorDomain 25: The operation couldn’t be completed. Inappropriate ioctl for device | Inappropriate ioctl for device | nil
+NSPOSIXErrorDomain 26: The operation couldn’t be completed. Text file busy | Text file busy | nil
+NSPOSIXErrorDomain 27: The operation couldn’t be completed. File too large | File too large | nil
+NSPOSIXErrorDomain 28: The operation couldn’t be completed. No space left on device | No space left on device | nil
+NSPOSIXErrorDomain 29: The operation couldn’t be completed. Illegal seek | Illegal seek | nil
+NSPOSIXErrorDomain 30: The operation couldn’t be completed. Read-only file system | Read-only file system | nil
+NSPOSIXErrorDomain 31: The operation couldn’t be completed. Too many links | Too many links | nil
+NSPOSIXErrorDomain 32: The operation couldn’t be completed. Broken pipe | Broken pipe | nil
+NSPOSIXErrorDomain 33: The operation couldn’t be completed. Numerical argument out of domain | Numerical argument out of domain | nil
+NSPOSIXErrorDomain 34: The operation couldn’t be completed. Result too large | Result too large | nil
+NSPOSIXErrorDomain 35: The operation couldn’t be completed. Resource temporarily unavailable | Resource temporarily unavailable | nil
+NSPOSIXErrorDomain 36: The operation couldn’t be completed. Operation now in progress | Operation now in progress | nil
+NSPOSIXErrorDomain 37: The operation couldn’t be completed. Operation already in progress | Operation already in progress | nil
+NSPOSIXErrorDomain 38: The operation couldn’t be completed. Socket operation on non-socket | Socket operation on non-socket | nil
+NSPOSIXErrorDomain 39: The operation couldn’t be completed. Destination address required | Destination address required | nil
+NSPOSIXErrorDomain 40: The operation couldn’t be completed. Message too long | Message too long | nil
+NSPOSIXErrorDomain 41: The operation couldn’t be completed. Protocol wrong type for socket | Protocol wrong type for socket | nil
+NSPOSIXErrorDomain 42: The operation couldn’t be completed. Protocol not available | Protocol not available | nil
+NSPOSIXErrorDomain 43: The operation couldn’t be completed. Protocol not supported | Protocol not supported | nil
+NSPOSIXErrorDomain 44: The operation couldn’t be completed. Socket type not supported | Socket type not supported | nil
+NSPOSIXErrorDomain 45: The operation couldn’t be completed. Operation not supported | Operation not supported | nil
+NSPOSIXErrorDomain 46: The operation couldn’t be completed. Protocol family not supported | Protocol family not supported | nil
+NSPOSIXErrorDomain 47: The operation couldn’t be completed. Address family not supported by protocol family | Address family not supported by protocol family | nil
+NSPOSIXErrorDomain 48: The operation couldn’t be completed. Address already in use | Address already in use | nil
+NSPOSIXErrorDomain 49: The operation couldn’t be completed. Can't assign requested address | Can't assign requested address | nil
+NSPOSIXErrorDomain 50: The operation couldn’t be completed. Network is down | Network is down | nil
+NSPOSIXErrorDomain 51: The operation couldn’t be completed. Network is unreachable | Network is unreachable | nil
+NSPOSIXErrorDomain 52: The operation couldn’t be completed. Network dropped connection on reset | Network dropped connection on reset | nil
+NSPOSIXErrorDomain 53: The operation couldn’t be completed. Software caused connection abort | Software caused connection abort | nil
+NSPOSIXErrorDomain 54: The operation couldn’t be completed. Connection reset by peer | Connection reset by peer | nil
+NSPOSIXErrorDomain 55: The operation couldn’t be completed. No buffer space available | No buffer space available | nil
+NSPOSIXErrorDomain 56: The operation couldn’t be completed. Socket is already connected | Socket is already connected | nil
+NSPOSIXErrorDomain 57: The operation couldn’t be completed. Socket is not connected | Socket is not connected | nil
+NSPOSIXErrorDomain 58: The operation couldn’t be completed. Can't send after socket shutdown | Can't send after socket shutdown | nil
+NSPOSIXErrorDomain 59: The operation couldn’t be completed. Too many references: can't splice | Too many references: can't splice | nil
+NSPOSIXErrorDomain 60: The operation couldn’t be completed. Operation timed out | Operation timed out | nil
+NSPOSIXErrorDomain 61: The operation couldn’t be completed. Connection refused | Connection refused | nil
+NSPOSIXErrorDomain 62: The operation couldn’t be completed. Too many levels of symbolic links | Too many levels of symbolic links | nil
+NSPOSIXErrorDomain 63: The operation couldn’t be completed. File name too long | File name too long | nil
+NSPOSIXErrorDomain 64: The operation couldn’t be completed. Host is down | Host is down | nil
+NSPOSIXErrorDomain 65: The operation couldn’t be completed. No route to host | No route to host | nil
+NSPOSIXErrorDomain 66: The operation couldn’t be completed. Directory not empty | Directory not empty | nil
+NSPOSIXErrorDomain 67: The operation couldn’t be completed. Too many processes | Too many processes | nil
+NSPOSIXErrorDomain 68: The operation couldn’t be completed. Too many users | Too many users | nil
+NSPOSIXErrorDomain 69: The operation couldn’t be completed. Disc quota exceeded | Disc quota exceeded | nil
+NSPOSIXErrorDomain 70: The operation couldn’t be completed. Stale NFS file handle | Stale NFS file handle | nil
+NSPOSIXErrorDomain 71: The operation couldn’t be completed. Too many levels of remote in path | Too many levels of remote in path | nil
+NSPOSIXErrorDomain 72: The operation couldn’t be completed. RPC struct is bad | RPC struct is bad | nil
+NSPOSIXErrorDomain 73: The operation couldn’t be completed. RPC version wrong | RPC version wrong | nil
+NSPOSIXErrorDomain 74: The operation couldn’t be completed. RPC prog. not avail | RPC prog. not avail | nil
+NSPOSIXErrorDomain 75: The operation couldn’t be completed. Program version wrong | Program version wrong | nil
+NSPOSIXErrorDomain 76: The operation couldn’t be completed. Bad procedure for program | Bad procedure for program | nil
+NSPOSIXErrorDomain 77: The operation couldn’t be completed. No locks available | No locks available | nil
+NSPOSIXErrorDomain 78: The operation couldn’t be completed. Function not implemented | Function not implemented | nil
+NSPOSIXErrorDomain 79: The operation couldn’t be completed. Inappropriate file type or format | Inappropriate file type or format | nil
+NSPOSIXErrorDomain 80: The operation couldn’t be completed. Authentication error | Authentication error | nil
+NSPOSIXErrorDomain 81: The operation couldn’t be completed. Need authenticator | Need authenticator | nil
+NSPOSIXErrorDomain 82: The operation couldn’t be completed. Device power is off | Device power is off | nil
+NSPOSIXErrorDomain 83: The operation couldn’t be completed. Device error | Device error | nil
+NSPOSIXErrorDomain 84: The operation couldn’t be completed. Value too large to be stored in data type | Value too large to be stored in data type | nil
+NSPOSIXErrorDomain 85: The operation couldn’t be completed. Bad executable (or shared library) | Bad executable (or shared library) | nil
+NSPOSIXErrorDomain 86: The operation couldn’t be completed. Bad CPU type in executable | Bad CPU type in executable | nil
+NSPOSIXErrorDomain 87: The operation couldn’t be completed. Shared library version mismatch | Shared library version mismatch | nil
+NSPOSIXErrorDomain 88: The operation couldn’t be completed. Malformed Mach-o file | Malformed Mach-o file | nil
+NSPOSIXErrorDomain 89: The operation couldn’t be completed. Operation canceled | Operation canceled | nil
+NSPOSIXErrorDomain 90: The operation couldn’t be completed. Identifier removed | Identifier removed | nil
+NSPOSIXErrorDomain 91: The operation couldn’t be completed. No message of desired type | No message of desired type | nil
+NSPOSIXErrorDomain 92: The operation couldn’t be completed. Illegal byte sequence | Illegal byte sequence | nil
+NSPOSIXErrorDomain 93: The operation couldn’t be completed. Attribute not found | Attribute not found | nil
+NSPOSIXErrorDomain 94: The operation couldn’t be completed. Bad message | Bad message | nil
+NSPOSIXErrorDomain 95: The operation couldn’t be completed. EMULTIHOP (Reserved) | EMULTIHOP (Reserved) | nil
+NSPOSIXErrorDomain 96: The operation couldn’t be completed. No message available on STREAM | No message available on STREAM | nil
+NSPOSIXErrorDomain 97: The operation couldn’t be completed. ENOLINK (Reserved) | ENOLINK (Reserved) | nil
+NSPOSIXErrorDomain 98: The operation couldn’t be completed. No STREAM resources | No STREAM resources | nil
+NSPOSIXErrorDomain 99: The operation couldn’t be completed. Not a STREAM | Not a STREAM | nil
+NSPOSIXErrorDomain 100: The operation couldn’t be completed. Protocol error | Protocol error | nil
+NSPOSIXErrorDomain 101: The operation couldn’t be completed. STREAM ioctl timeout | STREAM ioctl timeout | nil
+NSPOSIXErrorDomain 102: The operation couldn’t be completed. Operation not supported on socket | Operation not supported on socket | nil
+NSPOSIXErrorDomain 103: The operation couldn’t be completed. Policy not found | Policy not found | nil
+NSPOSIXErrorDomain 104: The operation couldn’t be completed. State not recoverable | State not recoverable | nil
+NSPOSIXErrorDomain 105: The operation couldn’t be completed. Previous owner died | Previous owner died | nil
+NSPOSIXErrorDomain 106: The operation couldn’t be completed. Interface output queue is full | Interface output queue is full | nil
+NSPOSIXErrorDomain 107: The operation couldn’t be completed. (POSIX error 107 - Capabilities insufficient) | nil | nil
+NSOSStatusErrorDomain -60: The operation couldn’t be completed. (OSStatus error -60.) | nil | nil
+NSOSStatusErrorDomain -59: The operation couldn’t be completed. (OSStatus error -59.) | nil | nil
+NSOSStatusErrorDomain -58: The operation couldn’t be completed. (OSStatus error -58.) | nil | nil
+NSOSStatusErrorDomain -57: The operation couldn’t be completed. (OSStatus error -57.) | nil | nil
+NSOSStatusErrorDomain -56: The operation couldn’t be completed. (OSStatus error -56.) | nil | nil
+NSOSStatusErrorDomain -55: The operation couldn’t be completed. (OSStatus error -55.) | nil | nil
+NSOSStatusErrorDomain -54: The operation couldn’t be completed. (OSStatus error -54.) | nil | nil
+NSOSStatusErrorDomain -53: The operation couldn’t be completed. (OSStatus error -53.) | nil | nil
+NSOSStatusErrorDomain -52: The operation couldn’t be completed. (OSStatus error -52.) | nil | nil
+NSOSStatusErrorDomain -51: The operation couldn’t be completed. (OSStatus error -51.) | nil | nil
+NSOSStatusErrorDomain -50: The operation couldn’t be completed. (OSStatus error -50.) | nil | nil
+NSOSStatusErrorDomain -49: The operation couldn’t be completed. (OSStatus error -49.) | nil | nil
+NSOSStatusErrorDomain -48: The operation couldn’t be completed. (OSStatus error -48.) | nil | nil
+NSOSStatusErrorDomain -47: The operation couldn’t be completed. (OSStatus error -47.) | nil | nil
+NSOSStatusErrorDomain -46: The operation couldn’t be completed. (OSStatus error -46.) | nil | nil
+NSOSStatusErrorDomain -45: The operation couldn’t be completed. (OSStatus error -45.) | nil | nil
+NSOSStatusErrorDomain -44: The operation couldn’t be completed. (OSStatus error -44.) | nil | nil
+NSOSStatusErrorDomain -43: The operation couldn’t be completed. (OSStatus error -43.) | nil | nil
+NSOSStatusErrorDomain -42: The operation couldn’t be completed. (OSStatus error -42.) | nil | nil
+NSOSStatusErrorDomain -41: The operation couldn’t be completed. (OSStatus error -41.) | nil | nil
+NSOSStatusErrorDomain -40: The operation couldn’t be completed. (OSStatus error -40.) | nil | nil
+NSOSStatusErrorDomain -39: The operation couldn’t be completed. (OSStatus error -39.) | nil | nil
+NSOSStatusErrorDomain -38: The operation couldn’t be completed. (OSStatus error -38.) | nil | nil
+NSOSStatusErrorDomain -37: The operation couldn’t be completed. (OSStatus error -37.) | nil | nil
+NSOSStatusErrorDomain -36: The operation couldn’t be completed. (OSStatus error -36.) | nil | nil
+NSOSStatusErrorDomain -35: The operation couldn’t be completed. (OSStatus error -35.) | nil | nil
+NSOSStatusErrorDomain -34: The operation couldn’t be completed. (OSStatus error -34.) | nil | nil
+NSOSStatusErrorDomain -33: The operation couldn’t be completed. (OSStatus error -33.) | nil | nil
+NSOSStatusErrorDomain -32: The operation couldn’t be completed. (OSStatus error -32.) | nil | nil
+NSOSStatusErrorDomain -31: The operation couldn’t be completed. (OSStatus error -31.) | nil | nil
+NSOSStatusErrorDomain -30: The operation couldn’t be completed. (OSStatus error -30.) | nil | nil
+NSOSStatusErrorDomain -29: The operation couldn’t be completed. (OSStatus error -29.) | nil | nil
+NSOSStatusErrorDomain -28: The operation couldn’t be completed. (OSStatus error -28.) | nil | nil
+NSOSStatusErrorDomain -27: The operation couldn’t be completed. (OSStatus error -27.) | nil | nil
+NSOSStatusErrorDomain -26: The operation couldn’t be completed. (OSStatus error -26.) | nil | nil
+NSOSStatusErrorDomain -25: The operation couldn’t be completed. (OSStatus error -25.) | nil | nil
+NSOSStatusErrorDomain -24: The operation couldn’t be completed. (OSStatus error -24.) | nil | nil
+NSOSStatusErrorDomain -23: The operation couldn’t be completed. (OSStatus error -23.) | nil | nil
+NSOSStatusErrorDomain -22: The operation couldn’t be completed. (OSStatus error -22.) | nil | nil
+NSOSStatusErrorDomain -21: The operation couldn’t be completed. (OSStatus error -21.) | nil | nil
+NSOSStatusErrorDomain -20: The operation couldn’t be completed. (OSStatus error -20.) | nil | nil
+NSOSStatusErrorDomain -19: The operation couldn’t be completed. (OSStatus error -19.) | nil | nil
+NSOSStatusErrorDomain -18: The operation couldn’t be completed. (OSStatus error -18.) | nil | nil
+NSOSStatusErrorDomain -17: The operation couldn’t be completed. (OSStatus error -17.) | nil | nil
+NSOSStatusErrorDomain -16: The operation couldn’t be completed. (OSStatus error -16.) | nil | nil
+NSOSStatusErrorDomain -15: The operation couldn’t be completed. (OSStatus error -15.) | nil | nil
+NSOSStatusErrorDomain -14: The operation couldn’t be completed. (OSStatus error -14.) | nil | nil
+NSOSStatusErrorDomain -13: The operation couldn’t be completed. (OSStatus error -13.) | nil | nil
+NSOSStatusErrorDomain -12: The operation couldn’t be completed. (OSStatus error -12.) | nil | nil
+NSOSStatusErrorDomain -11: The operation couldn’t be completed. (OSStatus error -11.) | nil | nil
+NSOSStatusErrorDomain -10: The operation couldn’t be completed. (OSStatus error -10.) | nil | nil
+NSOSStatusErrorDomain -9: The operation couldn’t be completed. (OSStatus error -9.) | nil | nil
+NSOSStatusErrorDomain -8: The operation couldn’t be completed. (OSStatus error -8.) | nil | nil
+NSOSStatusErrorDomain -7: The operation couldn’t be completed. (OSStatus error -7.) | nil | nil
+NSOSStatusErrorDomain -6: The operation couldn’t be completed. (OSStatus error -6.) | nil | nil
+NSOSStatusErrorDomain -5: The operation couldn’t be completed. (OSStatus error -5.) | nil | nil
+NSOSStatusErrorDomain -4: The operation couldn’t be completed. (OSStatus error -4.) | nil | nil
+NSOSStatusErrorDomain -3: The operation couldn’t be completed. (OSStatus error -3.) | nil | nil
+NSOSStatusErrorDomain -2: The operation couldn’t be completed. (OSStatus error -2.) | nil | nil
+NSOSStatusErrorDomain -1: The operation couldn’t be completed. (OSStatus error -1.) | nil | nil
+NSOSStatusErrorDomain 0: The operation couldn’t be completed. (OSStatus error 0.) | nil | nil
+NSOSStatusErrorDomain 1: The operation couldn’t be completed. (OSStatus error 1.) | nil | nil
+NSOSStatusErrorDomain 2: The operation couldn’t be completed. (OSStatus error 2.) | nil | nil
+NSMachErrorDomain 0: The operation couldn’t be completed. (Mach error 0 - (os/kern) successful) | nil | nil
+NSMachErrorDomain 1: The operation couldn’t be completed. (Mach error 1 - (os/kern) invalid address) | nil | nil
+NSMachErrorDomain 2: The operation couldn’t be completed. (Mach error 2 - (os/kern) protection failure) | nil | nil
+NSMachErrorDomain 3: The operation couldn’t be completed. (Mach error 3 - (os/kern) no space available) | nil | nil
+NSMachErrorDomain 4: The operation couldn’t be completed. (Mach error 4 - (os/kern) invalid argument) | nil | nil
+NSMachErrorDomain 5: The operation couldn’t be completed. (Mach error 5 - (os/kern) failure) | nil | nil
+NSMachErrorDomain 6: The operation couldn’t be completed. (Mach error 6 - (os/kern) resource shortage) | nil | nil
+NSMachErrorDomain 7: The operation couldn’t be completed. (Mach error 7 - (os/kern) not receiver) | nil | nil
+NSMachErrorDomain 8: The operation couldn’t be completed. (Mach error 8 - (os/kern) no access) | nil | nil
+NSMachErrorDomain 9: The operation couldn’t be completed. (Mach error 9 - (os/kern) memory failure) | nil | nil
+NSMachErrorDomain 10: The operation couldn’t be completed. (Mach error 10 - (os/kern) memory error) | nil | nil
+NSMachErrorDomain 11: The operation couldn’t be completed. (Mach error 11 - (os/kern) already in set) | nil | nil
+NSMachErrorDomain 12: The operation couldn’t be completed. (Mach error 12 - (os/kern) not in set) | nil | nil
+NSMachErrorDomain 13: The operation couldn’t be completed. (Mach error 13 - (os/kern) name exists) | nil | nil
+NSMachErrorDomain 14: The operation couldn’t be completed. (Mach error 14 - (os/kern) aborted) | nil | nil
+NSMachErrorDomain 15: The operation couldn’t be completed. (Mach error 15 - (os/kern) invalid name) | nil | nil
+NSMachErrorDomain 16: The operation couldn’t be completed. (Mach error 16 - (os/kern) invalid task) | nil | nil
+NSMachErrorDomain 17: The operation couldn’t be completed. (Mach error 17 - (os/kern) invalid right) | nil | nil
+NSMachErrorDomain 18: The operation couldn’t be completed. (Mach error 18 - (os/kern) invalid value) | nil | nil
+NSMachErrorDomain 19: The operation couldn’t be completed. (Mach error 19 - (os/kern) urefs overflow) | nil | nil
+NSMachErrorDomain 20: The operation couldn’t be completed. (Mach error 20 - (os/kern) invalid capability) | nil | nil
+NSURLErrorDomain -1024: The operation couldn’t be completed. (NSURLErrorDomain error -1024.) | nil | nil
+NSURLErrorDomain -1023: The operation couldn’t be completed. (NSURLErrorDomain error -1023.) | nil | nil
+NSURLErrorDomain -1022: The operation couldn’t be completed. (NSURLErrorDomain error -1022.) | nil | nil
+NSURLErrorDomain -1021: The operation couldn’t be completed. (NSURLErrorDomain error -1021.) | nil | nil
+NSURLErrorDomain -1020: The operation couldn’t be completed. (NSURLErrorDomain error -1020.) | nil | nil
+NSURLErrorDomain -1019: The operation couldn’t be completed. (NSURLErrorDomain error -1019.) | nil | nil
+NSURLErrorDomain -1018: The operation couldn’t be completed. (NSURLErrorDomain error -1018.) | nil | nil
+NSURLErrorDomain -1017: The operation couldn’t be completed. (NSURLErrorDomain error -1017.) | nil | nil
+NSURLErrorDomain -1016: The operation couldn’t be completed. (NSURLErrorDomain error -1016.) | nil | nil
+NSURLErrorDomain -1015: The operation couldn’t be completed. (NSURLErrorDomain error -1015.) | nil | nil
+NSURLErrorDomain -1014: The operation couldn’t be completed. (NSURLErrorDomain error -1014.) | nil | nil
+NSURLErrorDomain -1013: The operation couldn’t be completed. (NSURLErrorDomain error -1013.) | nil | nil
+NSURLErrorDomain -1012: The operation couldn’t be completed. (NSURLErrorDomain error -1012.) | nil | nil
+NSURLErrorDomain -1011: The operation couldn’t be completed. (NSURLErrorDomain error -1011.) | nil | nil
+NSURLErrorDomain -1010: The operation couldn’t be completed. (NSURLErrorDomain error -1010.) | nil | nil
+NSURLErrorDomain -1009: The operation couldn’t be completed. (NSURLErrorDomain error -1009.) | nil | nil
+NSURLErrorDomain -1008: The operation couldn’t be completed. (NSURLErrorDomain error -1008.) | nil | nil
+NSURLErrorDomain -1007: The operation couldn’t be completed. (NSURLErrorDomain error -1007.) | nil | nil
+NSURLErrorDomain -1006: The operation couldn’t be completed. (NSURLErrorDomain error -1006.) | nil | nil
+NSURLErrorDomain -1005: The operation couldn’t be completed. (NSURLErrorDomain error -1005.) | nil | nil
+NSURLErrorDomain -1004: The operation couldn’t be completed. (NSURLErrorDomain error -1004.) | nil | nil
+NSURLErrorDomain -1003: The operation couldn’t be completed. (NSURLErrorDomain error -1003.) | nil | nil
+NSURLErrorDomain -1002: The operation couldn’t be completed. (NSURLErrorDomain error -1002.) | nil | nil
+NSURLErrorDomain -1001: The operation couldn’t be completed. (NSURLErrorDomain error -1001.) | nil | nil
+NSURLErrorDomain -1000: The operation couldn’t be completed. (NSURLErrorDomain error -1000.) | nil | nil
+NSURLErrorDomain -999: The operation couldn’t be completed. (NSURLErrorDomain error -999.) | nil | nil
+NSURLErrorDomain -998: The operation couldn’t be completed. (NSURLErrorDomain error -998.) | nil | nil
+NSURLErrorDomain -997: The operation couldn’t be completed. (NSURLErrorDomain error -997.) | nil | nil
+NSURLErrorDomain -996: The operation couldn’t be completed. (NSURLErrorDomain error -996.) | nil | nil
+NSURLErrorDomain -995: The operation couldn’t be completed. (NSURLErrorDomain error -995.) | nil | nil
+NSURLErrorDomain -1206: The operation couldn’t be completed. (NSURLErrorDomain error -1206.) | nil | nil
+NSURLErrorDomain -1205: The operation couldn’t be completed. (NSURLErrorDomain error -1205.) | nil | nil
+NSURLErrorDomain -1204: The operation couldn’t be completed. (NSURLErrorDomain error -1204.) | nil | nil
+NSURLErrorDomain -1203: The operation couldn’t be completed. (NSURLErrorDomain error -1203.) | nil | nil
+NSURLErrorDomain -1202: The operation couldn’t be completed. (NSURLErrorDomain error -1202.) | nil | nil
+NSURLErrorDomain -1201: The operation couldn’t be completed. (NSURLErrorDomain error -1201.) | nil | nil
+NSURLErrorDomain -1200: The operation couldn’t be completed. (NSURLErrorDomain error -1200.) | nil | nil
+NSURLErrorDomain -1199: The operation couldn’t be completed. (NSURLErrorDomain error -1199.) | nil | nil
+NSURLErrorDomain -1198: The operation couldn’t be completed. (NSURLErrorDomain error -1198.) | nil | nil
+NSURLErrorDomain -1197: The operation couldn’t be completed. (NSURLErrorDomain error -1197.) | nil | nil
+NSURLErrorDomain -1196: The operation couldn’t be completed. (NSURLErrorDomain error -1196.) | nil | nil
+NSURLErrorDomain -1195: The operation couldn’t be completed. (NSURLErrorDomain error -1195.) | nil | nil
+NSURLErrorDomain -1194: The operation couldn’t be completed. (NSURLErrorDomain error -1194.) | nil | nil
+NSURLErrorDomain -1193: The operation couldn’t be completed. (NSURLErrorDomain error -1193.) | nil | nil
+NSURLErrorDomain -1192: The operation couldn’t be completed. (NSURLErrorDomain error -1192.) | nil | nil
+NSURLErrorDomain -1191: The operation couldn’t be completed. (NSURLErrorDomain error -1191.) | nil | nil
+NSURLErrorDomain -1190: The operation couldn’t be completed. (NSURLErrorDomain error -1190.) | nil | nil
+NSURLErrorDomain -1189: The operation couldn’t be completed. (NSURLErrorDomain error -1189.) | nil | nil
+NSURLErrorDomain -1188: The operation couldn’t be completed. (NSURLErrorDomain error -1188.) | nil | nil
+NSURLErrorDomain -1187: The operation couldn’t be completed. (NSURLErrorDomain error -1187.) | nil | nil
+NSURLErrorDomain -1186: The operation couldn’t be completed. (NSURLErrorDomain error -1186.) | nil | nil
+NSURLErrorDomain -1185: The operation couldn’t be completed. (NSURLErrorDomain error -1185.) | nil | nil
+NSURLErrorDomain -1184: The operation couldn’t be completed. (NSURLErrorDomain error -1184.) | nil | nil
+NSURLErrorDomain -1183: The operation couldn’t be completed. (NSURLErrorDomain error -1183.) | nil | nil
+NSURLErrorDomain -1182: The operation couldn’t be completed. (NSURLErrorDomain error -1182.) | nil | nil
+NSURLErrorDomain -1181: The operation couldn’t be completed. (NSURLErrorDomain error -1181.) | nil | nil
+NSURLErrorDomain -1180: The operation couldn’t be completed. (NSURLErrorDomain error -1180.) | nil | nil
+NSURLErrorDomain -1179: The operation couldn’t be completed. (NSURLErrorDomain error -1179.) | nil | nil
+NSURLErrorDomain -1178: The operation couldn’t be completed. (NSURLErrorDomain error -1178.) | nil | nil
+NSURLErrorDomain -1177: The operation couldn’t be completed. (NSURLErrorDomain error -1177.) | nil | nil
+NSURLErrorDomain -1176: The operation couldn’t be completed. (NSURLErrorDomain error -1176.) | nil | nil
+NSURLErrorDomain -1175: The operation couldn’t be completed. (NSURLErrorDomain error -1175.) | nil | nil
+NSURLErrorDomain -1174: The operation couldn’t be completed. (NSURLErrorDomain error -1174.) | nil | nil
+NSURLErrorDomain -1173: The operation couldn’t be completed. (NSURLErrorDomain error -1173.) | nil | nil
+NSURLErrorDomain -1172: The operation couldn’t be completed. (NSURLErrorDomain error -1172.) | nil | nil
+NSURLErrorDomain -1171: The operation couldn’t be completed. (NSURLErrorDomain error -1171.) | nil | nil
+NSURLErrorDomain -1170: The operation couldn’t be completed. (NSURLErrorDomain error -1170.) | nil | nil
+NSURLErrorDomain -1169: The operation couldn’t be completed. (NSURLErrorDomain error -1169.) | nil | nil
+NSURLErrorDomain -1168: The operation couldn’t be completed. (NSURLErrorDomain error -1168.) | nil | nil
+NSURLErrorDomain -1167: The operation couldn’t be completed. (NSURLErrorDomain error -1167.) | nil | nil
+NSURLErrorDomain -1166: The operation couldn’t be completed. (NSURLErrorDomain error -1166.) | nil | nil
+NSURLErrorDomain -1165: The operation couldn’t be completed. (NSURLErrorDomain error -1165.) | nil | nil
+NSURLErrorDomain -1164: The operation couldn’t be completed. (NSURLErrorDomain error -1164.) | nil | nil
+NSURLErrorDomain -1163: The operation couldn’t be completed. (NSURLErrorDomain error -1163.) | nil | nil
+NSURLErrorDomain -1162: The operation couldn’t be completed. (NSURLErrorDomain error -1162.) | nil | nil
+NSURLErrorDomain -1161: The operation couldn’t be completed. (NSURLErrorDomain error -1161.) | nil | nil
+NSURLErrorDomain -1160: The operation couldn’t be completed. (NSURLErrorDomain error -1160.) | nil | nil
+NSURLErrorDomain -1159: The operation couldn’t be completed. (NSURLErrorDomain error -1159.) | nil | nil
+NSURLErrorDomain -1158: The operation couldn’t be completed. (NSURLErrorDomain error -1158.) | nil | nil
+NSURLErrorDomain -1157: The operation couldn’t be completed. (NSURLErrorDomain error -1157.) | nil | nil
+NSURLErrorDomain -1156: The operation couldn’t be completed. (NSURLErrorDomain error -1156.) | nil | nil
+NSURLErrorDomain -1155: The operation couldn’t be completed. (NSURLErrorDomain error -1155.) | nil | nil
+NSURLErrorDomain -1154: The operation couldn’t be completed. (NSURLErrorDomain error -1154.) | nil | nil
+NSURLErrorDomain -1153: The operation couldn’t be completed. (NSURLErrorDomain error -1153.) | nil | nil
+NSURLErrorDomain -1152: The operation couldn’t be completed. (NSURLErrorDomain error -1152.) | nil | nil
+NSURLErrorDomain -1151: The operation couldn’t be completed. (NSURLErrorDomain error -1151.) | nil | nil
+NSURLErrorDomain -1150: The operation couldn’t be completed. (NSURLErrorDomain error -1150.) | nil | nil
+NSURLErrorDomain -1149: The operation couldn’t be completed. (NSURLErrorDomain error -1149.) | nil | nil
+NSURLErrorDomain -1148: The operation couldn’t be completed. (NSURLErrorDomain error -1148.) | nil | nil
+NSURLErrorDomain -1147: The operation couldn’t be completed. (NSURLErrorDomain error -1147.) | nil | nil
+NSURLErrorDomain -1146: The operation couldn’t be completed. (NSURLErrorDomain error -1146.) | nil | nil
+NSURLErrorDomain -1145: The operation couldn’t be completed. (NSURLErrorDomain error -1145.) | nil | nil
+NSURLErrorDomain -1144: The operation couldn’t be completed. (NSURLErrorDomain error -1144.) | nil | nil
+NSURLErrorDomain -1143: The operation couldn’t be completed. (NSURLErrorDomain error -1143.) | nil | nil
+NSURLErrorDomain -1142: The operation couldn’t be completed. (NSURLErrorDomain error -1142.) | nil | nil
+NSURLErrorDomain -1141: The operation couldn’t be completed. (NSURLErrorDomain error -1141.) | nil | nil
+NSURLErrorDomain -1140: The operation couldn’t be completed. (NSURLErrorDomain error -1140.) | nil | nil
+NSURLErrorDomain -1139: The operation couldn’t be completed. (NSURLErrorDomain error -1139.) | nil | nil
+NSURLErrorDomain -1138: The operation couldn’t be completed. (NSURLErrorDomain error -1138.) | nil | nil
+NSURLErrorDomain -1137: The operation couldn’t be completed. (NSURLErrorDomain error -1137.) | nil | nil
+NSURLErrorDomain -1136: The operation couldn’t be completed. (NSURLErrorDomain error -1136.) | nil | nil
+NSURLErrorDomain -1135: The operation couldn’t be completed. (NSURLErrorDomain error -1135.) | nil | nil
+NSURLErrorDomain -1134: The operation couldn’t be completed. (NSURLErrorDomain error -1134.) | nil | nil
+NSURLErrorDomain -1133: The operation couldn’t be completed. (NSURLErrorDomain error -1133.) | nil | nil
+NSURLErrorDomain -1132: The operation couldn’t be completed. (NSURLErrorDomain error -1132.) | nil | nil
+NSURLErrorDomain -1131: The operation couldn’t be completed. (NSURLErrorDomain error -1131.) | nil | nil
+NSURLErrorDomain -1130: The operation couldn’t be completed. (NSURLErrorDomain error -1130.) | nil | nil
+NSURLErrorDomain -1129: The operation couldn’t be completed. (NSURLErrorDomain error -1129.) | nil | nil
+NSURLErrorDomain -1128: The operation couldn’t be completed. (NSURLErrorDomain error -1128.) | nil | nil
+NSURLErrorDomain -1127: The operation couldn’t be completed. (NSURLErrorDomain error -1127.) | nil | nil
+NSURLErrorDomain -1126: The operation couldn’t be completed. (NSURLErrorDomain error -1126.) | nil | nil
+NSURLErrorDomain -1125: The operation couldn’t be completed. (NSURLErrorDomain error -1125.) | nil | nil
+NSURLErrorDomain -1124: The operation couldn’t be completed. (NSURLErrorDomain error -1124.) | nil | nil
+NSURLErrorDomain -1123: The operation couldn’t be completed. (NSURLErrorDomain error -1123.) | nil | nil
+NSURLErrorDomain -1122: The operation couldn’t be completed. (NSURLErrorDomain error -1122.) | nil | nil
+NSURLErrorDomain -1121: The operation couldn’t be completed. (NSURLErrorDomain error -1121.) | nil | nil
+NSURLErrorDomain -1120: The operation couldn’t be completed. (NSURLErrorDomain error -1120.) | nil | nil
+NSURLErrorDomain -1119: The operation couldn’t be completed. (NSURLErrorDomain error -1119.) | nil | nil
+NSURLErrorDomain -1118: The operation couldn’t be completed. (NSURLErrorDomain error -1118.) | nil | nil
+NSURLErrorDomain -1117: The operation couldn’t be completed. (NSURLErrorDomain error -1117.) | nil | nil
+NSURLErrorDomain -1116: The operation couldn’t be completed. (NSURLErrorDomain error -1116.) | nil | nil
+NSURLErrorDomain -1115: The operation couldn’t be completed. (NSURLErrorDomain error -1115.) | nil | nil
+NSURLErrorDomain -1114: The operation couldn’t be completed. (NSURLErrorDomain error -1114.) | nil | nil
+NSURLErrorDomain -1113: The operation couldn’t be completed. (NSURLErrorDomain error -1113.) | nil | nil
+NSURLErrorDomain -1112: The operation couldn’t be completed. (NSURLErrorDomain error -1112.) | nil | nil
+NSURLErrorDomain -1111: The operation couldn’t be completed. (NSURLErrorDomain error -1111.) | nil | nil
+NSURLErrorDomain -1110: The operation couldn’t be completed. (NSURLErrorDomain error -1110.) | nil | nil
+NSURLErrorDomain -1109: The operation couldn’t be completed. (NSURLErrorDomain error -1109.) | nil | nil
+NSURLErrorDomain -1108: The operation couldn’t be completed. (NSURLErrorDomain error -1108.) | nil | nil
+NSURLErrorDomain -1107: The operation couldn’t be completed. (NSURLErrorDomain error -1107.) | nil | nil
+NSURLErrorDomain -1106: The operation couldn’t be completed. (NSURLErrorDomain error -1106.) | nil | nil
+NSURLErrorDomain -1105: The operation couldn’t be completed. (NSURLErrorDomain error -1105.) | nil | nil
+NSURLErrorDomain -1104: The operation couldn’t be completed. (NSURLErrorDomain error -1104.) | nil | nil
+NSURLErrorDomain -1103: The operation couldn’t be completed. (NSURLErrorDomain error -1103.) | nil | nil
+NSURLErrorDomain -1102: The operation couldn’t be completed. (NSURLErrorDomain error -1102.) | nil | nil
+NSURLErrorDomain -1101: The operation couldn’t be completed. (NSURLErrorDomain error -1101.) | nil | nil
+NSURLErrorDomain -1100: The operation couldn’t be completed. (NSURLErrorDomain error -1100.) | nil | nil
+NSURLErrorDomain -1099: The operation couldn’t be completed. (NSURLErrorDomain error -1099.) | nil | nil
+NSCocoaErrorDomain 0: The operation couldn’t be completed. (Cocoa error 0.) | nil | nil
+NSCocoaErrorDomain 1: The operation couldn’t be completed. (Cocoa error 1.) | nil | nil
+NSCocoaErrorDomain 2: The operation couldn’t be completed. (Cocoa error 2.) | nil | nil
+NSCocoaErrorDomain 3: The operation couldn’t be completed. (Cocoa error 3.) | nil | nil
+NSCocoaErrorDomain 4: The file doesn’t exist. | The file doesn’t exist. | nil
+NSCocoaErrorDomain 5: The operation couldn’t be completed. (Cocoa error 5.) | nil | nil
+NSCocoaErrorDomain 255: The file couldn’t be locked. | The file couldn’t be locked. | The file might already be locked, or you may not have permission to lock it.
+NSCocoaErrorDomain 256: The file couldn’t be opened. | nil | nil
+NSCocoaErrorDomain 257: The file couldn’t be opened because you don’t have permission to view it. | You don’t have permission. | To view or change permissions, select the item in the Finder and choose File > Get Info.
+NSCocoaErrorDomain 258: The file name is invalid. | The file name is invalid. | nil
+NSCocoaErrorDomain 259: The file couldn’t be opened because it isn’t in the correct format. | The file isn’t in the correct format. | The file might be corrupted, truncated, or in an unexpected format.
+NSCocoaErrorDomain 260: The file couldn’t be opened because it doesn’t exist. | The file doesn’t exist. | nil
+NSCocoaErrorDomain 261: The file couldn’t be opened using the specified text encoding. | The specified text encoding isn’t applicable. | The file may have been saved using a different text encoding, or it may not be a text file.
+NSCocoaErrorDomain 262: The file couldn’t be opened because the specified URL type isn’t supported. | The specified URL type isn’t supported. | nil
+NSCocoaErrorDomain 263: The item couldn’t be opened because it is too large. | The item is too large. | nil
+NSCocoaErrorDomain 264: The file couldn’t be opened because the text encoding of the contents couldn’t be determined. | The text encoding of the contents couldn’t be determined. | You may be able to open the file by specifying a text encoding.
+NSCocoaErrorDomain 265: The operation couldn’t be completed. (Cocoa error 265.) | nil | nil
+NSCocoaErrorDomain 510: The operation couldn’t be completed. (Cocoa error 510.) | nil | nil
+NSCocoaErrorDomain 511: The operation couldn’t be completed. (Cocoa error 511.) | nil | nil
+NSCocoaErrorDomain 512: The file couldn’t be saved. | nil | nil
+NSCocoaErrorDomain 513: The file couldn’t be saved because you don’t have permission. | You don’t have permission. | To view or change permissions, select the item in the Finder and choose File > Get Info.
+NSCocoaErrorDomain 514: The item couldn’t be saved because the file name is invalid. | The file name is invalid. | nil
+NSCocoaErrorDomain 515: The operation couldn’t be completed. (Cocoa error 515.) | nil | nil
+NSCocoaErrorDomain 516: The file couldn’t be saved because a file with the same name already exists. | A file with the same name already exists. | To save the file, either provide a different name, or move aside or delete the existing file, and try again.
+NSCocoaErrorDomain 517: The file couldn’t be saved using the specified text encoding. | The specified text encoding isn’t applicable. | If possible, select a different text encoding.
+NSCocoaErrorDomain 518: The file couldn’t be saved because the specified URL type isn’t supported. | The specified URL type isn’t supported. | nil
+NSCocoaErrorDomain 519: The operation couldn’t be completed. (Cocoa error 519.) | nil | nil
+NSCocoaErrorDomain 520: The operation couldn’t be completed. (Cocoa error 520.) | nil | nil
+NSCocoaErrorDomain 638: The operation couldn’t be completed. (Cocoa error 638.) | nil | nil
+NSCocoaErrorDomain 639: The operation couldn’t be completed. (Cocoa error 639.) | nil | nil
+NSCocoaErrorDomain 640: The file couldn’t be saved because there isn’t enough space. | There isn’t enough space. | Remove some files from the volume, and then try again.
+NSCocoaErrorDomain 641: The operation couldn’t be completed. (Cocoa error 641.) | nil | nil
+NSCocoaErrorDomain 642: The file couldn’t be saved because the volume is read only. | The volume is read only. | Try saving the file to another volume.
+NSCocoaErrorDomain 643: The operation couldn’t be completed. (Cocoa error 643.) | nil | nil
+NSCocoaErrorDomain 644: The operation couldn’t be completed. (Cocoa error 644.) | nil | nil
+NSCocoaErrorDomain 645: The operation couldn’t be completed. (Cocoa error 645.) | nil | nil
+NSCocoaErrorDomain 1024: The value is invalid. | The value is invalid. | Please provide a valid value.
+NSCocoaErrorDomain 1025: The operation couldn’t be completed. (Cocoa error 1025.) | nil | nil
+NSCocoaErrorDomain 1540: The operation couldn’t be completed. (Cocoa error 1540.) | nil | nil
+NSCocoaErrorDomain 1541: The operation couldn’t be completed. (Cocoa error 1541.) | nil | nil
+NSCocoaErrorDomain 1542: The operation couldn’t be completed. (Cocoa error 1542.) | nil | nil
+NSCocoaErrorDomain 1543: The operation couldn’t be completed. (Cocoa error 1543.) | nil | nil
+NSCocoaErrorDomain 1544: The operation couldn’t be completed. (Cocoa error 1544.) | nil | nil
+NSCocoaErrorDomain 1545: The operation couldn’t be completed. (Cocoa error 1545.) | nil | nil
+NSCocoaErrorDomain 1546: The operation couldn’t be completed. (Cocoa error 1546.) | nil | nil
+NSCocoaErrorDomain 1547: The operation couldn’t be completed. (Cocoa error 1547.) | nil | nil
+NSCocoaErrorDomain 1548: The operation couldn’t be completed. (Cocoa error 1548.) | nil | nil
+NSCocoaErrorDomain 1549: The operation couldn’t be completed. (Cocoa error 1549.) | nil | nil
+NSCocoaErrorDomain 1550: %{PROPERTY}@ is not valid. | nil | nil
+NSCocoaErrorDomain 1551: One or more constraints were violated. | nil | nil
+NSCocoaErrorDomain 1552: The operation couldn’t be completed. (Cocoa error 1552.) | nil | nil
+NSCocoaErrorDomain 1553: The operation couldn’t be completed. (Cocoa error 1553.) | nil | nil
+NSCocoaErrorDomain 1554: The operation couldn’t be completed. (Cocoa error 1554.) | nil | nil
+NSCocoaErrorDomain 1555: The operation couldn’t be completed. (Cocoa error 1555.) | nil | nil
+NSCocoaErrorDomain 1556: The operation couldn’t be completed. (Cocoa error 1556.) | nil | nil
+NSCocoaErrorDomain 1557: The operation couldn’t be completed. (Cocoa error 1557.) | nil | nil
+NSCocoaErrorDomain 1558: The operation couldn’t be completed. (Cocoa error 1558.) | nil | nil
+NSCocoaErrorDomain 1559: The operation couldn’t be completed. (Cocoa error 1559.) | nil | nil
+NSCocoaErrorDomain 1560: Multiple validation errors occurred. | nil | nil
+NSCocoaErrorDomain 1561: The operation couldn’t be completed. (Cocoa error 1561.) | nil | nil
+NSCocoaErrorDomain 1562: The operation couldn’t be completed. (Cocoa error 1562.) | nil | nil
+NSCocoaErrorDomain 1563: The operation couldn’t be completed. (Cocoa error 1563.) | nil | nil
+NSCocoaErrorDomain 1564: The operation couldn’t be completed. (Cocoa error 1564.) | nil | nil
+NSCocoaErrorDomain 1565: The operation couldn’t be completed. (Cocoa error 1565.) | nil | nil
+NSCocoaErrorDomain 1566: The operation couldn’t be completed. (Cocoa error 1566.) | nil | nil
+NSCocoaErrorDomain 1567: The operation couldn’t be completed. (Cocoa error 1567.) | nil | nil
+NSCocoaErrorDomain 1568: The operation couldn’t be completed. (Cocoa error 1568.) | nil | nil
+NSCocoaErrorDomain 1569: The operation couldn’t be completed. (Cocoa error 1569.) | nil | nil
+NSCocoaErrorDomain 1570: %{PROPERTY}@ is a required value. | nil | nil
+NSCocoaErrorDomain 1571: The operation couldn’t be completed. (Cocoa error 1571.) | nil | nil
+NSCocoaErrorDomain 1572: The operation couldn’t be completed. (Cocoa error 1572.) | nil | nil
+NSCocoaErrorDomain 1573: The operation couldn’t be completed. (Cocoa error 1573.) | nil | nil
+NSCocoaErrorDomain 1574: The operation couldn’t be completed. (Cocoa error 1574.) | nil | nil
+NSCocoaErrorDomain 1575: The operation couldn’t be completed. (Cocoa error 1575.) | nil | nil
+NSCocoaErrorDomain 1576: The operation couldn’t be completed. (Cocoa error 1576.) | nil | nil
+NSCocoaErrorDomain 1577: The operation couldn’t be completed. (Cocoa error 1577.) | nil | nil
+NSCocoaErrorDomain 1578: The operation couldn’t be completed. (Cocoa error 1578.) | nil | nil
+NSCocoaErrorDomain 1579: The operation couldn’t be completed. (Cocoa error 1579.) | nil | nil
+NSCocoaErrorDomain 1580: Too few items in %{PROPERTY}@. | nil | nil
+NSCocoaErrorDomain 1581: The operation couldn’t be completed. (Cocoa error 1581.) | nil | nil
+NSCocoaErrorDomain 1582: The operation couldn’t be completed. (Cocoa error 1582.) | nil | nil
+NSCocoaErrorDomain 1583: The operation couldn’t be completed. (Cocoa error 1583.) | nil | nil
+NSCocoaErrorDomain 1584: The operation couldn’t be completed. (Cocoa error 1584.) | nil | nil
+NSCocoaErrorDomain 1585: The operation couldn’t be completed. (Cocoa error 1585.) | nil | nil
+NSCocoaErrorDomain 1586: The operation couldn’t be completed. (Cocoa error 1586.) | nil | nil
+NSCocoaErrorDomain 1587: The operation couldn’t be completed. (Cocoa error 1587.) | nil | nil
+NSCocoaErrorDomain 1588: The operation couldn’t be completed. (Cocoa error 1588.) | nil | nil
+NSCocoaErrorDomain 1589: The operation couldn’t be completed. (Cocoa error 1589.) | nil | nil
+NSCocoaErrorDomain 1590: Too many items in %{PROPERTY}@. | nil | nil
+NSCocoaErrorDomain 1591: The operation couldn’t be completed. (Cocoa error 1591.) | nil | nil
+NSCocoaErrorDomain 1592: The operation couldn’t be completed. (Cocoa error 1592.) | nil | nil
+NSCocoaErrorDomain 1593: The operation couldn’t be completed. (Cocoa error 1593.) | nil | nil
+NSCocoaErrorDomain 1594: The operation couldn’t be completed. (Cocoa error 1594.) | nil | nil
+NSCocoaErrorDomain 1595: The operation couldn’t be completed. (Cocoa error 1595.) | nil | nil
+NSCocoaErrorDomain 1596: The operation couldn’t be completed. (Cocoa error 1596.) | nil | nil
+NSCocoaErrorDomain 1597: The operation couldn’t be completed. (Cocoa error 1597.) | nil | nil
+NSCocoaErrorDomain 1598: The operation couldn’t be completed. (Cocoa error 1598.) | nil | nil
+NSCocoaErrorDomain 1599: The operation couldn’t be completed. (Cocoa error 1599.) | nil | nil
+NSCocoaErrorDomain 1600: Items cannot be deleted from %{PROPERTY}@. | nil | nil
+NSCocoaErrorDomain 1601: The operation couldn’t be completed. (Cocoa error 1601.) | nil | nil
+NSCocoaErrorDomain 1602: The operation couldn’t be completed. (Cocoa error 1602.) | nil | nil
+NSCocoaErrorDomain 1603: The operation couldn’t be completed. (Cocoa error 1603.) | nil | nil
+NSCocoaErrorDomain 1604: The operation couldn’t be completed. (Cocoa error 1604.) | nil | nil
+NSCocoaErrorDomain 1605: The operation couldn’t be completed. (Cocoa error 1605.) | nil | nil
+NSCocoaErrorDomain 1606: The operation couldn’t be completed. (Cocoa error 1606.) | nil | nil
+NSCocoaErrorDomain 1607: The operation couldn’t be completed. (Cocoa error 1607.) | nil | nil
+NSCocoaErrorDomain 1608: The operation couldn’t be completed. (Cocoa error 1608.) | nil | nil
+NSCocoaErrorDomain 1609: The operation couldn’t be completed. (Cocoa error 1609.) | nil | nil
+NSCocoaErrorDomain 1610: %{PROPERTY}@ is too large. | nil | nil
+NSCocoaErrorDomain 1611: The operation couldn’t be completed. (Cocoa error 1611.) | nil | nil
+NSCocoaErrorDomain 1612: The operation couldn’t be completed. (Cocoa error 1612.) | nil | nil
+NSCocoaErrorDomain 1613: The operation couldn’t be completed. (Cocoa error 1613.) | nil | nil
+NSCocoaErrorDomain 1614: The operation couldn’t be completed. (Cocoa error 1614.) | nil | nil
+NSCocoaErrorDomain 1615: The operation couldn’t be completed. (Cocoa error 1615.) | nil | nil
+NSCocoaErrorDomain 1616: The operation couldn’t be completed. (Cocoa error 1616.) | nil | nil
+NSCocoaErrorDomain 1617: The operation couldn’t be completed. (Cocoa error 1617.) | nil | nil
+NSCocoaErrorDomain 1618: The operation couldn’t be completed. (Cocoa error 1618.) | nil | nil
+NSCocoaErrorDomain 1619: The operation couldn’t be completed. (Cocoa error 1619.) | nil | nil
+NSCocoaErrorDomain 1620: %{PROPERTY}@ is too small. | nil | nil
+NSCocoaErrorDomain 1621: The operation couldn’t be completed. (Cocoa error 1621.) | nil | nil
+NSCocoaErrorDomain 1622: The operation couldn’t be completed. (Cocoa error 1622.) | nil | nil
+NSCocoaErrorDomain 1623: The operation couldn’t be completed. (Cocoa error 1623.) | nil | nil
+NSCocoaErrorDomain 1624: The operation couldn’t be completed. (Cocoa error 1624.) | nil | nil
+NSCocoaErrorDomain 1625: The operation couldn’t be completed. (Cocoa error 1625.) | nil | nil
+NSCocoaErrorDomain 1626: The operation couldn’t be completed. (Cocoa error 1626.) | nil | nil
+NSCocoaErrorDomain 1627: The operation couldn’t be completed. (Cocoa error 1627.) | nil | nil
+NSCocoaErrorDomain 1628: The operation couldn’t be completed. (Cocoa error 1628.) | nil | nil
+NSCocoaErrorDomain 1629: The operation couldn’t be completed. (Cocoa error 1629.) | nil | nil
+NSCocoaErrorDomain 1630: %{PROPERTY}@ is too late. | nil | nil
+NSCocoaErrorDomain 1631: The operation couldn’t be completed. (Cocoa error 1631.) | nil | nil
+NSCocoaErrorDomain 1632: The operation couldn’t be completed. (Cocoa error 1632.) | nil | nil
+NSCocoaErrorDomain 1633: The operation couldn’t be completed. (Cocoa error 1633.) | nil | nil
+NSCocoaErrorDomain 1634: The operation couldn’t be completed. (Cocoa error 1634.) | nil | nil
+NSCocoaErrorDomain 1635: The operation couldn’t be completed. (Cocoa error 1635.) | nil | nil
+NSCocoaErrorDomain 1636: The operation couldn’t be completed. (Cocoa error 1636.) | nil | nil
+NSCocoaErrorDomain 1637: The operation couldn’t be completed. (Cocoa error 1637.) | nil | nil
+NSCocoaErrorDomain 1638: The operation couldn’t be completed. (Cocoa error 1638.) | nil | nil
+NSCocoaErrorDomain 1639: The operation couldn’t be completed. (Cocoa error 1639.) | nil | nil
+NSCocoaErrorDomain 1640: %{PROPERTY}@ is too soon. | nil | nil
+NSCocoaErrorDomain 1641: The operation couldn’t be completed. (Cocoa error 1641.) | nil | nil
+NSCocoaErrorDomain 1642: The operation couldn’t be completed. (Cocoa error 1642.) | nil | nil
+NSCocoaErrorDomain 1643: The operation couldn’t be completed. (Cocoa error 1643.) | nil | nil
+NSCocoaErrorDomain 1644: The operation couldn’t be completed. (Cocoa error 1644.) | nil | nil
+NSCocoaErrorDomain 1645: The operation couldn’t be completed. (Cocoa error 1645.) | nil | nil
+NSCocoaErrorDomain 1646: The operation couldn’t be completed. (Cocoa error 1646.) | nil | nil
+NSCocoaErrorDomain 1647: The operation couldn’t be completed. (Cocoa error 1647.) | nil | nil
+NSCocoaErrorDomain 1648: The operation couldn’t be completed. (Cocoa error 1648.) | nil | nil
+NSCocoaErrorDomain 1649: The operation couldn’t be completed. (Cocoa error 1649.) | nil | nil
+NSCocoaErrorDomain 1650: %{PROPERTY}@ is invalid. | nil | nil
+NSCocoaErrorDomain 1651: The operation couldn’t be completed. (Cocoa error 1651.) | nil | nil
+NSCocoaErrorDomain 1652: The operation couldn’t be completed. (Cocoa error 1652.) | nil | nil
+NSCocoaErrorDomain 1653: The operation couldn’t be completed. (Cocoa error 1653.) | nil | nil
+NSCocoaErrorDomain 1654: The operation couldn’t be completed. (Cocoa error 1654.) | nil | nil
+NSCocoaErrorDomain 1655: The operation couldn’t be completed. (Cocoa error 1655.) | nil | nil
+NSCocoaErrorDomain 1656: The operation couldn’t be completed. (Cocoa error 1656.) | nil | nil
+NSCocoaErrorDomain 1657: The operation couldn’t be completed. (Cocoa error 1657.) | nil | nil
+NSCocoaErrorDomain 1658: The operation couldn’t be completed. (Cocoa error 1658.) | nil | nil
+NSCocoaErrorDomain 1659: The operation couldn’t be completed. (Cocoa error 1659.) | nil | nil
+NSCocoaErrorDomain 1660: %{PROPERTY}@ is too long. | nil | nil
+NSCocoaErrorDomain 2047: The operation couldn’t be completed. (Cocoa error 2047.) | nil | nil
+NSCocoaErrorDomain 2048: The value is invalid. | The value is invalid. | Please provide a valid value.
+NSCocoaErrorDomain 2049: The operation couldn’t be completed. (Cocoa error 2049.) | nil | nil
+NSCocoaErrorDomain 3071: The operation couldn’t be completed. (Cocoa error 3071.) | nil | nil
+NSCocoaErrorDomain 3072: The operation was cancelled. | The operation was cancelled. | nil
+NSCocoaErrorDomain 3073: The operation couldn’t be completed. (Cocoa error 3073.) | nil | nil
+NSCocoaErrorDomain 3327: The operation couldn’t be completed. (Cocoa error 3327.) | nil | nil
+NSCocoaErrorDomain 3328: The requested operation couldn’t be completed because the feature is not supported. | The requested operation is not supported. | nil
+NSCocoaErrorDomain 3329: The operation couldn’t be completed. (Cocoa error 3329.) | nil | nil
+NSCocoaErrorDomain 3330: The operation couldn’t be completed. (Cocoa error 3330.) | nil | nil
+NSCocoaErrorDomain 3583: The operation couldn’t be completed. (Cocoa error 3583.) | nil | nil
+NSCocoaErrorDomain 3584: The operation couldn’t be completed. (Cocoa error 3584.) | nil | nil
+NSCocoaErrorDomain 3585: The operation couldn’t be completed. (Cocoa error 3585.) | nil | nil
+NSCocoaErrorDomain 3586: The operation couldn’t be completed. (Cocoa error 3586.) | nil | nil
+NSCocoaErrorDomain 3587: The operation couldn’t be completed. (Cocoa error 3587.) | nil | nil
+NSCocoaErrorDomain 3588: The operation couldn’t be completed. (Cocoa error 3588.) | nil | nil
+NSCocoaErrorDomain 3589: The operation couldn’t be completed. (Cocoa error 3589.) | nil | nil
+NSCocoaErrorDomain 3839: The operation couldn’t be completed. (Cocoa error 3839.) | nil | nil
+NSCocoaErrorDomain 3840: The data couldn’t be read because it isn’t in the correct format. | The data is not in the correct format. | nil
+NSCocoaErrorDomain 3841: The data couldn’t be read because it is in a format that this application doesn’t understand. | The data is in a format that this application doesn’t understand. | nil
+NSCocoaErrorDomain 3842: The data couldn’t be read because of an error in the source of the data. | An error occurred in the source of the data. | nil
+NSCocoaErrorDomain 3843: The operation couldn’t be completed. (Cocoa error 3843.) | nil | nil
+NSCocoaErrorDomain 3844: The operation couldn’t be completed. (Cocoa error 3844.) | nil | nil
+NSCocoaErrorDomain 3845: The operation couldn’t be completed. (Cocoa error 3845.) | nil | nil
+NSCocoaErrorDomain 3846: The operation couldn’t be completed. (Cocoa error 3846.) | nil | nil
+NSCocoaErrorDomain 3847: The operation couldn’t be completed. (Cocoa error 3847.) | nil | nil
+NSCocoaErrorDomain 3848: The operation couldn’t be completed. (Cocoa error 3848.) | nil | nil
+NSCocoaErrorDomain 3849: The operation couldn’t be completed. (Cocoa error 3849.) | nil | nil
+NSCocoaErrorDomain 3850: The operation couldn’t be completed. (Cocoa error 3850.) | nil | nil
+NSCocoaErrorDomain 3851: The data couldn’t be written because of an error in the destination for the data. | An error occurred in the destination for the data. | nil
+NSCocoaErrorDomain 3852: The data couldn’t be written because of an error in the content of the data. | An error occurred in the content of the data. | nil
+NSCocoaErrorDomain 3853: The operation couldn’t be completed. (Cocoa error 3853.) | nil | nil
+NSCocoaErrorDomain 4096: The operation couldn’t be completed. (Cocoa error 4096.) | nil | nil
+NSCocoaErrorDomain 4097: Couldn’t communicate with a helper application. | nil | Try your operation again. If that fails, quit and relaunch the application and try again.
+NSCocoaErrorDomain 4098: The operation couldn’t be completed. (Cocoa error 4098.) | nil | nil
+NSCocoaErrorDomain 4099: Couldn’t communicate with a helper application. | nil | Try your operation again. If that fails, quit and relaunch the application and try again.
+NSCocoaErrorDomain 4100: The operation couldn’t be completed. (Cocoa error 4100.) | nil | nil
+NSCocoaErrorDomain 4101: Couldn’t communicate with a helper application. | nil | Try your operation again. If that fails, quit and relaunch the application and try again.
+NSCocoaErrorDomain 4102: Couldn’t communicate with a helper application. | nil | nil
+NSCocoaErrorDomain 4352: The operation couldn’t be completed. (Cocoa error 4352.) | nil | nil
+NSCocoaErrorDomain 4353: Couldn’t retrieve the contents of the file because it is not available on iCloud yet. | The file is not available on iCloud yet. | Please wait for the device which created this document to upload it to iCloud.
+NSCocoaErrorDomain 4354: Couldn’t upload the file to iCloud because there isn’t enough space in your account. | There isn’t enough space in your account. | Please visit iCloud settings to make more space available on your account.
+NSCocoaErrorDomain 4355: Couldn’t access your iCloud account. The iCloud servers might be unreachable or your settings might be incorrect. | The iCloud servers might be unreachable or your settings might be incorrect. | Please check your network and your iCloud settings.
+NSCocoaErrorDomain 4356: The operation couldn’t be completed. (Cocoa error 4356.) | nil | nil
+NSCocoaErrorDomain 4607: The operation couldn’t be completed. (Cocoa error 4607.) | nil | nil
+NSCocoaErrorDomain 4608: Handoff couldn’t be completed. | nil | nil
+NSCocoaErrorDomain 4609: Handoff couldn’t be completed because the network is not available. | nil | Please enable network connectivity and try again.
+NSCocoaErrorDomain 4610: Handoff couldn’t be completed because the application on your other device did not respond in time. | nil | nil
+NSCocoaErrorDomain 4611: Handoff couldn’t be completed because the application on your other device sent too much information. | nil | nil
+NSCocoaErrorDomain 4612: The operation couldn’t be completed. (Cocoa error 4612.) | nil | nil
+NSCocoaErrorDomain 4863: The operation couldn’t be completed. (Cocoa error 4863.) | nil | nil
+NSCocoaErrorDomain 4864: The data couldn’t be read because it isn’t in the correct format. | The data isn’t in the correct format. | nil
+NSCocoaErrorDomain 4865: The data couldn’t be read because it is missing. | The data is missing. | nil
+NSCocoaErrorDomain 4866: The data couldn’t be written because it isn’t in the correct format. | The data isn’t in the correct format. | nil
+NSCocoaErrorDomain 4867: The operation couldn’t be completed. (Cocoa error 4867.) | nil | nil
+NSCocoaErrorDomain 4991: The operation couldn’t be completed. (Cocoa error 4991.) | nil | nil
+NSCocoaErrorDomain 4992: The requested application data could not be downloaded because there is not enough storage on the device. | There isn’t enough storage on the device. | Remove some data or applications from your device and try again.
+NSCocoaErrorDomain 4993: The requested application data will exceed the size limit allowed for this application. | nil | nil
+NSCocoaErrorDomain 4994: The requested application data doesn’t exist. | nil | nil
+NSCocoaErrorDomain 4995: The App Store is temporarily unavailable. | nil | Try again later.
+NSCocoaErrorDomain 4996: The operation couldn’t be completed. (Cocoa error 4996.) | nil | nil
+NSXMLParserErrorDomain 1: The operation couldn’t be completed. (NSXMLParserErrorDomain error 1.) | nil | nil
+NSXMLParserErrorDomain 2: The operation couldn’t be completed. (NSXMLParserErrorDomain error 2.) | nil | nil
+NSXMLParserErrorDomain 3: The operation couldn’t be completed. (NSXMLParserErrorDomain error 3.) | nil | nil
+NSXMLParserErrorDomain 4: The operation couldn’t be completed. (NSXMLParserErrorDomain error 4.) | nil | nil
+NSXMLParserErrorDomain 5: The operation couldn’t be completed. (NSXMLParserErrorDomain error 5.) | nil | nil
+NSXMLParserErrorDomain 6: The operation couldn’t be completed. (NSXMLParserErrorDomain error 6.) | nil | nil
+NSXMLParserErrorDomain 7: The operation couldn’t be completed. (NSXMLParserErrorDomain error 7.) | nil | nil
+NSXMLParserErrorDomain 8: The operation couldn’t be completed. (NSXMLParserErrorDomain error 8.) | nil | nil
+NSXMLParserErrorDomain 9: The operation couldn’t be completed. (NSXMLParserErrorDomain error 9.) | nil | nil
+NSXMLParserErrorDomain 10: The operation couldn’t be completed. (NSXMLParserErrorDomain error 10.) | nil | nil
+kCFErrorDomainCFNetwork 0: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 0.) | nil | nil
+kCFErrorDomainCFNetwork 1: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 1.) | nil | nil
+kCFErrorDomainCFNetwork 2: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 2.) | nil | nil
+kCFErrorDomainCFNetwork 3: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 3.) | nil | nil
+kCFErrorDomainCFNetwork 4: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 4.) | nil | nil
+kCFErrorDomainCFNetwork 300: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 300.) | nil | nil
+kCFErrorDomainCFNetwork 301: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 301.) | nil | nil
+kCFErrorDomainCFNetwork 302: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 302.) | nil | nil
+kCFErrorDomainCFNetwork 303: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 303.) | nil | nil
+kCFErrorDomainCFNetwork 304: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 304.) | nil | nil
+kCFErrorDomainCFNetwork 305: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 305.) | nil | nil
+kCFErrorDomainCFNetwork 306: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 306.) | nil | nil
+kCFErrorDomainCFNetwork 307: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 307.) | nil | nil
+kCFErrorDomainCFNetwork 308: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 308.) | nil | nil
+kCFErrorDomainCFNetwork 309: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 309.) | nil | nil
+kCFErrorDomainCFNetwork 310: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 310.) | nil | nil
+kCFErrorDomainCFNetwork 311: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 311.) | nil | nil
+kCFErrorDomainCFNetwork 312: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 312.) | nil | nil
+kCFErrorDomainCFNetwork 313: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 313.) | nil | nil
+kCFErrorDomainCFNetwork 314: The operation couldn’t be completed. (kCFErrorDomainCFNetwork error 314.) | nil | nil

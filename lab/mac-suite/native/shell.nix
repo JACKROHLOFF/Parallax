@@ -1,0 +1,1 @@
+with import /nix/store/p7yx739q7ips4f9a1a26k509id1kd85i-source {}; mkShell { packages = [ cmake ninja vulkan-headers vulkan-loader spirv-tools glslang xxd python3 llvmPackages_21.llvm.dev pkg-config glm glfw stb libffi libxml2 shaderc wayland libx11 libxcb ]; LLVM_LIB = "${llvmPackages_21.llvm.lib}/lib"; }

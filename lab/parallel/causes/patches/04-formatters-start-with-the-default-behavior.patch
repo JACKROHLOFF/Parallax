@@ -1,0 +1,31 @@
+NSNumberFormatter, NSDateFormatter: a new formatter has the behavior that the class was given as default
+Both have a class method to set the default, which nothing used; they started with 10_4 whatever was set. macOS 27.3.1 starts with 0, NSNumberFormatterBehaviorDefault.
+Evidence: light test. Gate (base 368d1c67619d): PASS, won 11 work, 2 near, 0 far, lost none; 31 test programs unharmed in both ages; sessions not asked.
+The place was found by causes/engine.py (round 1); the rule was written by hand from it.
+
+diff --git a/src/external/foundation/src/NSDateFormatter.m b/src/external/foundation/src/NSDateFormatter.m
+index dea49db47..bd6c242cc 100644
+--- a/src/external/foundation/src/NSDateFormatter.m
++++ b/src/external/foundation/src/NSDateFormatter.m
+@@ -81,7 +81,7 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
+     if (self)
+     {
+         _attributes = [[NSMutableDictionary alloc] init];
+-        [self setFormatterBehavior:NSDateFormatterBehavior10_4];
++        [self setFormatterBehavior:defaultBehavior];
+     }
+     return self;
+ }
+diff --git a/src/external/foundation/src/NSNumberFormatter.m b/src/external/foundation/src/NSNumberFormatter.m
+index 21bba7e9c..e2ea434b8 100644
+--- a/src/external/foundation/src/NSNumberFormatter.m
++++ b/src/external/foundation/src/NSNumberFormatter.m
+@@ -164,7 +164,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
+     {
+         _attributes = [[NSMutableDictionary alloc] init];
+         [self setAllowsFloats:YES];
+-        [self setFormatterBehavior:NSNumberFormatterBehavior10_4];
++        [self setFormatterBehavior:defaultBehavior];
+         [self setNilSymbol:@""];
+         [self setNegativeInfinitySymbol:[NSString stringWithUTF8String:"-∞"]];
+         [self setPositiveInfinitySymbol:[NSString stringWithUTF8String:"+∞"]];

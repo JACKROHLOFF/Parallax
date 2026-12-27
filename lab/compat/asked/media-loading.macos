@@ -1,0 +1,62 @@
+# macOS 27.3, arm64
+sound.wav: tracks: status 2, error - 0, under it - 0, keys -
+sound.wav: duration: status 2, error - 0, under it - 0, keys -
+sound.wav: playable: status 2, error - 0, under it - 0, keys -
+sound.wav: readable: status 2, error - 0, under it - 0, keys -
+sound.wav: exportable: status 2, error - 0, under it - 0, keys -
+sound.wav: hasProtectedContent: status 2, error - 0, under it - 0, keys -
+sound.wav: commonMetadata: status 2, error - 0, under it - 0, keys -
+sound.wav: metadata: status 2, error - 0, under it - 0, keys -
+sound.wav: availableMetadataFormats: status 2, error - 0, under it - 0, keys -
+sound.wav: duration 2000/8000 flags 1, tracks 1, playable 1, readable 1
+sound.wav: format public.unknown: 3 items
+text.mp4: tracks: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.mp4: duration: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.mp4: playable: status 2, error - 0, under it - 0, keys -
+text.mp4: readable: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.mp4: exportable: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.mp4: hasProtectedContent: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.mp4: commonMetadata: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.mp4: metadata: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.mp4: availableMetadataFormats: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.mp4: duration 0/1 flags 1, tracks 0, playable 0, readable 0
+text.txt: tracks: status 3, error AVFoundationErrorDomain -11828, under it NSOSStatusErrorDomain -12847, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.txt: duration: status 3, error AVFoundationErrorDomain -11828, under it NSOSStatusErrorDomain -12847, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.txt: playable: status 2, error - 0, under it - 0, keys -
+text.txt: readable: status 3, error AVFoundationErrorDomain -11828, under it NSOSStatusErrorDomain -12847, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.txt: exportable: status 3, error AVFoundationErrorDomain -11828, under it NSOSStatusErrorDomain -12847, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.txt: hasProtectedContent: status 3, error AVFoundationErrorDomain -11828, under it NSOSStatusErrorDomain -12847, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.txt: commonMetadata: status 3, error AVFoundationErrorDomain -11828, under it NSOSStatusErrorDomain -12847, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.txt: metadata: status 3, error AVFoundationErrorDomain -11828, under it NSOSStatusErrorDomain -12847, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.txt: availableMetadataFormats: status 3, error AVFoundationErrorDomain -11828, under it NSOSStatusErrorDomain -12847, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+text.txt: duration 0/1 flags 1, tracks 0, playable 0, readable 0
+empty.mp4: tracks: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+empty.mp4: duration: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+empty.mp4: playable: status 2, error - 0, under it - 0, keys -
+empty.mp4: readable: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+empty.mp4: exportable: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+empty.mp4: hasProtectedContent: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+empty.mp4: commonMetadata: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+empty.mp4: metadata: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+empty.mp4: availableMetadataFormats: status 3, error AVFoundationErrorDomain -11829, under it NSOSStatusErrorDomain -12848, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+empty.mp4: duration 0/1 flags 1, tracks 0, playable 0, readable 0
+cut.wav: tracks: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -12845, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+cut.wav: duration: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -12845, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+cut.wav: playable: status 2, error - 0, under it - 0, keys -
+cut.wav: readable: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -12845, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+cut.wav: exportable: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -12845, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+cut.wav: hasProtectedContent: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -12845, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+cut.wav: commonMetadata: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -12845, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+cut.wav: metadata: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -12845, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+cut.wav: availableMetadataFormats: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -12845, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+cut.wav: duration 0/1 flags 1, tracks 0, playable 0, readable 0
+missing.mp4: tracks: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -17913, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+missing.mp4: duration: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -17913, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+missing.mp4: playable: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -17913, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+missing.mp4: readable: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -17913, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+missing.mp4: exportable: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -17913, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+missing.mp4: hasProtectedContent: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -17913, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+missing.mp4: commonMetadata: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -17913, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+missing.mp4: metadata: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -17913, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+missing.mp4: availableMetadataFormats: status 3, error AVFoundationErrorDomain -11800, under it NSOSStatusErrorDomain -17913, keys AVErrorFailedDependenciesKey,NSLocalizedDescription,NSLocalizedFailureReason,NSURL,NSUnderlyingError
+missing.mp4: duration 0/1 flags 1, tracks 0, playable 0, readable 0

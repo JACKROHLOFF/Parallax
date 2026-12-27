@@ -1,0 +1,22 @@
+diff --git a/src/external/cocotron/AppKit/NSPopUpButton.m b/src/external/cocotron/AppKit/NSPopUpButton.m
+--- a/src/external/cocotron/AppKit/NSPopUpButton.m
++++ b/src/external/cocotron/AppKit/NSPopUpButton.m
+@@ -23,6 +23,7 @@
+ #import <AppKit/NSPopUpButton.h>
+ #import <AppKit/NSPopUpButtonCell.h>
+ #import "NSKeyValueBinding/NSBinder.h"
++#import <Foundation/NSNotification.h>
+ 
+ NSString *const NSPopUpButtonWillPopUpNotification =
+         @"NSPopUpButtonWillPopUpNotification";
+@@ -290,6 +291,10 @@
+ }
+ 
+ - (void) _openMenuWithEvent: (NSEvent *) event sender: sender {
++    // Observers can refresh the choices before the cell starts tracking.
++    [[NSNotificationCenter defaultCenter]
++            postNotificationName: NSPopUpButtonWillPopUpNotification object: self];
++
+     if ([_cell trackMouse: event
+                       inRect: [self bounds]
+                       ofView: self

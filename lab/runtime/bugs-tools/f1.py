@@ -1,0 +1,9 @@
+import sys; sys.path.insert(0,'/srv/lab/bugs'); from result import *
+SRC='branch `claude/files-media-frameworks`'
+result('files-spotlight-query-never-begins','confirmed',f"Test: `files-search.m` ({SRC}), built and run 3 times, the same each time. `MDQuery` in C runs, so the test itself works:\n\n"+out('files-search'))
+result('discovery-spotlight-search-never-ends','confirmed',"Test: `tests/metadata-query-finishes.m`, built without a change and run 3 times, the same each time:\n\n"+out('metadata-query-finishes')+"\n\nThe same bug as `files-spotlight-query-never-begins`.")
+result('files-sleep-not-prevented','confirmed',f"Test: `framework-sleep.m` ({SRC}), built and run 3 times, the same each time. 0xe00002c9 is kIOReturnInternalError, as the report says:\n\n"+out('framework-sleep'))
+result('files-proxy-settings-ignored','confirmed',f"Test: `framework-proxy.c` ({SRC}), question 1, built and run 3 times, the same each time:\n\n"+out('framework-proxy',keep='address|exception'))
+result('files-proxy-script-ends-app','confirmed',f"Test: `framework-proxy.c` ({SRC}), questions 2 and 3, each in a child, run 3 times, the same each time. Signal 4 is an illegal instruction:\n\n"+out('framework-proxy',keep='question'))
+result('discovery-one-number-blind-spots','confirmed',"Command: `python3 -B blind_spots.py`, once, 85 s. The same picture as reported, with slightly larger counts on today's recordings: settings not kept 0 of 2,842, menus 0 of 3,751, undo 0 of 743, a window half as large 0 of 1,984, pictures 0 of 579, 20 times slower 0 of 14,620; the four controls 96 to 100 %.",'none needed: only the tools of `claude/discovery-audit` 89400f17')
+result('discovery-three-tests-passed-once','not reproduced',"`secure-coding-conformance`, run once in a full round of Foundation's tests here: `ok`, \"PASS: secure coding conformance\". The other two need windows and Metal and weren't run, so only this third of the report was looked at.")

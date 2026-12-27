@@ -1,0 +1,653 @@
+--- a/src/external/cocotron/AppKit/NSSpeechSynthesizer.m
++++ b/src/external/cocotron/AppKit/NSSpeechSynthesizer.m
+@@ -20,6 +20,12 @@
+ #import <AppKit/NSSpeechSynthesizer.h>
+ #import <Foundation/Foundation.h>
+ #import <objc/runtime.h>
++#include <math.h>
++#include <stdlib.h>
++#include <svc_speech.h>
++
++// Of the runtime; ARC's own calls, in no public header.
++extern id objc_loadWeakRetained(id *location);
+ 
+ NSVoiceGenderName const NSVoiceGenderFemale = @"VoiceGenderFemale";
+ NSVoiceGenderName const NSVoiceGenderMale = @"VoiceGenderMale";
+@@ -94,138 +100,428 @@
+ NSSpeechSynthesizerInfoKey const NSSpeechSynthesizerInfoIdentifier = @"Identifier";
+ NSSpeechSynthesizerInfoKey const NSSpeechSynthesizerInfoVersion = @"Version";
+ 
+-@implementation NSSpeechSynthesizer
++// The desktop's speech service (speech-dispatcher) does the speaking, see libdarlingservices/svc_speech.c. Its voices are
++// listed after a first one that carries the name which programs know from macOS and stands for the voice that the person
++// has chosen for the desktop. Without the service there is only that one, and starting to speak answers NO.
++// Test: tests/appkit-speech-synthesizer.m
++
++static NSString *const DefaultVoice = @"com.apple.voice.compact.en-US.Samantha";
++static NSString *const HostVoicePrefix = @"org.darlinghq.voice.";
++
++// The desktop's voices by identifier: {name, language}. Asked once; again after a while as long as there were none.
++static NSDictionary *hostVoices(NSArray **order) {
++    static NSMutableDictionary *voices;
++    static NSMutableArray *identifiers;
++    static NSTimeInterval asked;
++
++    @synchronized([NSSpeechSynthesizer class]) {
++        NSTimeInterval now = [[NSProcessInfo processInfo] systemUptime];
++
++        if (voices == nil || ([voices count] == 0 && now - asked > 5)) {
++            int count = 0;
++            struct svc_voice *found = svc_speech_voices(&count);
++
++            asked = now;
++            [voices release];
++            [identifiers release];
++            voices = [[NSMutableDictionary alloc] init];
++            identifiers = [[NSMutableArray alloc] init];
++            for (int i = 0; i < count; i++) {
++                NSString *name = [NSString stringWithUTF8String: found[i].name], *language = [NSString stringWithUTF8String: found[i].language];
++                NSString *identifier;
++
++                if (name == nil || language == nil)
++                    continue;
++                identifier = [NSString stringWithFormat: @"%@%@.%@", HostVoicePrefix, language, name];
++                if ([voices objectForKey: identifier] != nil)
++                    continue;
++                [voices setObject: [NSArray arrayWithObjects: name, language, nil] forKey: identifier];
++                [identifiers addObject: identifier];
++            }
++            svc_speech_free_voices(found, count);
++        }
++        if (order != NULL)
++            *order = [[identifiers copy] autorelease];
++        return [[voices retain] autorelease];
++    }
++}
++
++// What a synthesizer keeps. The service's thread knows only this object, which looks for its synthesizer on the main thread.
++@interface _NSSpeechState : NSObject {
++@public
++    id owner;    // weak, through objc_storeWeak
++    id delegate; // the same
++    struct svc_speech *speech;
++    NSMutableDictionary *properties;
++    NSString *voice;
++    NSString *text;
++    float rate, volume, pitch;
++    BOOL feedback, speaking, paused;
++    int message;
++    NSUInteger reached;
++}
++@end
++
++static int gSpeaking; // how many synthesizers of this program are speaking; main thread or not, so changed atomically
++
++@implementation _NSSpeechState
++
++- (instancetype) init {
++    if ((self = [super init])) {
++        properties = [[NSMutableDictionary alloc] init];
++        rate = 175;
++        volume = 1;
++    }
++    return self;
++}
++
++- (void) dealloc {
++    objc_storeWeak(&owner, nil);
++    objc_storeWeak(&delegate, nil);
++    [properties release];
++    [voice release];
++    [text release];
++    [super dealloc];
++}
++
++- (void) setSpeaking: (BOOL) now {
++    if (now != speaking)
++        __sync_fetch_and_add(&gSpeaking, now ? 1 : -1);
++    speaking = now;
++    if (!now)
++        paused = NO;
++}
++
++- (void) heard: (NSArray *) event {
++    int number = [[event objectAtIndex: 1] intValue];
++    NSRange range = [[event objectAtIndex: 2] rangeValue];
++    NSSpeechSynthesizer *synthesizer = objc_loadWeakRetained(&owner);
++    id<NSSpeechSynthesizerDelegate> listener = objc_loadWeakRetained(&delegate);
++
++    // An event of a text that has been stopped or replaced since is of no interest any more. LOST has no number.
++    if (synthesizer != nil && speaking && (number == message || number == 0)) {
++        switch ([[event objectAtIndex: 0] intValue]) {
++        case SVC_SPEECH_WORD:
++            reached = range.location;
++            if (NSMaxRange(range) <= [text length] && [listener respondsToSelector: @selector(speechSynthesizer:willSpeakWord:ofString:)])
++                [listener speechSynthesizer: synthesizer willSpeakWord: range ofString: [[text retain] autorelease]];
++            break;
++        case SVC_SPEECH_ENDED:
++        case SVC_SPEECH_CANCELLED:
++        case SVC_SPEECH_LOST: {
++            BOOL whole = [[event objectAtIndex: 0] intValue] == SVC_SPEECH_ENDED;
++
++            reached = [text length];
++            [self setSpeaking: NO];
++            if ([listener respondsToSelector: @selector(speechSynthesizer:didFinishSpeaking:)])
++                [listener speechSynthesizer: synthesizer didFinishSpeaking: whole];
++            break;
++        }
++        default:
++            break;
++        }
++    }
++    [listener release];
++    [synthesizer release];
++}
++
++@end
++
++static void heard(void *context, enum svc_speech_event event, int message, int start, int length) {
++    @autoreleasepool {
++        // Common modes: words are followed while a menu is open too.
++        [(_NSSpeechState *) context performSelectorOnMainThread: @selector(heard:)
++                                                     withObject: [NSArray arrayWithObjects: [NSNumber numberWithInt: event], [NSNumber numberWithInt: message],
++                                                                                            [NSValue valueWithRange: NSMakeRange(start, length)], nil]
++                                                  waitUntilDone: NO
++                                                          modes: [NSArray arrayWithObject: NSRunLoopCommonModes]];
++    }
++}
+ 
+-// There is no speech synthesizer, so there are no voices.
++// Commands for Apple's synthesizer may stand in the text ([[slnc 500]]). They are not read out: blanks take their place,
++// so that the places of the words stay right.
++static NSString *withoutCommands(NSString *text) {
++    NSMutableString *plain = nil;
++    NSRange from = [text rangeOfString: @"[["];
++
++    while (from.location != NSNotFound) {
++        NSRange rest = NSMakeRange(from.location, [text length] - from.location), to = [text rangeOfString: @"]]" options: 0 range: rest];
++        NSRange command = NSMakeRange(from.location, NSMaxRange(to) - from.location);
++
++        if (to.location == NSNotFound)
++            break;
++        if (plain == nil)
++            plain = [NSMutableString stringWithString: text];
++        [plain replaceCharactersInRange: command withString: [@"" stringByPaddingToLength: command.length withString: @" " startingAtIndex: 0]];
++        rest = NSMakeRange(NSMaxRange(to), [text length] - NSMaxRange(to));
++        from = [text rangeOfString: @"[[" options: 0 range: rest];
++    }
++    return plain != nil ? plain : text;
++}
++
++@implementation NSSpeechSynthesizer
+ 
+ + (NSArray<NSString *> *) availableVoices {
+-    return [NSArray array];
++    NSArray *host;
++
++    hostVoices(&host);
++    return [[NSArray arrayWithObject: DefaultVoice] arrayByAddingObjectsFromArray: host];
+ }
+ 
+ + (NSString *) defaultVoice {
+-    return nil;
++    return DefaultVoice;
+ }
+ 
++// A voice that there is not gets the answer for the default one (macOS 26).
+ + (NSDictionary<NSVoiceAttributeKey, id> *) attributesForVoice: (NSString *) voice {
+-    return nil;
++    NSArray *host = [voice hasPrefix: HostVoicePrefix] ? [hostVoices(NULL) objectForKey: voice] : nil;
++    NSString *name = host != nil ? [host objectAtIndex: 0] : @"Samantha", *language = host != nil ? [host objectAtIndex: 1] : @"en-US";
++    // Every character is spoken somehow; the services don't say which are only spelled.
++    NSArray *characters = [NSArray arrayWithObject: [NSDictionary dictionaryWithObjectsAndKeys: [NSNumber numberWithInteger: 33], @"UnicodeCharBegin",
++                                                                                               [NSNumber numberWithInteger: 0xffff], @"UnicodeCharEnd", nil]];
++
++    return [NSDictionary dictionaryWithObjectsAndKeys: host != nil ? voice : DefaultVoice, NSVoiceIdentifier, name, NSVoiceName, language, NSVoiceLanguage,
++                                                       [language stringByReplacingOccurrencesOfString: @"-" withString: @"_"], NSVoiceLocaleIdentifier,
++                                                       host != nil ? NSVoiceGenderNeutral : NSVoiceGenderFemale, NSVoiceGender,
++                                                       [NSString stringWithFormat: @"Hello! My name is %@.", name], NSVoiceDemoText,
++                                                       @"VoiceGroupDefault", @"VoiceGroup", name, @"VoiceNameRoot",
++                                                       characters, NSVoiceSupportedCharacters, characters, NSVoiceIndividuallySpokenCharacters, nil];
+ }
+ 
+-// Nothing can be spoken, and each method says so in the way its documentation gives: starting answers NO, nothing is ever being
+-// spoken, and the settings are kept for the program to read back.
+-// Test: tests/appkit-methods-that-apps-send.m
+-
+ static char stateKey;
+ 
+-- (NSMutableDictionary *) _settings {
+-    NSMutableDictionary *settings = objc_getAssociatedObject(self, &stateKey);
+-    if (settings == nil) {
+-        settings = [NSMutableDictionary dictionary];
+-        objc_setAssociatedObject(self, &stateKey, settings, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++- (_NSSpeechState *) _state {
++    @synchronized(self) {
++        _NSSpeechState *state = objc_getAssociatedObject(self, &stateKey);
++
++        if (state == nil) {
++            state = [[[_NSSpeechState alloc] init] autorelease];
++            objc_storeWeak(&state->owner, self);
++            objc_setAssociatedObject(self, &stateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++        }
++        return state;
+     }
+-    return settings;
+ }
+ 
++// Any name is taken, and nil is the default voice (macOS 26).
+ - (instancetype) initWithVoice: (NSString *) voice {
+-    // Documented: nil if the voice can't be used. A nil voice asks for the default one.
+-    if ((self = [super init]) != nil && voice != nil) {
+-        [self release];
+-        return nil;
+-    }
++    if ((self = [super init]) != nil)
++        [self setVoice: voice];
+     return self;
+ }
+ 
++- (void) dealloc {
++    _NSSpeechState *state = objc_getAssociatedObject(self, &stateKey);
++
++    if (state != nil) {
++        // Waits for the service's thread to leave the state alone, then cuts the speech off.
++        svc_speech_close(state->speech);
++        state->speech = NULL;
++        [state setSpeaking: NO];
++    }
++    [super dealloc];
++}
++
+ + (BOOL) isAnyApplicationSpeaking {
+-    return NO;
++    return gSpeaking > 0;
+ }
+ 
+ - (BOOL) isSpeaking {
+-    return NO;
++    return [self _state]->speaking;
+ }
+ 
+ - (BOOL) startSpeakingString: (NSString *) string {
+-    return NO;
++    _NSSpeechState *state = [self _state];
++    NSArray *voice = [state->voice hasPrefix: HostVoicePrefix] ? [hostVoices(NULL) objectForKey: state->voice] : nil;
++    struct svc_utterance utterance = {0};
++    int message;
++
++    if (string == nil)
++        return NO;
++    if (state->speech == NULL)
++        state->speech = svc_speech_open([[[NSProcessInfo processInfo] processName] UTF8String], heard, state);
++    if (state->speech == NULL)
++        return NO;
++    [self stopSpeaking];
++    utterance.text = [withoutCommands(string) UTF8String];
++    utterance.voice = [[voice objectAtIndex: 0] UTF8String];
++    utterance.language = [[voice objectAtIndex: 1] UTF8String];
++    utterance.rate = svc_speech_rate_from_words(state->rate);
++    // Semitones around 50, Apple's usual base for a voice; the service has 100 steps to each side for an octave.
++    utterance.pitch = state->pitch != 0 ? svc_speech_pitch_from_factor(pow(2, (state->pitch - 50) / 12)) : 0;
++    utterance.volume = (int) lround(fmin(fmax(state->volume, 0), 1) * 200) - 100;
++    message = svc_speech_say(state->speech, &utterance);
++    if (message <= 0) {
++        // The connection may be an old one: the next try makes a new one.
++        svc_speech_close(state->speech);
++        state->speech = NULL;
++        return NO;
++    }
++    string = [string copy];
++    [state->text release];
++    state->text = string;
++    state->reached = 0;
++    state->message = message;
++    [state setSpeaking: YES];
++    return YES;
+ }
+ 
++// The service only plays what it says; it writes no files.
+ - (BOOL) startSpeakingString: (NSString *) string toURL: (NSURL *) url {
+     return NO;
+ }
+ 
+ - (void) stopSpeaking {
++    _NSSpeechState *state = [self _state];
++    id<NSSpeechSynthesizerDelegate> delegate = [[self delegate] retain];
++
++    if (state->speaking) {
++        svc_speech_stop(state->speech);
++        [state setSpeaking: NO];
++        if ([delegate respondsToSelector: @selector(speechSynthesizer:didFinishSpeaking:)])
++            [delegate speechSynthesizer: self didFinishSpeaking: NO];
++    }
++    [delegate release];
+ }
+ 
++// The service stops at once and doesn't wait for the end of a word or a sentence.
+ - (void) stopSpeakingAtBoundary: (NSSpeechBoundary) boundary {
++    [self stopSpeaking];
+ }
+ 
++// It pauses at a word, whichever boundary was asked for.
+ - (void) pauseSpeakingAtBoundary: (NSSpeechBoundary) boundary {
++    _NSSpeechState *state = [self _state];
++
++    if (state->speaking && !state->paused && svc_speech_pause(state->speech) == 0)
++        state->paused = YES;
+ }
+ 
+ - (void) continueSpeaking {
++    _NSSpeechState *state = [self _state];
++
++    if (state->paused && svc_speech_resume(state->speech) == 0)
++        state->paused = NO;
+ }
+ 
+ - (id<NSSpeechSynthesizerDelegate>) delegate {
+-    return [(NSHashTable *) [[self _settings] objectForKey: @"delegate"] anyObject];
++    return objc_loadWeak(&[self _state]->delegate);
+ }
+ 
+ - (void) setDelegate: (id<NSSpeechSynthesizerDelegate>) delegate {
+-    NSHashTable *holder = [NSHashTable weakObjectsHashTable]; // the delegate is a weak property
+-    if (delegate != nil)
+-        [holder addObject: delegate];
+-    [[self _settings] setObject: holder forKey: @"delegate"];
++    objc_storeWeak(&[self _state]->delegate, delegate);
+ }
+ 
+ - (NSString *) voice {
+-    return nil;
++    return [[[self _state]->voice retain] autorelease];
+ }
+ 
+ - (BOOL) setVoice: (NSString *) voice {
+-    return voice == nil;
++    _NSSpeechState *state = [self _state];
++
++    voice = [voice != nil ? voice : DefaultVoice copy];
++    [state->voice release];
++    state->voice = voice;
++    return YES;
+ }
+ 
+-// Documented: words per minute; people speak at 180 to 220. GUESS: the default.
++// Documented: words per minute; people speak at 180 to 220. macOS keeps the number in 32 bits, 16 of them behind the
++// point, so that one out of its range comes back changed (macOS 26: -1.5 gives 65534.5).
+ - (float) rate {
+-    NSNumber *rate = [[self _settings] objectForKey: @"rate"];
+-    return rate != nil ? [rate floatValue] : 175;
++    return [self _state]->rate;
+ }
+ 
+ - (void) setRate: (float) rate {
+-    [[self _settings] setObject: [NSNumber numberWithFloat: rate] forKey: @"rate"];
++    double scaled = isfinite(rate) ? fmod(rint((double) rate * 65536), 4294967296.0) : 0;
++
++    [self _state]->rate = (scaled < 0 ? scaled + 4294967296.0 : scaled) / 65536;
+ }
+ 
+-// Documented: from 0.0 to 1.0.
++// Documented: from 0.0 to 1.0. Others are kept (macOS 26).
+ - (float) volume {
+-    NSNumber *volume = [[self _settings] objectForKey: @"volume"];
+-    return volume != nil ? [volume floatValue] : 1;
++    return [self _state]->volume;
+ }
+ 
+ - (void) setVolume: (float) volume {
+-    [[self _settings] setObject: [NSNumber numberWithFloat: volume] forKey: @"volume"];
++    [self _state]->volume = volume;
+ }
+ 
+ - (BOOL) usesFeedbackWindow {
+-    return [[[self _settings] objectForKey: @"feedback"] boolValue];
++    return [self _state]->feedback;
+ }
+ 
+ - (void) setUsesFeedbackWindow: (BOOL) flag {
+-    [[self _settings] setObject: [NSNumber numberWithBool: flag] forKey: @"feedback"];
++    [self _state]->feedback = flag;
+ }
+ 
+ - (void) addSpeechDictionary: (NSDictionary *) dictionary {
+ }
+ 
++// macOS 26 gives none for its usual voices either.
+ - (NSString *) phonemesFromText: (NSString *) text {
+-    return @"";
++    return nil;
++}
++
++static BOOL badProperty(NSError **error) {
++    if (error != NULL)
++        *error = [NSError errorWithDomain: NSOSStatusErrorDomain code: -50 /* paramErr */ userInfo: nil];
++    return NO;
+ }
+ 
+ - (id) objectForProperty: (NSSpeechPropertyKey) property error: (NSError **) error {
++    _NSSpeechState *state = [self _state];
++    id kept = property != nil ? [state->properties objectForKey: property] : nil;
++
+     if (error != NULL)
+-        *error = [NSError errorWithDomain: NSOSStatusErrorDomain code: -4 /* unimpErr */ userInfo: nil];
+-    return nil;
++        *error = nil;
++    if ([property isEqualToString: NSSpeechStatusProperty]) {
++        NSUInteger left = state->speaking ? [state->text length] - MIN(state->reached, [state->text length]) : 0;
++
++        return [NSDictionary dictionaryWithObjectsAndKeys: [NSNumber numberWithUnsignedInteger: left], NSSpeechStatusNumberOfCharactersLeft,
++                                                           [NSNumber numberWithInt: state->speaking], NSSpeechStatusOutputBusy, [NSNumber numberWithInt: state->paused], NSSpeechStatusOutputPaused,
++                                                           [NSNumber numberWithInt: -1], NSSpeechStatusPhonemeCode, nil];
++    }
++    if ([property isEqualToString: NSSpeechRateProperty])
++        return [NSNumber numberWithFloat: state->rate];
++    if ([property isEqualToString: NSSpeechVolumeProperty])
++        return [NSNumber numberWithFloat: state->volume];
++    if ([property isEqualToString: NSSpeechPitchBaseProperty])
++        return [NSNumber numberWithFloat: state->pitch != 0 ? state->pitch : 50];
++    if ([property isEqualToString: NSSpeechCurrentVoiceProperty])
++        return [self voice];
++    if (kept == nil)
++        badProperty(error);
++    return [[kept retain] autorelease];
+ }
+ 
+ - (BOOL) setObject: (id) object forProperty: (NSSpeechPropertyKey) property error: (NSError **) error {
++    _NSSpeechState *state = [self _state];
++    BOOL number = [object isKindOfClass: [NSNumber class]];
++
+     if (error != NULL)
+-        *error = [NSError errorWithDomain: NSOSStatusErrorDomain code: -4 /* unimpErr */ userInfo: nil];
+-    return NO;
++        *error = nil;
++    if (property == nil)
++        return badProperty(error);
++    if (number && [property isEqualToString: NSSpeechRateProperty]) {
++        [self setRate: [object floatValue]];
++    } else if (number && [property isEqualToString: NSSpeechVolumeProperty]) {
++        [self setVolume: [object floatValue]];
++    } else if (number && [property isEqualToString: NSSpeechPitchBaseProperty]) {
++        state->pitch = [object floatValue];
++    } else if ([object isKindOfClass: [NSString class]] && [property isEqualToString: NSSpeechCurrentVoiceProperty]) {
++        [self setVoice: object];
++    } else if ([property isEqualToString: NSSpeechResetProperty]) {
++        [state->properties removeAllObjects];
++        [self setRate: 175];
++        [self setVolume: 1];
++        state->pitch = 0;
++    } else if (object != nil) {
++        // The other settings mean nothing to the service. macOS takes them all, so they are kept for the program to read back.
++        [state->properties setObject: object forKey: property];
++    } else {
++        [state->properties removeObjectForKey: property];
++    }
++    return YES;
+ }
+ 
+ @end
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -17,6 +17,7 @@
+ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
++#import <AppKit/NSSpeechSynthesizer.h>
+ #import <AppKit/NSRunningApplication.h>
+ #import "NSAccessibilityStorage.h"
+ #import "NSDelegateNotifications.h"
+@@ -3964,24 +3965,24 @@
+ // The application's speech (Edit > Speech: a context menu asks -isSpeaking to choose between "Start
+ // Speaking" and "Stop Speaking"). macOS answers all three: -isSpeaking is NO while nothing speaks and
+ // -stopSpeaking: does nothing then (black-box observation on macOS 10.14.4 and 26.7.3, tier 2).
+-// Darling has no speech synthesizer (NSSpeechSynthesizer is a stub), so nothing is ever spoken: a request to
+-// speak is logged once and dropped.
++// One synthesizer with the default voice does it, made when something is to be spoken.
+ // Test: tests/appkit-application-speech.m
++static NSSpeechSynthesizer *applicationSpeaker;
++
+ @implementation NSApplication (NSSpeech)
+ 
+ - (BOOL) isSpeaking {
+-    return NO;
++    return [applicationSpeaker isSpeaking];
+ }
+ 
+ - (void) speakString: (NSString *) string {
+-    static BOOL logged = NO;
+-    if (!logged) {
+-        logged = YES;
+-        NSLog(@"-[NSApplication speakString:]: no speech synthesizer in Darling, the text is not spoken");
+-    }
++    if (applicationSpeaker == nil)
++        applicationSpeaker = [[NSSpeechSynthesizer alloc] initWithVoice: nil];
++    [applicationSpeaker startSpeakingString: string];
+ }
+ 
+ - (void) stopSpeaking: (id) sender {
++    [applicationSpeaker stopSpeaking];
+ }
+ 
+ @end
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-speech-synthesizer.m
+@@ -0,0 +1,106 @@
++// Copyright (C) 2026 Darling developers
++//
++// NSSpeechSynthesizer on the desktop's speech service (speech-dispatcher). The delegate's calls are the public reference's
++// (https://developer.apple.com/documentation/appkit/nsspeechsynthesizerdelegate). What a new synthesizer says, that any voice
++// name is taken, that a rate out of its range comes back changed and what the status property holds was observed on macOS 26
++// (black box, public API). Without a service, starting to speak answers NO and the rest is checked all the same.
++// Build: clang -framework AppKit appkit-speech-synthesizer.m (no ARC)
++#import <Foundation/Foundation.h>
++#import <AppKit/NSSpeechSynthesizer.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++@interface Listener : NSObject <NSSpeechSynthesizerDelegate> {
++@public
++    NSMutableArray *words;
++    int finished, stopped;
++}
++@end
++@implementation Listener
++- (void) speechSynthesizer: (NSSpeechSynthesizer *) sender willSpeakWord: (NSRange) range ofString: (NSString *) string {
++    [words addObject: [string substringWithRange: range]];
++    CHECK([NSThread isMainThread]);
++}
++- (void) speechSynthesizer: (NSSpeechSynthesizer *) sender didFinishSpeaking: (BOOL) whole {
++    CHECK(![sender isSpeaking]);
++    *(whole ? &finished : &stopped) += 1;
++}
++@end
++
++static void waitForEnd(NSSpeechSynthesizer *speech) {
++    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow: 30];
++
++    while ([speech isSpeaking] && [limit timeIntervalSinceNow] > 0)
++        [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]];
++}
++
++int main(void) {
++    @autoreleasepool {
++        NSArray *voices = [NSSpeechSynthesizer availableVoices];
++        NSString *usual = [NSSpeechSynthesizer defaultVoice];
++        BOOL service = [voices count] > 1;
++
++        CHECK([voices containsObject: usual]);
++        for (NSString *voice in voices) {
++            NSDictionary *about = [NSSpeechSynthesizer attributesForVoice: voice];
++
++            CHECK([[about objectForKey: NSVoiceIdentifier] isEqual: voice] && [[about objectForKey: NSVoiceName] length] != 0);
++            CHECK([[about objectForKey: NSVoiceLocaleIdentifier] length] != 0 && [about objectForKey: NSVoiceGender] != nil && [about objectForKey: NSVoiceDemoText] != nil);
++        }
++        CHECK([[NSSpeechSynthesizer attributesForVoice: @"no voice"] isEqual: [NSSpeechSynthesizer attributesForVoice: usual]]);
++
++        NSSpeechSynthesizer *speech = [[NSSpeechSynthesizer alloc] initWithVoice: nil];
++        CHECK([[speech voice] isEqual: usual] && [speech rate] == 175 && [speech volume] == 1 && ![speech usesFeedbackWindow] && ![speech isSpeaking] && [speech delegate] == nil);
++        CHECK([speech setVoice: @"any name"] && [[speech voice] isEqual: @"any name"] && [speech setVoice: nil] && [[speech voice] isEqual: usual]);
++        [speech setRate: -1.5];
++        CHECK([speech rate] == 65534.5);
++        [speech setRate: 1000000.5];
++        CHECK([speech rate] == 16960.5);
++        [speech setRate: 200];
++        [speech setVolume: 12];
++        CHECK([speech volume] == 12);
++
++        NSError *error = nil;
++        CHECK([[speech objectForProperty: NSSpeechStatusProperty error: &error] isEqual: @{NSSpeechStatusNumberOfCharactersLeft: @0, NSSpeechStatusOutputBusy: @0, NSSpeechStatusOutputPaused: @0, NSSpeechStatusPhonemeCode: @-1}] && error == nil);
++        CHECK([speech objectForProperty: NSSpeechErrorsProperty error: &error] == nil && [error code] == -50 && [[error domain] isEqual: NSOSStatusErrorDomain]);
++        CHECK([speech setObject: @150 forProperty: NSSpeechRateProperty error: &error] && [speech rate] == 150 && error == nil);
++        CHECK([speech setObject: nil forProperty: NSSpeechInputModeProperty error: NULL]);
++
++        Listener *listener = [[Listener alloc] init];
++        listener->words = [NSMutableArray array];
++        [speech setDelegate: listener];
++        CHECK([speech delegate] == listener);
++        CHECK(![speech startSpeakingString: nil] && ![speech startSpeakingString: @"x" toURL: [NSURL URLWithString: @"https://example.com/3"]]);
++        [speech stopSpeaking];
++        [speech pauseSpeakingAtBoundary: NSSpeechWordBoundary];
++        [speech continueSpeaking];
++        CHECK(listener->stopped == 0);
++        CHECK([speech startSpeakingString: @"Hello [[slnc 500]] dear world"] == service && [speech isSpeaking] == service && [NSSpeechSynthesizer isAnyApplicationSpeaking] == service);
++        waitForEnd(speech);
++        CHECK(listener->finished == service && listener->stopped == 0 && ![NSSpeechSynthesizer isAnyApplicationSpeaking]);
++        CHECK([listener->words isEqual: service ? @[@"Hello", @"dear", @"world"] : @[]]);
++
++        // A second text takes the place of the one that is spoken, and stopping tells that it wasn't said to its end.
++        if (service) {
++            [speech setVoice: [voices lastObject]];
++            CHECK([speech startSpeakingString: @"A slow text that is not said to its end"] && [speech startSpeakingString: @"Another slow one"] && listener->stopped == 1);
++            [speech pauseSpeakingAtBoundary: NSSpeechImmediateBoundary];
++            CHECK([[[speech objectForProperty: NSSpeechStatusProperty error: NULL] objectForKey: NSSpeechStatusOutputPaused] boolValue] && [speech isSpeaking]);
++            [speech continueSpeaking];
++            [speech stopSpeaking];
++            CHECK(listener->stopped == 2 && listener->finished == 1 && ![speech isSpeaking]);
++            // gone while it speaks
++            CHECK([speech startSpeakingString: @"A slow goodbye"]);
++        }
++        [speech release];
++        CHECK(![NSSpeechSynthesizer isAnyApplicationSpeaking]);
++        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
++        CHECK(listener->finished == service);
++        [listener release];
++    }
++    if (failures == 0)
++        printf("PASS\n");
++    return failures != 0;
++}
+--- a/src/external/cocotron/tests/appkit-methods-that-apps-send.m
++++ b/src/external/cocotron/tests/appkit-methods-that-apps-send.m
+@@ -89,7 +89,8 @@
+     NSSpeechSynthesizer *speech = [[[NSSpeechSynthesizer alloc] initWithVoice: nil] autorelease];
+     speech.rate = 200;
+     speech.volume = 0.5;
+-    CHECK(speech && ![speech startSpeakingString: @"hello"] && !speech.speaking && !NSSpeechSynthesizer.anyApplicationSpeaking && speech.rate == 200 && speech.volume == 0.5, "speech says that it can't");
++    BOOL speaks = [speech startSpeakingString: @"hello"]; // YES where the desktop has a speech service
++    CHECK(speech && speech.speaking == speaks && NSSpeechSynthesizer.anyApplicationSpeaking == speaks && speech.rate == 200 && speech.volume == 0.5, "speech says whether it can");
+     [speech stopSpeaking];
+ 
+     NSWorkspace *workspace = [NSWorkspace sharedWorkspace];

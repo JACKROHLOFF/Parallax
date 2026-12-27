@@ -1,0 +1,85 @@
+-- none
++entity: nil of model -
++fetchRequest: request for 
++entity again: nil of model -
+-- one without a coordinator
++entity: nil of model -
++fetchRequest: request for 
++entity again: nil of model -
+-- one
++entity: NSEntityDescription of model A
++fetchRequest: request for Thing
+initWithContext: first: Thing of model A
+insert by name, first: Thing of model A
++entity again: NSEntityDescription of model A
+-- two, both in use
++entity: nil of model -
++fetchRequest: request for Thing
+initWithContext: first: Thing of model A
+initWithContext: second: Thing of model A
+insert by name, first: Thing of model A
+insert by name, second: Thing of model B
++entity again: NSEntityDescription of model A
+-- two, the second not in use
++entity: NSEntityDescription of model A
++fetchRequest: request for Thing
+initWithContext: first: Thing of model A
+insert by name, first: Thing of model A
++entity again: NSEntityDescription of model A
+-- two, the first not in use
++entity: NSEntityDescription of model A
++fetchRequest: request for Thing
+initWithContext: first: Thing of model A
+insert by name, first: Thing of model A
++entity again: NSEntityDescription of model A
+-- the same model twice
++entity: NSEntityDescription of model A
++fetchRequest: request for Thing
+initWithContext: first: Thing of model A
+initWithContext: second: Thing of model A
+insert by name, first: Thing of model A
+insert by name, second: Thing of model A
++entity again: NSEntityDescription of model A
+-- a copy
++entity: nil of model -
++fetchRequest: request for Thing
+initWithContext: first: Thing of model A
+initWithContext: second: Thing of model A
+insert by name, first: Thing of model A
+insert by name, second: Thing of model A
++entity again: NSEntityDescription of model A
+-- one gone
++entity: nil of model -
++fetchRequest: request for Thing
+initWithContext: first: Thing of model B
+insert by name, first: Thing of model B
++entity again: NSEntityDescription of model B
+-- two, the first made by name
+insert by name, second: Thing of model B
++entity: nil of model -
++fetchRequest: request for Thing
+initWithContext: first: Thing of model A
+initWithContext: second: Thing of model A
+insert by name, first: Thing of model A
+insert by name, second: Thing of model B
++entity again: NSEntityDescription of model A
+-- two, the second context first
+initWithContext: second: Thing of model B
++entity: NSEntityDescription of model B
++fetchRequest: request for Thing
+initWithContext: first: Thing of model B
+initWithContext: second: Thing of model B
+insert by name, first: Thing of model A
+insert by name, second: Thing of model B
++entity again: NSEntityDescription of model B
+-- with a subentity
+subclass +entity: nil of model -
+subclass initWithContext:: Other of model B
+NSManagedObject +entity: nil of model -
++entity: nil of model -
++fetchRequest: request for Thing
+initWithContext: first: Thing of model A
+initWithContext: second: Thing of model A
+insert by name, first: Thing of model A
+insert by name, second: Thing of model B
++entity again: NSEntityDescription of model A

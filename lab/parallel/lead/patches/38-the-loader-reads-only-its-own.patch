@@ -1,0 +1,137 @@
+dyld reads only what it asked for when it enlarges a list.
+
+dyld's own realloc() (dyldNew.cpp, Apple's) doesn't know the size of the old block: it copies the NEW size out of it and never gives it back.
+Apple's dyld never calls it. Darling's directory cache (SearchDirCache.h) and DarlingCollectMissing.cpp did. After the start dyld's memory
+comes from the application's allocator. Chromium's has forbidden pages between its blocks, so in every application with it (Electron's too) a
+dlopen() of something that isn't found could end the program with SIGBUS, by luck of the addresses: 12 of the 36 recorded starts of Cra ended that way (counted by the code 138; not all of them have a report). Both places copy
+the used part themselves now, and give the old block back.
+
+Found by the recorder, not by reading: Chromium sets the signals back when it starts, so 62 recorded deaths in 24 applications had no report
+at all. The recorder (mac-suite/suite/witness.m) stays now, and the first report named the loader.
+
+Test: dyld/tests/dlopen-with-a-strict-allocator.c, full Darling: ends with SIGBUS before, every time; ok after. Not run on macOS.
+
+diff --git a/src/external/dyld/dyld3/DarlingCollectMissing.cpp b/src/external/dyld/dyld3/DarlingCollectMissing.cpp
+index 144cf9b..9e05825 100644
+--- a/src/external/dyld/dyld3/DarlingCollectMissing.cpp
++++ b/src/external/dyld/dyld3/DarlingCollectMissing.cpp
+@@ -483,6 +483,7 @@ struct Constant { ConstantString* string; uint8_t rest[64 - sizeof(void*)]; };
+ static KeyMap sConstantMap;
+ static Constant** sConstants = nullptr;
+ static uint32_t sConstantCount = 0;
++static uint32_t sConstantRoom = 0;
+ 
+ static uintptr_t newConstant(const char* symbol, uintptr_t constantStringClass)
+ {
+@@ -490,11 +491,21 @@ static uintptr_t newConstant(const char* symbol, uintptr_t constantStringClass)
+ 	const uint32_t slot = mapInsert(sConstantMap, symbol, sConstantCount, found);
+ 	if ( found )
+ 		return (uintptr_t)sConstants[slot];
+-	Constant** grown = (Constant**)realloc(sConstants, (sConstantCount + 1) * sizeof(Constant*));
++	// Not realloc(): dyld's own copies the new size out of the smaller old block (see src/SearchDirCache.h).
++	if ( sConstantCount == sConstantRoom ) {
++		const uint32_t room = (sConstantRoom == 0) ? 64 : 2 * sConstantRoom;
++		Constant** grown = (Constant**)calloc(room, sizeof(Constant*));
++		if ( grown == nullptr )
++			dyld::halt("out of memory for a constant that Darling lacks");
++		if ( sConstantCount != 0 )
++			memcpy(grown, sConstants, sConstantCount * sizeof(Constant*));
++		free(sConstants);
++		sConstants = grown;
++		sConstantRoom = room;
++	}
+ 	Constant* constant = (Constant*)calloc(1, sizeof(Constant));
+-	if ( (grown == nullptr) || (constant == nullptr) )
++	if ( constant == nullptr )
+ 		dyld::halt("out of memory for a constant that Darling lacks");
+-	sConstants = grown;
+ 	sConstants[sConstantCount++] = constant;
+ 	static const char* const empty[] = { "Zero", "Null", "Invalid", "Identity", "CallBacks", "Callbacks", "VersionNumber" };
+ 	for (const char* suffix : empty) {
+diff --git a/src/external/dyld/src/SearchDirCache.h b/src/external/dyld/src/SearchDirCache.h
+index de38579..c4a41fa 100644
+--- a/src/external/dyld/src/SearchDirCache.h
++++ b/src/external/dyld/src/SearchDirCache.h
+@@ -262,9 +262,15 @@ private:
+ 				nextCap *= 2;
+ 			if (nextCap > kMaxArenaBytes)
+ 				nextCap = kMaxArenaBytes;
+-			char* nextArena = (char*)realloc(rec.arena, nextCap);
++			// Not realloc(): dyld's own (dyldNew.cpp) doesn't know the old size, copies nextCap bytes out of the
++			// smaller old block and never gives it back. Chromium's allocator puts forbidden pages between its
++			// blocks, so every dlopen() of an application with it could end there.
++			char* nextArena = (char*)malloc(nextCap);
+ 			if (nextArena == nullptr)
+ 				return false;
++			if (rec.arenaUsed != 0)
++				memcpy(nextArena, rec.arena, rec.arenaUsed);
++			free(rec.arena);
+ 			rec.arena = nextArena;
+ 			rec.arenaCap = nextCap;
+ 		}
+diff --git a/src/external/dyld/tests/dlopen-with-a-strict-allocator.c b/src/external/dyld/tests/dlopen-with-a-strict-allocator.c
+new file mode 100644
+index 0000000..e80ab5b
+--- /dev/null
++++ b/src/external/dyld/tests/dlopen-with-a-strict-allocator.c
+@@ -0,0 +1,60 @@
++// dlopen() of a library that isn't there, in a program whose allocator ends every block at a forbidden page, as Chromium's
++// does here and there and Guard Malloc does everywhere. dyld may read only what it asked for. Darling's directory cache let
++// dyld's realloc() copy 8192 bytes out of a block of 4096 and ended the program with SIGBUS, in one of three starts of Cra.
++// Prints "ok" and ends with 0. Not run on macOS; nothing in it depends on more than the documented malloc zones.
++#include <dlfcn.h>
++#include <mach/mach.h>
++#include <malloc/malloc.h>
++#include <stdbool.h>
++#include <pthread.h>
++#include <stdio.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <unistd.h>
++
++#define ROOM (1ull << 30)
++static char *room; static size_t used, page; static malloc_zone_t strict; static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER; static unsigned blocks;
++
++static bool inside(const void *p) { return (const char *)p >= room && (const char *)p < room + ROOM; }
++
++// the size lies in the page before the block's
++static void *zoneMalloc(malloc_zone_t *z, size_t size) {
++	size_t want = (size + 15) & ~15ull; if (want == 0) want = 16; size_t pages = (want + page - 1) / page;
++	pthread_mutex_lock(&lock); char *start = room + used; used += (pages + 2) * page; blocks++; pthread_mutex_unlock(&lock);
++	if (start + (pages + 2) * page > room + ROOM || mprotect(start, (pages + 1) * page, PROT_READ | PROT_WRITE)) return NULL;
++	*(size_t *)start = want; char *block = start + (pages + 1) * page - want; return block;
++}
++static size_t zoneSize(malloc_zone_t *z, const void *p) {
++	if (!inside(p)) return 0;
++	for (char *at = (char *)((uintptr_t)p & ~(page - 1)) - page; at >= room; at -= page) { size_t want = *(size_t *)at; if (want && (want & 15) == 0 && want < ROOM && at + page + ((want + page - 1) / page) * page - want == p) return want; }
++	return 0;
++}
++static void *zoneCalloc(malloc_zone_t *z, size_t n, size_t size) { return zoneMalloc(z, n * size); }  // fresh pages are zero
++static void *zoneValloc(malloc_zone_t *z, size_t size) { return zoneMalloc(z, (size + page - 1) & ~(page - 1)); }
++static void *zoneMemalign(malloc_zone_t *z, size_t to, size_t size) { return to <= 16 ? zoneMalloc(z, size) : to <= page ? zoneMalloc(z, (size + to - 1) & ~(to - 1)) : NULL; }
++static void zoneFree(malloc_zone_t *z, void *p) {}
++static void zoneFreeSized(malloc_zone_t *z, void *p, size_t size) {}
++static void *zoneRealloc(malloc_zone_t *z, void *p, size_t size) { void *r = zoneMalloc(z, size); if (p && r) { size_t was = zoneSize(z, p); memcpy(r, p, was < size ? was : size); } return r; }
++static size_t good(malloc_zone_t *z, size_t size) { return (size + 15) & ~15ull; }
++static kern_return_t none(task_t t, void *c, unsigned k, vm_address_t z, memory_reader_t r, vm_range_recorder_t f) { return 0; }
++static boolean_t yes(malloc_zone_t *z) { return 1; }
++static void nothing(malloc_zone_t *z) {}
++static void noStatistics(malloc_zone_t *z, malloc_statistics_t *s) { memset(s, 0, sizeof *s); }
++static void noPrint(malloc_zone_t *z, boolean_t v) {}
++static void noLog(malloc_zone_t *z, void *p) {}
++static boolean_t notLocked(malloc_zone_t *z) { return 0; }
++static malloc_introspection_t about = {.enumerator = none, .good_size = good, .check = yes, .print = noPrint, .log = noLog, .force_lock = nothing, .force_unlock = nothing, .statistics = noStatistics, .zone_locked = notLocked};
++
++int main(void) {
++	page = getpagesize(); room = mmap(NULL, ROOM, PROT_NONE, MAP_ANON | MAP_PRIVATE, -1, 0); if (room == MAP_FAILED) return perror("mmap"), 1;
++	strict = (malloc_zone_t){.size = zoneSize, .malloc = zoneMalloc, .calloc = zoneCalloc, .valloc = zoneValloc, .free = zoneFree, .realloc = zoneRealloc, .zone_name = "strict", .introspect = &about, .version = 6, .memalign = zoneMemalign, .free_definite_size = zoneFreeSized};
++	vm_address_t *zones = NULL; unsigned count = 0; malloc_get_all_zones(mach_task_self(), NULL, &zones, &count); if (!count) return puts("no zones"), 2; malloc_zone_t *first = (malloc_zone_t *)zones[0];  // not malloc_default_zone(): that one only stands for the first
++	malloc_zone_register(&strict); malloc_zone_unregister(first); malloc_zone_register(first);  // the way every allocator of a browser becomes the first
++	void *p = malloc(100); if (!inside(p)) return puts("this allocator isn't in charge: nothing tested"), 2;
++	unsigned before = blocks; char name[64];
++	for (int i = 0; i < 40; i++) { snprintf(name, sizeof name, "NotThere%d.framework/NotThere%d", i, i); if (dlopen(name, RTLD_LAZY)) return printf("%s is there?\n", name), 1; snprintf(name, sizeof name, "libnotthere%d.dylib", i); if (dlopen(name, RTLD_LAZY)) return 1; }
++	void *math = dlopen("/usr/lib/libm.dylib", RTLD_LAZY); if (!math || !dlsym(math, "cos")) return puts("a library that is there doesn't open"), 1;
++	printf("%s: %u blocks\n", blocks - before > 50 ? "ok" : "too few blocks, nothing tested", blocks - before > 50 ? 0 : blocks - before); return blocks - before > 50 ? 0 : 2;
++}

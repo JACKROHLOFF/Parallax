@@ -1,0 +1,46 @@
+# macOS 27.3, arm64
+loaded true
+first:
+  list b d context true
+  row b
+  row d
+inserted:
+  list a b d context true
+  row a
+renamed, so it moves:
+  list a d e context true
+  row e
+another attribute:
+  list a d e context true
+  row e
+sorted by ["title true"] predicate true sort descriptors 1 indices 0 3
+a predicate through the results:
+  list a d context true
+another order through the binding:
+  list d a context true
+binding has predicate kind == "y"
+no predicate:
+  list e d a context true
+wanted x:
+  wanted  of 0
+wanted y:
+  wanted d a of 2
+one more:
+  list e d c a context true
+  row c
+  wanted d c a of 3
+parts:
+  parts y:d,c,a z:e
+a new part:
+  list f e d c a context true
+  row f
+  parts a:f y:d,c,a z:e
+a part goes:
+  list f d c a context true
+  row e
+  parts a:f y:d,c,a
+parts with a predicate:
+  parts a:f y:c,a
+no context given:
+  wanted  of 0
+default context true

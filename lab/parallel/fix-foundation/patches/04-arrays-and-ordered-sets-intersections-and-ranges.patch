@@ -1,0 +1,315 @@
+Arrays and ordered sets: intersections and ranges
+
+-[NSMutableOrderedSet intersectSet:] and intersectOrderedSet: removed the first objects instead of the ones that aren't in the other set.
+removeObject:inRange: removed one object, not all (public reference); removeObjectIdenticalTo:inRange: raised after the first when the range reached
+to the end. Indexes beyond the end raise NSRangeException, before the numbers of indexes and objects are compared (macOS 27.3.1, compat/calls,
+30 calls). Test: tests/collections-ranges-and-intersections.m
+
+diff --git a/src/external/corefoundation/NSArray.m b/src/external/corefoundation/NSArray.m
+index 78ef86e16..523d1efd6 100644
+--- a/src/external/corefoundation/NSArray.m
++++ b/src/external/corefoundation/NSArray.m
+@@ -140,6 +140,24 @@ CF_PRIVATE void __NSArrayRaiseForIndex(NSArray *array, SEL selector, NSUInteger
+     [NSException raise:NSRangeException format:@"*** -[%s %s]: index %lu beyond bounds [0 .. %lu]", object_getClassName(array), sel_getName(selector), (unsigned long)index, (unsigned long)count - 1];
+ }
+ 
++// A range or an index beyond the end is refused before anything else is looked at, also an empty range (macOS 27.3.1, compat/calls).
++static inline void checkRange(NSArray *self, SEL _cmd, NSRange range)
++{
++    NSUInteger count = [self count];
++    if (range.location > count || range.length > count - range.location)
++    {
++        [NSException raise:NSRangeException format:@"*** -[%s %s]: range {%lu, %lu} extends beyond bounds for %lu objects", object_getClassName(self), sel_getName(_cmd), (unsigned long)range.location, (unsigned long)range.length, (unsigned long)count];
++    }
++}
++
++static inline void checkIndexes(NSArray *self, SEL _cmd, NSIndexSet *indexes, NSUInteger end)
++{
++    if ([indexes count] > 0 && [indexes lastIndex] >= end)
++    {
++        [NSException raise:NSRangeException format:@"*** -[%s %s]: index %lu in index set beyond bounds for %lu objects", object_getClassName(self), sel_getName(_cmd), (unsigned long)[indexes lastIndex], (unsigned long)[self count]];
++    }
++}
++
+ @implementation NSArray
+ 
+ + (id)allocWithZone:(NSZone *)zone
+@@ -451,21 +469,18 @@ CF_PRIVATE void __NSArrayRaiseForIndex(NSArray *array, SEL selector, NSUInteger
+     }
+ }
+ 
++// Public reference: "Removes all occurrences within a specified range"; from the end, so that the range stays right.
+ - (void)removeObject:(id)obj inRange:(NSRange)range
+ {
+-    NSUInteger count = [self count];
+-    if (NSMaxRange(range) > count)
+-    {
+-        CFStringRef reason = CFStringCreateWithFormat(kCFAllocatorDefault, NULL, CFSTR("range {%d, %d} beyond array bounds (%d)"), range.location, range.length, count);
+-        @throw [NSException exceptionWithName:NSRangeException reason:(NSString *)reason userInfo:nil];
+-        CFRelease(reason);
+-        return;
+-    }
++    checkRange(self, _cmd, range);
+     obj = [obj retain];
+-    NSUInteger idx = [self indexOfObject:obj inRange:range];
+-    if (idx != NSNotFound)
++    for (NSUInteger idx = NSMaxRange(range); idx-- > range.location;)
+     {
+-        [self removeObjectAtIndex:idx];
++        id each = [self objectAtIndex:idx];
++        if (each == obj || [obj isEqual:each])
++        {
++            [self removeObjectAtIndex:idx];
++        }
+     }
+     [obj release];
+ }
+@@ -484,12 +499,14 @@ CF_PRIVATE void __NSArrayRaiseForIndex(NSArray *array, SEL selector, NSUInteger
+ 
+ - (void)removeObjectIdenticalTo:(id)obj inRange:(NSRange)range
+ {
++    checkRange(self, _cmd, range);
+     obj = [obj retain];
+-    NSUInteger idx = [self indexOfObjectIdenticalTo:obj inRange:range];
+-    while (idx != NSNotFound)
++    for (NSUInteger idx = NSMaxRange(range); idx-- > range.location;)
+     {
+-        [self removeObjectAtIndex:idx];
+-        idx = [self indexOfObjectIdenticalTo:obj inRange:range];
++        if ([self objectAtIndex:idx] == obj)
++        {
++            [self removeObjectAtIndex:idx];
++        }
+     }
+     [obj release];
+ }
+@@ -672,6 +689,7 @@ CF_PRIVATE void __NSArrayRaiseForIndex(NSArray *array, SEL selector, NSUInteger
+ {
+     NSUInteger currentIndex = [indices firstIndex];
+     NSUInteger count = [objects count];
++    checkIndexes(self, _cmd, indices, [self count] + count); // before the two numbers are compared, as macOS 27.3.1 (compat/calls)
+     if (count != [indices count])
+     {
+         CFStringRef format = CFStringCreateWithFormat(kCFAllocatorDefault, NULL, CFSTR("indices specifies count of %d and objects specifies %d; one of them is wrong"), [indices count], count);
+@@ -705,6 +723,7 @@ CF_PRIVATE void __NSArrayRaiseForIndex(NSArray *array, SEL selector, NSUInteger
+ {
+     NSUInteger currentIndex = [indices lastIndex];
+     NSUInteger count = [objects count];
++    checkIndexes(self, _cmd, indices, [self count] + count);
+     if (count != [indices count])
+     {
+         CFStringRef format = CFStringCreateWithFormat(kCFAllocatorDefault, NULL, CFSTR("indices specifies count of %d and objects specifies %d; one of them is wrong"), [indices count], count);
+@@ -1229,6 +1248,7 @@ CF_PRIVATE NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level)
+ 
+ - (NSUInteger)indexOfObject:(id)object inRange:(NSRange)range
+ {
++    checkRange(self, _cmd, range);
+     for (NSUInteger idx = range.location; idx < NSMaxRange(range); idx++)
+     {
+         id obj = [self objectAtIndex:idx];
+@@ -1247,6 +1267,7 @@ CF_PRIVATE NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level)
+ 
+ - (NSUInteger)indexOfObjectIdenticalTo:(id)obj inRange:(NSRange)range
+ {
++    checkRange(self, _cmd, range);
+     for (NSUInteger idx = range.location; idx < NSMaxRange(range); idx++)
+     {
+         if ([self objectAtIndex:idx] == obj)
+diff --git a/src/external/corefoundation/NSOrderedSet.m b/src/external/corefoundation/NSOrderedSet.m
+index 4df74b4d2..ef5d8cf7a 100644
+--- a/src/external/corefoundation/NSOrderedSet.m
++++ b/src/external/corefoundation/NSOrderedSet.m
+@@ -921,7 +921,7 @@ CF_PRIVATE extern NSUInteger _NSBinarySearch(id collection, id obj, NSRange r, N
+ 
+     if ([indexes lastIndex] >= [self count])
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Indexes out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Indexes out of bounds of ordered set"];
+         return nil;
+     }
+ 
+@@ -1657,7 +1657,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ 
+     if (idx1 >= count || idx2 >= count)
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -1688,7 +1688,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ 
+     if (idx >= count)
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -1701,7 +1701,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ 
+     if ([indexes lastIndex] >= count)
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Indexes out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Indexes out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -1755,7 +1755,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ 
+     if (idx >= count)
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -1839,7 +1839,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ 
+     if (count > 0 && [indexes lastIndex] >= [self count])
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index set out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index set out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -2303,7 +2303,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ 
+     for (NSUInteger idx = removalCount; idx > 0; idx--)
+     {
+-        [self removeObjectAtIndex:idx - 1];
++        [self removeObject:objectsToRemove[idx - 1]];
+     }
+ 
+     free(objectsToRemove);
+@@ -2353,7 +2353,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ 
+     for (NSUInteger idx = removalCount; idx > 0; idx--)
+     {
+-        [self removeObjectAtIndex:idx - 1];
++        [self removeObject:objectsToRemove[idx - 1]];
+     }
+ 
+     free(objectsToRemove);
+@@ -2422,7 +2422,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ 
+     if (NSMaxRange(range) > count)
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Range out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Range out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -2619,6 +2619,12 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ {
+     NSUInteger indexCount = [indexes count];
+ 
++    if (indexCount > 0 && [indexes lastIndex] >= [self count])
++    {
++        [NSException raise:NSRangeException format:@"Indexes out of bounds of ordered set"];
++        return;
++    }
++
+     if (indexCount != [objectArray count])
+     {
+         [NSException raise:NSInvalidArgumentException format:@"Different numbers of indexes and objects"];
+@@ -2885,9 +2891,9 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+     NSUInteger indexCount = [indexes count];
+     NSUInteger arrayCount = [array count];
+ 
+-    if (indexCount > 0 && [indexes lastIndex] >= ([self count] + indexCount))
++    if (indexCount > 0 && [indexes lastIndex] >= ([self count] + arrayCount))
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index set out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index set out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -2944,7 +2950,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ {
+     if (idx > [self count])
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -2975,7 +2981,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ {
+     if (idx > [self count])
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -3007,7 +3013,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ {
+     if (idx > [self count])
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -3038,7 +3044,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ {
+     if (idx > [self count])
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -3070,7 +3076,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ {
+     if (idx > [self count])
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index out of bounds of ordered set"];
+         return;
+     }
+ 
+@@ -3107,7 +3113,7 @@ extern NSString *_NSDescriptionInSet(id obj, id locale, NSUInteger level); // NS
+ 
+     if (idx > [self count])
+     {
+-        [NSException raise:NSInvalidArgumentException format:@"Index out of bounds of ordered set"];
++        [NSException raise:NSRangeException format:@"Index out of bounds of ordered set"];
+         return;
+     }
+ 
+diff --git a/src/external/foundation/tests/collections-ranges-and-intersections.m b/src/external/foundation/tests/collections-ranges-and-intersections.m
+new file mode 100644
+index 000000000..04d410c96
+--- /dev/null
++++ b/src/external/foundation/tests/collections-ranges-and-intersections.m
+@@ -0,0 +1,28 @@
++// Removing by range, intersecting ordered sets, and what is refused (public reference; compat/calls on macOS 27.3.1).
++#import <Foundation/Foundation.h>
++
++static int failed;
++#define CHECK(x) do { if (!(x)) { failed++; printf("FAIL line %d: %s\n", __LINE__, #x); } } while (0)
++static NSString *raised(void (^block)(void)) { @try { block(); } @catch (NSException *e) { return e.name; } return nil; }
++
++int main(void)
++{
++    @autoreleasepool
++    {
++        NSMutableArray *a = [NSMutableArray arrayWithObjects:@"x", @"b", @"x", @"c", @"x", nil];
++        [a removeObject:@"x" inRange:NSMakeRange(1, 3)]; CHECK([a isEqual:(@[@"x", @"b", @"c", @"x"])]);
++        [a removeObjectIdenticalTo:a[0] inRange:NSMakeRange(0, a.count)]; CHECK([a isEqual:(@[@"b", @"c"])]);
++        CHECK([raised(^{ [a indexOfObject:@"b" inRange:NSMakeRange(3, 0)]; }) isEqual:NSRangeException]);
++        CHECK([raised(^{ [a insertObjects:@[] atIndexes:[NSIndexSet indexSetWithIndex:7]]; }) isEqual:NSRangeException]);
++        CHECK([raised(^{ [a insertObjects:@[] atIndexes:[NSIndexSet indexSetWithIndex:0]]; }) isEqual:NSInvalidArgumentException]);
++        CHECK([a isEqual:(@[@"b", @"c"])]);
++
++        NSMutableOrderedSet *s = [NSMutableOrderedSet orderedSetWithObjects:@"b", @"a", @"c", nil];
++        [s intersectSet:[NSSet setWithObjects:@"a", @"b", nil]]; CHECK([s.array isEqual:(@[@"b", @"a"])]);
++        [s intersectOrderedSet:[NSOrderedSet orderedSetWithObjects:@"z", @"a", nil]]; CHECK([s.array isEqual:@[@"a"]]);
++        CHECK([raised(^{ [s exchangeObjectAtIndex:0 withObjectAtIndex:1]; }) isEqual:NSRangeException]);
++        CHECK([raised(^{ [s objectsAtIndexes:[NSIndexSet indexSetWithIndex:1]]; }) isEqual:NSRangeException]);
++    }
++    puts(failed ? "FAILED" : "PASS");
++    return failed != 0;
++}

@@ -1,0 +1,40 @@
+Files: URLForDirectory:... names a folder that isn't there yet as a folder ("file:///.../Caches/"). NSURL looks at the disk to find out, so a folder that is only made later lost its slash, and a relative URL
+from it lay beside it instead of inside. No recorded call asks this; its own test does. Out of fix-foundation's wip/07.
+Gate, recorded calls only (light test): no recorded call tells the difference.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/foundation/src/NSFileManager.m
++++ b/src/external/foundation/src/NSFileManager.m
+@@ -1031,7 +1031,7 @@ static NSURL *_NSItemReplacementDirectoryForItem(NSURL *item, NSError **error)
+     }
+ 
+     NSString *path = [paths objectAtIndex:0];
+-    NSURL *dirUrl = [NSURL fileURLWithPath:path];
++    NSURL *dirUrl = [NSURL fileURLWithPath:path isDirectory:YES];
+     if (shouldCreate && ![self fileExistsAtPath:path] &&
+         ![self createDirectoryAtPath:path withIntermediateDirectories:YES attributes:nil error:error])
+     {
+--- /dev/null
++++ b/src/external/foundation/tests/nsfilemanager-folder-urls.m
+@@ -0,0 +1,21 @@
++// The folders that NSFileManager names are URLs of folders, whether they are there already or not: they end with a slash, and what is
++// appended to them lies inside. (macOS: NSURL.h, a path whose folder isn't known has to say so itself.)
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++static int failures;
++#define EXPECT(c, what) do { if (!(c)) { printf("FAIL %s\n", what); failures++; } } while (0)
++int main(void)
++{
++    @autoreleasepool {
++        NSFileManager *files = [NSFileManager defaultManager];
++        NSSearchPathDirectory kinds[] = {NSCachesDirectory, NSApplicationSupportDirectory, NSDocumentDirectory, NSMoviesDirectory, NSSharedPublicDirectory};
++        for (unsigned i = 0; i < sizeof(kinds) / sizeof(*kinds); i++) {
++            NSURL *url = [files URLForDirectory:kinds[i] inDomain:NSUserDomainMask appropriateForURL:nil create:NO error:NULL];
++            EXPECT([[url absoluteString] hasSuffix:@"/"], [[url absoluteString] UTF8String]);
++            NSURL *inside = [NSURL URLWithString:@"x" relativeToURL:url];
++            EXPECT([[inside path] isEqual:[[url path] stringByAppendingPathComponent:@"x"]], [[inside path] UTF8String]);
++        }
++    }
++    if (!failures) printf("ok\n");
++    return failures != 0;
++}

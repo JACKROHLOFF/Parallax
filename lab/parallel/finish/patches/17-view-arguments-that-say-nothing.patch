@@ -1,0 +1,88 @@
+Views: a layout priority of 0 or less, a list of subviews or constraints that is nil and a constraint that is none raise, as on macOS 27.3.1. Ours took them and went on with a layout that can't be solved.
+Out of fix-appkit-2's wip/07.
+Gate, recorded calls only (light test): work +5, near +1, far +0; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -2960,6 +3001,8 @@ static int setWindowDepth;
+ 
+ - (void) setSubviews: (NSArray *) array {
+     // This method marks as needing display per doc.s
++    if (array == nil)
++        [NSException raise: NSInternalInconsistencyException format: @"no list of subviews for %@", self];
+ 
+     NSArray *wanted = [[array copy] autorelease];
+ 
+@@ -6023,7 +6095,14 @@ static CGFloat backingScaleFactor(NSView *view) {
+     return [self _defaultContentHuggingPriorityForOrientation: orientation];
+ }
+ 
++// QUIRK: a priority of 0 or less raises. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++static void checkPriority(NSLayoutPriority priority) {
++    if (priority <= 0)
++        [NSException raise: NSInvalidArgumentException format: @"a layout priority of %g is not above 0", priority];
++}
++
+ - (void) setContentHuggingPriority: (NSLayoutPriority) contentHuggingPriority forOrientation: (NSLayoutConstraintOrientation) orientation {
++    checkPriority(contentHuggingPriority);
+     // Compare with the effective priority: a view without its own value
+     // reports its class default, which may differ from what is stored.
+     NSLayoutPriority previous = [self contentHuggingPriorityForOrientation: orientation];
+@@ -6052,6 +6131,7 @@ static CGFloat backingScaleFactor(NSView *view) {
+ }
+ 
+ - (void) setContentCompressionResistancePriority: (NSLayoutPriority) contentCompressionResistancePriority forOrientation: (NSLayoutConstraintOrientation) orientation {
++    checkPriority(contentCompressionResistancePriority);
+     NSLayoutPriority *slot = orientation == NSLayoutConstraintOrientationHorizontal
+                                      ? &NS_EXTRA(NSView, self)->_horizontalContentCompressionResistancePriority
+                                      : &NS_EXTRA(NSView, self)->_verticalContentCompressionResistancePriority;
+@@ -6150,7 +6230,16 @@ static CGFloat backingScaleFactor(NSView *view) {
+     [self _noteItemsOfConstraint: constraint];
+ }
+ 
++static void checkConstraints(NSArray *constraints) {
++    if (constraints == nil)
++        [NSException raise: NSInternalInconsistencyException format: @"no list of constraints"];
++    for (id constraint in constraints)
++        if (![constraint isKindOfClass: [NSLayoutConstraint class]])
++            [NSException raise: NSInternalInconsistencyException format: @"%@ is no layout constraint", constraint];
++}
++
+ - (void) addConstraints: (NSArray *) constraints {
++    checkConstraints(constraints);
+     for (NSLayoutConstraint *constraint in constraints)
+         [self addConstraint: constraint];
+ }
+@@ -6172,6 +6261,7 @@ static CGFloat backingScaleFactor(NSView *view) {
+ }
+ 
+ - (void) removeConstraints: (NSArray *) constraints {
++    checkConstraints(constraints);
+     for (NSLayoutConstraint *constraint in constraints)
+         [self removeConstraint: constraint];
+ }
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-view-arguments-that-say-nothing.m
+@@ -0,0 +1,21 @@
++// A layout priority of 0 and lists that are none raise.
++// Taken from macOS 27.3.1 (Darling's compat/calls). Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++#define RAISES(wanted, ...) do { NSString *got = nil; @try { __VA_ARGS__; } @catch (NSException *e) { got = [e name]; } if (![got isEqual: wanted]) { fprintf(stderr, "FAIL line %d: %s raises %s\n", __LINE__, #__VA_ARGS__, [[got description] UTF8String]); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(10, 20, 200, 100)] autorelease];
++        RAISES(NSInvalidArgumentException, [view setContentHuggingPriority: 0 forOrientation: NSLayoutConstraintOrientationHorizontal]);
++        RAISES(NSInternalInconsistencyException, [view setSubviews: nil]);
++        RAISES(NSInternalInconsistencyException, [view addConstraints: nil]);
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

@@ -1,0 +1,38 @@
+# macOS 27.3, arm64
+plain: size 57.77 x 24.00, bounds 57.77 x 24.00, line 57.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 69; Core Text ink 291, x 51 to 105, y 50 to 64
+kern -2: size 49.77 x 24.00, bounds 49.77 x 24.00, line 49.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 99, y 55 to 69; Core Text ink 291, x 51 to 99, y 50 to 64
+kern 0.5: size 59.77 x 24.00, bounds 59.77 x 24.00, line 59.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 292, x 51 to 107, y 55 to 69; Core Text ink 292, x 51 to 107, y 50 to 64
+kern 5: size 77.77 x 24.00, bounds 77.77 x 24.00, line 77.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 120, y 55 to 69; Core Text ink 291, x 51 to 120, y 50 to 64
+kern 5 in the middle: size 67.77 x 24.00, bounds 67.77 x 24.00, line 67.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 115, y 55 to 69; Core Text ink 291, x 51 to 115, y 50 to 64
+tracking -1: size 53.77 x 24.00, bounds 53.77 x 24.00, line 53.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 102, y 55 to 69; Core Text ink 291, x 51 to 102, y 50 to 64
+tracking 3: size 69.77 x 24.00, bounds 69.77 x 24.00, line 69.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 114, y 55 to 69; Core Text ink 291, x 51 to 114, y 50 to 64
+baseline offset -12: size 57.77 x 36.00, bounds 57.77 x 36.00, line 57.77, 3.40 up, 16.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 69; Core Text ink 291, x 51 to 105, y 38 to 52
+baseline offset -12 in the middle: size 57.77 x 36.00, bounds 57.77 x 36.00, line 57.77, 15.40 up, 16.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 81; Core Text ink 291, x 51 to 105, y 38 to 64
+baseline offset -3: size 57.77 x 27.00, bounds 57.77 x 27.00, line 57.77, 12.40 up, 7.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 69; Core Text ink 291, x 51 to 105, y 47 to 61
+baseline offset -3 in the middle: size 57.77 x 27.00, bounds 57.77 x 27.00, line 57.77, 15.40 up, 7.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 72; Core Text ink 291, x 51 to 105, y 47 to 64
+baseline offset 3: size 57.77 x 27.00, bounds 57.77 x 27.00, line 57.77, 18.40 up, 1.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 58 to 72; Core Text ink 291, x 51 to 105, y 53 to 67
+baseline offset 3 in the middle: size 57.77 x 27.00, bounds 57.77 x 27.00, line 57.77, 18.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 72; Core Text ink 291, x 51 to 105, y 50 to 67
+baseline offset 12: size 57.77 x 36.00, bounds 57.77 x 36.00, line 57.77, 27.40 up, 0.00 down, 0.00 between; AppKit ink 291, x 51 to 105, y 67 to 81; Core Text ink 291, x 51 to 105, y 62 to 76
+baseline offset 12 in the middle: size 57.77 x 36.00, bounds 57.77 x 36.00, line 57.77, 27.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 81; Core Text ink 291, x 51 to 105, y 50 to 76
+superscript -1: size 57.77 x 33.00, bounds 57.77 x 33.00, line 57.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 78; Core Text ink 291, x 51 to 105, y 50 to 64
+superscript 1: size 57.77 x 34.00, bounds 57.77 x 34.00, line 57.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 79; Core Text ink 291, x 51 to 105, y 50 to 64
+superscript 2: size 57.77 x 44.00, bounds 57.77 x 44.00, line 57.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 89; Core Text ink 291, x 51 to 105, y 50 to 64
+expansion -0.4: size 38.73 x 24.00, bounds 38.73 x 24.00, line 57.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 189, x 51 to 87, y 55 to 69; Core Text ink 291, x 51 to 105, y 50 to 64
+expansion 0.4: size 86.19 x 24.00, bounds 86.19 x 24.00, line 57.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 435, x 52 to 133, y 55 to 69; Core Text ink 291, x 51 to 105, y 50 to 64
+obliqueness -0.3: size 173.32 x 72.00, bounds 173.32 x 72.00, line 173.32, 46.20 up, 13.80 down, 0.00 between; AppKit ink 2769, x 42 to 217, y 64 to 107; Core Text ink 2684, x 54 to 217, y 50 to 93
+obliqueness 0.3: size 173.32 x 72.00, bounds 173.32 x 72.00, line 173.32, 46.20 up, 13.80 down, 0.00 between; AppKit ink 2770, x 54 to 230, y 64 to 107; Core Text ink 2684, x 54 to 217, y 50 to 93
+plain, 60: size 173.32 x 72.00, bounds 173.32 x 72.00, line 173.32, 46.20 up, 13.80 down, 0.00 between; AppKit ink 2684, x 54 to 217, y 64 to 107; Core Text ink 2684, x 54 to 217, y 50 to 93
+stroke width -5: size 173.32 x 72.00, bounds 173.32 x 72.00, line 173.32, 46.20 up, 13.80 down, 0.00 between; AppKit ink 3818, x 53 to 219, y 62 to 108; Core Text ink 3818, x 53 to 219, y 48 to 94
+stroke width 2: size 173.32 x 72.00, bounds 173.32 x 72.00, line 173.32, 46.20 up, 13.80 down, 0.00 between; AppKit ink 963, x 54 to 219, y 63 to 107; Core Text ink 963, x 54 to 219, y 49 to 93
+stroke width 5: size 173.32 x 72.00, bounds 173.32 x 72.00, line 173.32, 46.20 up, 13.80 down, 0.00 between; AppKit ink 2609, x 53 to 219, y 62 to 108; Core Text ink 2609, x 53 to 219, y 48 to 94
+no ligature: size 76.67 x 72.00, bounds 76.67 x 72.00, line 76.67, 46.20 up, 13.80 down, 0.00 between; AppKit ink 1105, x 50 to 122, y 64 to 107; Core Text ink 1105, x 50 to 122, y 50 to 93
+ligature: size 76.67 x 72.00, bounds 76.67 x 72.00, line 76.67, 46.20 up, 13.80 down, 0.00 between; AppKit ink 1094, x 50 to 121, y 64 to 107; Core Text ink 1094, x 50 to 121, y 50 to 93
+line height 1.5: size 57.77 x 36.00, bounds 57.77 x 36.00, line 57.77, 15.40 up, 4.60 down, 0.00 between; AppKit ink 291, x 51 to 105, y 55 to 69; Core Text ink 291, x 51 to 105, y 50 to 64
+1 of the room, minimum scale 0.4: scale 1.0000, bounds 210.14 x 24.00
+0.95 of the room, minimum scale 0.4: scale 0.9531, bounds 199.63 x 48.00
+0.9 of the room, minimum scale 0.4: scale 0.8969, bounds 189.12 x 48.00
+0.8 of the room, minimum scale 0.4: scale 0.8031, bounds 168.11 x 48.00
+0.7 of the room, minimum scale 0.4: scale 0.7000, bounds 147.10 x 48.00
+0.6 of the room, minimum scale 0.4: scale 0.5969, bounds 126.08 x 48.00
+0.5 of the room, minimum scale 0.4: scale 0.5406, bounds 92.62 x 72.00
+0.3 of the room, minimum scale 0.4: scale 0.5406, bounds 63.04 x 120.00

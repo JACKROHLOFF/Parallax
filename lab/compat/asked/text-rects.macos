@@ -1,0 +1,127 @@
+# macOS 27.3, arm64
+field size 0 own height: title 4 4 92 16 drawing 4 4 92 16
+field size 0 high: title 4 4 92 32 drawing 4 4 92 32
+rounded field size 0 own height: title 0 4 100 16 drawing 4 4 92 16
+rounded field size 0 high: title 0 4 100 32 drawing 4 4 92 32
+bordered field size 0 own height: title 2 3 96 15 drawing 2 3 96 15
+bordered field size 0 high: title 2 3 96 35 drawing 2 3 96 35
+label size 0 own height: title 0 0 100 16 drawing 0 0 100 16
+label size 0 high: title 0 0 100 40 drawing 0 0 100 40
+combo box size 0 own height: title 4 4 29.5 16 drawing 0 0 100 16
+combo box size 0 high: title 4 4 29.5 16 drawing 0 0 100 16
+search field size 0 own height: title 22 4 48 16 drawing 22 4 48 16
+  text 22 4 48 16 glass 3 0.5 21 24 cancel 57.5 0.5 24 24
+search field size 0 high: title 22 12 48 16 drawing 22 12 48 16
+  text 22 12 48 16 glass 3 0.5 21 24 cancel 57.5 0.5 24 24
+slider size 0 horizontal ticks 0: thickness 16 of 16, knob 20 0 20 16, bar 0 5 100 6, knobThickness 20
+slider size 0 vertical ticks 0: thickness 16 of 16, knob 0 60 16 20, bar 5 0 6 100, knobThickness 20
+slider size 0 horizontal ticks 1: thickness 16 of 16, knob 20 0 20 16, bar 0 5 100 6, knobThickness 20
+  marks -1 7 2 2, 24 7 2 2, 99 7 2 2
+slider size 0 vertical ticks 1: thickness 16 of 16, knob 0 60 16 20, bar 5 0 6 100, knobThickness 20
+  marks -1 49 2 2, 3 49 2 2, 15 49 2 2
+slider size 0 horizontal ticks 2: thickness 16 of 16, knob 20 0 20 16, bar 0 5 100 6, knobThickness 20
+  marks -1 7 2 2, 24 7 2 2, 99 7 2 2
+slider size 0 vertical ticks 2: thickness 16 of 16, knob 0 60 16 20, bar 5 0 6 100, knobThickness 20
+  marks -1 49 2 2, 3 49 2 2, 15 49 2 2
+pop-up size 0 pop-up bordered: title 12 4 39 16
+pop-up size 0 pull-down bordered: title 12 4 39 16
+pop-up size 0 pop-up plain: title 8 4.5 75 16
+pop-up size 0 pull-down plain: title 8 4.5 76 16
+check box size 0: frame 0 0 48.5 16 title 22 0 26.5 16 image 0 0 16 16
+radio size 0: frame 0 0 48.5 16 title 22 0 26.5 16 image 0 0 16 16
+field size 1 own height: title 4 4 92 16 drawing 4 4 92 16
+field size 1 high: title 4 4 92 32 drawing 4 4 92 32
+rounded field size 1 own height: title 0 4 100 16 drawing 4 4 92 16
+rounded field size 1 high: title 0 4 100 32 drawing 4 4 92 32
+bordered field size 1 own height: title 2 3 96 15 drawing 2 3 96 15
+bordered field size 1 high: title 2 3 96 35 drawing 2 3 96 35
+label size 1 own height: title 0 0 100 16 drawing 0 0 100 16
+label size 1 high: title 0 0 100 40 drawing 0 0 100 40
+combo box size 1 own height: title 4 2 29.5 16 drawing 0 0 100 16
+combo box size 1 high: title 4 2 29.5 16 drawing 0 0 100 16
+search field size 1 own height: title 16 1 58 16 drawing 16 1 58 16
+  text 16 1 58 16 glass 3 -0.5 15 20 cancel 51.5 -0.5 20 20
+search field size 1 high: title 16 11 58 16 drawing 16 11 58 16
+  text 16 11 58 16 glass 3 -0.5 15 20 cancel 51.5 -0.5 20 20
+slider size 1 horizontal ticks 0: thickness 14 of 14, knob 20.5 0 18 14, bar 0 5 100 4, knobThickness 18
+slider size 1 vertical ticks 0: thickness 14 of 14, knob 0 61.5 14 18, bar 5 0 4 100, knobThickness 18
+slider size 1 horizontal ticks 1: thickness 18 of 18, knob 22.5 0 10 18, bar 0 7 100 4, knobThickness 10
+  marks -1 8 2 2, 24 8 2 2, 99 8 2 2
+slider size 1 vertical ticks 1: thickness 18 of 18, knob 0 67.5 18 10, bar 7 0 4 100, knobThickness 10
+  marks -1 49 2 2, 3.5 49 2 2, 17 49 2 2
+slider size 1 horizontal ticks 2: thickness 18 of 18, knob 22.5 0 10 18, bar 0 7 100 4, knobThickness 10
+  marks -1 8 2 2, 24 8 2 2, 99 8 2 2
+slider size 1 vertical ticks 2: thickness 18 of 18, knob 0 67.5 18 10, bar 7 0 4 100, knobThickness 10
+  marks -1 49 2 2, 3.5 49 2 2, 17 49 2 2
+pop-up size 1 pop-up bordered: title 10 2 39 16
+pop-up size 1 pull-down bordered: title 10 2 39 16
+pop-up size 1 pop-up plain: title 8 3 78 16
+pop-up size 1 pull-down plain: title 8 3 76 16
+check box size 1: frame 0 0 41 14 title 18 0 23 14 image 0 0 14 14
+radio size 1: frame 0 0 41 14 title 18 0 23 14 image 0 0 14 14
+field size 2 own height: title 4 4 92 16 drawing 4 4 92 16
+field size 2 high: title 4 4 92 32 drawing 4 4 92 32
+rounded field size 2 own height: title 0 4 100 16 drawing 4 4 92 16
+rounded field size 2 high: title 0 4 100 32 drawing 4 4 92 32
+bordered field size 2 own height: title 2 3 96 15 drawing 2 3 96 15
+bordered field size 2 high: title 2 3 96 35 drawing 2 3 96 35
+label size 2 own height: title 0 0 100 16 drawing 0 0 100 16
+label size 2 high: title 0 0 100 40 drawing 0 0 100 40
+combo box size 2 own height: title 4 0 29.5 16 drawing 0 0 100 16
+combo box size 2 high: title 4 0 29.5 16 drawing 0 0 100 16
+search field size 2 own height: title 14 0 64 15.3105 drawing 14 0 64 15.3105
+  text 14 0 64 15.3105 glass 3 -1.5 13 16 cancel 49.5 -1.5 16 16
+search field size 2 high: title 14 12 64 15.3105 drawing 14 12 64 15.3105
+  text 14 12 64 15.3105 glass 3 -1.5 13 16 cancel 49.5 -1.5 16 16
+slider size 2 horizontal ticks 0: thickness 12 of 12, knob 21 0 16 12, bar 0 4 100 4, knobThickness 16
+slider size 2 vertical ticks 0: thickness 12 of 12, knob 0 63 12 16, bar 4 0 4 100, knobThickness 16
+slider size 2 horizontal ticks 1: thickness 16 of 16, knob 23 0 8 16, bar 0 6 100 4, knobThickness 8
+  marks -1 7 2 2, 24 7 2 2, 99 7 2 2
+slider size 2 vertical ticks 1: thickness 16 of 16, knob 0 69 16 8, bar 6 0 4 100, knobThickness 8
+  marks -1 49 2 2, 3 49 2 2, 15 49 2 2
+slider size 2 horizontal ticks 2: thickness 16 of 16, knob 23 0 8 16, bar 0 6 100 4, knobThickness 8
+  marks -1 7 2 2, 24 7 2 2, 99 7 2 2
+slider size 2 vertical ticks 2: thickness 16 of 16, knob 0 69 16 8, bar 6 0 4 100, knobThickness 8
+  marks -1 49 2 2, 3 49 2 2, 15 49 2 2
+pop-up size 2 pop-up bordered: title 8 0 39 16
+pop-up size 2 pull-down bordered: title 8 0 39 16
+pop-up size 2 pop-up plain: title 8 0 79 16
+pop-up size 2 pull-down plain: title 8 0 76 16
+check box size 2: frame 0 0 35.5 12 title 16 0.5 19.5 11 image 0 0.5 12 12
+radio size 2: frame 0 0 35.5 12 title 16 0.5 19.5 11 image 0 0.5 12 12
+field size 3 own height: title 4 4 92 16 drawing 4 4 92 16
+field size 3 high: title 4 4 92 32 drawing 4 4 92 32
+rounded field size 3 own height: title 0 4 100 16 drawing 4 4 92 16
+rounded field size 3 high: title 0 4 100 32 drawing 4 4 92 32
+bordered field size 3 own height: title 2 3 96 15 drawing 2 3 96 15
+bordered field size 3 high: title 2 3 96 35 drawing 2 3 96 35
+label size 3 own height: title 0 0 100 16 drawing 0 0 100 16
+label size 3 high: title 0 0 100 40 drawing 0 0 100 40
+combo box size 3 own height: title 4 6 29.5 16 drawing 0 0 100 16
+combo box size 3 high: title 4 6 29.5 16 drawing 0 0 100 16
+search field size 3 own height: title 26 6 40 20 drawing 26 6 40 20
+  text 26 6 40 20 glass 3 0.5 25 28 cancel 61.5 0.5 28 28
+search field size 3 high: title 26 12 40 20 drawing 26 12 40 20
+  text 26 12 40 20 glass 3 0.5 25 28 cancel 61.5 0.5 28 28
+slider size 3 horizontal ticks 0: thickness 20 of 20, knob 19 0 24 20, bar 0 7 100 6, knobThickness 24
+slider size 3 vertical ticks 0: thickness 20 of 20, knob 0 57 20 24, bar 7 0 6 100, knobThickness 24
+slider size 3 horizontal ticks 1: thickness 20 of 20, knob 19 0 24 20, bar 0 7 100 6, knobThickness 24
+  marks -1 9 2 2, 24 9 2 2, 99 9 2 2
+slider size 3 vertical ticks 1: thickness 20 of 20, knob 0 57 20 24, bar 7 0 6 100, knobThickness 24
+  marks -1 49 2 2, 4 49 2 2, 19 49 2 2
+slider size 3 horizontal ticks 2: thickness 20 of 20, knob 19 0 24 20, bar 0 7 100 6, knobThickness 24
+  marks -1 9 2 2, 24 9 2 2, 99 9 2 2
+slider size 3 vertical ticks 2: thickness 20 of 20, knob 0 57 20 24, bar 7 0 6 100, knobThickness 24
+  marks -1 49 2 2, 4 49 2 2, 19 49 2 2
+pop-up size 3 pop-up bordered: title 14 6 39 16
+pop-up size 3 pull-down bordered: title 14 6 39 16
+pop-up size 3 pop-up plain: title 8 4.5 75 16
+pop-up size 3 pull-down plain: title 8 4.5 76 16
+check box size 3: frame 0 0 50.5 18 title 24 1 26.5 16 image 0 0 18 18
+radio size 3: frame 0 0 50.5 18 title 24 1 26.5 16 image 0 0 18 18
+box title position 0 type 0: title 0 0 0 0 border 0 0 110 60 content 5 5 100 50 font 11
+box title position 1 type 0: title 7 46 27.4219 14 border 0 0 110 48 content 5 5 100 38 font 11
+box title position 2 type 0: title 7 46 27.4219 14 border 0 0 110 48 content 5 5 100 38 font 11
+box title position 3 type 0: title 7 48 27.4219 14 border 0 0 110 60 content 5 5 100 45 font 11
+box title position 4 type 0: title 7 -2 27.4219 14 border 0 0 110 60 content 5 10 100 45 font 11
+box title position 2 type 1: title 7 46 27.4219 14 border 0 0 110 48 content 5 5 100 38 font 11

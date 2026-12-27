@@ -1,0 +1,21 @@
+diff --git a/src/external/file_cmds/CMakeLists.txt b/src/external/file_cmds/CMakeLists.txt
+index b6179c3..591068b 100644
+--- a/src/external/file_cmds/CMakeLists.txt
++++ b/src/external/file_cmds/CMakeLists.txt
+@@ -57,9 +57,13 @@ add_darling_executable(rmdir rmdir/rmdir.c)
+ add_darling_executable(stat stat/stat.c)
+ add_darling_executable(touch touch/touch.c)
+ add_darling_executable(truncate truncate/truncate.c)
+-# xattr/xattr.c (file_cmds-400) is not built: /usr/bin/xattr is the Python xattr
+-# tool installed by python_modules, which older macOS releases ship, and both
+-# would install to the same path.
++# /usr/bin/xattr is the Python xattr tool that python_modules installs, which older
++# macOS releases ship. A Darling without Python (its source left out) gets the one
++# in C (file_cmds-400), as newer macOS releases have it: both have the same path.
++if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../python_modules/Modules")
++	add_darling_executable(xattr xattr/xattr.c)
++	install(TARGETS xattr DESTINATION libexec/darling/usr/bin)
++endif()
+ 
+ # humanize_number and expand_number come from libutil
+ target_link_libraries(df util)

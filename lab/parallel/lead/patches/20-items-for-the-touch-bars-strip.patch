@@ -1,0 +1,23 @@
++[NSTouchBarItem addSystemTrayItem:] and +removeSystemTrayItem: exist and do nothing, as there is no Touch Bar.
+Not in the public headers, but MTMR and YT Music send them and met an exception, which neither does on macOS 27.3.1.
+Found by hand after the machine had named the place; no repair loop took part.
+
+diff --git a/src/external/cocotron/AppKit/NSTouchBarItem.m b/src/external/cocotron/AppKit/NSTouchBarItem.m
+index 48ab46a..8b2bd93 100644
+--- a/src/external/cocotron/AppKit/NSTouchBarItem.m
++++ b/src/external/cocotron/AppKit/NSTouchBarItem.m
+@@ -59,6 +59,14 @@ NS_EXTRA_SYNTHESIZE_ASSIGN(NSTouchBarItem, visibilityPriority, _visibilityPriori
+     NSLog(@"Stub called: %@ in %@", NSStringFromSelector([anInvocation selector]), [self class]);
+ }
+ 
++// Not in the public headers, but applications send them (MTMR, YT Music): an item for the strip at the right of a Touch Bar. There is no such strip here, so there is
++// nothing to put it into. Evidence: neither application meets an exception on macOS 27.3.1, on a Mac without a Touch Bar.
+++ (void) addSystemTrayItem: (NSTouchBarItem *) item {
++}
++
+++ (void) removeSystemTrayItem: (NSTouchBarItem *) item {
++}
++
+ - (instancetype) initWithIdentifier: (NSTouchBarItemIdentifier) identifier {
+     if ((self = [super init]) != nil)
+         _identifier = [identifier copy];

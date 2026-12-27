@@ -1,0 +1,431 @@
+Corrects what an independent review (workflows/review/REVIEW.md) found in 00b-runtime-stress and 00c-runtime-soak, on top of them:
+- NSThread: a call for a thread that has ended ran on whichever thread got its address next. It is refused now; who waits for it gets NSDestinationInvalidException.
+- sigexc.c: the main thread's signal stack is a variable and is not given back; with 16 KB pages its neighbours went with it.
+- bsdthread_terminate.c: the page below the stack is asked for before it is read; a thread that ended on a coroutine's stack crashed.
+- poll.c, pselect.c: a wait that nothing of the program's ended goes on, also where Linux has only ppoll, and for select().
+- restartable.c: the Objective-C runtime's signal goes only to threads that aren't asleep in a system call. So it ends or prolongs no wait of any kind (kevent, sockets with a time limit, conditions).
+- libkqueue: a disturbed kevent() waits for the rest of its time, not for all of it again.
+- the test thread-callbacks joined a detached thread.
+Tests: tests/nsthread-perform-on-ended-thread.m, workflows/review/*. Runs, with and without: verdicts/runtime-corrected.md.
+
+diff --git a/src/external/foundation/src/NSThread.m b/src/external/foundation/src/NSThread.m
+index 27a9cb7..7231438 100644
+--- a/src/external/foundation/src/NSThread.m
++++ b/src/external/foundation/src/NSThread.m
+@@ -52,6 +52,7 @@ CF_PRIVATE
+     NSMutableArray *modes;
+     NSCondition *waiter;
+     BOOL *signalled;
++    BOOL abandoned; // the thread ended before it came to the call
+     CFRunLoopSourceRef source;
+ }
+ @end
+@@ -94,7 +95,28 @@ static void NSThreadEnd(void *context)
+     NS_AUTORELEASEPOOL_BEGIN
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSThreadWillExitNotification object:nil userInfo:nil];
+     NS_AUTORELEASEPOOL_END
+-    thread->_state = NSThreadFinished;
++    // From here on no call may reach the thread: its pthread_t goes away, and the next thread may get the same one, with a run
++    // loop of its own under the same key. Whoever waits for a call that was never made is woken.
++    // Test: tests/nsthread-perform-on-ended-thread.m
++    NSArray *left = nil;
++    @synchronized(thread) {
++        thread->_state = NSThreadFinished;
++        left = thread->_performers;
++        thread->_performers = nil;
++    }
++    for (_NSThreadPerformInfo *info in left)
++    {
++        CFRunLoopSourceInvalidate(info->source);
++        if (info->waiter)
++        {
++            [info->waiter lock];
++            info->abandoned = YES;
++            *info->signalled = YES;
++            [info->waiter signal];
++            [info->waiter unlock];
++        }
++    }
++    [left release];
+     [thread release];
+ }
+ 
+@@ -486,11 +508,16 @@ static void __NSThreadInfoPerformer(void *info)
+     NS_AUTORELEASEPOOL_END
+ }
+ 
+-- (void)_nq:(_NSThreadPerformInfo *)info
++// NO when the thread has ended.
++- (BOOL)_nq:(_NSThreadPerformInfo *)info
+ {
++    // held to the end: as long as it is, the thread can't end and _thread is still its own
+     @synchronized(self) {
+-        [_performers addObject:info];
++    if (_performers == nil && _state == NSThreadFinished)
++    {
++        return NO;
+     }
++    [_performers addObject:info];
+     CFRunLoopRef rl = _CFRunLoopGet0(_thread);
+     CFRunLoopSourceContext ctx = {
+         .version = 0,
+@@ -509,6 +536,8 @@ static void __NSThreadInfoPerformer(void *info)
+     }
+     CFRunLoopSourceSignal(info->source);
+     CFRunLoopWakeUp(rl);
++    }
++    return YES;
+ }
+ 
+ @end
+@@ -557,8 +586,8 @@ static void NSThreadPerform(id self, SEL aSelector, NSThread *thr, id arg, BOOL
+     {
+         info->waiter = NULL;
+     }
+-    [thr _nq:info];
+-    if (waitUntilDone)
++    BOOL gone = ![thr _nq:info];
++    if (waitUntilDone && !gone)
+     {
+         [info->waiter lock];
+         // -wait may return without a signal, and signalled lives in this frame: leaving before
+@@ -567,9 +596,15 @@ static void NSThreadPerform(id self, SEL aSelector, NSThread *thr, id arg, BOOL
+         {
+             [info->waiter wait];
+         }
++        gone = info->abandoned;
+         [info->waiter unlock];
+     }
+     [info release];
++    // as on macOS for a caller that waits (its message is known from many crash logs); a call that nobody waits for is dropped
++    if (gone && waitUntilDone)
++    {
++        [NSException raise:NSDestinationInvalidException format:@"target thread exited while waiting for the perform"];
++    }
+ }
+ 
+ - (void)performSelector:(SEL)aSelector onThread:(NSThread *)thr withObject:(id)arg waitUntilDone:(BOOL)waitUntilDone modes:(NSArray *)modes
+diff --git a/src/external/foundation/tests/nsthread-perform-on-ended-thread.m b/src/external/foundation/tests/nsthread-perform-on-ended-thread.m
+new file mode 100644
+index 0000000..3332e8b
+--- /dev/null
++++ b/src/external/foundation/tests/nsthread-perform-on-ended-thread.m
+@@ -0,0 +1,53 @@
++// A call for a thread that has ended must not run on another thread, though the next one may lie at the same place in memory; who waits for it gets an exception.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++#include <unistd.h>
++
++@interface Caller : NSObject { @public NSThread *wanted; int astray, done; } @end
++@implementation Caller
++- (void)nothing { }
++- (void)call:(id)unused { if ([NSThread currentThread] == wanted) done++; else astray++; }
++- (void)loop { @autoreleasepool { [[NSRunLoop currentRunLoop] addPort:[NSPort port] forMode:NSDefaultRunLoopMode]; [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]]; } }
++@end
++
++int main(void)
++{
++    @autoreleasepool {
++        int failed = 0, raised = 0;
++        Caller *c = [[Caller alloc] init];
++        for (int i = 0; i < 8; i++) {
++            NSThread *ended = [[NSThread alloc] initWithTarget:c selector:@selector(nothing) object:nil];
++            [ended start];
++            while (![ended isFinished]) usleep(500);
++            usleep(5000);
++            NSThread *next = [[NSThread alloc] initWithTarget:c selector:@selector(loop) object:nil];
++            [next start];
++            usleep(20000);
++            c->wanted = ended;
++            [c performSelector:@selector(call:) onThread:ended withObject:nil waitUntilDone:NO];
++            @try { [c performSelector:@selector(call:) onThread:ended withObject:nil waitUntilDone:YES]; }
++            @catch (NSException *e) { raised += [[e name] isEqual:NSDestinationInvalidException]; }
++            while (![next isFinished]) usleep(1000);
++        }
++        if (c->astray) { printf("FAIL: %d calls ran on another thread\n", c->astray); failed = 1; }
++        if (raised != 8) { printf("FAIL: %d of 8 raised\n", raised); failed = 1; }
++
++        // a thread that ends while somebody waits for a call it never comes to
++        NSThread *busy = [[NSThread alloc] initWithBlock:^{ usleep(100000); }];
++        [busy start];
++        raised = 0;
++        @try { [c performSelector:@selector(call:) onThread:busy withObject:nil waitUntilDone:YES]; }
++        @catch (NSException *e) { raised = [[e name] isEqual:NSDestinationInvalidException]; }
++        if (!raised) { puts("FAIL: a thread that ends without the call: no exception"); failed = 1; }
++
++        // and one that lives gets its calls, all of them, in order
++        NSThread *lives = [[NSThread alloc] initWithTarget:c selector:@selector(loop) object:nil];
++        c->wanted = lives;
++        c->done = 0;
++        [lives start];
++        for (int i = 0; i < 50; i++) [c performSelector:@selector(call:) onThread:lives withObject:nil waitUntilDone:i % 2];
++        if (c->done != 50) { printf("FAIL: %d of 50 calls done\n", c->done); failed = 1; }
++        if (!failed) puts("PASS: calls for threads that have ended");
++        return failed;
++    }
++}
+diff --git a/src/external/foundation/tests/thread-callbacks.m b/src/external/foundation/tests/thread-callbacks.m
+index aedce0e..cd9ce7b 100644
+--- a/src/external/foundation/tests/thread-callbacks.m
++++ b/src/external/foundation/tests/thread-callbacks.m
+@@ -1,5 +1,6 @@
+ #import <Foundation/Foundation.h>
+ #include <pthread.h>
++#include <unistd.h>
+ #include <dispatch/dispatch.h>
+ #undef NDEBUG
+ #include <assert.h>
+@@ -34,7 +35,8 @@ int main(void) {
+             [thread start];
+             assert(dispatch_semaphore_wait(thread->entered,
+                 dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) == 0);
+-            assert(pthread_join(thread->nativeThread, NULL) == 0);
++            // NSThread's threads are detached: nobody can join them, their end is seen from outside
++            for (int wait = 0; wait < 5000 && !([thread isFinished] && observer->exits == i + 1); ++wait) usleep(1000);
+             assert(thread->identityMatches);
+             assert([thread isFinished]);
+             assert(observer->exits == i + 1);
+diff --git a/src/external/libkqueue/src/linux/platform.c b/src/external/libkqueue/src/linux/platform.c
+index b07ef0a..f8704cd 100644
+--- a/src/external/libkqueue/src/linux/platform.c
++++ b/src/external/libkqueue/src/linux/platform.c
+@@ -253,11 +253,21 @@ linux_kevent_wait(
+ 
+ 	epevt = epevt_get();
+     dbg_puts("waiting for events");
++    struct timespec begin, now;
++    if (timeout > 0)
++        (void) clock_gettime(CLOCK_MONOTONIC, &begin);
++    int left = timeout;
+ restart:
+-    nret = epoll_wait(kqueue_epfd(kq), &epevt[0], nevents, timeout);
++    nret = epoll_wait(kqueue_epfd(kq), &epevt[0], nevents, left);
+     if (nret < 0) {
+-        if (errno == EINTR) // only happens when ptrace() is called
+-           goto restart;
++        if (errno == EINTR) { // a suspension or ptrace(): on, but only for what is left of the time
++            if (timeout > 0) {
++                (void) clock_gettime(CLOCK_MONOTONIC, &now);
++                int64_t gone = (int64_t) (now.tv_sec - begin.tv_sec) * 1000 + (now.tv_nsec - begin.tv_nsec) / 1000000;
++                left = gone >= timeout ? 0 : timeout - (int) gone;
++            }
++            goto restart;
++        }
+         dbg_perror("epoll_wait");
+         return (-1);
+     }
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
+index 52e34a0..173982f 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
+@@ -1633,6 +1633,11 @@ void sigexc_thread_exit(void)
+ 	if (state == NULL)
+ 		return;
+ 
++	// The main thread's (sigexc_setup()) is no mapping of its own but a variable, and others lie behind it: with pages of 16 KB
++	// munmap() would take them away too. It stays.
++	if ((char*) state->darling.ss_sp >= sigexc_altstack && (char*) state->darling.ss_sp < sigexc_altstack + sizeof(sigexc_altstack))
++		return;
++
+ 	// a thread that ends inside a handler may stand on it
+ 	uintptr_t here = (uintptr_t) __builtin_frame_address(0);
+ 	if (here >= (uintptr_t) state->darling.ss_sp && here < (uintptr_t) state->darling.ss_sp + state->darling.ss_size)
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/restartable.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/restartable.c
+index a18805f..5f15eab 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/restartable.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/restartable.c
+@@ -1,7 +1,7 @@
+ /* XNU serves the restartable-range interface through MIG, backed by per-task state in the kernel.
+  * Darling has no kernel task to interrupt, so the guest implementations validate and record the
+  * caller's ranges. task_restartable_ranges_synchronize stops no thread: it sends every other
+- * thread of the process a real-time signal (SIGNAL_RESTARTABLE_SYNC, handled in sigexc.c), and
++ * thread of the process that isn't asleep in a system call a real-time signal (SIGNAL_RESTARTABLE_SYNC, handled in sigexc.c), and
+  * the handler, running on the interrupted thread, rewrites the interrupted PC to the range's
+  * recovery address when it is inside a range, then acknowledges. */
+ 
+@@ -379,6 +379,52 @@ reapUnreachableThreads(int pid)
+ 	}
+ }
+ 
++/* Whether the thread is asleep in a system call. It is outside every range then, and what it reads when it comes back it reads after
++ * the caller's update, for the scheduler has fenced on both sides. So it needs no signal, and must not get one if that can be
++ * helped: a signal, even a restarted one, ends or prolongs waits (select, kevent, a condition's or a socket's time limit).
++ * Linux writes "running", or the number of the call with its arguments, sp and pc; -1 where the thread sleeps for another reason, as in a
++ * page fault, where it may well be inside a range. Without that file (it is optional) every thread is signalled. */
++static int
++sleepsInSystemCall(int procId)
++{
++	char path[48] = "/proc/self/task/", rev[12], buf[256];
++	int len = 16, digits = 0;
++	uint64_t pc = 0;
++
++	for (int v = procId; v > 0; v /= 10)
++		rev[digits++] = '0' + v % 10;
++	while (digits)
++		path[len++] = rev[--digits];
++	for (const char *t = "/syscall"; *t; t++)
++		path[len++] = *t;
++	path[len] = 0;
++
++	long fd = LINUX_SYSCALL(__NR_openat, LINUX_AT_FDCWD, path, LINUX_O_RDONLY | LINUX_O_CLOEXEC, 0);
++
++	if (fd < 0)
++		return 0;
++
++	long n = LINUX_SYSCALL(__NR_read, fd, buf, sizeof(buf));
++
++	LINUX_SYSCALL(__NR_close, fd);
++	if (n <= 0 || buf[0] < '0' || buf[0] > '9')
++		return 0;
++	/* the last word is the pc, in hex */
++	while (n > 0 && (buf[n - 1] == '\n' || buf[n - 1] == ' '))
++		n--;
++	for (long i = n - 1, shift = 0; i > 0 && shift < 64; i--, shift += 4) {
++		char c = buf[i];
++
++		if (c >= '0' && c <= '9')
++			pc |= (uint64_t)(c - '0') << shift;
++		else if (c >= 'a' && c <= 'f')
++			pc |= (uint64_t)(c - 'a' + 10) << shift;
++		else
++			break;
++	}
++	return pc != 0 && recoveryPC(pc) == 0;
++}
++
+ /* Whether the thread was found parked with the signal blocked and pending by an earlier round and
+  * still is. Signalling it again would queue one more real-time signal per call, never consumed,
+  * against the user's pending-signal limit. */
+@@ -411,7 +457,7 @@ syncRound(int n, int pid)
+ 	for (int i = 0; i < n; i++) {
+ 		long rv;
+ 
+-		if (stillParked(gSyncTid[i], gSyncProc[i])) {
++		if (sleepsInSystemCall(gSyncProc[i]) || stillParked(gSyncTid[i], gSyncProc[i])) {
+ 			syncSlotDone(i, SYNC_GONE);
+ 			continue;
+ 		}
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c
+index bc0ade6..b676b55 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c
+@@ -1,12 +1,14 @@
+ #include <darling/emulation/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.h>
+ 
+ #include <sys/errno.h>
++#include <stdbool.h>
+ #include <stddef.h>
+ #include <stdint.h>
+ 
+ #include <darling/emulation/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.h>
+ #include <darling/emulation/common/base.h>
+ #include <darling/emulation/conversion/errno.h>
++#include <darling/emulation/conversion/duct_errno.h>
+ #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
+ #include <darling/emulation/linux_premigration/elfcalls_wrapper.h>
+ #include <darling/emulation/common/guarded/table.h>
+@@ -48,6 +50,13 @@ void leave_own_stack(void (*fn)(void*), void* arg)
+ 	sigexc_call_on_stack((uintptr_t) base + SCRATCH_SIZE - 64, fn, arg);
+ }
+ 
++// Whether there is anything at the address: Linux reads the new mask before it looks at the unknown first argument (EINVAL), and says
++// EFAULT if it can't. A thread may end on a stack that the program made itself, a coroutine's, with nothing at all below it.
++static bool can_be_read(const void* address)
++{
++	return LINUX_SYSCALL(__NR_rt_sigprocmask, -1, address, NULL, 8) != -LINUX_EFAULT;
++}
++
+ long sys_bsdthread_terminate(void* stackaddr, unsigned long freesize, int port,
+ 		int join_sem)
+ {
+@@ -61,7 +70,7 @@ long sys_bsdthread_terminate(void* stackaddr, unsigned long freesize, int port,
+ 	if (here < (uintptr_t) stackaddr || here >= (uintptr_t) stackaddr + freesize)
+ 	{
+ 		void* scratch = (void*) (here & ~(SCRATCH_SIZE - 1));
+-		if (LINUX_SYSCALL0(__NR_getpid) != LINUX_SYSCALL0(__NR_gettid) && *(unsigned long*) scratch == SCRATCH_MARK)
++		if (LINUX_SYSCALL0(__NR_getpid) != LINUX_SYSCALL0(__NR_gettid) && can_be_read(scratch) && *(unsigned long*) scratch == SCRATCH_MARK)
+ 		{
+ 			if (freesize != 0)
+ 				sys_munmap(stackaddr, freesize);
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/poll.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/poll.c
+index fb4cdbd..fe895a5 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/poll.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/poll.c
+@@ -59,7 +59,13 @@ static long sys_poll_common(struct pollfd* fds, unsigned int nfds, int timeout,
+ 			.tv_nsec = (long)(timeout % 1000) * 1000000L
+ 		};
+ 
+-		ret = LINUX_SYSCALL_C(cancelable, __NR_ppoll, fds, nfds, (timeout < 0) ? NULL : &timeout_ts, NULL);
++		// the same here; Linux writes what is left of the time into timeout_ts
++		unsigned long handlers;
++		do
++		{
++			handlers = bsdthread_registered() ? sigexc_handlers_run() : 0;
++			ret = LINUX_SYSCALL_C(cancelable, __NR_ppoll, fds, nfds, (timeout < 0) ? NULL : &timeout_ts, NULL);
++		} while (ret == -LINUX_EINTR && !pthread_wait_ended_for_the_program(handlers));
+ 	#endif
+ 	if (ret < 0)
+ 		ret = errno_linux_to_bsd(ret);
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/pselect.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/pselect.c
+index c2853a7..03613a5 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/pselect.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/pselect.c
+@@ -7,6 +7,10 @@
+ 
+ #include <darling/emulation/common/base.h>
+ #include <darling/emulation/conversion/errno.h>
++#include <darling/emulation/conversion/duct_errno.h>
++#include <darling/emulation/linux_premigration/signal/sigexc.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.h>
+ #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
+ #include <darling/emulation/xnu_syscall/bsd/helper/bsdthread/cancelable.h>
+ #include <darling/emulation/linux_premigration/misc/ioctl.h>
+@@ -23,6 +27,20 @@ struct linux_timespec {
+ };
+ LINUX_ABI_END
+ 
++// pselect6 until something happens for the program: a suspension, or a signal of our own (the Objective-C runtime sends one to all
++// threads whenever it frees method caches: restartable.c), ends the wait in Linux too. The sets are as they were then, and Linux has
++// written what is left of the time into *left.
++static long pselect_wait(bool cancelable, int nfds, void* rfds, void* wfds, void* efds, struct linux_timespec* left, long* mask_data)
++{
++	for (;;)
++	{
++		unsigned long handlers = bsdthread_registered() ? sigexc_handlers_run() : 0;
++		long ret = LINUX_SYSCALL_C(cancelable, __NR_pselect6, nfds, rfds, wfds, efds, left, mask_data);
++		if (ret != -LINUX_EINTR || pthread_wait_ended_for_the_program(handlers))
++			return ret;
++	}
++}
++
+ static int fd_is_set(int fd, const uint32_t* set)
+ {
+ 	return (set[fd / 32] & (1u << (fd % 32))) != 0;
+@@ -114,7 +132,7 @@ static long pselect_pty_wait(int nfds, uint32_t* rfds, uint32_t* wfds,
+ 			exceptions[nfds / 32] &= valid;
+ 		}
+ 		fd_set_bit(ep, reads);
+-		result = LINUX_SYSCALL_C(cancelable, __NR_pselect6, limit, reads, wfds ? writes : NULL,
++		result = pselect_wait(cancelable, limit, reads, wfds ? writes : NULL,
+ 				exceptions, wait, mask ? mask_data : NULL);
+ 		if (result < 0) goto cleanup;
+ 		if (fd_is_set(ep, reads)) {
+@@ -179,7 +197,7 @@ long sys_pselect_common(int nfds, void* rfds, void* wfds, void* efds, const stru
+ 		if (has_tty) return pselect_pty_wait(nfds, rfds, wfds, efds, timeout, mask, tty, cancelable);
+ 	}
+ 	int ret;
+-	struct linux_timespec { long tv_sec; long tv_nsec; } lts;
++	struct linux_timespec lts;
+ 	long data[2];
+ 	linux_sigset_t lmask;
+ 	if (timeout != NULL)
+@@ -195,7 +213,7 @@ long sys_pselect_common(int nfds, void* rfds, void* wfds, void* efds, const stru
+ 		data[1] = sizeof(lmask);
+ 	}
+ 
+-	ret = LINUX_SYSCALL_C(cancelable, __NR_pselect6, nfds, rfds, wfds, efds,
++	ret = pselect_wait(cancelable, nfds, rfds, wfds, efds,
+ 			(timeout != NULL) ? &lts : NULL,
+ 			(mask != NULL) ? data : NULL);
+ 

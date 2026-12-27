@@ -1,0 +1,471 @@
+From 58fe1f4ddea163572d9f5e20a958f00e8d85cc59 Mon Sep 17 00:00:00 2001
+From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 12:57:30 -0800
+Subject: [PATCH] bsdthread_terminate: release what an ending thread owns
+
+A thread that ended left its alternate signal stack mapped (two regions) and
+the Mach port name it had for itself. It also woke the joiner while still
+running on a stack given with pthread_attr_setstack(), which the joiner may
+unmap at once.
+
+Finish the thread on its alternate signal stack, in the order of XNU's
+_bsdthread_terminate(): free the stack, signal the joiner, drop the name.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../linux_premigration/signal/sigexc.h        |  19 +-
+ .../xnu_syscall/bsd/impl/signal/sigaltstack.h |   1 +
+ .../src/linux_premigration/signal/sigexc.c    |  48 ++++-
+ .../bsd/impl/bsdthread/bsdthread_terminate.c  |  76 ++++++--
+ .../bsd/impl/bsdthread/disable_threadsignal.c |   7 +-
+ .../xnu_syscall/bsd/impl/signal/sigaltstack.c |   3 +
+ darling/tests/thread-exit-resources.c         | 177 ++++++++++++++++++
+ 7 files changed, 307 insertions(+), 24 deletions(-)
+ create mode 100644 darling/tests/thread-exit-resources.c
+
+diff --git a/darling/src/libsystem_kernel/emulation/include/linux_premigration/signal/sigexc.h b/darling/src/libsystem_kernel/emulation/include/linux_premigration/signal/sigexc.h
+index 88fae35b..18123dfc 100644
+--- a/darling/src/libsystem_kernel/emulation/include/linux_premigration/signal/sigexc.h
++++ b/darling/src/libsystem_kernel/emulation/include/linux_premigration/signal/sigexc.h
+@@ -79,6 +79,23 @@ struct linux_ucontext;
+ void restart_if_in_restartable_range(struct linux_ucontext* ctxt);
+ 
+ void sigexc_thread_setup(void);
+-void sigexc_thread_exit(void);
++
++// Called once a thread has begun to exit and no longer takes signals, while its TSD is still valid.
++// Makes Darling's alternate stack the one Linux knows again, marked with SS_AUTODISARM, which
++// sigaltstack() never sets for an application. The mark is kept by Linux, so that the stack can
++// still be found when a joiner has already freed the thread's TSD.
++void sigexc_thread_exiting(void);
++
++// The memory of the calling thread's alternate stack, marked by sigexc_thread_exiting(). It is no
++// longer installed afterwards, and the caller has to unmap it. Does not use the TSD. Returns false,
++// and changes nothing, if there is no marked stack.
++bool sigexc_take_exiting_stack(void** mapping, unsigned long* length);
++
++// sigaltstack() of a thread that is exiting: records the application's stack for later queries,
++// without installing it. Returns false if the thread is not exiting.
++bool sigexc_exiting_altstack_set(const struct linux_stack* stack);
++
++// see sigexc.c
++void sigexc_call_on_stack(uintptr_t sp, void (*fn)(void*), void* arg);
+ 
+ #endif // _SIGEXC_H
+diff --git a/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/signal/sigaltstack.h b/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/signal/sigaltstack.h
+index 65866f8b..ce516a54 100644
+--- a/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/signal/sigaltstack.h
++++ b/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/signal/sigaltstack.h
+@@ -8,6 +8,7 @@
+ #define BSD_SS_DISABLE 4
+ #define LINUX_SS_ONSTACK 1
+ #define LINUX_SS_DISABLE 2
++#define LINUX_SS_AUTODISARM ((int) (1U << 31))
+ 
+ struct bsd_stack
+ {
+diff --git a/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c b/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
+index f802c1a6..e7cdbf2a 100644
+--- a/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
++++ b/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
+@@ -157,6 +157,8 @@ void sigexc_altstack_app_view(struct linux_stack* stack)
+ 		return;
+ 	if ((stack->ss_flags & LINUX_SS_DISABLE) && !(state->parked.ss_flags & LINUX_SS_DISABLE))
+ 		*stack = state->parked;
++	if ((stack->ss_flags & LINUX_SS_AUTODISARM) && !(state->parked.ss_flags & LINUX_SS_DISABLE))
++		*stack = state->parked;
+ 	if (!(stack->ss_flags & LINUX_SS_DISABLE) && stack->ss_sp == state->darling.ss_sp)
+ 	{
+ 		stack->ss_sp = NULL;
+@@ -168,7 +170,6 @@ void sigexc_altstack_app_view(struct linux_stack* stack)
+ // void sigexc_call_on_stack(uintptr_t sp, void (*fn)(void*), void* arg): calls fn(arg) with the stack
+ // pointer set to sp (16-byte aligned) and returns on the caller's stack. The frame pointer links fn's
+ // frames to the caller's, so backtraces go through.
+-void sigexc_call_on_stack(uintptr_t sp, void (*fn)(void*), void* arg);
+ __asm__(
+ 	".text\n"
+ 	".private_extern _sigexc_call_on_stack\n"
+@@ -1607,20 +1608,47 @@ void sigexc_thread_setup(void)
+ 	LINUX_SYSCALL(__NR_sigaltstack, &newstack, NULL);
+ }
+ 
+-// Not called at the moment.
+-void sigexc_thread_exit(void)
++void sigexc_thread_exiting(void)
+ {
+ 	struct sigexc_thread_state* state = thread_state();
+-	if (state == NULL)
++	struct linux_stack current;
++	if (state == NULL || LINUX_SYSCALL(__NR_sigaltstack, NULL, &current) != 0)
++		return;
++
++	// Fails if the thread exits from a handler that runs on the application's alternate stack, or if
++	// the loader does not implement the flag for an emulated guest: the stack then stays mapped.
++	struct linux_stack marked = state->darling;
++	marked.ss_flags = LINUX_SS_AUTODISARM;
++	if (LINUX_SYSCALL(__NR_sigaltstack, &marked, NULL) != 0)
+ 		return;
+ 
++	// what the application sees, see sigexc_altstack_app_view()
++	if (!(current.ss_flags & LINUX_SS_DISABLE))
++	{
++		state->parked = current;
++		if (current.ss_sp == state->darling.ss_sp)
++			state->parked.ss_flags = LINUX_SS_DISABLE;
++	}
++}
++
++bool sigexc_exiting_altstack_set(const struct linux_stack* stack)
++{
++	struct linux_stack current;
++	if (LINUX_SYSCALL(__NR_sigaltstack, NULL, &current) != 0 || !(current.ss_flags & LINUX_SS_AUTODISARM))
++		return false;
++	thread_state()->parked = *stack;
++	return true;
++}
++
++bool sigexc_take_exiting_stack(void** mapping, unsigned long* length)
++{
+ 	const struct linux_stack off = { .ss_sp = NULL, .ss_flags = LINUX_SS_DISABLE, .ss_size = 0 };
+ 	struct linux_stack current;
+-	if (LINUX_SYSCALL(__NR_sigaltstack, NULL, &current) == 0 && current.ss_sp == state->darling.ss_sp)
+-		LINUX_SYSCALL(__NR_sigaltstack, &off, NULL);
++	if (LINUX_SYSCALL(__NR_sigaltstack, NULL, &current) != 0 || !(current.ss_flags & LINUX_SS_AUTODISARM)
++			|| LINUX_SYSCALL(__NR_sigaltstack, &off, NULL) != 0)
++		return false;
+ 
+-	size_t size = state->darling.ss_size;
+-	char* mapping = (char*) state->darling.ss_sp - SIGEXC_STATE_SIZE - SIGEXC_THREAD_GUARD;
+-	_pthread_setspecific_direct(__PTK_DARLING_SIGEXC_SIGNAL, (void*) (uintptr_t) guard_signal());
+-	sys_munmap(mapping, SIGEXC_THREAD_GUARD + SIGEXC_STATE_SIZE + size);
++	*mapping = (char*) current.ss_sp - SIGEXC_STATE_SIZE - SIGEXC_THREAD_GUARD;
++	*length = SIGEXC_THREAD_GUARD + SIGEXC_STATE_SIZE + current.ss_size;
++	return true;
+ }
+diff --git a/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c
+index aa504803..3ad02775 100644
+--- a/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c
++++ b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c
+@@ -9,6 +9,9 @@
+ #include <darling/emulation/conversion/errno.h>
+ #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
+ #include <darling/emulation/linux_premigration/elfcalls_wrapper.h>
++#include <darling/emulation/linux_premigration/signal/sigexc.h>
++#include <darling/emulation/conversion/mman/duct_mman.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/mman/mman.h>
+ #include <darling/emulation/common/guarded/table.h>
+ #include <darling/emulation/other/mach/lkm.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/psynch/psynch_inproc.h>
+@@ -22,20 +25,40 @@ int semaphore_signal_trap_impl(int signal_name);
+ 
+ extern void _xtrace_thread_exit(void);
+ 
+-long sys_bsdthread_terminate(void* stackaddr, unsigned long freesize, int port,
+-		int join_sem)
++#if !defined(VARIANT_DYLD) && defined(BSDTHREAD_WRAP_LINUX_PTHREAD)
++extern int task_self_trap_impl(void);
++extern int _kernelrpc_mach_port_deallocate_trap_impl(int target, int name);
++
++struct thread_exit
+ {
+-#ifndef VARIANT_DYLD
+-#ifdef BSDTHREAD_WRAP_LINUX_PTHREAD
+-	// Implemented in libdyld
+-	extern int __darling_thread_terminate(void* stackaddr,
+-			unsigned long freesize, unsigned long pthobj_size);
++	void* stackaddr;
++	unsigned long freesize;
++	void* own_stack; // the stack this runs on, or NULL for the one the thread had
++	unsigned long own_stack_size;
++	int port;
++	int join_sem;
++};
+ 
+-	// the in-process psynch state of this thread can go to the next thread;
+-	// before the joiner is woken, as it may free our TSD
+-	psynch_inproc_thread_exit();
++// The end of a thread, in the order of XNU's _bsdthread_terminate(): the thread's stack, the joiner's
++// semaphore, the thread's name for its own port. A joiner may already have freed the TSD.
++static void finish_thread(void* arg)
++{
++	const struct thread_exit exit = *(const struct thread_exit*) arg;
++	void* freeaddr = exit.stackaddr;
++	unsigned long freesize = exit.freesize;
++
++	if (exit.own_stack != NULL)
++	{
++		if (freesize != 0)
++			sys_munmap(freeaddr, freesize);
++		freeaddr = exit.own_stack;
++		freesize = exit.own_stack_size;
++	}
+ 
+-	semaphore_signal_trap_impl(join_sem);
++	if (exit.join_sem != 0)
++		semaphore_signal_trap_impl(exit.join_sem);
++	if (exit.port != 0)
++		_kernelrpc_mach_port_deallocate_trap_impl(task_self_trap_impl(), exit.port);
+ 
+ 	// point of no return; let xtrace know
+ 	_xtrace_thread_exit();
+@@ -43,7 +66,36 @@ long sys_bsdthread_terminate(void* stackaddr, unsigned long freesize, int port,
+ 	// we can also unguard the RPC FD for this thread now
+ 	guard_table_remove(mach_driver_get_fd());
+ 
+-	return __darling_thread_terminate(stackaddr, freesize, pthread_obj_size);
++	// unmaps what it is given once the thread is on its Linux stack
++	__darling_thread_terminate(freeaddr, freesize, pthread_obj_size);
++	__builtin_unreachable();
++}
++#endif
++
++long sys_bsdthread_terminate(void* stackaddr, unsigned long freesize, int port,
++		int join_sem)
++{
++#ifndef VARIANT_DYLD
++#ifdef BSDTHREAD_WRAP_LINUX_PTHREAD
++	const linux_sigset_t all = ~(linux_sigset_t) 0;
++	struct thread_exit exit = {
++		.stackaddr = stackaddr, .freesize = freesize, .port = port, .join_sem = join_sem,
++	};
++
++	LINUX_SYSCALL(__NR_rt_sigprocmask, 2 /* LINUX_SIG_SETMASK */, &all, NULL, sizeof(all));
++
++	// the in-process psynch state of this thread can go to the next thread
++	psynch_inproc_thread_exit();
++
++	// A stack the application allocated is its own again as soon as pthread_join() returns, so the thread
++	// must be off it before the joiner is woken. The thread's alternate signal stack serves for the rest,
++	// and goes with the thread. The main thread never ends on Linux and keeps both.
++	if (LINUX_SYSCALL0(__NR_getpid) != LINUX_SYSCALL0(__NR_gettid)
++			&& sigexc_take_exiting_stack(&exit.own_stack, &exit.own_stack_size))
++		sigexc_call_on_stack(((uintptr_t) exit.own_stack + exit.own_stack_size) & ~(uintptr_t) 15,
++				finish_thread, &exit);
++	finish_thread(&exit);
++	__builtin_unreachable();
+ #else
+ 	return bsdthread_terminate_trap((uintptr_t) stackaddr, freesize,
+ 			port, join_sem);
+diff --git a/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/disable_threadsignal.c b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/disable_threadsignal.c
+index 6e73d079..6ecf8149 100644
+--- a/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/disable_threadsignal.c
++++ b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/disable_threadsignal.c
+@@ -9,6 +9,7 @@
+ #include <darling/emulation/xnu_syscall/bsd/impl/signal/sigprocmask.h>
+ #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.h>
++#include <darling/emulation/linux_premigration/signal/sigexc.h>
+ 
+ #ifndef SIG_BLOCK
+ #	define SIG_BLOCK	1
+@@ -25,5 +26,9 @@ long sys_disable_threadsignal(int disable)
+ 	sys_pthread_canceled(2);
+ 
+ 	// Signal config is per-thread on Linux
+-	return sys_sigprocmask(SIG_BLOCK, &set, NULL);
++	long ret = sys_sigprocmask(SIG_BLOCK, &set, NULL);
++
++	// libpthread calls this first when a thread exits
++	sigexc_thread_exiting();
++	return ret;
+ }
+diff --git a/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/signal/sigaltstack.c b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/signal/sigaltstack.c
+index 560c2ec0..af0739ae 100644
+--- a/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/signal/sigaltstack.c
++++ b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/signal/sigaltstack.c
+@@ -54,6 +54,9 @@ long sys_sigaltstack(const struct bsd_stack* ss, struct bsd_stack* oss)
+ 	lss.ss_flags = (ss->ss_flags & BSD_SS_DISABLE) ? LINUX_SS_DISABLE : 0;
+ 	lss.ss_size = ss->ss_size;
+ 
++	if (sigexc_exiting_altstack_set(&lss))
++		return 0;
++
+ 	sigexc_altstack_will_change();
+ 
+ 	ret = LINUX_SYSCALL(__NR_sigaltstack, &lss, NULL);
+diff --git a/darling/tests/thread-exit-resources.c b/darling/tests/thread-exit-resources.c
+new file mode 100644
+index 00000000..3ca1c9b2
+--- /dev/null
++++ b/darling/tests/thread-exit-resources.c
+@@ -0,0 +1,177 @@
++/* What a thread leaves behind when it ends, and when pthread_join() may return.
++ *
++ * - no memory: the task's VM regions are counted before and after many threads
++ * - no Mach port name: the kernel drops the name the thread had for itself
++ *   (_bsdthread_terminate() in libpthread's kern/kern_support.c)
++ * - a stack given with pthread_attr_setstack() belongs to the program again once pthread_join()
++ *   has returned (POSIX), so it can be unmapped at once
++ * - sigaltstack() still works in the destructors of a thread that is ending
++ *
++ * clang -o thread-exit-resources thread-exit-resources.c && ./thread-exit-resources
++ */
++#include <mach/mach.h>
++#include <mach/mach_vm.h>
++#include <pthread.h>
++#include <signal.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <unistd.h>
++
++#define THREADS 500
++#define STACK_SIZE (256 * 1024)
++
++static int failures;
++static int ended;
++static pthread_key_t key;
++static int altstack_errors;
++
++static void check(int ok, const char* name, const char* kind, long before, long after)
++{
++	printf("%s %s (%s): %ld before, %ld after\n", ok ? "PASS" : "FAIL", name, kind, before, after);
++	failures += !ok;
++}
++
++static long regions(void)
++{
++	mach_vm_address_t address = 0;
++	mach_vm_size_t size;
++	long count = 0;
++
++	for (;; address += size, count++) {
++		vm_region_basic_info_data_64_t info;
++		mach_msg_type_number_t length = VM_REGION_BASIC_INFO_COUNT_64;
++		mach_port_t object;
++
++		if (mach_vm_region(mach_task_self(), &address, &size, VM_REGION_BASIC_INFO_64,
++				(vm_region_info_t) &info, &length, &object) != KERN_SUCCESS)
++			return count;
++	}
++}
++
++static long port_names(void)
++{
++	mach_port_name_array_t names;
++	mach_port_type_array_t types;
++	mach_msg_type_number_t names_count, types_count;
++
++	if (mach_port_names(mach_task_self(), &names, &names_count, &types, &types_count) != KERN_SUCCESS)
++		return -1;
++	vm_deallocate(mach_task_self(), (vm_address_t) names, names_count * sizeof(*names));
++	vm_deallocate(mach_task_self(), (vm_address_t) types, types_count * sizeof(*types));
++	return names_count;
++}
++
++enum kind { JOINED, DETACHED, EXITS, CANCELLED, OWN_ALTSTACK, KINDS };
++static const char* const kind_names[] = { "joined", "detached", "pthread_exit", "cancelled", "own sigaltstack" };
++
++/* The alternate stack this thread installed is still reported, and can be taken away. */
++static void remove_altstack(void* memory)
++{
++	stack_t current, off = { .ss_flags = SS_DISABLE, .ss_size = SIGSTKSZ };
++
++	if (sigaltstack(NULL, &current) != 0 || (current.ss_flags & SS_DISABLE) || current.ss_sp != memory)
++		altstack_errors++;
++	if (sigaltstack(&off, NULL) != 0 || sigaltstack(NULL, &current) != 0 || !(current.ss_flags & SS_DISABLE))
++		altstack_errors++;
++	free(memory);
++}
++
++static void* body(void* arg)
++{
++	enum kind kind = (enum kind) (long) arg;
++
++	if (kind == OWN_ALTSTACK) {
++		stack_t stack = { .ss_sp = malloc(SIGSTKSZ), .ss_size = SIGSTKSZ };
++		if (sigaltstack(&stack, NULL) != 0)
++			altstack_errors++;
++		pthread_setspecific(key, stack.ss_sp);
++	}
++	__atomic_add_fetch(&ended, 1, __ATOMIC_RELEASE);
++	if (kind == EXITS)
++		pthread_exit(NULL);
++	while (kind == CANCELLED)
++		sleep(100);
++	return NULL;
++}
++
++static void run(enum kind kind, int count)
++{
++	ended = 0;
++	for (int i = 0; i < count; i++) {
++		pthread_t thread;
++		int error = pthread_create(&thread, NULL, body, (void*) (long) kind);
++
++		if (error != 0) {
++			printf("FAIL pthread_create: %s\n", strerror(error));
++			exit(1);
++		}
++		if (kind == DETACHED)
++			pthread_detach(thread);
++		if (kind == DETACHED || kind == CANCELLED) {
++			while (__atomic_load_n(&ended, __ATOMIC_ACQUIRE) <= i)
++				usleep(20);
++		}
++		if (kind == CANCELLED)
++			pthread_cancel(thread);
++		if (kind != DETACHED)
++			pthread_join(thread, NULL);
++	}
++	usleep(200000); /* a detached thread may still be ending */
++}
++
++static void* on_own_stack(void* arg)
++{
++	usleep((useconds_t) (long) arg); /* so that the joiner is waiting when the thread ends */
++	return arg;
++}
++
++static void* own_stacks(void* arg)
++{
++	for (long i = 0; i < 1500; i++) {
++		char* stack = mmap(NULL, STACK_SIZE, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
++		pthread_attr_t attr;
++		pthread_t thread;
++		void* result = NULL;
++
++		pthread_attr_init(&attr);
++		pthread_attr_setstack(&attr, stack, STACK_SIZE);
++		if (pthread_create(&thread, &attr, on_own_stack, (void*) (100 + i % 100)) != 0
++				|| pthread_join(thread, &result) != 0 || result != (void*) (100 + i % 100))
++			return (void*) 1;
++		munmap(stack, STACK_SIZE);
++		pthread_attr_destroy(&attr);
++	}
++	return NULL;
++}
++
++int main(void)
++{
++	setvbuf(stdout, NULL, _IONBF, 0);
++	pthread_key_create(&key, remove_altstack);
++
++	for (int kind = 0; kind < KINDS; kind++) {
++		run((enum kind) kind, 20); /* what is allocated once */
++		long names = port_names(), memory = regions();
++		run((enum kind) kind, THREADS);
++		long names_after = port_names(), memory_after = regions();
++		check(memory_after < memory + THREADS / 10, "memory regions", kind_names[kind], memory, memory_after);
++		check(names_after < names + THREADS / 10, "port names", kind_names[kind], names, names_after);
++	}
++	check(altstack_errors == 0, "sigaltstack in a destructor", "errors", 0, altstack_errors);
++
++	pthread_t makers[4];
++	long errors = 0;
++	for (int i = 0; i < 4; i++)
++		pthread_create(&makers[i], NULL, own_stacks, NULL);
++	for (int i = 0; i < 4; i++) {
++		void* result;
++		pthread_join(makers[i], &result);
++		errors += (long) result;
++	}
++	check(errors == 0, "stack unmapped right after pthread_join", "errors", 0, errors);
++
++	printf(failures ? "FAILED\n" : "OK\n");
++	return failures != 0;
++}
+-- 
+2.43.0
+

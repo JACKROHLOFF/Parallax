@@ -1,0 +1,34 @@
+== a new value
+key observer while the call runs, main thread
+notification while the call runs, main thread
+== the same value again
+notification while the call runs, main thread
+== another value
+key observer while the call runs, main thread
+notification while the call runs, main thread
+== three changes in a row
+key observer while the call runs, main thread
+notification while the call runs, main thread
+key observer while the call runs, main thread
+notification while the call runs, main thread
+key observer while the call runs, main thread
+notification while the call runs, main thread
+== removed
+key observer while the call runs, main thread
+notification while the call runs, main thread
+== removed though it isn't there
+notification while the call runs, main thread
+== the registered value
+notification while the call runs, main thread
+== registerDefaults:
+notification while the call runs, main thread
+== from another thread
+key observer while the call runs, main thread
+notification while the call runs, main thread
+key observer while the call runs, another thread
+notification while the call runs, another thread
+== setPersistentDomain:forName:
+notification while the call runs, main thread
+notification while the run loop runs afterwards, main thread
+notification while the run loop runs afterwards, main thread
+ended 0

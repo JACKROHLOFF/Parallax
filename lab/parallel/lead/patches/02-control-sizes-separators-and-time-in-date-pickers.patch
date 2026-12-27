@@ -1,0 +1,520 @@
+diff --git a/src/external/cocotron/AppKit/NSBox.m b/src/external/cocotron/AppKit/NSBox.m
+index b0372c8..315a6c2 100644
+--- a/src/external/cocotron/AppKit/NSBox.m
++++ b/src/external/cocotron/AppKit/NSBox.m
+@@ -192,6 +192,35 @@ static BOOL measuresOfToday(void) {
+     return NS_EXTRA(NSBox, self)->_titlePosition == NSNoTitle || NS_EXTRA(NSBox, self)->_boxType == NSBoxSeparator;
+ }
+ 
++// A separator is a line of one point with room for it on both sides, and it is hugged across, so that it takes no part of the room that is left
++// over; a box with a title is no smaller than the title. Documented: "Separator Box" is a line. Evidence for the numbers: macOS 27.3, with its own SDK and
++// that of macOS 15, compat/asked/control-sizes.m; an upright one as the same turned over. Test: tests/appkit-box-separator-size.m
++- (BOOL) _isUprightSeparator {
++    return NSHeight([self frame]) > NSWidth([self frame]);
++}
++
++- (NSEdgeInsets) alignmentRectInsets {
++    if (NS_EXTRA(NSBox, self)->_boxType != NSBoxSeparator)
++        return [super alignmentRectInsets];
++    return [self _isUprightSeparator] ? NSEdgeInsetsMake(0, 2, 0, 2) : NSEdgeInsetsMake(2, 0, 2, 0);
++}
++
++- (NSSize) intrinsicContentSize {
++    if (NS_EXTRA(NSBox, self)->_boxType == NSBoxSeparator)
++        return [self _isUprightSeparator] ? NSMakeSize(1, NSViewNoIntrinsicMetric) : NSMakeSize(NSViewNoIntrinsicMetric, 1);
++    if (measuresOfToday() && ![self _showsNoTitle] && [[self title] length] > 0) {
++        NSSize title = [_titleCell cellSize];
++        return NSMakeSize(ceil(title.width + 7), ceil(title.height));
++    }
++    return [super intrinsicContentSize];
++}
++
++- (NSLayoutPriority) _defaultContentHuggingPriorityForOrientation: (NSLayoutConstraintOrientation) orientation {
++    if (NS_EXTRA(NSBox, self)->_boxType == NSBoxSeparator && (orientation == NSLayoutConstraintOrientationHorizontal) == [self _isUprightSeparator])
++        return NSLayoutPriorityDefaultHigh;
++    return [super _defaultContentHuggingPriorityForOrientation: orientation];
++}
++
+ - (void) dealloc {
+     [NS_EXTRA(NSBox, self)->_customData release];
+     [_titleCell release];
+diff --git a/src/external/cocotron/AppKit/NSControl.m b/src/external/cocotron/AppKit/NSControl.m
+index 63ca0e9..c1121a0 100644
+--- a/src/external/cocotron/AppKit/NSControl.m
++++ b/src/external/cocotron/AppKit/NSControl.m
+@@ -812,6 +812,8 @@ void _NSControlEndUserValue(NSControl **control) {
+     return NO;
+ }
+ 
++#define ANY_LENGTH 10000
++
+ - (void) calcSize {
+     // do nothing
+ }
+@@ -825,6 +827,11 @@ void _NSControlEndUserValue(NSControl **control) {
+ 
+     size.width = MAX(size.width - insets.left - insets.right - (metrics != NULL ? metrics->extra : 0), 0);
+     size.height = MAX(size.height - insets.top - insets.bottom - (metrics != NULL ? metrics->taller : 0), 0);
++    // A cell that takes any length says 40000: the control has no length of its own.
++    if (size.width >= ANY_LENGTH)
++        size.width = NSViewNoIntrinsicMetric;
++    if (size.height >= ANY_LENGTH)
++        size.height = NSViewNoIntrinsicMetric;
+     return size;
+ }
+ 
+@@ -887,8 +894,13 @@ void _NSControlEndUserValue(NSControl **control) {
+ }
+ 
+ - (void) sizeToFit {
+-    NSSize cellSize = [[self cell] cellSize];
++    NSSize cellSize = [[self cell] cellSize], size = [self frame].size;
+ 
++    // A slider or a level indicator keeps its length (macOS 27.3 and with the SDK of macOS 15, compat/asked/control-sizes.m).
++    if (cellSize.width >= ANY_LENGTH)
++        cellSize.width = size.width;
++    if (cellSize.height >= ANY_LENGTH)
++        cellSize.height = size.height;
+     [self setFrameSize: cellSize];
+ }
+ 
+diff --git a/src/external/cocotron/AppKit/NSDatePickerCell.m b/src/external/cocotron/AppKit/NSDatePickerCell.m
+index c8b51f6..a22586f 100644
+--- a/src/external/cocotron/AppKit/NSDatePickerCell.m
++++ b/src/external/cocotron/AppKit/NSDatePickerCell.m
+@@ -231,102 +231,118 @@ static void drawRoundedSelection(NSRect rect) {
+     [path fill];
+ }
+ 
++// The half of the day, which is no calendar unit.
++#define HALF_OF_DAY ((NSUInteger) 1 << 30)
++
++// What is shown, as a date format: the parts that -datePickerElements asks for, in the order and with the separators of the locale. A date with
++// a time has both, a comma between them.
++- (NSString *) _format {
++    NSLocale *locale = [self locale] ?: [NSLocale currentLocale];
++    NSDatePickerElementFlags day = _elements & NSDatePickerElementFlagYearMonthDay, time = _elements & NSDatePickerElementFlagHourMinuteSecond;
++    NSString *date = nil, *clock = nil;
++
++    if (day != 0) {
++        BOOL whole = day == NSDatePickerElementFlagYearMonthDay;
++        date = [NSDateFormatter dateFormatFromTemplate: whole ? @"yMd" : @"yM" options: 0 locale: locale];
++        if ([date length] == 0)
++            date = whole ? @"M/d/y" : @"M/y";
++    }
++    if (time != 0) {
++        BOOL whole = time == NSDatePickerElementFlagHourMinuteSecond;
++        clock = [NSDateFormatter dateFormatFromTemplate: whole ? @"jms" : @"jm" options: 0 locale: locale];
++        if ([clock length] == 0)
++            clock = whole ? @"h:mm:ss a" : @"h:mm a";
++    }
++    return date != nil && clock != nil ? [NSString stringWithFormat: @"%@, %@", date, clock] : date ?: clock ?: @"";
++}
++
+ - (NSArray *) _attributedStrings {
+     NSMutableArray *result = [NSMutableArray array];
+     NSMutableParagraphStyle *style = [[[NSParagraphStyle defaultParagraphStyle]
+             mutableCopy] autorelease];
+-    NSMutableDictionary *attributes = [NSMutableDictionary dictionary];
+-    NSMutableDictionary *separatorAttributes;
++    NSMutableDictionary *plain = [NSMutableDictionary dictionary];
+ 
+     [style setAlignment: NSRightTextAlignment];
+-    [attributes setObject: style forKey: NSParagraphStyleAttributeName];
++    [plain setObject: style forKey: NSParagraphStyleAttributeName];
+     if ([self font] != nil)
+-        [attributes setObject: [self font] forKey: NSFontAttributeName];
++        [plain setObject: [self font] forKey: NSFontAttributeName];
+     // A cell that has not been given a text colour (one made with init, before it is in a control) shows the
+     // control text colour.
+-    [attributes setObject: [self textColor] ?: [NSColor controlTextColor]
+-                   forKey: NSForegroundColorAttributeName];
+-
+-    NSSize digitSize = maxDigitSize(attributes);
+-    CGFloat digitWidth = digitSize.width;
+-
+-    separatorAttributes = [[attributes mutableCopy] autorelease];
+-
+-    if ((_elements & NSYearMonthDayDatePickerElementFlag) ==
+-        NSYearMonthDayDatePickerElementFlag) {
+-        NSUInteger flags =
+-                NSYearCalendarUnit | NSMonthCalendarUnit | NSDayCalendarUnit;
+-        NSDateComponents *components = [[self calendar] components: flags
+-                                                    fromDate: [self dateValue]];
+-
+-        NSString *month =
+-                [NSString stringWithFormat: @"%ld", (long) [components month]];
+-        NSString *day = [NSString stringWithFormat: @"%ld", (long) [components day]];
+-        NSString *year = [NSString stringWithFormat: @"%ld", (long) [components year]];
+-
+-        [attributes
+-                setObject: [NSNumber numberWithUnsignedInteger: [components
+-                                                                        month]]
+-                   forKey: @"_value"];
+-        [attributes setObject: [NSNumber numberWithUnsignedInteger: 1]
+-                       forKey: @"_min"];
+-        [attributes setObject: [NSNumber numberWithUnsignedInteger: 12]
+-                       forKey: @"_max"];
+-        [attributes setObject: [NSNumber numberWithUnsignedInteger:
+-                                                 NSMonthCalendarUnit]
+-                       forKey: @"_unit"];
+-        [attributes setObject: [NSNumber numberWithFloat: digitWidth * 2]
+-                       forKey: @"_width"];
+-        [result addObject: [[[NSAttributedString alloc]
+-                                   initWithString: month
+-                                       attributes: attributes] autorelease]];
+-
+-        [result addObject: [[[NSAttributedString alloc]
+-                                   initWithString: @"/"
+-                                       attributes: separatorAttributes]
+-                                   autorelease]];
+-
+-        [attributes
+-                setObject: [NSNumber
+-                                   numberWithUnsignedInteger: [components day]]
+-                   forKey: @"_value"];
+-        [attributes setObject: [NSNumber numberWithUnsignedInteger: 1]
+-                       forKey: @"_min"];
+-        [attributes setObject: [NSNumber numberWithUnsignedInteger: 31]
+-                       forKey: @"_max"];
+-        [attributes
+-                setObject: [NSNumber
+-                                   numberWithUnsignedInteger: NSDayCalendarUnit]
+-                   forKey: @"_unit"];
+-        [attributes setObject: [NSNumber numberWithFloat: digitWidth * 2]
+-                       forKey: @"_width"];
+-        [result addObject: [[[NSAttributedString alloc]
+-                                   initWithString: day
+-                                       attributes: attributes] autorelease]];
+-
+-        [result addObject: [[[NSAttributedString alloc]
+-                                   initWithString: @"/"
+-                                       attributes: separatorAttributes]
+-                                   autorelease]];
+-
+-        [attributes
+-                setObject: [NSNumber
+-                                   numberWithUnsignedInteger: [components year]]
+-                   forKey: @"_value"];
+-        [attributes setObject: [NSNumber numberWithUnsignedInteger: 0]
+-                       forKey: @"_min"];
+-        [attributes setObject: [NSNumber numberWithUnsignedInteger: 9999]
+-                       forKey: @"_max"];
+-        [attributes setObject: [NSNumber numberWithUnsignedInteger:
+-                                                 NSYearCalendarUnit]
+-                       forKey: @"_unit"];
+-        [attributes setObject: [NSNumber numberWithFloat: digitWidth * 4]
+-                       forKey: @"_width"];
+-        [result addObject: [[[NSAttributedString alloc]
+-                                   initWithString: year
+-                                       attributes: attributes] autorelease]];
+-    }
++    [plain setObject: [self textColor] ?: [NSColor controlTextColor]
++              forKey: NSForegroundColorAttributeName];
++
++    CGFloat digitWidth = maxDigitSize(plain).width;
++    NSDateComponents *now = [[self calendar] components: NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour |
++                                                         NSCalendarUnitMinute | NSCalendarUnitSecond
++                                               fromDate: [self dateValue]];
++    NSString *format = [self _format];
++    NSUInteger length = [format length];
++
++    for (NSUInteger i = 0, next; i < length; i = next) {
++        unichar letter = [format characterAtIndex: i];
++        for (next = i + 1; next < length && [format characterAtIndex: next] == letter; next++)
++            ;
++        NSUInteger unit = 0, digits = next - i;
++        NSInteger value = 0, low = 0, high = 0, wide = 2;
++        NSString *text = nil;
++
++        switch (letter) {
++        case 'y': case 'u':
++            unit = NSCalendarUnitYear, value = [now year], high = 9999, wide = 4, digits = 1;
++            break;
++        case 'M': case 'L':
++            unit = NSCalendarUnitMonth, value = [now month], low = 1, high = 12;
++            break;
++        case 'd':
++            unit = NSCalendarUnitDay, value = [now day], low = 1, high = 31;
++            break;
++        case 'H': case 'k':
++            unit = NSCalendarUnitHour, value = [now hour], high = 23;
++            break;
++        case 'h': case 'K':
++            unit = NSCalendarUnitHour, value = [now hour] % 12 == 0 ? 12 : [now hour] % 12, low = 1, high = 12;
++            break;
++        case 'm':
++            unit = NSCalendarUnitMinute, value = [now minute], high = 59, digits = 2;
++            break;
++        case 's':
++            unit = NSCalendarUnitSecond, value = [now second], high = 59, digits = 2;
++            break;
++        case 'a': case 'b': case 'B': {
++            NSDateFormatter *names = [[[NSDateFormatter alloc] init] autorelease];
++            if ([self locale] != nil)
++                [names setLocale: [self locale]];
++            unit = HALF_OF_DAY, value = [now hour] >= 12, high = 1;
++            text = value ? [names PMSymbol] ?: @"PM" : [names AMSymbol] ?: @"AM";
++            break;
++        }
++        case '\'': { // quoted words of the locale; two quotes are one
++            NSRange end = [format rangeOfString: @"'" options: 0 range: NSMakeRange(i + 1, length - i - 1)];
++            NSUInteger stop = end.location != NSNotFound ? end.location : length;
++            text = stop > i + 1 ? [format substringWithRange: NSMakeRange(i + 1, stop - i - 1)] : @"'";
++            next = MIN(stop + 1, length);
++            break;
++        }
++        case 'G': case 'E': case 'z':
++            continue;
++        default:
++            text = [format substringWithRange: NSMakeRange(i, next - i)];
++        }
+ 
++        NSMutableDictionary *attributes = plain;
++        if (unit != 0) {
++            attributes = [[plain mutableCopy] autorelease];
++            [attributes setObject: @(value) forKey: @"_value"];
++            [attributes setObject: @(low) forKey: @"_min"];
++            [attributes setObject: @(high) forKey: @"_max"];
++            [attributes setObject: @(unit) forKey: @"_unit"];
++            if (text == nil) {
++                [attributes setObject: @(digitWidth * wide) forKey: @"_width"];
++                text = [NSString stringWithFormat: @"%0*ld", (int) MIN(digits, 2), (long) value];
++            }
++        }
++        [result addObject: [[[NSAttributedString alloc] initWithString: text attributes: attributes] autorelease]];
++    }
+     return result;
+ }
+ 
+@@ -410,59 +426,84 @@ static void getRectsInFrameForAttributesStrings(NSRect *rects, NSRect frame,
+     }
+ }
+ 
++// The part that is chosen counts on (multiply 1) or takes another digit (multiply 10); the others stay as they are.
++// GUESS: counting goes round, from the last value to the first and back.
+ - (void) _multiplyCurrentUnitBy: (NSInteger) multiply
+                             add: (NSInteger) addValue
+ {
+-    NSArray *array = [self _attributedStrings];
+-    NSInteger i, count = [array count];
+-    NSDateComponents *components =
+-            [[[NSDateComponents alloc] init] autorelease];
+-
+-    for (i = 0; i < count; i++) {
+-        NSAttributedString *string = [array objectAtIndex: i];
+-        NSDictionary *attributes = [string attributesAtIndex: 0
+-                                              effectiveRange: NULL];
+-        NSUInteger unit =
+-                [[attributes objectForKey: @"_unit"] unsignedIntegerValue];
++    NSDictionary *chosen = nil;
+ 
+-        if (unit == 0)
+-            continue;
++    for (NSAttributedString *string in [self _attributedStrings]) {
++        NSDictionary *attributes = [string attributesAtIndex: 0 effectiveRange: NULL];
+ 
+-        NSUInteger value =
+-                [[attributes objectForKey: @"_value"] unsignedIntegerValue];
+-        NSUInteger min =
+-                [[attributes objectForKey: @"_min"] unsignedIntegerValue];
+-        NSUInteger max =
+-                [[attributes objectForKey: @"_max"] unsignedIntegerValue];
+-
+-        if (unit == _selectedUnit) {
+-            value *= multiply;
+-            value += addValue;
+-            if (value > max) {
+-                value = addValue;
+-            }
+-            if (value < min)
+-                value = min;
+-        }
++        if (_selectedUnit != 0 && [[attributes objectForKey: @"_unit"] unsignedIntegerValue] == _selectedUnit)
++            chosen = attributes;
++    }
++    if (chosen == nil)
++        return;
+ 
+-        switch (unit) {
+-        case NSYearCalendarUnit:
+-            [components setYear: value];
+-            break;
++    NSDateComponents *components = [[self calendar] components: NSCalendarUnitEra | NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay |
++                                                                NSCalendarUnitHour | NSCalendarUnitMinute | NSCalendarUnitSecond
++                                                      fromDate: [self dateValue]];
++    NSInteger value = [[chosen objectForKey: @"_value"] integerValue], low = [[chosen objectForKey: @"_min"] integerValue],
++              high = [[chosen objectForKey: @"_max"] integerValue], hour = [components hour];
++
++    if (multiply == 1) {
++        value += addValue;
++        if (_selectedUnit == NSCalendarUnitHour) // twelve hours further the half of the day changes
++            value = (hour + addValue + 24) % 24;
++        else if (value > high)
++            value = low;
++        else if (value < low)
++            value = high;
++    } else {
++        if (_selectedUnit == HALF_OF_DAY)
++            return;
++        value = value * multiply + addValue;
++        if (value > high)
++            value = addValue;
++        value = MAX(value, low);
++        if (_selectedUnit == NSCalendarUnitHour && high == 12)
++            value = value % 12 + (hour >= 12 ? 12 : 0);
++    }
+ 
+-        case NSMonthCalendarUnit:
+-            [components setMonth: value];
+-            break;
++    switch (_selectedUnit) {
++    case NSCalendarUnitYear:
++        [components setYear: value];
++        break;
++    case NSCalendarUnitMonth:
++        [components setMonth: value];
++        break;
++    case NSCalendarUnitDay:
++        [components setDay: value];
++        break;
++    case NSCalendarUnitHour:
++        [components setHour: value];
++        break;
++    case NSCalendarUnitMinute:
++        [components setMinute: value];
++        break;
++    case NSCalendarUnitSecond:
++        [components setSecond: value];
++        break;
++    case HALF_OF_DAY:
++        [components setHour: hour % 12 + (value ? 12 : 0)];
++        break;
++    }
+ 
+-        case NSDayCalendarUnit:
+-            [components setDay: value];
+-            break;
+-        }
++    // a month that is shorter ends earlier: 31 January becomes 28 February, not 3 March
++    if (_selectedUnit == NSCalendarUnitMonth || _selectedUnit == NSCalendarUnitYear) {
++        NSInteger day = [components day];
++        [components setDay: 1];
++        NSDate *first = [[self calendar] dateFromComponents: components];
++        NSRange days = first != nil ? [[self calendar] rangeOfUnit: NSCalendarUnitDay inUnit: NSCalendarUnitMonth forDate: first] : NSMakeRange(1, 31);
++        [components setDay: days.length > 0 ? MIN(day, (NSInteger) days.length) : day];
+     }
+ 
+     NSDate *date = [[self calendar] dateFromComponents: components];
+ 
+-    [self setDateValue: date];
++    if (date != nil)
++        [self setDateValue: date];
+ }
+ 
+ - (NSRect) _upArrowFrameForStepperFrame: (NSRect) frame {
+diff --git a/src/external/cocotron/AppKit/NSProgressIndicator.m b/src/external/cocotron/AppKit/NSProgressIndicator.m
+index dfee81a..b3f62d3 100644
+--- a/src/external/cocotron/AppKit/NSProgressIndicator.m
++++ b/src/external/cocotron/AppKit/NSProgressIndicator.m
+@@ -35,9 +35,10 @@ static char progressIndicatorFontKey;
+ 
+ @implementation NSProgressIndicator
+ 
+-// A progress indicator hugs like a control (observed on macOS 10.14.4 and 26.7.3).
++// A bar hugs like a control (observed on macOS 10.14.4 and 26.7.3), a wheel in both directions (macOS 27.3, compat/asked/control-sizes.m).
+ - (NSLayoutPriority) _defaultContentHuggingPriorityForOrientation: (NSLayoutConstraintOrientation) orientation {
+-    return orientation == NSLayoutConstraintOrientationVertical ? NSLayoutPriorityDefaultHigh : NSLayoutPriorityDefaultLow;
++    return orientation == NSLayoutConstraintOrientationVertical || _style == NSProgressIndicatorSpinningStyle ? NSLayoutPriorityDefaultHigh
++                                                                                                              : NSLayoutPriorityDefaultLow;
+ }
+ 
+ 
+diff --git a/src/external/cocotron/AppKit/NSSlider.m b/src/external/cocotron/AppKit/NSSlider.m
+index f3f7494..7e0b068 100644
+--- a/src/external/cocotron/AppKit/NSSlider.m
++++ b/src/external/cocotron/AppKit/NSSlider.m
+@@ -135,6 +135,13 @@ static const char neutralValueKey;
+         [(NSSliderCell *) [self cell] _setVerticalForSize: size];
+ }
+ 
++// A round slider is hugged in both directions (macOS 27.3, compat/asked/control-sizes.m).
++- (NSLayoutPriority) _defaultContentHuggingPriorityForOrientation: (NSLayoutConstraintOrientation) orientation {
++    if ([[self cell] isKindOfClass: [NSSliderCell class]] && [(NSSliderCell *) [self cell] sliderType] == NSCircularSlider)
++        return NSLayoutPriorityDefaultHigh;
++    return [super _defaultContentHuggingPriorityForOrientation: orientation];
++}
++
+ // A linear slider has a thickness and no length, a circular one is a square; see NSControlMetrics.m.
+ - (NSSize) intrinsicContentSize {
+     NSSliderCell *cell = [self cell];
+diff --git a/src/external/cocotron/AppKit/NSSwitch.m b/src/external/cocotron/AppKit/NSSwitch.m
+index 4ee26f3..1ba7672 100644
+--- a/src/external/cocotron/AppKit/NSSwitch.m
++++ b/src/external/cocotron/AppKit/NSSwitch.m
+@@ -33,6 +33,11 @@
+     return NSControlMetricsInsets([self _controlMetrics]);
+ }
+ 
++// Hugged in both directions (macOS 27.3, compat/asked/control-sizes.m).
++- (NSLayoutPriority) _defaultContentHuggingPriorityForOrientation: (NSLayoutConstraintOrientation) orientation {
++    return NSLayoutPriorityDefaultHigh;
++}
++
+ - (NSSize) intrinsicContentSize {
+     const NSControlMetrics *metrics = [self _controlMetrics];
+ 
+diff --git a/src/external/cocotron/AppKit/NSTextField.m b/src/external/cocotron/AppKit/NSTextField.m
+index 9a88058..1f40154 100644
+--- a/src/external/cocotron/AppKit/NSTextField.m
++++ b/src/external/cocotron/AppKit/NSTextField.m
+@@ -129,6 +129,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     [label setFont: [NSFont systemFontOfSize: [NSFont systemFontSize]]];
+     // A label stays on one line: it clips rather than wraps.
+     [label setLineBreakMode: NSLineBreakByClipping];
++    // One more than an ordinary view, so that a field beside it takes the room (macOS 27.3, compat/asked/control-sizes.m).
++    [label setContentHuggingPriority: NSLayoutPriorityDefaultLow + 1 forOrientation: NSLayoutConstraintOrientationHorizontal];
+     [label sizeToFit];
+     return label;
+ }
+diff --git a/src/external/cocotron/AppKit/NSTextFieldCell.m b/src/external/cocotron/AppKit/NSTextFieldCell.m
+index cd04003..3613f7d 100644
+--- a/src/external/cocotron/AppKit/NSTextFieldCell.m
++++ b/src/external/cocotron/AppKit/NSTextFieldCell.m
+@@ -459,7 +459,8 @@ static BOOL drawsOpaqueBackground(NSTextFieldCell *cell) {
+     NSSize inset = [self _textInsetSize];
+     if (![self wraps]) {
+         NSSize size = [[self attributedStringValue] size];
+-        NSSize adjusted = [self _adjustedCellSize: NSMakeSize(size.width + inset.width, size.height + inset.height)];
++        // widths go up to the next half point (macOS 27.3, with its own SDK and that of macOS 15, compat/asked/control-sizes.m)
++        NSSize adjusted = [self _adjustedCellSize: NSMakeSize(ceil(size.width * 2) / 2 + inset.width, size.height + inset.height)];
+         return NSMakeSize(MIN(maxW, adjusted.width), MIN(maxH, adjusted.height));
+     }
+ 
+diff --git a/src/external/cocotron/AppKit/NSView.m b/src/external/cocotron/AppKit/NSView.m
+index a911d7f..bfeee99 100644
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -3827,7 +3827,9 @@ static char fullScreenKey;
+             updating = (v == self);
+     if (!updating)
+         [self updateConstraintsForSubtreeIfNeeded];
+-    return DarlingLayoutFittingSize(self);
++    // Whole points, upwards: a label of 32.5 points fits in 33 (macOS 27.3, every control in compat/asked/control-sizes.m).
++    NSSize size = DarlingLayoutFittingSize(self);
++    return NSMakeSize(ceil(size.width - 0.001) + 0.0, ceil(size.height - 0.001) + 0.0);
+ }
+ 
+ // The inset at the low-y edge follows the superview's flippedness, not the view's own (macOS 26.1 black-box
+diff --git a/src/external/cocotron/AppKit/nib.subproj/NSNib.m b/src/external/cocotron/AppKit/nib.subproj/NSNib.m
+index 758adf7..84e1e8a 100644
+--- a/src/external/cocotron/AppKit/nib.subproj/NSNib.m
++++ b/src/external/cocotron/AppKit/nib.subproj/NSNib.m
+@@ -292,6 +292,7 @@ static BOOL NSNibDataIsKeyed(NSData *data) {
+             @try {
+                 objectData = [decoder decodeObjectForKey: @"IB.objectdata"];
+             } @catch (NSException *exception) {
++                NSLog(@"A nib could not be read: %@: %@", [exception name], [exception reason]);
+                 objectData = nil;
+             }
+         } else if (_flags._isKeyed) {

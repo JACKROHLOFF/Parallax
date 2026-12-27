@@ -1,0 +1,2 @@
+# CLASS -SELECTOR (or +)<TAB>why this answer may differ from macOS's; * stands for anything
+NSXMLNode -*	[[NSXMLNode alloc] init] is a private placeholder on macOS that answers nothing

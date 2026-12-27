@@ -1,0 +1,33 @@
+== none
+a main menu: yes
+a windows menu: no
+"Plain" submenuAction: key "" 100000 on
+== bar
+a main menu: yes
+a windows menu: Window
+"Plain" submenuAction: key "" 100000 on
+  "About Plain" orderFrontStandardAboutPanel: key "" 100000 on
+  "Quit Plain" terminate: key "q" 100000 on
+"Edit" submenuAction: key "" 100000 on
+  "Undo" undo: key "z" 100000 off
+  "Cut" cut: key "x" 100000 off
+  "Copy" copy: key "c" 100000 off
+  "Paste" paste: key "v" 100000 off
+  -
+  "AutoFill" submenuAction: key "" 100000 on
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000 off
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000 off
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000 off
+  "Start Dictation…" startDictation: key "d" 800000 on
+  "Start Dictation…" startDictation: key "d" 800000 on hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000 on
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 on hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 on hidden
+"View" submenuAction: key "" 100000 on
+  "Bigger" bigger: key "%2B" 100000 off
+"Window" submenuAction: key "" 100000 on
+  "Minimize" performMiniaturize: key "m" 100000 off
+  "Zoom" performZoom: key "" 100000 off
+  -
+  "First" makeKeyAndOrderFront: key "" 100000 on
+ended 0

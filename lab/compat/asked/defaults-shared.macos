@@ -1,0 +1,37 @@
+d r: by standard
+e r: by standard
+s r: by standard
+late r: by standard
+d r: by suite
+e r: by suite
+s r: by suite
+d r2: 2
+late r2: 2
+d v: (null)
+e v: (null)
+names NSArgumentDomain,NSRegistrationDomain,mine | NSArgumentDomain,NSRegistrationDomain,mine | NSArgumentDomain,NSRegistrationDomain,mine
+domain read by another {
+    v = volatile;
+}
+set twice: other
+d v: argument
+e v: argument
+s v: argument
+d v: argument
+s v: argument
+s r: by suite
+e r: stored
+s r: by suite
+e r2: 2
+d r: by suite
+  prior: old by suite new (null), object answers new, first asked by one
+  told: old by suite new new, object answers new, first asked by one
+again
+  prior: old new new (null), object answers newer, first asked by two
+  told: old new new newer, object answers newer, first asked by two
+  told: old new new newer, object answers newer, first asked by plain
+s g: (null)
+e g: in the app
+d g: (null)
+global nil
+ended 0

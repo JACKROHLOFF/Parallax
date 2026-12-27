@@ -1,0 +1,265 @@
+# macOS 27.3, arm64
+([NSSet setWithObjects:two count:2]): NSInvalidArgumentException: *** -[__NSPlaceholderSet initWithObjects:count:]: attempt to insert nil object from objects[1]
+([NSMutableSet setWithObjects:two count:2]): NSInvalidArgumentException: *** -[__NSPlaceholderSet initWithObjects:count:]: attempt to insert nil object from objects[1]
+([NSOrderedSet orderedSetWithObjects:two count:2]): NSInvalidArgumentException: *** -[__NSPlaceholderOrderedSet initWithObjects:count:]: attempt to insert nil object from objects[1]
+([NSDictionary dictionaryWithObjects:two forKeys:keys count:2]): NSInvalidArgumentException: *** -[__NSPlaceholderDictionary initWithObjects:forKeys:count:]: attempt to insert nil object from objects[1]
+([NSDictionary dictionaryWithObjects:good forKeys:two count:2]): NSInvalidArgumentException: *** -[__NSPlaceholderDictionary initWithObjects:forKeys:count:]: attempt to insert nil object from objects[1]
+([NSMutableDictionary dictionaryWithObjects:two forKeys:keys count:2]): NSInvalidArgumentException: *** -[__NSPlaceholderDictionary initWithObjects:forKeys:count:]: attempt to insert nil object from objects[1]
+[NSSet setWithObject:n]: NSInvalidArgumentException: *** -[__NSPlaceholderSet initWithObjects:count:]: attempt to insert nil object from objects[0]
+[NSArray arrayWithObject:n]: NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+[NSOrderedSet orderedSetWithObject:n]: NSInvalidArgumentException: *** -[__NSPlaceholderOrderedSet initWithObjects:count:]: attempt to insert nil object from objects[0]
+([NSDictionary dictionaryWithObject:n forKey:@"k"]): NSInvalidArgumentException: *** -[__NSPlaceholderDictionary initWithObjects:forKeys:count:]: attempt to insert nil object from objects[0]
+([NSDictionary dictionaryWithObject:@"a" forKey:n]): NSInvalidArgumentException: *** -[__NSPlaceholderDictionary initWithObjects:forKeys:count:]: attempt to insert nil object from objects[0]
+([NSDictionary dictionaryWithObjects:@[@1] forKeys:@[@1, @2]]): NSInvalidArgumentException: *** -[NSDictionary initWithObjects:forKeys:]: count of objects (1) differs from count of keys (2)
+([NSDictionary dictionaryWithObjectsAndKeys:@"a", @"k", @"b", nil]): NSInvalidArgumentException: +[NSDictionary dictionaryWithObjectsAndKeys:]: second object of each pair must be non-nil.  Or, did you forget to nil-terminate your parameter list?
+(([d setObject:n forKey:@"a"]), @"done"): NSInvalidArgumentException: *** -[__NSDictionaryM setObject:forKey:]: object cannot be nil (key: a)
+(([d setObject:@"a" forKey:n]), @"done"): NSInvalidArgumentException: *** -[__NSDictionaryM setObject:forKey:]: key cannot be nil
+((d[@"a"] = n), @"done"): done
+((d[n] = @"a"), @"done"): NSInvalidArgumentException: *** -[__NSDictionaryM setObject:forKeyedSubscript:]: key cannot be nil
+(([d removeObjectForKey:n]), @"done"): NSInvalidArgumentException: *** -[__NSDictionaryM removeObjectForKey:]: key cannot be nil
+(([d setValue:n forKey:@"k"]), @"done"): done
+(([d setValue:@"a" forKey:n]), @"done"): NSInvalidArgumentException: *** -[__NSDictionaryM setObject:forKey:]: key cannot be nil
+[d objectForKey:n]: nil
+d[n]: nil
+[d valueForKey:n]: nil
+([d objectsForKeys:@[@"q"] notFoundMarker:n]): NSInvalidArgumentException: *** -[NSDictionary objectsForKeys:notFoundMarker:]: marker cannot be nil
+(([d addEntriesFromDictionary:n]), @"done"): done
+(([d setDictionary:n]), @"done"): done
+(([a addObject:n]), @"done"): NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+(([a insertObject:n atIndex:0]), @"done"): NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+(([a insertObject:@1 atIndex:5]), @"done"): NSRangeException: *** -[__NSArrayM insertObject:atIndex:]: index 5 beyond bounds [0 .. 0]
+(([a replaceObjectAtIndex:0 withObject:n]), @"done"): NSInvalidArgumentException: *** -[__NSArrayM replaceObjectAtIndex:withObject:]: object cannot be nil
+(([a replaceObjectAtIndex:3 withObject:@1]), @"done"): NSRangeException: *** -[__NSArrayM replaceObjectAtIndex:withObject:]: index 3 beyond bounds [0 .. 0]
+((a[0] = n), @"done"): NSInvalidArgumentException: *** -[__NSArrayM setObject:atIndexedSubscript:]: object cannot be nil
+((a[4] = @1), @"done"): NSRangeException: *** -[__NSArrayM setObject:atIndexedSubscript:]: index 4 beyond bounds [0 .. 0]
+(([a removeObjectAtIndex:4]), @"done"): NSRangeException: *** -[__NSArrayM removeObjectsInRange:]: range {4, 1} extends beyond bounds [0 .. 0]
+(([a removeObject:n]), @"done"): done
+(([a removeLastObject]), @"done"): done
+(([a removeLastObject]), @"done"): done
+(([a removeObjectsInRange:NSMakeRange(0, 2)]), @"done"): NSRangeException: *** -[__NSArrayM removeObjectsInRange:]: range {0, 2} extends beyond bounds for empty array
+(([a exchangeObjectAtIndex:0 withObjectAtIndex:1]), @"done"): NSRangeException: *** -[__NSArrayM exchangeObjectAtIndex:withObjectAtIndex:]: index 0 beyond bounds for empty array
+(([a addObjectsFromArray:n]), @"done"): done
+(([a setArray:n]), @"done"): done
+(([a removeObjectsAtIndexes:[NSIndexSet indexSetWithIndex:4]]), @"done"): NSRangeException: *** -[NSMutableArray removeObjectsAtIndexes:]: index 4 in index set beyond bounds for empty array
+((([a insertObjects:@[@1] atIndexes:[NSIndexSet indexSetWithIndex:4]])), @"done"): NSRangeException: *** -[NSMutableArray insertObjects:atIndexes:]: index 4 in index set beyond bounds [0 .. 0]
+(([a removeObjectsAtIndexes:n]), @"done"): NSInvalidArgumentException: *** -[NSMutableArray removeObjectsAtIndexes:]: index set cannot be nil
+(([a sortUsingDescriptors:n]), @"done"): done
+-- __NSArray0 of 0
+[b objectAtIndex:c]: NSRangeException: *** -[__NSArray0 objectAtIndex:]: index 0 beyond bounds for empty array
+b[c]: NSRangeException: *** -[__NSArray0 objectAtIndex:]: index 0 beyond bounds for empty array
+[b objectAtIndex:NSNotFound]: NSRangeException: *** -[__NSArray0 objectAtIndex:]: index 9223372036854775807 beyond bounds for empty array
+b[(NSUInteger)-1]: NSRangeException: *** -[__NSArray0 objectAtIndex:]: index 18446744073709551615 beyond bounds for empty array
+[b subarrayWithRange:NSMakeRange(0, c + 1)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {0, 1} extends beyond bounds for empty array
+[b subarrayWithRange:NSMakeRange(c + 2, 0)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {2, 0} extends beyond bounds for empty array
+[b objectsAtIndexes:[NSIndexSet indexSetWithIndex:c]]: NSRangeException: *** -[NSArray objectsAtIndexes:]: index 0 in index set beyond bounds for empty array
+[b objectsAtIndexes:n]: NSInvalidArgumentException: *** -[NSArray objectsAtIndexes:]: index set cannot be nil
+[b arrayByAddingObject:n]: NSInvalidArgumentException: *** -[NSArray arrayByAddingObject:]: object cannot be nil
+[b arrayByAddingObjectsFromArray:n]: ( )
+@([b indexOfObject:n]): 9223372036854775807
+@([b containsObject:n]): 0
+[b componentsJoinedByString:n]: 
+[b firstObjectCommonWithArray:n]: nil
+@([b isEqualToArray:n]): 0
+[b sortedArrayUsingDescriptors:n]: ( )
+[b filteredArrayUsingPredicate:n]: NSInvalidArgumentException: nil is not a valid predicate for filtering
+-- NSConstantArray of 1
+[b objectAtIndex:c]: NSRangeException: *** -[NSConstantArray objectAtIndex:]: index 1 beyond bounds [0 .. 0]
+b[c]: NSRangeException: *** -[NSConstantArray objectAtIndexedSubscript:]: index 1 beyond bounds [0 .. 0]
+[b objectAtIndex:NSNotFound]: NSRangeException: *** -[NSConstantArray objectAtIndex:]: index 9223372036854775807 beyond bounds [0 .. 0]
+b[(NSUInteger)-1]: NSRangeException: *** -[NSConstantArray objectAtIndexedSubscript:]: index 18446744073709551615 beyond bounds [0 .. 0]
+[b subarrayWithRange:NSMakeRange(0, c + 1)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {0, 2} extends beyond bounds [0 .. 0]
+[b subarrayWithRange:NSMakeRange(c + 2, 0)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {3, 0} extends beyond bounds [0 .. 0]
+[b objectsAtIndexes:[NSIndexSet indexSetWithIndex:c]]: NSRangeException: *** -[NSArray objectsAtIndexes:]: index 1 in index set beyond bounds [0 .. 0]
+[b objectsAtIndexes:n]: NSInvalidArgumentException: *** -[NSArray objectsAtIndexes:]: index set cannot be nil
+[b arrayByAddingObject:n]: NSInvalidArgumentException: *** -[NSArray arrayByAddingObject:]: object cannot be nil
+[b arrayByAddingObjectsFromArray:n]: (     1 )
+@([b indexOfObject:n]): 9223372036854775807
+@([b containsObject:n]): 0
+[b componentsJoinedByString:n]: 1
+[b firstObjectCommonWithArray:n]: nil
+@([b isEqualToArray:n]): 0
+[b sortedArrayUsingDescriptors:n]: (     1 )
+[b filteredArrayUsingPredicate:n]: NSInvalidArgumentException: nil is not a valid predicate for filtering
+-- NSConstantArray of 2
+[b objectAtIndex:c]: NSRangeException: *** -[NSConstantArray objectAtIndex:]: index 2 beyond bounds [0 .. 1]
+b[c]: NSRangeException: *** -[NSConstantArray objectAtIndexedSubscript:]: index 2 beyond bounds [0 .. 1]
+[b objectAtIndex:NSNotFound]: NSRangeException: *** -[NSConstantArray objectAtIndex:]: index 9223372036854775807 beyond bounds [0 .. 1]
+b[(NSUInteger)-1]: NSRangeException: *** -[NSConstantArray objectAtIndexedSubscript:]: index 18446744073709551615 beyond bounds [0 .. 1]
+[b subarrayWithRange:NSMakeRange(0, c + 1)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {0, 3} extends beyond bounds [0 .. 1]
+[b subarrayWithRange:NSMakeRange(c + 2, 0)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {4, 0} extends beyond bounds [0 .. 1]
+[b objectsAtIndexes:[NSIndexSet indexSetWithIndex:c]]: NSRangeException: *** -[NSArray objectsAtIndexes:]: index 2 in index set beyond bounds [0 .. 1]
+[b objectsAtIndexes:n]: NSInvalidArgumentException: *** -[NSArray objectsAtIndexes:]: index set cannot be nil
+[b arrayByAddingObject:n]: NSInvalidArgumentException: *** -[NSArray arrayByAddingObject:]: object cannot be nil
+[b arrayByAddingObjectsFromArray:n]: (     1,     2 )
+@([b indexOfObject:n]): 9223372036854775807
+@([b containsObject:n]): 0
+[b componentsJoinedByString:n]: 12
+[b firstObjectCommonWithArray:n]: nil
+@([b isEqualToArray:n]): 0
+[b sortedArrayUsingDescriptors:n]: (     1,     2 )
+[b filteredArrayUsingPredicate:n]: NSInvalidArgumentException: nil is not a valid predicate for filtering
+-- __NSArrayM of 0
+[b objectAtIndex:c]: NSRangeException: *** -[__NSArrayM objectAtIndex:]: index 0 beyond bounds for empty array
+b[c]: NSRangeException: *** -[__NSArrayM objectAtIndexedSubscript:]: index 0 beyond bounds for empty array
+[b objectAtIndex:NSNotFound]: NSRangeException: *** -[__NSArrayM objectAtIndex:]: index 9223372036854775807 beyond bounds for empty array
+b[(NSUInteger)-1]: NSRangeException: *** -[__NSArrayM objectAtIndexedSubscript:]: index 18446744073709551615 beyond bounds for empty array
+[b subarrayWithRange:NSMakeRange(0, c + 1)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {0, 1} extends beyond bounds for empty array
+[b subarrayWithRange:NSMakeRange(c + 2, 0)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {2, 0} extends beyond bounds for empty array
+[b objectsAtIndexes:[NSIndexSet indexSetWithIndex:c]]: NSRangeException: *** -[NSArray objectsAtIndexes:]: index 0 in index set beyond bounds for empty array
+[b objectsAtIndexes:n]: NSInvalidArgumentException: *** -[NSArray objectsAtIndexes:]: index set cannot be nil
+[b arrayByAddingObject:n]: NSInvalidArgumentException: *** -[NSArray arrayByAddingObject:]: object cannot be nil
+[b arrayByAddingObjectsFromArray:n]: ( )
+@([b indexOfObject:n]): 9223372036854775807
+@([b containsObject:n]): 0
+[b componentsJoinedByString:n]: 
+[b firstObjectCommonWithArray:n]: nil
+@([b isEqualToArray:n]): 0
+[b sortedArrayUsingDescriptors:n]: ( )
+[b filteredArrayUsingPredicate:n]: NSInvalidArgumentException: nil is not a valid predicate for filtering
+-- __NSArrayM of 1
+[b objectAtIndex:c]: NSRangeException: *** -[__NSArrayM objectAtIndex:]: index 1 beyond bounds [0 .. 0]
+b[c]: NSRangeException: *** -[__NSArrayM objectAtIndexedSubscript:]: index 1 beyond bounds [0 .. 0]
+[b objectAtIndex:NSNotFound]: NSRangeException: *** -[__NSArrayM objectAtIndex:]: index 9223372036854775807 beyond bounds [0 .. 0]
+b[(NSUInteger)-1]: NSRangeException: *** -[__NSArrayM objectAtIndexedSubscript:]: index 18446744073709551615 beyond bounds [0 .. 0]
+[b subarrayWithRange:NSMakeRange(0, c + 1)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {0, 2} extends beyond bounds [0 .. 0]
+[b subarrayWithRange:NSMakeRange(c + 2, 0)]: NSRangeException: *** -[NSArray subarrayWithRange:]: range {3, 0} extends beyond bounds [0 .. 0]
+[b objectsAtIndexes:[NSIndexSet indexSetWithIndex:c]]: NSRangeException: *** -[NSArray objectsAtIndexes:]: index 1 in index set beyond bounds [0 .. 0]
+[b objectsAtIndexes:n]: NSInvalidArgumentException: *** -[NSArray objectsAtIndexes:]: index set cannot be nil
+[b arrayByAddingObject:n]: NSInvalidArgumentException: *** -[NSArray arrayByAddingObject:]: object cannot be nil
+[b arrayByAddingObjectsFromArray:n]: (     1 )
+@([b indexOfObject:n]): 9223372036854775807
+@([b containsObject:n]): 0
+[b componentsJoinedByString:n]: 1
+[b firstObjectCommonWithArray:n]: nil
+@([b isEqualToArray:n]): 0
+[b sortedArrayUsingDescriptors:n]: (     1 )
+[b filteredArrayUsingPredicate:n]: NSInvalidArgumentException: nil is not a valid predicate for filtering
+(([s addObject:n]), @"done"): NSInvalidArgumentException: *** -[__NSSetM addObject:]: object cannot be nil
+(([s removeObject:n]), @"done"): NSInvalidArgumentException: *** -[__NSSetM removeObject:]: object cannot be nil
+(([s addObjectsFromArray:n]), @"done"): done
+(([s unionSet:n]), @"done"): done
+(([s minusSet:n]), @"done"): done
+(([s intersectSet:n]), @"done"): done
+(([s setSet:n]), @"done"): done
+@([s containsObject:n]): 0
+[s member:n]: nil
+[s setByAddingObject:n]: NSInvalidArgumentException: *** -[NSSet setByAddingObject:]: object cannot be nil
+[NSSet setWithArray:n]: {( )}
+[NSSet setWithSet:n]: {( )}
+@([s isEqualToSet:n]): 0
+(([o addObject:n]), @"done"): NSInvalidArgumentException: *** -[NSMutableOrderedSet addObject:]: object cannot be nil
+(([o insertObject:n atIndex:0]), @"done"): NSInvalidArgumentException: *** -[__NSOrderedSetM insertObject:atIndex:]: object cannot be nil
+(([o insertObject:@1 atIndex:7]), @"done"): NSRangeException: *** -[__NSOrderedSetM insertObject:atIndex:]: index 7 beyond bounds [0 .. 0]
+(([o replaceObjectAtIndex:0 withObject:n]), @"done"): NSInvalidArgumentException: *** -[__NSOrderedSetM replaceObjectAtIndex:withObject:]: object cannot be nil
+(([o removeObjectAtIndex:7]), @"done"): NSRangeException: *** -[__NSOrderedSetM removeObjectAtIndex:]: index 7 beyond bounds [0 .. 0]
+(([o removeObject:n]), @"done"): done
+[o objectAtIndex:9]: NSRangeException: *** _oset_objectAtIndex: index 9 beyond bounds [0 .. 0]
+o[9]: NSRangeException: *** _oset_objectAtIndex: index 9 beyond bounds [0 .. 0]
+@([o indexOfObject:n]): 9223372036854775807
+@([o containsObject:n]): 0
+(([k addObject:n]), @"done"): NSInvalidArgumentException: *** -[NSCountedSet addObject:]: attempt to insert nil
+@([k countForObject:n]): 0
+(([k removeObject:n]), @"done"): NSInvalidArgumentException: *** -[NSCountedSet removeObject:]: attempt to remove nil
+[t stringByAppendingString:n]: NSInvalidArgumentException: *** -[__NSCFConstantString stringByAppendingString:]: nil argument
+[t substringFromIndex:9]: NSRangeException: *** -[__NSCFConstantString substringFromIndex:]: Index 9 out of bounds; string length 3
+[t substringToIndex:9]: NSRangeException: *** -[__NSCFConstantString substringToIndex:]: Index 9 out of bounds; string length 3
+[t substringWithRange:NSMakeRange(1, 9)]: NSInvalidArgumentException: -[__NSCFConstantString substringWithRange:]: Range {1, 9} out of bounds; string length 3
+@([t characterAtIndex:9]): NSInvalidArgumentException: -[__NSCFConstantString characterAtIndex:]: Range or index out of bounds
+@([t compare:n]): 1
+@([t isEqualToString:n]): 0
+@([t hasPrefix:n]): NSInvalidArgumentException: -[__NSCFConstantString hasPrefix:]: nil argument
+@([t hasSuffix:n]): NSInvalidArgumentException: -[__NSCFConstantString hasSuffix:]: nil argument
+@([t containsString:n]): NSInvalidArgumentException: *** -[__NSCFConstantString rangeOfString:options:range:locale:]: nil argument
+@([t rangeOfString:n].location): NSInvalidArgumentException: *** -[__NSCFConstantString rangeOfString:options:range:locale:]: nil argument
+[t componentsSeparatedByString:n]: NSInvalidArgumentException: *** -[__NSCFConstantString rangeOfString:options:range:locale:]: nil argument
+[t componentsSeparatedByString:@""]: (     abc )
+([t stringByReplacingOccurrencesOfString:n withString:@"x"]): NSInvalidArgumentException: -[__NSCFString replaceOccurrencesOfString:withString:options:range:]: nil argument
+([t stringByReplacingOccurrencesOfString:@"a" withString:n]): NSInvalidArgumentException: *** -[__NSCFConstantString stringByReplacingOccurrencesOfString:withString:options:range:]: nil argument
+([t stringByReplacingCharactersInRange:NSMakeRange(0, 9) withString:@"x"]): NSInvalidArgumentException: -[__NSCFString replaceCharactersInRange:withString:]: Range or index out of bounds
+([t stringByReplacingCharactersInRange:NSMakeRange(0, 1) withString:n]): NSInvalidArgumentException: *** -[__NSCFConstantString stringByReplacingCharactersInRange:withString:]: nil argument
+[t stringByAppendingPathComponent:n]: abc
+[t stringByAppendingPathExtension:n]: NSInvalidArgumentException: *** -[__NSCFConstantString stringByAppendingPathExtension:]: nil argument
+[t stringByTrimmingCharactersInSet:n]: NSInvalidArgumentException: *** -[__NSCFConstantString stringByTrimmingCharactersInSet:]: nil argument
+[t commonPrefixWithString:n options:0]: 
+[NSString stringWithString:n]: NSInvalidArgumentException: *** -[NSPlaceholderString initWithString:]: nil argument
+[NSString stringWithUTF8String:NULL]: NSInvalidArgumentException: *** +[NSString stringWithUTF8String:]: NULL cString
+[NSString stringWithFormat:n]: NSInvalidArgumentException: *** -[NSPlaceholderString initWithFormat:locale:arguments:]: nil argument
+[NSString stringWithContentsOfFile:n encoding:4 error:NULL]: nil
+[NSString pathWithComponents:n]: NSInvalidArgumentException: *** +[NSPathStore2 pathWithComponents:]: components argument is not an array
+[t stringByPaddingToLength:5 withString:n startingAtIndex:0]: NSInvalidArgumentException: *** -[__NSCFConstantString stringByPaddingToLength:withString:startingAtIndex:]: nil or empty padString
+[t stringByPaddingToLength:5 withString:@"" startingAtIndex:0]: NSInvalidArgumentException: *** -[__NSCFConstantString stringByPaddingToLength:withString:startingAtIndex:]: nil or empty padString
+[t stringByPaddingToLength:5 withString:@"a" startingAtIndex:4]: NSInvalidArgumentException: *** -[__NSCFConstantString stringByPaddingToLength:withString:startingAtIndex:]: out of range padIndex
+[t dataUsingEncoding:0]: {length = 3, bytes = 0x616263}
+(([m appendString:n]), @"done"): NSInvalidArgumentException: -[__NSCFString appendString:]: nil argument
+(([m insertString:n atIndex:0]), @"done"): NSInvalidArgumentException: -[__NSCFString insertString:atIndex:]: nil argument
+(([m insertString:@"x" atIndex:9]), @"done"): NSInvalidArgumentException: -[__NSCFString insertString:atIndex:]: Range or index out of bounds
+(([m setString:n]), @"done"): NSInvalidArgumentException: -[__NSCFString setString:]: nil argument
+(([m deleteCharactersInRange:NSMakeRange(1, 9)]), @"done"): NSInvalidArgumentException: -[__NSCFString deleteCharactersInRange:]: Range or index out of bounds
+((([m replaceCharactersInRange:NSMakeRange(0, 9) withString:@"x"])), @"done"): NSInvalidArgumentException: -[__NSCFString replaceCharactersInRange:withString:]: Range or index out of bounds
+((([m replaceCharactersInRange:NSMakeRange(0, 1) withString:n])), @"done"): NSInvalidArgumentException: -[__NSCFString replaceCharactersInRange:withString:]: nil argument
+((([m replaceOccurrencesOfString:n withString:@"" options:0 range:NSMakeRange(0, 1)])), @"done"): NSInvalidArgumentException: -[__NSCFString replaceOccurrencesOfString:withString:options:range:]: nil argument
+((([m replaceOccurrencesOfString:@"a" withString:@"" options:0 range:NSMakeRange(0, 99)])), @"done"): NSInvalidArgumentException: -[__NSCFString replaceOccurrencesOfString:withString:options:range:]: Range {0, 99} out of bounds; string length 3
+[b subdataWithRange:NSMakeRange(1, 9)]: NSRangeException: *** -[_NSInlineData subdataWithRange:]: range {1, 9} exceeds data length 3
+@([b isEqualToData:n]): 0
+[NSData dataWithData:n]: {length = 0, bytes = 0x}
+[NSData dataWithContentsOfFile:n]: nil
+[NSData dataWithContentsOfURL:n]: nil
+[[NSData alloc] initWithBase64EncodedString:n options:0]: NSInvalidArgumentException: *** -[_NSPlaceholderData initWithBase64EncodedString:options:]: nil string argument
+(([q appendData:n]), @"done"): done
+(([q replaceBytesInRange:NSMakeRange(9, 1) withBytes:"a"]), @"done"): NSRangeException: *** -[NSConcreteMutableData replaceBytesInRange:withBytes:]: location 9 exceeds data length 3
+(([q setData:n]), @"done"): done
+(([q resetBytesInRange:NSMakeRange(5, 3)]), @"done"): NSRangeException: *** -[NSConcreteMutableData resetBytesInRange:]: location 5 exceeds data length 0
+q: {length = 0, bytes = 0x}
+[NSURL URLWithString:n]: nil
+[NSURL fileURLWithPath:n]: NSInvalidArgumentException: *** -[NSURL initFileURLWithPath:]: nil string parameter
+[NSURL fileURLWithPath:@""]: nil
+[NSURL URLWithString:@""]: 
+[[NSURL URLWithString:@"a:b"] URLByAppendingPathComponent:n]: NSInvalidArgumentException: *** -[NSURL URLByAppendingPathComponent:]: component, components, or pathExtension cannot be nil.
+[NSURLComponents componentsWithString:n]: NSInvalidArgumentException: *** +[NSURLComponents initWithString:]: nil URLString parameter
+[NSPredicate predicateWithFormat:n]: nil
+([NSRegularExpression regularExpressionWithPattern:n options:0 error:NULL]): NSInvalidArgumentException: *** -[NSRegularExpression initWithPattern:options:error:]: nil argument
+[NSCharacterSet characterSetWithCharactersInString:n]: <_NSSwiftCharacterSet: 0x74af420b60>
+[NSDate dateWithTimeInterval:0 sinceDate:n]: 
+@([[NSDate date] compare:n]): 0
+@([[NSDate date] timeIntervalSinceDate:n]): nan
+@([@1 isEqualToNumber:n]): NSInvalidArgumentException: *** -[NSConstantIntegerNumber compare:]: nil argument
+[NSTimeZone timeZoneWithName:n]: nil
+[NSLocale localeWithLocaleIdentifier:n]: nil
+[[NSDateFormatter new] stringFromDate:n]: nil
+[[NSDateFormatter new] dateFromString:n]: nil
+[[NSNumberFormatter new] stringFromNumber:n]: nil
+[[NSNumberFormatter new] numberFromString:n]: nil
+[NSJSONSerialization dataWithJSONObject:n options:0 error:NULL]: NSInvalidArgumentException: *** +[NSJSONSerialization dataWithJSONObject:options:error:]: value parameter is nil
+[NSJSONSerialization JSONObjectWithData:n options:0 error:NULL]: NSInvalidArgumentException: data parameter is nil
+[NSPropertyListSerialization propertyListWithData:n options:0 format:NULL error:NULL]: NSInvalidArgumentException: data parameter is nil
+[NSPropertyListSerialization dataWithPropertyList:n format:100 options:0 error:NULL]: nil
+[NSKeyedArchiver archivedDataWithRootObject:n requiringSecureCoding:NO error:NULL] ? @"data" : nil: data
+[NSKeyedUnarchiver unarchiveObjectWithData:n]: nil
+[[NSAttributedString alloc] initWithString:n]: NSInvalidArgumentException: NSConcreteAttributedString initWithString:: nil value
+[[NSScanner alloc] initWithString:n]: <NSConcreteScanner: 0x100e50230>
+[NSError errorWithDomain:n code:0 userInfo:n]: NSInvalidArgumentException: Invalid domain=nil in -[NSError initWithDomain:code:userInfo:]
+[NSURLRequest requestWithURL:n]: <NSURLRequest: 0x74af420f20> { URL: (null) }
+[[NSFileManager defaultManager] contentsOfDirectoryAtPath:n error:NULL]: nil
+@([[NSFileManager defaultManager] fileExistsAtPath:n]): 0
+[[NSFileManager defaultManager] attributesOfItemAtPath:n error:NULL]: nil
+@([[NSFileManager defaultManager] createDirectoryAtPath:n withIntermediateDirectories:YES attributes:nil error:NULL]): 0
+@([[NSFileManager defaultManager] removeItemAtPath:n error:NULL]): 1
+[[NSFileManager defaultManager] enumeratorAtPath:n]: nil
+(([[NSNotificationCenter defaultCenter] postNotificationName:n object:((void *)0)]), @"done"): done
+(([[NSNotificationCenter defaultCenter] removeObserver:n]), @"done"): done
+(([[NSNotificationCenter defaultCenter] postNotification:n]), @"done"): NSInvalidArgumentException: *** -[NSNotificationCenter postNotification:]: notification is nil
+(([[NSUserDefaults standardUserDefaults] setObject:@1 forKey:n]), @"done"): done
+[[NSUserDefaults standardUserDefaults] objectForKey:n]: nil
+(([[NSUserDefaults standardUserDefaults] registerDefaults:n]), @"done"): done
+[[NSUserDefaults alloc] initWithSuiteName:n] ? @"made" : nil: made
+(([[NSOperationQueue new] addOperation:n]), @"done"): done
+NSClassFromString(n): nil
+NSStringFromClass(n): nil
+NSStringFromSelector(NULL): nil
+@((long)NSSelectorFromString(n)): 0
+@(NSRangeFromString(n).length): 0
+[[NSUUID alloc] initWithUUIDString:n]: nil
+[[NSProcessInfo processInfo] beginActivityWithOptions:0 reason:n] ? @"token" : nil: token
+[NSBundle bundleWithPath:n]: nil
+[[NSBundle mainBundle] pathForResource:n ofType:n]: nil
+([[NSBundle mainBundle] localizedStringForKey:n value:n table:n]): 

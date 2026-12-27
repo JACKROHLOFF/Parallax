@@ -1,0 +1,220 @@
+NSBox measures as of today: title, border and content rectangles and setFrameFromContentFrame: as compat/asked/text-rects.macos has them, and the title "Title" at the start.
+Measured here: NSBox 46 of 60 answers, 10 more, none fewer; most of what is left is glyph widths of the stand-in font.
+Run here: tests with "box" in the name, none that passed before fails; new test appkit-box-measures-of-today passes. The whole set has not finished with it. Not run in a real Darling.
+
+diff --git a/src/external/cocotron/AppKit/NSBox.m b/src/external/cocotron/AppKit/NSBox.m
+index 762293625..b0372c821 100644
+--- a/src/external/cocotron/AppKit/NSBox.m
++++ b/src/external/cocotron/AppKit/NSBox.m
+@@ -16,6 +16,7 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
++#import <AppKit/NSLinkedOnOrAfter.h>
+ #import <AppKit/NSApplication.h>
+ #import <AppKit/NSAttributedString.h>
+ #import <AppKit/NSBezierPath.h>
+@@ -32,6 +33,14 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import <AppKit/NSTextFieldCell.h>
+ #import <Foundation/NSKeyedArchiver.h>
+ 
++// Programs of today get the measures of macOS 27.3.1: a box is titled "Title", its title is as wide as its text and four points on either
++// side, the content view lies five points (the margins) inside the border and follows the title's place, and separators have no title.
++// Older ones keep those of 10.14.4 (tests/appkit-box-aqua.m). GUESS: that 11.0 is where it changes. Evidence: black-box observation (tier 2),
++// compat/asked/text-rects.macos ("box title position"), compat/calls. Test: tests/appkit-box-measures-of-today.m
++static BOOL measuresOfToday(void) {
++    return NSProgramLinkedOnOrAfterSDK(NS_SDK_VERSION_MACOSX_11_0);
++}
++
+ @implementation NSBox
+ 
+ // The custom box properties, which a box keeps whatever its type. The defaults are those of
+@@ -137,7 +146,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     // for the first three; the content view frame was observed on macOS 10.14.4 (tier 2), for a 200 x 100
+     // box, as (8, 8, 184, 77). Test: appkit-box-aqua.m
+     NS_EXTRA(NSBox, self)->_isTransparent = NO;
+-    _titleCell = [[NSTextFieldCell alloc] initTextCell: @""];
++    _titleCell = [[NSTextFieldCell alloc] initTextCell: measuresOfToday() ? @"Title" : @""];
+     // QUIRK: the title of a new box is drawn in the 11 point system font (the small system font size), not
+     // the 13 point font of a text field cell; the title rect of a box titled "Title" is 14 points high.
+     // Evidence: black-box observation on macOS 10.14.4 (tier 2) of -[NSBox titleFont] and -titleRect.
+@@ -151,12 +160,38 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     contentview = [[NSView alloc]
+             initWithFrame: NSMakeRect(8, 8, MAX(0, NSWidth(frame) - 16), MAX(0, NSHeight(frame) - 23))];
+     [contentview setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
++    if (measuresOfToday())
++        [contentview setFrame: [self _contentRect]];
+     [self addSubview: contentview];
+     [contentview release];
+     [self setAutoresizesSubviews: YES];
+     return self;
+ }
+ 
++// Where the content view belongs. A title inside the border takes five points more from it.
++- (NSRect) _contentRect {
++    NSRect result = [self borderRect];
++    NSTitlePosition position = NS_EXTRA(NSBox, self)->_titlePosition;
++    CGFloat title = position == NSBelowTop || position == NSAboveBottom ? 5 : 0;
++
++    result.origin.x += _contentViewMargins.width;
++    result.origin.y += _contentViewMargins.height + (position == NSAboveBottom ? title : 0);
++    result.size.width = MAX(0, result.size.width - 2 * _contentViewMargins.width);
++    result.size.height = MAX(0, result.size.height - 2 * _contentViewMargins.height - title);
++    return result;
++}
++
++// Not in a custom box, whose measures nobody has recorded.
++- (void) _placeContentView {
++    if (measuresOfToday() && NS_EXTRA(NSBox, self)->_boxType != NSBoxCustom && NS_EXTRA(NSBox, self)->_boxType != NSBoxSeparator)
++        [[self contentView] setFrame: [self _contentRect]];
++    [self setNeedsDisplay: YES];
++}
++
++- (BOOL) _showsNoTitle {
++    return NS_EXTRA(NSBox, self)->_titlePosition == NSNoTitle || NS_EXTRA(NSBox, self)->_boxType == NSBoxSeparator;
++}
++
+ - (void) dealloc {
+     [NS_EXTRA(NSBox, self)->_customData release];
+     [_titleCell release];
+@@ -198,7 +233,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ - (void) setBoxType: (NSBoxType) value {
+     NS_EXTRA(NSBox, self)->_boxType = value;
+-    [self setNeedsDisplay: YES];
++    [self _placeContentView];
+ }
+ 
+ - (void) setBorderType: (NSBorderType) value {
+@@ -213,6 +248,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ - (void) setTitleFont: (NSFont *) font {
+     [_titleCell setFont: font];
++    [self _placeContentView];
+ }
+ 
+ - (void) setContentView: (NSView *) view {
+@@ -233,12 +269,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ - (void) setContentViewMargins: (NSSize) value {
+     _contentViewMargins = value;
+-    [self setNeedsDisplay: YES];
++    [self _placeContentView];
+ }
+ 
+ - (void) setTitlePosition: (NSTitlePosition) value {
+     NS_EXTRA(NSBox, self)->_titlePosition = value;
+-    [self setNeedsDisplay: YES];
++    [self _placeContentView];
+ }
+ 
+ - (void) setTransparent: (BOOL) value {
+@@ -285,6 +321,28 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     NSRect bounds = [self bounds];
+     NSRect result = NSZeroRect;
+ 
++    if (measuresOfToday()) {
++        if ([self _showsNoTitle])
++            return result;
++        result.origin.x = NS_EXTRA(NSBox, self)->_boxType == NSBoxOldStyle ? 9 : 7;
++        result.size = NSMakeSize(MIN(size.width + 4, NSWidth(bounds)), ceil(size.height));
++        switch (NS_EXTRA(NSBox, self)->_titlePosition) {
++        case NSBelowTop:
++            result.origin.y = NSHeight(bounds) - result.size.height + 2;
++            break;
++        case NSAboveBottom:
++            result.origin.y = -2;
++            break;
++        case NSAtBottom:
++        case NSBelowBottom:
++            break;
++        default:
++            result.origin.y = NSHeight(bounds) - result.size.height;
++            break;
++        }
++        return result;
++    }
++
+     result.origin.x = 7;
+     result.size.height = ceil(size.height);
+ 
+@@ -331,6 +389,18 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ - (NSRect) borderRect {
+     NSRect result = [self bounds], title = [self titleRect];
+ 
++    if (measuresOfToday()) { // a title beside the border is where one in it is
++        NSTitlePosition position = NS_EXTRA(NSBox, self)->_titlePosition;
++        CGFloat room = NS_EXTRA(NSBox, self)->_boxType == NSBoxOldStyle ? floor(title.size.height / 2) : MAX(title.size.height - 2, 0);
++
++        if (![self _showsNoTitle] && (position == NSAboveTop || position == NSAtTop || position == NSAtBottom || position == NSBelowBottom)) {
++            result.size.height -= room;
++            if (position == NSAtBottom || position == NSBelowBottom)
++                result.origin.y += room;
++        }
++        return result;
++    }
++
+     switch (NS_EXTRA(NSBox, self)->_titlePosition) {
+     case NSAboveTop:
+         result.size.height -= title.size.height;
+@@ -357,7 +427,13 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (void) setFrameFromContentFrame: (NSRect) content {
+-    // FIX, adjust content frame size to accomodate border/title
++    if (measuresOfToday()) {
++        NSRect bounds = [self bounds], inside = [self _contentRect];
++
++        [self setFrame: NSMakeRect(NSMinX(content) - NSMinX(inside), NSMinY(content) - NSMinY(inside), NSWidth(content) + 2 * _contentViewMargins.width,
++                                   NSHeight(content) + NSHeight(bounds) - NSHeight(inside))];
++        return;
++    }
+     [self setFrame: content];
+ }
+ 
+diff --git a/src/external/cocotron/tests/appkit-box-measures-of-today.m b/src/external/cocotron/tests/appkit-box-measures-of-today.m
+new file mode 100644
+index 000000000..3f171a561
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-box-measures-of-today.m
+@@ -0,0 +1,40 @@
++// Where a box has its title, its border and its content view, for each place of the title, in a program of today. The numbers
++// are macOS 27.3.1's (black-box observation, tier 2: compat/asked/text-rects.macos), but for the width of the title, which
++// is the font's: the text and four points on either side.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++static void compareRect(const char *what, int place, NSRect got, NSRect wanted) {
++    BOOL right = NSEqualRects(got, wanted);
++    fprintf(stderr, "%s %s, title position %d: %s\n", right ? "PASS" : "FAIL", what, place, [NSStringFromRect(got) UTF8String]);
++    failures += !right;
++}
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        static const struct { NSTitlePosition place; NSBoxType type; double titleX, titleY, titleHeight; NSRect border, content; } cases[] = {
++            { 0, 0, 0, 0, 0, {{0, 0}, {110, 60}}, {{5, 5}, {100, 50}} }, { 1, 0, 7, 46, 14, {{0, 0}, {110, 48}}, {{5, 5}, {100, 38}} },
++            { 2, 0, 7, 46, 14, {{0, 0}, {110, 48}}, {{5, 5}, {100, 38}} }, { 3, 0, 7, 48, 14, {{0, 0}, {110, 60}}, {{5, 5}, {100, 45}} },
++            { 4, 0, 7, -2, 14, {{0, 0}, {110, 60}}, {{5, 10}, {100, 45}} }, { 2, 1, 7, 46, 14, {{0, 0}, {110, 48}}, {{5, 5}, {100, 38}} } };
++        for (size_t i = 0; i < sizeof(cases) / sizeof(*cases); i++) {
++            NSBox *box = [[NSBox alloc] initWithFrame: NSMakeRect(0, 0, 110, 60)];
++            [box setTitle: @"Box"];
++            [box setBoxType: cases[i].type];
++            [box setTitlePosition: cases[i].place];
++            CGFloat width = cases[i].place == NSNoTitle ? 0 : [@"Box" sizeWithAttributes: @{NSFontAttributeName: [NSFont systemFontOfSize: 11]}].width + 8;
++            compareRect("title", cases[i].place, [box titleRect], NSMakeRect(cases[i].titleX, cases[i].titleY, width, cases[i].titleHeight));
++            compareRect("border", cases[i].place, [box borderRect], cases[i].border);
++            compareRect("content", cases[i].place, [[box contentView] frame], cases[i].content);
++        }
++        NSBox *box = [[NSBox alloc] initWithFrame: NSMakeRect(0, 0, 200, 100)];
++        if (![[box title] isEqualToString: @"Title"]) failures++, fprintf(stderr, "FAIL a new box is titled %s\n", [[box title] UTF8String]);
++        [box setFrameFromContentFrame: NSMakeRect(0, 0, 50, 20)];
++        compareRect("border around a content of 50 x 20", 2, [box borderRect], NSMakeRect(0, 0, 60, 30));
++        [box setBoxType: NSBoxSeparator];
++        compareRect("title of a separator", 2, [box titleRect], NSZeroRect);
++    }
++    fprintf(stderr, "%d failures\n", failures);
++    return failures != 0;
++}

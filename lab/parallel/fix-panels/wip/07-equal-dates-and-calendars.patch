@@ -1,0 +1,88 @@
+NOT CHECKED BY THE WHOLE TEST RUN: compiled, its own test and the tests named after its files pass; the whole of tests.py was stopped at 262 of 2,798 programs. NSDateComponents had neither isEqual: nor hash, so no two were ever equal (tests/src/contacts_store.m, line 182: a card with a birthday didn't equal itself read again), and a copy lost the week of the month. Two
+calendars were equal whatever their locale, time zone and weeks. Which part counts for what: the 40 comparisons that macOS 27.3.1 answered (factory/objc/learned, "equal").
+
+diff --git a/src/external/corefoundation/CFCalendar.c b/src/external/corefoundation/CFCalendar.c
+index 4d66a3547..f800fe1df 100644
+--- a/src/external/corefoundation/CFCalendar.c
++++ b/src/external/corefoundation/CFCalendar.c
+@@ -45,10 +45,22 @@ struct __CFCalendar {
+     UCalendar *_cal;
+ };
+ 
++static void __CFCalendarSetupCal(CFCalendarRef calendar);
++
++// Equal only with the same locale, time zone, first weekday and least days in the first week; the hash knows the kind of calendar alone.
++// Observed on macOS 27.3.1 (factory/objc/learned, "equal"). Test: tests/nsdatecomponents-equal.m
+ static Boolean __CFCalendarEqual(CFTypeRef cf1, CFTypeRef cf2) {
+-    CFCalendarRef calendar1 = (CFCalendarRef)cf1;
+-    CFCalendarRef calendar2 = (CFCalendarRef)cf2;
+-    return CFEqual(calendar1->_identifier, calendar2->_identifier);
++    CFCalendarRef a = (CFCalendarRef)cf1;
++    CFCalendarRef b = (CFCalendarRef)cf2;
++    if (!CFEqual(a->_identifier, b->_identifier)) return false;
++    if (a->_localeID != b->_localeID && (!a->_localeID || !b->_localeID || !CFEqual(a->_localeID, b->_localeID))) return false;
++    if (a->_tz != b->_tz && (!a->_tz || !b->_tz || !CFEqual(a->_tz, b->_tz))) return false;
++    if (!a->_cal && !b->_cal) return true; // nobody has set anything
++    if (!a->_cal) __CFCalendarSetupCal(a);
++    if (!b->_cal) __CFCalendarSetupCal(b);
++    if (!a->_cal || !b->_cal) return true;
++    return ucal_getAttribute(a->_cal, UCAL_FIRST_DAY_OF_WEEK) == ucal_getAttribute(b->_cal, UCAL_FIRST_DAY_OF_WEEK) &&
++        ucal_getAttribute(a->_cal, UCAL_MINIMAL_DAYS_IN_FIRST_WEEK) == ucal_getAttribute(b->_cal, UCAL_MINIMAL_DAYS_IN_FIRST_WEEK);
+ }
+ 
+ static CFHashCode __CFCalendarHash(CFTypeRef cf) {
+diff --git a/src/external/corefoundation/NSDateComponents.m b/src/external/corefoundation/NSDateComponents.m
+index d63cb1a88..f96b6196a 100644
+--- a/src/external/corefoundation/NSDateComponents.m
++++ b/src/external/corefoundation/NSDateComponents.m
+@@ -61,6 +61,7 @@ enum { DayOfYearUnit = (1 << 16) };
+     copy.era = self.era;
+     copy.quarter = self.quarter;
+     copy.weekOfYear = self.weekOfYear;
++    copy.weekOfMonth = self.weekOfMonth;
+     copy.yearForWeekOfYear = self.yearForWeekOfYear;
+     copy.weekdayOrdinal = self.weekdayOrdinal;
+     copy.calendar = self.calendar;
+@@ -101,6 +102,42 @@ enum { DayOfYearUnit = (1 << 16) };
+     return self;
+ }
+ 
++// QUIRK: which of the parts are in the hash: not the era, the nanoseconds, the leap month and the repeated day. Evidence: black-box observation
++// on macOS 27.3.1 (factory/objc/learned, "equal"). Until 25 December 2026 there was neither of the two, and no date equalled another.
++// Test: tests/nsdatecomponents-equal.m
++- (NSUInteger)hash
++{
++    NSDateComponentParts *parts = (NSDateComponentParts *)object_getIndexedIvars(self);
++    const NSInteger values[] = {parts->year, parts->month, parts->dayOfMonth, parts->hourOfDay, parts->minute, parts->second, parts->weekOfYear, parts->weekOfMonth,
++        parts->yearWeekOfYear, parts->weekday, parts->quarter, parts->weekdayOrdinal, parts->dayOfYear};
++    NSUInteger hash = [parts->calendar hash] ^ [parts->timeZone hash];
++
++    for (unsigned i = 0; i < sizeof(values) / sizeof(*values); i++)
++    {
++        hash = hash * 31 + (NSUInteger)values[i];
++    }
++    return hash;
++}
++
++- (BOOL)isEqual:(id)object
++{
++    if (object == self)
++    {
++        return YES;
++    }
++    if (![object isKindOfClass:[NSDateComponents class]])
++    {
++        return NO;
++    }
++
++    NSDateComponentParts *a = (NSDateComponentParts *)object_getIndexedIvars(self), *b = (NSDateComponentParts *)object_getIndexedIvars(object);
++#define SAME(PART) (a->PART == b->PART)
++    return SAME(era) && SAME(year) && SAME(month) && SAME(dayOfMonth) && SAME(hourOfDay) && SAME(minute) && SAME(second) && SAME(nanosecond) &&
++        SAME(weekOfYear) && SAME(weekOfMonth) && SAME(yearWeekOfYear) && SAME(weekday) && SAME(quarter) && SAME(weekdayOrdinal) && SAME(dayOfYear) &&
++        SAME(leapMonth) && SAME(repeatedDay) && (SAME(calendar) || [a->calendar isEqual:b->calendar]) && (SAME(timeZone) || [a->timeZone isEqual:b->timeZone]);
++#undef SAME
++}
++
+ - (NSInteger)day
+ {
+     NSDateComponentParts *parts = (NSDateComponentParts *)object_getIndexedIvars(self);

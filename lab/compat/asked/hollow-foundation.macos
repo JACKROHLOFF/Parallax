@@ -1,0 +1,187 @@
+# macOS 27.3, arm64
+scan '24292e' hex: 2369838
+ at: 6
+ decimal: 24292
+ at: 5
+ Decimal: 24292
+ at: 6
+scan '0x1F' hex: 31
+ at: 4
+ decimal: 0
+ at: 1
+ Decimal: 0
+ at: 1
+scan '12' hex: 18
+ at: 2
+ decimal: 12
+ at: 2
+ Decimal: 12
+ at: 2
+scan '-5' hex: nil
+ at: 0
+ decimal: nil
+ at: 0
+ Decimal: -5
+ at: 2
+scan 'zz' hex: nil
+ at: 0
+ decimal: nil
+ at: 0
+ Decimal: nil
+ at: 0
+scan ' 7f x' hex: 127
+ at: 3
+ decimal: 7
+ at: 2
+ Decimal: 7
+ at: 2
+scan '99999999999999999999' hex: 18446744073709551615
+ at: 20
+ decimal: 18446744073709551615
+ at: 20
+ Decimal: 99999999999999999999
+ at: 20
+scan 'ffffffffffffffffff' hex: 18446744073709551615
+ at: 18
+ decimal: nil
+ at: 0
+ Decimal: nil
+ at: 0
+scan '8000000000000000' hex: 9223372036854775808
+ at: 16
+ decimal: 8000000000000000
+ at: 16
+ Decimal: 8000000000000000
+ at: 16
+scan '+3' hex: nil
+ at: 0
+ decimal: 3
+ at: 2
+ Decimal: 3
+ at: 2
+scan '' hex: nil
+ at: 0
+ decimal: nil
+ at: 0
+ Decimal: nil
+ at: 0
+locale 'en_US': system ussystem metric false collation standard variant nil numbers latn all ["latn"] region US
+locale 'en_GB': system uksystem metric true collation standard variant nil numbers latn all ["latn"] region GB
+locale 'de_DE': system metric metric true collation standard variant nil numbers latn all ["latn"] region DE
+locale 'en_LR': system ussystem metric false collation standard variant nil numbers latn all ["latn"] region LR
+locale 'my_MM': system uksystem metric true collation standard variant nil numbers mymr all ["latn", "mymr"] region MM
+locale 'en': system ussystem metric false collation standard variant nil numbers latn all ["latn"] region nil
+locale 'de': system metric metric true collation standard variant nil numbers latn all ["latn"] region nil
+locale 'en_CA': system metric metric true collation standard variant nil numbers latn all ["latn"] region CA
+locale 'en_US@measure=metric': system metric metric true collation standard variant nil numbers latn all ["latn"] region US
+locale 'de_DE@measure=ussystem': system ussystem metric false collation standard variant nil numbers latn all ["latn"] region DE
+locale 'en_US_POSIX': system ussystem metric false collation standard variant POSIX numbers latn all ["latn"] region US
+locale 'de_DE@collation=phonebook': system metric metric true collation phonebook variant nil numbers latn all ["latn"] region DE
+locale 'ca_ES_VALENCIA': system metric metric true collation standard variant VALENCIA numbers latn all ["latn"] region ES
+locale 'sl_SI_ROZAJ': system metric metric true collation standard variant ROZAJ numbers latn all ["latn"] region SI
+locale '': system ussystem metric false collation standard variant nil numbers latn all ["latn"] region nil
+locale 'en-GB-u-ms-ussystem': system ussystem metric false collation standard variant nil numbers latn all ["latn"] region GB
+locale 'zh_Hans_CN@numbers=hanidec': system metric metric true collation standard variant nil numbers hanidec all ["hanidec", "hans", "hansfin", "latn"] region CN
+locale 'ar_EG': system metric metric true collation standard variant nil numbers arab all ["arab", "latn"] region EG
+locale 'hi_IN': system metric metric true collation standard variant nil numbers latn all ["deva", "latn"] region IN
+systems ["metric", "ussystem", "uksystem"] us ussystem uk uksystem metric metric
+weekend next 1790000000.0: 1790380800.0 172800.0
+weekend before 1790000000.0: 1789776000.0 172800.0
+weekend in 1790000000.0: nil
+ as before: true
+ start: 1790380800.0
+ long: 172800.0
+weekend next 1790200000.0: 1790380800.0 172800.0
+weekend before 1790200000.0: 1789776000.0 172800.0
+weekend in 1790200000.0: nil
+ as before: true
+ start: 1790380800.0
+ long: 172800.0
+weekend next 1790300000.0: 1790380800.0 172800.0
+weekend before 1790300000.0: 1789776000.0 172800.0
+weekend in 1790300000.0: nil
+ as before: true
+ start: 1790380800.0
+ long: 172800.0
+file type: nil
+ added: false
+ tags: nil
+ volume: apfs
+ subtype: 1
+ encrypted known: true
+ xattr: nil
+ sparse: nil
+ shares: nil
+ entries: nil
+ scriptable: nil
+ errors: [true, true]
+ shared: nil
+ container: nil
+folder type: NSURLFileResourceTypeDirectory
+ added: true
+ tags: nil
+ volume: apfs
+ subtype: 1
+ encrypted known: true
+ xattr: true
+ sparse: false
+ shares: false
+ entries: 1
+ scriptable: nil
+ errors: [true, true]
+ shared: nil
+ container: nil
+/dev/null type: nil
+ added: false
+ tags: nil
+ volume: devfs
+ subtype: 0
+ encrypted known: true
+ xattr: nil
+ sparse: nil
+ shares: nil
+ entries: nil
+ scriptable: nil
+ errors: [true, true]
+ shared: nil
+ container: nil
+/etc type: nil
+ added: false
+ tags: nil
+ volume: apfs
+ subtype: 1
+ encrypted known: true
+ xattr: nil
+ sparse: nil
+ shares: nil
+ entries: nil
+ scriptable: nil
+ errors: [true, true]
+ shared: nil
+ container: nil
+home: true
+home of nobody: nil
+home slash: true
+name of 4: UTF-8
+name of 1: US-ASCII
+name of 5: ISO-8859-1
+name of 10: UTF-16
+name of 2483028224: UTF-16LE
+name of 2348810496: UTF-32
+name of 30: macintosh
+name of 12: windows-1252
+name of 8: Shift_JIS
+name of 3: EUC-JP
+name of 21: ISO-2022-JP
+name of 6: nil
+name of 2: nil
+name of 7: nil
+encoding utf-8: 4
+encoding UTF-8: 4
+encoding latin1: 5
+encoding iso-8859-1: 5
+encoding us-ascii: 1
+encoding shift_jis: 8
+encoding windows-1252: 12
+encoding macintosh: 30
+encoding nothing: nil

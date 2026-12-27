@@ -1,0 +1,432 @@
+A short string sits in its pointer, as on macOS (NSTaggedPointerString)
+
+On macOS a short ASCII string is no object in memory but a value inside its pointer. Darling made each one a block of memory. That is slower, but above all it takes away a protection that Mac applications live with unknowingly: a string in a
+pointer can't go away. DeSmuME keeps "1.00x" in "@property (assign) NSString *executionSpeedStatus" (public source, cocoa_core.h), never retained, and shows it for years without a problem. Here it died of it, in ever different places.
+
+Apple's published CoreFoundation keeps the place for it (ENABLE_TAGGED_POINTER_STRINGS in __CFStringCreateImmutableFunnel3) and reckons with such strings in what follows; only the part itself was left out. The names of the functions are those of
+swift-corelibs-foundation's CFString_Private.h. How the 60 bits are used is our own choice: up to 7 characters of 8 bits, 8 or 9 of 6, 10 or 11 of 5.
+
+Which strings: read from recordings of 487 applications on macOS 27.3.1 (farm/reference), which name the class of each string that a method was sent to. The longest in a pointer has 11 characters; the two alphabets hold every character seen in one of 8
+or 9 (40 of 64) and of 10 or 11 (22 of 32). NOT KNOWN: the other characters, which are a choice.
+
+Two mistakes of the general NSString that the test found are repaired too: -getCString:maxLength:encoding: said YES when the buffer was too small, and -substringWithRange: kept ASCII as UTF-16.
+
+Test: foundation/tests/strings-in-pointers.m (1,526 strings in every way against the same string of another class; ends with signal 11 before, passes after).
+
+diff --git a/src/external/corefoundation/CFString.c b/src/external/corefoundation/CFString.c
+index 245a57e..a9895b4 100644
+--- a/src/external/corefoundation/CFString.c
++++ b/src/external/corefoundation/CFString.c
+@@ -1258,6 +1258,11 @@ static Boolean CFStrIsUnicode(CFStringRef str) {
+     
+ #define ALLOCATORSFREEFUNC ((CFAllocatorRef)-1)
+ 
++#if __LP64__ && !DEPLOYMENT_RUNTIME_SWIFT
++#define ENABLE_TAGGED_POINTER_STRINGS 1
++extern CFStringRef _CFStringCreateTaggedPointerString(const uint8_t *bytes, CFIndex numBytes);
++#endif
++
+ /* contentsDeallocator indicates how to free the data if it's noCopy == true:
+ 	kCFAllocatorNull: don't free
+ 	ALLOCATORSFREEFUNC: free with main allocator's free func (don't pass in the real func ptr here)
+@@ -1437,6 +1442,14 @@ CF_PRIVATE CFStringRef __CFStringCreateImmutableFunnel3(
+     const uint8_t *realBytes = bytes + lengthByte;
+ #endif
+ 
++#if ENABLE_TAGGED_POINTER_STRINGS
++    // A short ASCII string sits in its pointer (NSTaggedPointerString, at the end of NSString.m), as on macOS.
++    if (stringSupportsEightBitCFRepresentation && realNumBytes <= 11 && _CFAllocatorIsSystemDefault(alloc)) {
++        str = (CFMutableStringRef)_CFStringCreateTaggedPointerString(realBytes, realNumBytes);
++        if (str && noCopy && contentsDeallocator != kCFAllocatorNull) CFAllocatorDeallocate(contentsDeallocator, (void *)bytes);
++    }
++#endif
++
+ 
+     if (!str) {
+         // Now determine the necessary size
+diff --git a/src/external/corefoundation/NSString.m b/src/external/corefoundation/NSString.m
+index 85ea32d..4febf23 100644
+--- a/src/external/corefoundation/NSString.m
++++ b/src/external/corefoundation/NSString.m
+@@ -12,6 +12,7 @@
+ #import "NSObjectInternal.h"
+ #import "CFPriv.h"
+ #import "ForFoundationOnly.h"
++#import <objc/objc-internal.h>
+ 
+ static inline CFStringRef __CFExceptionProem(id self, SEL _cmd) {
+     const char *className = class_getName([self class]);
+@@ -481,3 +482,84 @@ static inline const char *cStringForEncoding(__NSCFString *self, CFStringEncodin
+ }
+ 
+ @end
++
++// A short ASCII string is no object in memory but a value inside its pointer, of the class NSTaggedPointerString, as on macOS.
++// This isn't only faster. Such a string can't go away: a program that keeps "1.00x" without retaining it (DeSmuME:
++// "@property (assign) NSString *executionSpeedStatus") never notices its mistake on macOS, and dies of it, by luck and in
++// ever different places, where every string is a block of memory.
++//
++// Where it is made: __CFStringCreateImmutableFunnel3 (CFString.c), in the place that Apple's published source keeps for it
++// (ENABLE_TAGGED_POINTER_STRINGS). The names of the three functions are those of CFString_Private.h in
++// swift-corelibs-foundation; Swift asks with them.
++//
++// The class itself is in Foundation (NSString.m there), beside its parent NSString.
++//
++// The 60 bits are our own: the length in the lowest four, above it up to 7 characters of 8 bits, 8 or 9 of 6, 10 or 11 of 5.
++// Which strings: recordings of 487 applications on macOS 27.3.1 (farm/reference) name the class of each string that a method was sent to. The longest
++// NSTaggedPointerString there has 11 characters. The two alphabets hold every character that was seen in one of 8 or 9 (40) and of 10 or 11 (22), and
++// with them only one of the 19 strings of 8 to 11 that were seen in memory would fit ("Multiple", though "Silent Mode" has its M in the pointer: probably
++// a mutable one). NOT KNOWN: the other 24 and 10, which are a choice. Nobody but this file reads the bits.
++#if OBJC_HAVE_TAGGED_POINTERS
++#define LONGEST 11
++
++CF_EXPORT CFStringRef _CFStringCreateTaggedPointerString(const uint8_t *bytes, CFIndex numBytes);
++CF_EXPORT CFIndex _NSTaggedPointerStringGetBytes(CFStringRef str, uint8_t *buffer);
++CF_EXPORT CFIndex _NSTaggedPointerStringGetLength(CFStringRef str);
++CF_EXPORT void _CFStringUseTaggedPointerStrings(void);
++
++static const char alphabet6[65] = "ABCDEFGHIJKLMNOPRSTUVWXYabcdefghijklmnopqrstuvwxyz0123456789. -_";
++static const char alphabet5[33] = " .CMSacdefghilnoprstuxbIkTRjwDy-";
++static uint8_t place6[128], place5[128];    // 1 + the place in the alphabet, 0 for what isn't in it
++static BOOL ready;                          // Foundation has made the class known to the runtime
++
++CFStringRef _CFStringCreateTaggedPointerString(const uint8_t *bytes, CFIndex numBytes)
++{
++    if (!ready || numBytes < 1 || numBytes > LONGEST) return NULL;
++    uintptr_t value = 0;
++    if (numBytes <= 7)
++    {
++        for (CFIndex i = numBytes; i-- > 0;)
++        {
++            if (bytes[i] == 0 || bytes[i] > 0x7f) return NULL;
++            value = value << 8 | bytes[i];
++        }
++    }
++    else
++    {
++        const uint8_t *place = numBytes <= 9 ? place6 : place5;
++        int width = numBytes <= 9 ? 6 : 5;
++        for (CFIndex i = numBytes; i-- > 0;)
++        {
++            if (bytes[i] > 0x7f || place[bytes[i]] == 0) return NULL;
++            value = value << width | (uintptr_t)(place[bytes[i]] - 1);
++        }
++    }
++    return (CFStringRef)_objc_makeTaggedPointer(OBJC_TAG_NSString, value << 4 | (uintptr_t)numBytes);
++}
++
++CFIndex _NSTaggedPointerStringGetLength(CFStringRef str)
++{
++    return (CFIndex)(_objc_getTaggedPointerValue(str) & 15);
++}
++
++CFIndex _NSTaggedPointerStringGetBytes(CFStringRef str, uint8_t *buffer)
++{
++    uintptr_t value = _objc_getTaggedPointerValue(str);
++    CFIndex length = (CFIndex)(value & 15);
++    value >>= 4;
++    if (length <= 7) for (CFIndex i = 0; i < length; i++, value >>= 8) buffer[i] = value & 0xff;
++    else if (length <= 9) for (CFIndex i = 0; i < length; i++, value >>= 6) buffer[i] = (uint8_t)alphabet6[value & 63];
++    else for (CFIndex i = 0; i < length; i++, value >>= 5) buffer[i] = (uint8_t)alphabet5[value & 31];
++    return length;
++}
++
++void _CFStringUseTaggedPointerStrings(void)
++{
++    for (int i = 0; i < 64; i++) place6[(uint8_t)alphabet6[i]] = (uint8_t)(i + 1);
++    for (int i = 0; i < 32; i++) place5[(uint8_t)alphabet5[i]] = (uint8_t)(i + 1);
++    ready = YES;
++}
++#else
++CFStringRef _CFStringCreateTaggedPointerString(const uint8_t *bytes, CFIndex numBytes) { return NULL; }
++void _CFStringUseTaggedPointerStrings(void) {}
++#endif
+diff --git a/src/external/foundation/src/NSString.m b/src/external/foundation/src/NSString.m
+index 5307710..1434964 100644
+--- a/src/external/foundation/src/NSString.m
++++ b/src/external/foundation/src/NSString.m
+@@ -5,6 +5,7 @@
+ //  Copyright (c) 2014 Apportable. All rights reserved.
+ //
+ 
++#import <objc/objc-internal.h>
+ #import <Foundation/NSString.h>
+ #include "CFOnce.h"
+ 
+@@ -1143,7 +1144,10 @@ SINGLETON_RR()
+     }
+     unichar *buffer = malloc(sizeof(unichar) * range.length);
+     [self getCharacters:buffer range:range];
+-    return [[[NSString alloc] initWithCharactersNoCopy:buffer length:range.length freeWhenDone:YES] autorelease];
++    // Copied, so that ASCII is stored as such, and a short part in its pointer
++    NSString *part = [[[NSString alloc] initWithCharacters:buffer length:range.length] autorelease];
++    free(buffer);
++    return part;
+ }
+ 
+ - (NSComparisonResult)compare:(NSString *)string
+@@ -2128,9 +2132,10 @@ static const char* bytesInEncoding(NSString *string, BOOL externalRep, NSStringE
+     if (maxBufferCount > 0)
+     {
+         NSUInteger usedLength = 0;
+-        BOOL result = [self getBytes:buffer maxLength:maxBufferCount-1 usedLength:&usedLength encoding:encoding options:NSStringEncodingConversionFailOnPartial range:NSMakeRange(0, [self length]) remainingRange:NULL];
++        NSRange rest = NSMakeRange(0, 0);
++        BOOL result = [self getBytes:buffer maxLength:maxBufferCount-1 usedLength:&usedLength encoding:encoding options:NSStringEncodingConversionFailOnPartial range:NSMakeRange(0, [self length]) remainingRange:&rest];
+         buffer[usedLength] = '\0';
+-        return result;
++        return result && rest.length == 0;  // NO when the buffer is too small, as documented
+     }
+     else
+     {
+@@ -3244,3 +3249,151 @@ static CFAllocatorRef NSStringCreateBlockDeallocator(id block, NSUInteger length
+ #endif /* __BLOCKS__ */
+ 
+ @end
++
++#if OBJC_HAVE_TAGGED_POINTERS
++// A short ASCII string that sits in its pointer. What that is good for, and how the bits are laid out: CoreFoundation's NSString.m.
++#define LONGEST 11
++extern CFIndex _NSTaggedPointerStringGetBytes(CFStringRef str, uint8_t *buffer);
++extern CFIndex _NSTaggedPointerStringGetLength(CFStringRef str);
++extern void _CFStringUseTaggedPointerStrings(void);
++
++static BOOL isOne(id object)
++{
++    return _objc_isTaggedPointer((const void *)object) && _objc_getTaggedPointerTag((const void *)object) == OBJC_TAG_NSString;
++}
++
++@interface NSTaggedPointerString : NSString
++@end
++
++@implementation NSTaggedPointerString
++
+++ (void)load
++{
++    if (!_objc_taggedPointersEnabled()) return;
++    _objc_registerTaggedPointerClass(OBJC_TAG_NSString, self);
++    _CFStringUseTaggedPointerStrings();
++}
++
+++ (BOOL)automaticallyNotifiesObserversForKey:(NSString *)key
++{
++    return NO;
++}
++
++- (NSUInteger)length
++{
++    return (NSUInteger)_NSTaggedPointerStringGetLength((CFStringRef)self);
++}
++
++- (unichar)characterAtIndex:(NSUInteger)index
++{
++    uint8_t bytes[LONGEST];
++    CFIndex length = _NSTaggedPointerStringGetBytes((CFStringRef)self, bytes);
++    if (index >= (NSUInteger)length)
++    {
++        [NSException raise:NSRangeException format:@"-[%s %s]: Index %lu out of bounds; string length %lu", object_getClassName(self), sel_getName(_cmd), (unsigned long)index, (unsigned long)length];
++        return 0;
++    }
++    return bytes[index];
++}
++
++- (void)getCharacters:(unichar *)buffer range:(NSRange)range
++{
++    uint8_t bytes[LONGEST];
++    NSUInteger length = (NSUInteger)_NSTaggedPointerStringGetBytes((CFStringRef)self, bytes);
++    if (range.location > length || range.length > length - range.location)
++    {
++        [NSException raise:NSRangeException format:@"-[%s %s]: Range {%lu, %lu} out of bounds; string length %lu", object_getClassName(self), sel_getName(_cmd), (unsigned long)range.location, (unsigned long)range.length, (unsigned long)length];
++        return;
++    }
++    for (NSUInteger i = 0; i < range.length; i++) buffer[i] = bytes[range.location + i];
++}
++
++- (void)getCharacters:(unichar *)buffer
++{
++    [self getCharacters:buffer range:NSMakeRange(0, [self length])];
++}
++
++- (NSUInteger)hash
++{
++    uint8_t bytes[LONGEST];
++    CFIndex length = _NSTaggedPointerStringGetBytes((CFStringRef)self, bytes);
++    return CFStringHashCString(bytes, length);
++}
++
++- (BOOL)isEqual:(id)other
++{
++    if (other == self) return YES;
++    if (other == nil || isOne(other)) return NO;    // the same characters always give the same pointer
++    if (![other isKindOfClass:[NSString class]]) return NO;
++    uint8_t bytes[LONGEST];
++    unichar characters[LONGEST];
++    NSUInteger length = (NSUInteger)_NSTaggedPointerStringGetBytes((CFStringRef)self, bytes);
++    if ([other length] != length) return NO;
++    [other getCharacters:characters range:NSMakeRange(0, length)];
++    for (NSUInteger i = 0; i < length; i++) if (characters[i] != bytes[i]) return NO;
++    return YES;
++}
++
++- (BOOL)isEqualToString:(NSString *)other
++{
++    return [self isEqual:other];
++}
++
++- (BOOL)_getCString:(char *)buffer maxLength:(NSUInteger)most encoding:(CFStringEncoding)encoding
++{
++    // Every encoding that begins with ASCII and has bytes for units; most doesn't count the end
++    if (encoding != kCFStringEncodingUTF8 && encoding != kCFStringEncodingASCII && encoding != kCFStringEncodingMacRoman && encoding != kCFStringEncodingISOLatin1 && encoding != kCFStringEncodingWindowsLatin1)
++        return [super getCString:buffer maxLength:most + 1 encoding:CFStringConvertEncodingToNSStringEncoding(encoding)];
++    uint8_t bytes[LONGEST];
++    CFIndex length = _NSTaggedPointerStringGetBytes((CFStringRef)self, bytes);
++    if (buffer == NULL || (NSUInteger)length > most) return NO;
++    memcpy(buffer, bytes, (size_t)length);
++    buffer[length] = 0;
++    return YES;
++}
++
++- (BOOL)getCString:(char *)buffer maxLength:(NSUInteger)room encoding:(NSStringEncoding)encoding
++{
++    return room > 0 && [self _getCString:buffer maxLength:room - 1 encoding:CFStringConvertNSStringEncodingToEncoding(encoding)];
++}
++
++- (const char *)UTF8String
++{
++    NSMutableData *data = [NSMutableData dataWithLength:LONGEST + 1];
++    _NSTaggedPointerStringGetBytes((CFStringRef)self, [data mutableBytes]);
++    return [data bytes];
++}
++
++- (NSStringEncoding)fastestEncoding { return NSASCIIStringEncoding; }
++- (NSStringEncoding)smallestEncoding { return NSASCIIStringEncoding; }
++- (CFStringEncoding)_fastestEncodingInCFStringEncoding { return kCFStringEncodingASCII; }
++- (CFStringEncoding)_smallestEncodingInCFStringEncoding { return kCFStringEncodingASCII; }
++- (BOOL)_encodingCantBeStoredInEightBitCFString { return NO; }
++- (const char *)_fastCStringContents:(BOOL)nullTerminated { return NULL; }
++- (const unichar *)_fastCharacterContents { return NULL; }
++
++- (id)copyWithZone:(NSZone *)zone { return self; }
++- (id)copy { return self; }
++- (id)mutableCopyWithZone:(NSZone *)zone // CFStringCreateMutableCopy asks this very method
++{
++    char bytes[LONGEST + 1];
++    bytes[_NSTaggedPointerStringGetBytes((CFStringRef)self, (uint8_t *)bytes)] = 0;
++    CFMutableStringRef copy = CFStringCreateMutable(kCFAllocatorDefault, 0);
++    CFStringAppendCString(copy, bytes, kCFStringEncodingASCII);
++    return (id)copy;
++}
++- (Class)classForCoder { return [NSString class]; }
++- (BOOL)isNSString__ { return YES; }
++- (CFTypeID)_cfTypeID { return CFStringGetTypeID(); }
++
++- (id)retain { return self; }
++- (oneway void)release {}
++- (id)autorelease { return self; }
++- (NSUInteger)retainCount { return NSUIntegerMax; }
++- (BOOL)_isDeallocating { return NO; }
++- (BOOL)_tryRetain { return YES; }
++- (BOOL)allowsWeakReference { return YES; }
++- (BOOL)retainWeakReference { return YES; }
++
++@end
++#endif
+diff --git a/src/external/foundation/tests/strings-in-pointers.m b/src/external/foundation/tests/strings-in-pointers.m
+new file mode 100644
+index 0000000..1e28ff4
+--- /dev/null
++++ b/src/external/foundation/tests/strings-in-pointers.m
+@@ -0,0 +1,94 @@
++// Copyright (C) 2026 Darling Developers
++//
++// A short ASCII string sits in its pointer (NSTaggedPointerString), as on macOS: it can't go away, and it answers everything like the same string in memory.
++// Source: the class's name and that short strings have it can be seen on any Mac (object_getClassName([NSString stringWithFormat:@"%d", 1])). What an
++// application gets from it: DeSmuME keeps "1.00x" in "@property (assign) NSString *executionSpeedStatus", never retained.
++// CFLAGS: -framework Foundation
++#import <Foundation/Foundation.h>
++#import <objc/runtime.h>
++#include <stdio.h>
++
++static int wrong;
++#define CHECK(what, ...) do { if (!(what)) { wrong++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
++
++// The same characters in an object of its own class, which nobody can put into a pointer
++@interface Plain : NSString { unichar text[40]; NSUInteger count; }
++@end
++@implementation Plain
++- (instancetype) initWithText: (const char *) from { if ((self = [super init])) for (; from[count]; count++) text[count] = (unsigned char)from[count]; return self; }
++- (NSUInteger) length { return count; }
++- (unichar) characterAtIndex: (NSUInteger) i { return text[i]; }
++@end
++
++static void same(const char *text) {
++    NSString *s = [NSString stringWithFormat: @"%s", text], *plain = [[[Plain alloc] initWithText: text] autorelease];
++    NSMutableString *mutable = [NSMutableString stringWithUTF8String: text];
++    NSUInteger n = strlen(text); char buffer[64]; unichar wide[64];
++    CHECK([s length] == n && CFStringGetLength((CFStringRef)s) == (CFIndex)n, "%s: length %lu", text, (unsigned long)[s length]);
++    CHECK(!strcmp([s UTF8String], text), "%s: UTF8String %s", text, [s UTF8String]);
++    CHECK(!strcmp([s cStringUsingEncoding: NSASCIIStringEncoding], text), "%s: cStringUsingEncoding", text);
++    CHECK([s getCString: buffer maxLength: n + 1 encoding: NSUTF8StringEncoding] && !strcmp(buffer, text), "%s: getCString", text);
++    CHECK(n == 0 || ![s getCString: buffer maxLength: n encoding: NSUTF8StringEncoding], "%s: getCString with room for one too few", text);
++    CHECK(CFStringGetCString((CFStringRef)s, buffer, (CFIndex)n + 1, kCFStringEncodingUTF8) && !strcmp(buffer, text), "%s: CFStringGetCString", text);
++    CHECK(CFStringGetCString((CFStringRef)s, buffer, sizeof buffer, kCFStringEncodingMacRoman) && !strcmp(buffer, text), "%s: CFStringGetCString, Mac OS Roman", text);
++    CHECK(!CFStringGetCString((CFStringRef)s, buffer, (CFIndex)n, kCFStringEncodingUTF8), "%s: CFStringGetCString with room for one too few", text);
++    memset(wide, 1, sizeof wide); CFStringGetCharacters((CFStringRef)s, CFRangeMake(0, (CFIndex)n), wide);
++    for (NSUInteger i = 0; i < n; i++) CHECK([s characterAtIndex: i] == (unichar)text[i] && wide[i] == (unichar)text[i] && CFStringGetCharacterAtIndex((CFStringRef)s, (CFIndex)i) == text[i], "%s: character %lu", text, (unsigned long)i);
++    CHECK(wide[n] == 0x0101, "%s: wrote too far", text);
++    for (NSString *other in @[ plain, mutable, [[mutable copy] autorelease], [NSString stringWithUTF8String: text] ]) {
++        CHECK([s isEqual: other] && [other isEqual: s] && [s isEqualToString: other] && [other isEqualToString: s] && CFEqual(s, other) && CFEqual(other, s), "%s: not equal to its %s", text, object_getClassName(other));
++        CHECK([s hash] == [other hash] && CFHash(s) == CFHash(other), "%s: another hash than its %s", text, object_getClassName(other));
++        CHECK([s compare: other] == NSOrderedSame && CFStringCompare((CFStringRef)other, (CFStringRef)s, 0) == 0, "%s: compare", text);
++    }
++    CHECK(![s isEqual: [s stringByAppendingString: @"!"]] && ![s isEqual: nil] && ![s isEqual: @5] && ![[s stringByAppendingString: @"!"] isEqual: s], "%s: equal to something else", text);
++    CHECK([[s uppercaseString] isEqual: [plain uppercaseString]] && [[s lowercaseString] isEqual: [plain lowercaseString]] && [[s capitalizedString] isEqual: [plain capitalizedString]], "%s: capitals", text);
++    CHECK([[s dataUsingEncoding: NSUTF16LittleEndianStringEncoding] length] == 2 * n && [[s dataUsingEncoding: NSUTF8StringEncoding] isEqual: [NSData dataWithBytes: text length: n]], "%s: data", text);
++    CHECK([s doubleValue] == [plain doubleValue] && [s integerValue] == [plain integerValue] && [s boolValue] == [plain boolValue], "%s: number", text);
++    NSMutableString *more = [[s mutableCopy] autorelease]; [more appendString: s]; [more insertString: s atIndex: 0]; [more replaceCharactersInRange: NSMakeRange(0, n) withString: s];
++    CHECK([more length] == 3 * n && [more isKindOfClass: [NSMutableString class]] && [more hasPrefix: s] && [more hasSuffix: s], "%s: mutableCopy", text);
++    if (n > 1) {
++        CHECK([[s substringFromIndex: 1] isEqual: [plain substringFromIndex: 1]] && [[s substringToIndex: 1] isEqual: [plain substringToIndex: 1]], "%s: part", text);
++        CHECK([more rangeOfString: s].location == 0 && [s rangeOfString: [s substringFromIndex: 1]].length == n - 1, "%s: search", text);
++    }
++    CHECK([([NSString stringWithFormat: @"<%@>", s]) length] == n + 2 && [[s description] isEqual: s] && [[s copy] autorelease] == s, "%s: description, copy", text);
++    CHECK([[s componentsSeparatedByString: @"."] isEqual: [plain componentsSeparatedByString: @"."]] && [[s stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]] isEqual: [plain stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]]], "%s: split, trim", text);
++    CHECK([@{ s: @1 } objectForKey: plain] && [@{ plain: @1 } objectForKey: s] && [[NSSet setWithObject: mutable] containsObject: s], "%s: key", text);
++    CHECK(CFGetTypeID(s) == CFStringGetTypeID() && [s isKindOfClass: [NSString class]] && [s classForCoder] == [NSString class], "%s: class", text);
++    NSArray *through = @[ s, @{ s: s } ];
++    for (NSPropertyListFormat f = NSPropertyListXMLFormat_v1_0; f <= NSPropertyListBinaryFormat_v1_0; f += 100)
++        CHECK([[NSPropertyListSerialization propertyListWithData: [NSPropertyListSerialization dataWithPropertyList: through format: f options: 0 error: NULL] options: 0 format: NULL error: NULL] isEqual: through], "%s: property list %d", text, (int)f);
++    CHECK([[NSKeyedUnarchiver unarchiveObjectWithData: [NSKeyedArchiver archivedDataWithRootObject: through]] isEqual: through], "%s: archive", text);
++    CHECK([[NSJSONSerialization JSONObjectWithData: [NSJSONSerialization dataWithJSONObject: through options: 0 error: NULL] options: 0 error: NULL] isEqual: through], "%s: JSON", text);
++}
++
++static NSString *kept(NSString *(^make)(void)) { NSString *s; @autoreleasepool { s = make(); } return s; }
++
++int main(void) {
++    @autoreleasepool {
++        for (NSString *text in @[ @"a", @"1", @"-", @" ", @"1.00x", @"~`{}|\\\"", @"Hello", @"0123456", @"ABCDefg", @"Untitled", @"12345678", @"New File.", @"NSObject", @"100 items", @"\x01\x02\x7f", @"file{}[]", @"etaoin shrd",
++            @"left-right", @"hello world", @"Hello World", @"hello world!", @"0123456789a", @"a longer string that stays in memory", @"A.B", @"tab\there", @"line\nend" ]) same([text UTF8String]);
++        srandom(5);
++        for (int i = 0; i < 1500; i++) { char text[16] = ""; int n = 1 + (int)(random() % 13), low = random() % 3 ? 32 : 97, wide = low == 32 ? 95 : 26; for (int k = 0; k < n; k++) text[k] = (char)(low + random() % wide); same(text); }
++
++        NSString *speed = [NSString stringWithFormat: @"%1.2fx", 1.0];
++        printf("the class of 1.00x: %s\n", object_getClassName(speed));
++        CHECK(!strcmp(object_getClassName(speed), "NSTaggedPointerString"), "1.00x is %s", object_getClassName(speed));
++        CHECK(!strcmp(object_getClassName([[@"abc" mutableCopy] autorelease]), "__NSCFString"), "a mutable string has to be one");
++        // Seen in the pointer, and in memory, on macOS 27.3.1 (farm/reference)
++        for (NSString *s in @[ @"-Xmx1024m", @"ASR error", @"About cmd", @"Close All", @"Contains", @"Database", @"Gestures", @"NSString", @"Octave Up", @"Printopia", @"Purchase", @"Settings", @"Settings...", @"Silent Mode", @"Stereonet", @"Switcher", @"app_open", @"cancelAll", @"contains", @"errorClass", @"fahrenheit", @"getBounds", @"operation", @"production", @"sample 42", @"show.chat", @"showAbout", @"unhandled", @"xcodepilot" ])
++            CHECK(!strcmp(object_getClassName([NSString stringWithFormat: @"%s", [s UTF8String]]), "NSTaggedPointerString"), "%s isn't in the pointer", [s UTF8String]);
++        for (NSString *s in @[ @"# ***__***", @"## ***__***", @"***__***", @"/index.html", @"Behaviours", @"Custom area", @"DEVONagent", @"Octave Down", @"Projections", @"Quit Manico", @"Quit cmd", @"Undo Typing", @"Workspaces", @"emby-362c8", @"onit-3b9d6", @"~/Documents", @"~/Downloads", @"~/Pictures", @"GCDWebServer" ])
++            CHECK(!strcmp(object_getClassName([NSString stringWithFormat: @"%s", [s UTF8String]]), "__NSCFString"), "%s isn't in memory", [s UTF8String]);
++        // What DeSmuME does: kept without being retained, over the end of the pool; given back once too often
++        NSString *held[] = { kept(^{ return [NSString stringWithFormat: @"%1.2fx", 2.5]; }), kept(^{ return [[@"2.50x!" mutableCopy] substringToIndex: 5]; }), kept(^{ return [NSString stringWithUTF8String: "2.50x"]; }),
++            kept(^{ return (NSString *)[(id)CFStringCreateWithCString(NULL, "2.50x", kCFStringEncodingUTF8) autorelease]; }), kept(^{ return [[@[ @"2.50x", @"b" ] componentsJoinedByString: @","] componentsSeparatedByString: @","][0]; }) };
++        for (int i = 0; i < 5; i++) { [held[i] release]; [held[i] release]; CHECK([held[i] isEqual: @"2.50x"], "string %d is gone", i); }
++        id weak = nil; objc_storeWeak(&weak, speed); CHECK(objc_loadWeak(&weak) == speed, "a weak reference to it"); objc_storeWeak(&weak, nil);
++        BOOL raised = NO; @try { [speed characterAtIndex: 5]; } @catch (NSException *e) { raised = [[e name] isEqual: NSRangeException]; } CHECK(raised, "characterAtIndex: beyond the end raises NSRangeException");
++        raised = NO; @try { [speed substringFromIndex: 6]; } @catch (NSException *e) { raised = [[e name] isEqual: NSRangeException]; } CHECK(raised, "substringFromIndex: beyond the end raises NSRangeException");
++        // Memory that is handed over is given back at once
++        char *mine = malloc(6); strcpy(mine, "abcde"); NSString *over = [[[NSString alloc] initWithBytesNoCopy: mine length: 5 encoding: NSUTF8StringEncoding freeWhenDone: YES] autorelease]; CHECK([over isEqual: @"abcde"], "without a copy");
++    }
++    printf("%d wrong\n", wrong);
++    return wrong != 0;
++}

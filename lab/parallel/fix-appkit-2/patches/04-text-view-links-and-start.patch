@@ -1,0 +1,449 @@
+Links in a text view look like links: they are drawn with the view's linkTextAttributes (the link colour and a line below by default). Darling drew them as plain text. Test: tests/appkit-textview-links-drawn.m; picture.sh shows it.
+And a text view begins as on macOS 27.3.1 (compat/calls): in Helvetica 12, at least as large as its frame and growing downwards without an end; its ranges for changes by the user are nowhere when it can't be edited or its font panel or ruler is off; the word to complete is the part before a selection; marked text is on a light orange; text completion is one of the checking types; a field editor has no dash and quote substitution; a range beyond the text is refused.
+Calls: 32 answers more are macOS's, none lost; NSText and NSTextView, 24 methods. Tests: tests.py textview (36 of 36), field, typesetter, layout (as before).
+
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+index 3e61460ca..e5b9ac8c5 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+@@ -403,8 +403,7 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+         NS_EXTRA(NSTextView, self)->_defaultParagraphStyle = [[typingAttributes
+                 objectForKey: NSParagraphStyleAttributeName] copy];
+     } else {
+-        NS_EXTRA(NSTextView, self)->_defaultParagraphStyle =
+-                [[NSParagraphStyle defaultParagraphStyle] copy];
++        NS_EXTRA(NSTextView, self)->_defaultParagraphStyle = nil; // the one of NSParagraphStyle counts then
+     }
+ }
+ 
+@@ -449,7 +448,7 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+ 
+         NS_EXTRA(NSTextView, self)->_backgroundColor = [[sharedData backgroundColor] retain];
+         NS_EXTRA(NSTextView, self)->_drawsBackground = [sharedData drawsBackground];
+-        NS_EXTRA(NSTextView, self)->_font = [[NSFont userFontOfSize: 0] retain];
++        NS_EXTRA(NSTextView, self)->_font = [[NSFont fontWithName: @"Helvetica" size: 12] retain]; // macOS 27.3.1, as text in a storage has it
+         NS_EXTRA(NSTextView, self)->_textColor = [[NSColor textColor] copy];
+ 
+         NS_EXTRA(NSTextView, self)->_textAlignment = [[sharedData defaultParagraphStyle] alignment];
+@@ -503,8 +502,7 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+             NS_EXTRA(NSTextView, self)->_defaultParagraphStyle = [[typingAttributes
+                     objectForKey: NSParagraphStyleAttributeName] copy];
+         } else {
+-            NS_EXTRA(NSTextView, self)->_defaultParagraphStyle =
+-                    [[NSParagraphStyle defaultParagraphStyle] copy];
++            NS_EXTRA(NSTextView, self)->_defaultParagraphStyle = nil; // the one of NSParagraphStyle counts then
+         }
+     } else {
+         [NSException raise: NSInvalidArgumentException
+@@ -545,12 +543,15 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     NS_EXTRA(NSTextView, self)->_usesFontPanel = YES;
+     NS_EXTRA(NSTextView, self)->_backgroundColor = [[NSColor whiteColor] copy];
+     NS_EXTRA(NSTextView, self)->_drawsBackground = YES;
+-    NS_EXTRA(NSTextView, self)->_font = [[NSFont userFontOfSize: 0] retain];
++    NS_EXTRA(NSTextView, self)->_font = [[NSFont fontWithName: @"Helvetica" size: 12] retain]; // macOS 27.3.1, as text in a storage has it
+     NS_EXTRA(NSTextView, self)->_textColor = [[NSColor textColor] copy];
+     NS_EXTRA(NSTextView, self)->_textAlignment = NSTextAlignmentNatural;
+     NS_EXTRA(NSTextView, self)->_insertionPointColor = [[NSColor textInsertionPointColor] copy];
+     NS_EXTRA(NSTextView, self)->_isFieldEditor = NO;
+-    NS_EXTRA(NSTextView, self)->_maxSize = [self bounds].size;
++    // QUIRK: a view made with a frame starts out as at least that large and as growing downwards without an end.
++    // Evidence: black-box observation on macOS 27.3.1 (Darling's compat/calls, NSText).
++    NS_EXTRA(NSTextView, self)->_minSize = [self bounds].size;
++    NS_EXTRA(NSTextView, self)->_maxSize = NSMakeSize([self bounds].size.width, 10000000);
+     NS_EXTRA(NSTextView, self)->_isHorizontallyResizable = NO;
+     NS_EXTRA(NSTextView, self)->_isVerticallyResizable = YES;
+     NS_EXTRA(NSTextView, self)->_selectedRanges = [[NSMutableArray alloc] init];
+@@ -682,7 +683,7 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+ }
+ 
+ - (NSPoint) textContainerOrigin {
+-    return NSMakePoint(NS_EXTRA(NSTextView, self)->_textContainerInset.width, NS_EXTRA(NSTextView, self)->_textContainerInset.height);
++    return NSMakePoint(floor(NS_EXTRA(NSTextView, self)->_textContainerInset.width), floor(NS_EXTRA(NSTextView, self)->_textContainerInset.height)); // whole points (macOS 27.3.1, Darling's compat/calls)
+ }
+ 
+ // Private: the shared cache's text code sends it when the find bar or text finder client may have changed. There is no
+@@ -733,7 +734,11 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     return NS_EXTRA(NSTextView, self)->_selectedTextAttributes;
+ }
+ 
++// The defaults: macOS 27.3.1 (Darling's compat/calls).
+ - (NSDictionary *) linkTextAttributes {
++    if (NS_EXTRA(NSTextView, self)->_linkTextAttributes == nil)
++        NS_EXTRA(NSTextView, self)->_linkTextAttributes = [@{ NSForegroundColorAttributeName : [NSColor linkColor],
++            NSUnderlineStyleAttributeName : @(NSUnderlineStyleSingle), NSCursorAttributeName : [NSCursor pointingHandCursor] } copy];
+     return NS_EXTRA(NSTextView, self)->_linkTextAttributes;
+ }
+ 
+@@ -863,7 +868,7 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+ 
+ - (void) setLinkTextAttributes: (NSDictionary *) attributes {
+     [NS_EXTRA(NSTextView, self)->_linkTextAttributes autorelease];
+-    NS_EXTRA(NSTextView, self)->_linkTextAttributes = [attributes copy];
++    NS_EXTRA(NSTextView, self)->_linkTextAttributes = attributes != nil ? [attributes copy] : [[NSDictionary alloc] init];
+ }
+ 
+ - (void) setMarkedTextAttributes: (NSDictionary *) attributes {
+@@ -961,7 +966,7 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+ 
+     NS_EXTRA(NSTextView, self)->_selectionAffinity = affinity;
+     NS_EXTRA(NSTextView, self)->_selectionGranularity = NSSelectByCharacter;
+-    NS_EXTRA(NSTextView, self)->_insertionPointOn = [self shouldDrawInsertionPoint];
++    NS_EXTRA(NSTextView, self)->_insertionPointOn = [self _showsInsertionPointNow];
+ 
+     if (![oldRanges isEqual: [self selectedRanges]]) {
+         [self setNeedsDisplay: YES];
+@@ -998,10 +1003,10 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     NSUInteger index = [NS_EXTRA(NSTextView, self)->_textStorage nextWordFromIndex: range.location
+                                                forward: NO];
+ 
+-    if (range.length != 0)
++    if (![self isEditable] || [self textStorage] == nil)
+         return NSMakeRange(NSNotFound, 0);
+ 
+-    range.length = range.location - index;
++    range.length = range.location - index; // the part of the word before the selection, whether something is selected or not
+     range.location = index;
+ 
+     return range;
+@@ -1115,14 +1120,14 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+ }
+ 
+ - (NSRange) rangeForUserTextChange {
+-    if (NS_EXTRA(NSTextView, self)->_isEditable == NO)
++    if (NS_EXTRA(NSTextView, self)->_isEditable == NO || [self textStorage] == nil)
+         return NSMakeRange(NSNotFound, 0);
+ 
+     return [self selectedRange];
+ }
+ 
+ - (NSRange) rangeForUserCharacterAttributeChange {
+-    if (NS_EXTRA(NSTextView, self)->_isEditable == NO)
++    if (NS_EXTRA(NSTextView, self)->_isEditable == NO || [self textStorage] == nil || !NS_EXTRA(NSTextView, self)->_usesFontPanel)
+         return NSMakeRange(NSNotFound, 0);
+ 
+     if (NS_EXTRA(NSTextView, self)->_isRichText)
+@@ -1132,7 +1137,7 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+ }
+ 
+ - (NSRange) rangeForUserParagraphAttributeChange {
+-    if (NS_EXTRA(NSTextView, self)->_isEditable == NO)
++    if (NS_EXTRA(NSTextView, self)->_isEditable == NO || [self textStorage] == nil || !NS_EXTRA(NSTextView, self)->_usesRuler)
+         return NSMakeRange(NSNotFound, 0);
+ 
+     if (NS_EXTRA(NSTextView, self)->_isRichText)
+@@ -1193,16 +1198,14 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+                           object: self];
+ }
+ 
++// Whether the view has an insertion point at all; a program overrides it to have none. Whether it is the one that shows now is another matter.
++// (macOS 27.3.1 answers YES outside a window, Darling's compat/calls.)
+ - (BOOL) shouldDrawInsertionPoint {
+-    if (![self isEditable])
+-        return NO;
+-
+-    if ([[self window] isKeyWindow]) {
+-        if ([[self window] firstResponder] == self)
+-            return YES;
+-    }
++    return [self isEditable] && [self textStorage] != nil;
++}
+ 
+-    return NO;
++- (BOOL) _showsInsertionPointNow {
++    return [[self window] isKeyWindow] && [[self window] firstResponder] == self && [self shouldDrawInsertionPoint];
+ }
+ 
+ - (void) drawInsertionPointInRect: (NSRect) rect
+@@ -1357,7 +1360,7 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+ }
+ 
+ - (void) _insertionPointTimerFired: (NSTimer *) timer {
+-    if ([self shouldDrawInsertionPoint])
++    if ([self _showsInsertionPointNow])
+         [self _displayInsertionPointWithState: !NS_EXTRA(NSTextView, self)->_insertionPointOn];
+ }
+ 
+@@ -1373,7 +1376,7 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     if (restartFlag) {
+         CGFloat interval = [[NSDisplay currentDisplay] textCaretBlinkInterval];
+ 
+-        NS_EXTRA(NSTextView, self)->_insertionPointOn = [self shouldDrawInsertionPoint];
++        NS_EXTRA(NSTextView, self)->_insertionPointOn = [self _showsInsertionPointNow];
+         [NS_EXTRA(NSTextView, self)->_insertionPointTimer invalidate];
+         [NS_EXTRA(NSTextView, self)->_insertionPointTimer release];
+         NS_EXTRA(NSTextView, self)->_insertionPointTimer = nil;
+@@ -2613,11 +2616,13 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+ }
+ 
+ - (NSData *) RTFFromRange: (NSRange) range {
++    [self _refuseRangeBeyondText: range in: _cmd];
+     return [NSRichTextWriter dataWithAttributedString: NS_EXTRA(NSTextView, self)->_textStorage
+                                                 range: range];
+ }
+ 
+ - (NSData *) RTFDFromRange: (NSRange) range {
++    [self _refuseRangeBeyondText: range in: _cmd];
+     return [NS_EXTRA(NSTextView, self)->_textStorage RTFDFromRange: range documentAttributes: nil];
+ }
+ 
+@@ -2917,9 +2922,17 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+     [[self textStorage] removeAttribute: key range: range];
+ }
+ 
++- (void) _refuseRangeBeyondText: (NSRange) range in: (SEL) selector {
++    NSUInteger length = [[self textStorage] length];
++    if (range.location > length || range.length > length - range.location)
++        [NSException raise: NSRangeException format: @"-[%@ %@]: range %@ beyond length %lu", [self class], NSStringFromSelector(selector),
++                            NSStringFromRange(range), (unsigned long) length];
++}
++
+ - (void) replaceCharactersInRange: (NSRange) range
+                        withString: (NSString *) string
+ {
++    [self _refuseRangeBeyondText: range in: _cmd];
+     [self _replaceCharactersInRange: range
+                          withString: string
+                 useTypingAttributes: NO];
+@@ -3136,10 +3149,17 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+ 
+ - (void) setRichText: (BOOL) flag {
+     NS_EXTRA(NSTextView, self)->_isRichText = flag;
++    if (!flag)
++        NS_EXTRA(NSTextView, self)->_acceptsGlyphInfo = NO; // macOS 27.3.1, as in -setFieldEditor: (Darling's compat/calls)
+ }
+ 
+ - (void) setFieldEditor: (BOOL) flag {
+     NS_EXTRA(NSTextView, self)->_isFieldEditor = flag;
++    if (flag) {
++        NS_EXTRA(NSTextView, self)->_acceptsGlyphInfo = NO;
++        NS_EXTRA(NSTextView, self)->_automaticQuoteSubstitutionEnabled = NO;
++        NS_EXTRA(NSTextView, self)->_automaticDashSubstitutionEnabled = NO;
++    }
+ }
+ 
+ - (void) setFont: (NSFont *) font {
+@@ -3251,7 +3271,13 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+     NS_EXTRA(NSTextView, self)->_isVerticallyResizable = flag;
+ }
+ 
++// QUIRK: the smallest size follows a largest one below it, and the width of a view that doesn't resize sideways is no less than it is.
++// Evidence: macOS 27.3.1 (Darling's compat/calls, NSText); that it is the frame's width is inferred.
+ - (void) setMaxSize: (NSSize) size {
++    NSSize least = NS_EXTRA(NSTextView, self)->_minSize;
++    NS_EXTRA(NSTextView, self)->_minSize = NSMakeSize(MIN(least.width, size.width), MIN(least.height, size.height));
++    if (!NS_EXTRA(NSTextView, self)->_isHorizontallyResizable)
++        size.width = MAX(size.width, [self frame].size.width);
+     NS_EXTRA(NSTextView, self)->_maxSize = size;
+ }
+ 
+@@ -3344,7 +3370,7 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+ // Test: tests/appkit-fontmanager-changefont-size.m
+ - (void) changeFont: sender {
+     NSRange range = [self rangeForUserCharacterAttributeChange];
+-    if (range.location == NSNotFound) {
++    if (range.location == NSNotFound || ![sender respondsToSelector: @selector(convertFont:)]) {
+         return;
+     }
+ 
+@@ -3426,7 +3452,10 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+     if ([self rangeForUserParagraphAttributeChange].location == NSNotFound) {
+         return;
+     }
+-    [self setAlignment: alignment range: [self _rangeForSelectedParagraph]];
++    if ([[self textStorage] length] == 0) // the view's own, as there is no paragraph yet
++        [self setAlignment: alignment];
++    else
++        [self setAlignment: alignment range: [self _rangeForSelectedParagraph]];
+ }
+ 
+ - (void) alignCenter: sender {
+@@ -3491,7 +3520,7 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+ 
+ - (BOOL) becomeFirstResponder {
+     [self updateInsertionPointStateAndRestartTimer: YES];
+-    if (![self needsDisplay] && [self shouldDrawInsertionPoint])
++    if (![self needsDisplay] && [self _showsInsertionPointNow])
+         [self _displayInsertionPointWithState: YES];
+     else
+         NS_EXTRA(NSTextView, self)->_insertionPointOn = NO;
+@@ -3549,7 +3578,7 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+ }
+ 
+ - (void) becomeKeyWindow {
+-    if ([self shouldDrawInsertionPoint]) {
++    if ([self _showsInsertionPointNow]) {
+         [self updateInsertionPointStateAndRestartTimer: YES];
+         [self _displayInsertionPointWithState: YES];
+     }
+@@ -3930,7 +3959,7 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+         [layoutManager drawBackgroundForGlyphRange: gRange atPoint: origin];
+         [layoutManager drawGlyphsForGlyphRange: gRange atPoint: origin];
+     }
+-    if ([self shouldDrawInsertionPoint]) {
++    if ([self _showsInsertionPointNow]) {
+         [self updateInsertionPointStateAndRestartTimer: NO];
+         [self drawInsertionPointInRect: NS_EXTRA(NSTextView, self)->_insertionPointRect
+                                  color: NS_EXTRA(NSTextView, self)->_insertionPointColor
+@@ -4900,6 +4929,7 @@ enum {
+     _NSTextViewTypeDataDetectionExtra = 0x1800,
+     _NSTextViewTypesWithSwitch = 0x2 | 0x4 | 0x20 | 0x40 | 0x80 | 0x100 | 0x200,
+     _NSTextViewDefaultOtherTypes = 0x2001,
++    _NSTextViewTypeCompletion = 0x2000, // -setAutomaticTextCompletionEnabled: on macOS 27.3.1
+ };
+ 
+ - (NSTextCheckingTypes) enabledTextCheckingTypes {
+@@ -4922,6 +4952,9 @@ enum {
+     // Data detection reads back with the date/address bits that were set; with none set, both
+     if (NS_EXTRA(NSTextView, self)->_automaticDataDetectionEnabled && (types & _NSTextViewTypeDataDetection) == 0)
+         types |= _NSTextViewTypeDataDetection;
++    // Completion and what comes with the language are only for text that is edited (macOS 27.3.1, Darling's compat/calls).
++    if (![self isEditable])
++        types &= ~(NSTextCheckingTypes) _NSTextViewDefaultOtherTypes;
+     return types;
+ }
+ 
+@@ -4940,6 +4973,7 @@ enum {
+     if (NS_EXTRA(NSTextView, self)->_automaticDataDetectionEnabled)
+         other |= _NSTextViewTypeDataDetectionExtra;
+     NS_EXTRA(NSTextView, self)->_enabledTextCheckingTypes = other;
++    NS_EXTRA(NSTextView, self)->_automaticTextCompletionDisabled = (checkingTypes & _NSTextViewTypeCompletion) == 0;
+     if (wasChecking != NS_EXTRA(NSTextView, self)->_isContinuousSpellCheckingEnabled)
+         [self _continuousSpellCheck];
+ }
+@@ -5460,11 +5494,15 @@ enum {
+     NS_EXTRA(NSTextView, self)->_markedTextAttributes = [[NSDictionary
+             dictionaryWithObjectsAndKeys: [NSColor textColor],
+                                           NSForegroundColorAttributeName,
+-                                          [NSColor yellowColor],
++                                          [NSColor colorWithSRGBRed: 1 green: 0.8 blue: 0 alpha: 0.35], // macOS 27.3.1
+                                           NSBackgroundColorAttributeName, nil]
+             retain];
+ }
+ 
++// Sent by a menu's item of old; does nothing.
++- (void) highlight: (id) sender {
++}
++
+ - (NSSelectionAffinity) selectionAffinity {
+     return NS_EXTRA(NSTextView, self)->_selectionAffinity;
+ }
+@@ -5541,6 +5579,10 @@ enum {
+ 
+ - (void) setAutomaticTextCompletionEnabled: (BOOL) value {
+     NS_EXTRA(NSTextView, self)->_automaticTextCompletionDisabled = !value;
++    if (value)
++        NS_EXTRA(NSTextView, self)->_enabledTextCheckingTypes |= _NSTextViewTypeCompletion;
++    else
++        NS_EXTRA(NSTextView, self)->_enabledTextCheckingTypes &= ~(NSTextCheckingTypes) _NSTextViewTypeCompletion;
+ }
+ 
+ - (void) toggleAutomaticTextCompletion: (id) sender {
+diff --git a/src/external/cocotron/tests/appkit-textview-links-drawn.m b/src/external/cocotron/tests/appkit-textview-links-drawn.m
+new file mode 100644
+index 000000000..2d025eca6
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-textview-links-drawn.m
+@@ -0,0 +1,58 @@
++// A link in a text view is drawn with the view's linkTextAttributes, by default in the link colour with a line below it; the text's own attributes stay as they
++// are, and a program can take the look away or choose another. Text without a font gets Helvetica 12 when it comes into a text storage.
++// Defaults and the font: macOS 27.3.1 (Darling's compat/calls). That they are used for drawing is documented:
++// https://developer.apple.com/documentation/appkit/nstextview/linktextattributes
++// Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++// Build: clang -framework AppKit appkit-textview-links-drawn.m
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++// How many pixels of the view are clearly blue, and clearly red.
++static void count(NSTextView *view, int *blue, int *red) {
++    NSBitmapImageRep *rep = [view bitmapImageRepForCachingDisplayInRect: [view bounds]];
++    [view cacheDisplayInRect: [view bounds] toBitmapImageRep: rep];
++    *blue = *red = 0;
++    for (NSInteger y = 0; y < [rep pixelsHigh]; y++)
++        for (NSInteger x = 0; x < [rep pixelsWide]; x++) {
++            NSColor *c = [[rep colorAtX: x y: y] colorUsingColorSpaceName: NSDeviceRGBColorSpace];
++            if ([c alphaComponent] < 0.5) continue;
++            if ([c blueComponent] > [c redComponent] + 0.4) ++*blue;
++            if ([c redComponent] > [c blueComponent] + 0.4) ++*red;
++        }
++}
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSTextView *view = [[[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 200, 40)] autorelease];
++        NSMutableAttributedString *text = [[[NSMutableAttributedString alloc] initWithString: @"See the website"] autorelease];
++        int blue, red;
++
++        [[view textStorage] setAttributedString: text];
++        CHECK([[[view textStorage] attribute: NSFontAttributeName atIndex: 3 effectiveRange: NULL] isEqual: [NSFont fontWithName: @"Helvetica" size: 12]]);
++        count(view, &blue, &red);
++        CHECK(blue == 0 && red == 0);
++
++        [text addAttribute: NSLinkAttributeName value: [NSURL URLWithString: @"http://example.com"] range: NSMakeRange(8, 7)];
++        [[view textStorage] setAttributedString: text];
++        CHECK([[view linkTextAttributes] objectForKey: NSForegroundColorAttributeName] != nil);
++        CHECK([[[view linkTextAttributes] objectForKey: NSUnderlineStyleAttributeName] integerValue] == NSUnderlineStyleSingle);
++        count(view, &blue, &red);
++        CHECK(blue > 40 && red == 0);
++        CHECK([[view textStorage] attribute: NSForegroundColorAttributeName atIndex: 9 effectiveRange: NULL] == nil);
++
++        [view setLinkTextAttributes: @{ NSForegroundColorAttributeName : [NSColor colorWithDeviceRed: 1 green: 0 blue: 0 alpha: 1] }];
++        count(view, &blue, &red);
++        CHECK(blue == 0 && red > 10);
++
++        [view setLinkTextAttributes: @{}];
++        count(view, &blue, &red);
++        CHECK(blue == 0 && red == 0);
++    }
++    if (failures) return 1;
++    printf("PASS\n");
++    return 0;
++}
+diff --git a/src/private-frameworks/UIFoundation/src/NSLayoutManager.m b/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
+index c6569a9e6..f81f1ad49 100644
+--- a/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
++++ b/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
+@@ -2688,13 +2688,27 @@ static void _strokeLines(CGPathRef path, CGFloat lineWidth, CGLineCap lineCap,
+     [self drawSelectionAtPoint: origin];
+ }
+ 
++// A link in a text view is drawn with the view's -linkTextAttributes over the text's own (the documentation of NSTextView), which are its colour and a
++// line below unless the program says otherwise. A layout manager without a text view, a label's for example, shows a link as the text it is.
++// Test: tests/appkit-textview-links-drawn.m
++- (NSDictionary *) _attributesWithThoseOfLinks: (NSDictionary *) attributes inTextView: (NSTextView *) textView {
++    if (textView == nil || [attributes objectForKey: NSLinkAttributeName] == nil)
++        return attributes;
++    NSDictionary *ofLinks = [textView linkTextAttributes];
++    if ([ofLinks count] == 0)
++        return attributes;
++    NSMutableDictionary *both = [[attributes mutableCopy] autorelease];
++    [both addEntriesFromDictionary: ofLinks];
++    return both;
++}
++
+ // The colour of a line drawn over text (underline, strikethrough): the attribute `key`, else the text's foreground
+ // colour, else the default text colour. Temporary attributes count, as they do for the text itself.
+ - (NSColor *) _overprintColorForAttribute: (NSString *) key
+                          atCharacterIndex: (NSUInteger) index
+ {
+-    NSDictionary *attributes = [_textStorage attributesAtIndex: index
+-                                                effectiveRange: NULL];
++    NSDictionary *attributes = [self _attributesWithThoseOfLinks: [_textStorage attributesAtIndex: index effectiveRange: NULL]
++                                                      inTextView: [self firstTextView]];
+     NSDictionary *tmpAttrs = [self temporaryAttributesAtCharacterIndex: index
+                                                         effectiveRange: NULL];
+     if ([tmpAttrs count] > 0) {
+@@ -3451,8 +3465,8 @@ static void _strokeLines(CGPathRef path, CGFloat lineWidth, CGLineCap lineCap,
+                                      actualGlyphRange: NULL];
+ 
+             NSDictionary *attributes =
+-                    [_textStorage attributesAtIndex: characterRange.location
+-                                     effectiveRange: NULL];
++                    [self _attributesWithThoseOfLinks: [_textStorage attributesAtIndex: characterRange.location effectiveRange: NULL]
++                                           inTextView: [container textView]];
+ 
+ #if DEBUG_LM_DRAWGLYPHSFORGLYPHRANGE
+             NSLog(@"    characterRange: %@", NSStringFromRange(characterRange));

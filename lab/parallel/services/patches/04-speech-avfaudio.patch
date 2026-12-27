@@ -1,0 +1,603 @@
+--- a/src/frameworks/AVFAudio/CMakeLists.txt
++++ b/src/frameworks/AVFAudio/CMakeLists.txt
+@@ -83,4 +83,6 @@
+ 		CoreFoundation
+ 		CoreAudio
+ 		AudioToolbox
++		darling_services
++		darling_dbus_loader
+ )
+--- a/src/frameworks/AVFAudio/include/AVFAudio/AVSpeechSynthesis.h
++++ b/src/frameworks/AVFAudio/include/AVFAudio/AVSpeechSynthesis.h
+@@ -57,9 +57,9 @@
+ extern NSNotificationName AVSpeechSynthesisAvailableVoicesDidChangeNotification;
+ 
+ @protocol AVSpeechSynthesizerDelegate;
++struct svc_speech;
+ 
+-// A voice. Darling has no speech engine, so the list of voices is empty and no voice object is
+-// ever handed out.
++// A voice: the desktop's own one under a name of macOS, or one of those that its speech service has.
+ @interface AVSpeechSynthesisVoice : NSObject <NSSecureCoding> {
+ @private
+ 	NSString *_language;
+@@ -106,14 +106,19 @@
+ @property (nonatomic) NSTimeInterval postUtteranceDelay;
+ @end
+ 
+-// Speaks utterances one after the other. Darling has no speech engine: an utterance completes as
+-// soon as its turn comes, without producing sound.
++// Speaks utterances one after the other, through the desktop's speech service. Where there is none, an utterance
++// completes as soon as its turn comes, without producing sound.
+ @interface AVSpeechSynthesizer : NSObject {
+ @private
+ 	id<AVSpeechSynthesizerDelegate> _delegate;
+ 	NSMutableArray *_queue;  // utterances that have not finished; the first one is current
+ 	BOOL _paused;
+ 	BOOL _drainScheduled;
++	BOOL _current;           // the first one is being spoken, or its delays run
++	int _message;            // its number at the service, above 0 while it is there
++	unsigned _turn;
++	struct svc_speech *_speech;
++	id _ear;
+ }
+ @property (nonatomic, assign, nullable) id<AVSpeechSynthesizerDelegate> delegate;
+ @property (nonatomic, readonly, getter=isSpeaking) BOOL speaking;
+@@ -133,6 +138,7 @@
+ - (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didPauseSpeechUtterance:(AVSpeechUtterance *)utterance;
+ - (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didContinueSpeechUtterance:(AVSpeechUtterance *)utterance;
+ - (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didCancelSpeechUtterance:(AVSpeechUtterance *)utterance;
++- (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer willSpeakRangeOfSpeechString:(NSRange)characterRange utterance:(AVSpeechUtterance *)utterance;
+ @end
+ 
+ NS_ASSUME_NONNULL_END
+--- a/src/frameworks/AVFAudio/src/AVSpeechSynthesis.m
++++ b/src/frameworks/AVFAudio/src/AVSpeechSynthesis.m
+@@ -19,6 +19,12 @@
+ 
+ #import <AVFAudio/AVSpeechSynthesis.h>
+ #import <dispatch/dispatch.h>
++#import <objc/runtime.h>
++#include <math.h>
++#include <svc_speech.h>
++
++// Of the runtime; ARC's own call, in no public header.
++extern id objc_loadWeakRetained(id *location);
+ 
+ const float AVSpeechUtteranceMinimumSpeechRate = 0.0f;
+ const float AVSpeechUtteranceMaximumSpeechRate = 1.0f;
+@@ -28,6 +34,17 @@
+ NSString *const AVSpeechSynthesisIPANotationAttribute = @"AVSpeechSynthesisIPANotationAttribute";
+ NSNotificationName AVSpeechSynthesisAvailableVoicesDidChangeNotification = @"AVSpeechSynthesisAvailableVoicesDidChangeNotification";
+ 
++// The desktop's speech service (speech-dispatcher) does the speaking, see libdarlingservices/svc_speech.c. Its voices are
++// listed after a first one that carries the name which programs know from macOS and stands for the voice that the person
++// has chosen for the desktop. Without the service there is only that one, and an utterance ends as soon as its turn comes.
++// Test: tests/src/avfaudio_speech_service.m
++static NSString *const DefaultVoice = @"com.apple.voice.super-compact.en-US.Samantha";
++static NSString *const HostVoicePrefix = @"org.darlinghq.voice.";
++
++@interface AVSpeechSynthesisVoice ()
++- (instancetype)_initWithIdentifier:(NSString *)identifier name:(NSString *)name language:(NSString *)language gender:(AVSpeechSynthesisVoiceGender)gender;
++@end
++
+ @implementation AVSpeechSynthesisVoice
+ 
+ @synthesize language = _language;
+@@ -36,9 +53,60 @@
+ @synthesize quality = _quality;
+ @synthesize gender = _gender;
+ 
++- (instancetype)_initWithIdentifier:(NSString *)identifier name:(NSString *)name language:(NSString *)language gender:(AVSpeechSynthesisVoiceGender)gender
++{
++	self = [super init];
++	if (self != nil)
++	{
++		_identifier = [identifier copy];
++		_name = [name copy];
++		_language = [language copy];
++		_quality = AVSpeechSynthesisVoiceQualityDefault;
++		_gender = gender;
++	}
++	return self;
++}
++
++// Asked of the service once; again after a while as long as it had none.
+ + (NSArray<AVSpeechSynthesisVoice *> *)speechVoices
+ {
+-	return @[];
++	static NSArray *voices;
++	static NSTimeInterval asked;
++
++	@synchronized ([AVSpeechSynthesisVoice class])
++	{
++		NSTimeInterval now = [[NSProcessInfo processInfo] systemUptime];
++
++		if (voices == nil || ([voices count] < 2 && now - asked > 5))
++		{
++			int count = 0;
++			struct svc_voice *found = svc_speech_voices(&count);
++			NSMutableArray *all = [NSMutableArray array];
++			NSMutableSet *seen = [NSMutableSet set];
++
++			asked = now;
++			if (voices != nil)
++				[all addObject:[voices objectAtIndex:0]]; // programs may hold it
++			else
++				[all addObject:[[[AVSpeechSynthesisVoice alloc] _initWithIdentifier:DefaultVoice name:@"Samantha" language:@"en-US"
++					gender:AVSpeechSynthesisVoiceGenderFemale] autorelease]];
++			for (int i = 0; i < count; i++)
++			{
++				NSString *name = [NSString stringWithUTF8String:found[i].name], *language = [NSString stringWithUTF8String:found[i].language];
++				NSString *identifier = [NSString stringWithFormat:@"%@%@.%@", HostVoicePrefix, language, name];
++
++				if (name == nil || language == nil || [seen containsObject:identifier])
++					continue;
++				[seen addObject:identifier];
++				[all addObject:[[[AVSpeechSynthesisVoice alloc] _initWithIdentifier:identifier name:name language:language
++					gender:AVSpeechSynthesisVoiceGenderUnspecified] autorelease]];
++			}
++			svc_speech_free_voices(found, count);
++			[voices release];
++			voices = [all copy];
++		}
++		return [[voices retain] autorelease];
++	}
+ }
+ 
+ // The language and region of the current locale as a BCP-47 tag, for example en-US.
+@@ -52,13 +120,36 @@
+ 	return region != nil ? [NSString stringWithFormat:@"%@-%@", language, region] : language;
+ }
+ 
++// The voice of the very language and region, else one of the language alone, else one of another region. nil asks for the
++// default voice, and a language that nobody speaks gets none (macOS 26).
+ + (AVSpeechSynthesisVoice *)voiceWithLanguage:(NSString *)languageCode
+ {
+-	return nil;
++	NSString *wanted = [languageCode stringByReplacingOccurrencesOfString:@"_" withString:@"-"];
++	NSString *language = [[wanted componentsSeparatedByString:@"-"] firstObject];
++	AVSpeechSynthesisVoice *plain = nil, *cousin = nil;
++
++	if (languageCode == nil)
++		return [self voiceWithIdentifier:DefaultVoice];
++	for (AVSpeechSynthesisVoice *voice in [self speechVoices])
++	{
++		if ([[voice language] caseInsensitiveCompare:wanted] == NSOrderedSame)
++			return voice;
++		if (plain == nil && [[voice language] caseInsensitiveCompare:language] == NSOrderedSame)
++			plain = voice;
++		if (cousin == nil && [language length] != 0
++			&& [[[[voice language] componentsSeparatedByString:@"-"] firstObject] caseInsensitiveCompare:language] == NSOrderedSame)
++			cousin = voice;
++	}
++	return plain != nil ? plain : cousin;
+ }
+ 
+ + (AVSpeechSynthesisVoice *)voiceWithIdentifier:(NSString *)identifier
+ {
++	for (AVSpeechSynthesisVoice *voice in [self speechVoices])
++	{
++		if ([[voice identifier] isEqualToString:identifier])
++			return voice;
++	}
+ 	return nil;
+ }
+ 
+@@ -72,11 +163,13 @@
+ 	[coder encodeObject:_identifier forKey:@"AVSpeechSynthesisVoiceIdentifier"];
+ }
+ 
+-// Voices are looked up by identifier, and there are none to find.
++// Voices are looked up by identifier: one of another computer may not be here.
+ - (instancetype)initWithCoder:(NSCoder *)coder
+ {
++	NSString *identifier = [coder decodeObjectOfClass:[NSString class] forKey:@"AVSpeechSynthesisVoiceIdentifier"];
++
+ 	[self release];
+-	return nil;
++	return [[AVSpeechSynthesisVoice voiceWithIdentifier:identifier] retain];
+ }
+ 
+ - (void)dealloc
+@@ -201,6 +294,40 @@
+ 
+ @end
+ 
++// What the service's thread knows of a synthesizer. It looks for it on the main thread, where the synthesizer may be gone.
++@interface _AVSpeechEar : NSObject
++{
++@public
++	id owner; // weak, through objc_storeWeak
++}
++@end
++
++@interface AVSpeechSynthesizer ()
++- (void)_heard:(enum svc_speech_event)event message:(int)message range:(NSRange)range;
++@end
++
++@implementation _AVSpeechEar
++
++- (void)dealloc
++{
++	objc_storeWeak(&owner, nil);
++	[super dealloc];
++}
++
++@end
++
++static void heard(void *context, enum svc_speech_event event, int message, int start, int length)
++{
++	_AVSpeechEar *ear = context;
++
++	dispatch_async(dispatch_get_main_queue(), ^{
++		AVSpeechSynthesizer *synthesizer = objc_loadWeakRetained(&ear->owner);
++
++		[synthesizer _heard:event message:message range:NSMakeRange(start, length)];
++		[synthesizer release];
++	});
++}
++
+ @implementation AVSpeechSynthesizer
+ 
+ @synthesize delegate = _delegate;
+@@ -209,12 +336,19 @@
+ {
+ 	self = [super init];
+ 	if (self != nil)
++	{
+ 		_queue = [[NSMutableArray alloc] init];
++		_ear = [[_AVSpeechEar alloc] init];
++		objc_storeWeak(&((_AVSpeechEar *)_ear)->owner, self);
++	}
+ 	return self;
+ }
+ 
+ - (void)dealloc
+ {
++	// Cuts the speech off and waits for the service's thread to leave the ear alone.
++	svc_speech_close(_speech);
++	[_ear release];
+ 	[_queue release];
+ 	[super dealloc];
+ }
+@@ -235,7 +369,7 @@
+ 	}
+ }
+ 
+-// Utterances are processed on the main queue, where delegates are called.
++// The utterances are given to the service one by one, on the main queue, where delegates are called.
+ - (void)_scheduleDrain
+ {
+ 	@synchronized (self)
+@@ -251,47 +385,168 @@
+ 	});
+ }
+ 
+-// There is no speech engine, so the current utterance starts and ends at once.
+ - (void)_drain
+ {
+ 	AVSpeechUtterance *utterance = nil;
++	NSTimeInterval delay;
++	unsigned turn;
+ 	@synchronized (self)
+ 	{
+ 		_drainScheduled = NO;
+-		if (_paused || [_queue count] == 0)
++		if (_paused || _current || [_queue count] == 0)
+ 			return;
++		_current = YES;
++		turn = ++_turn;
+ 		utterance = [[_queue objectAtIndex:0] retain];
+ 	}
++	delay = [utterance preUtteranceDelay];
++	[self retain];
++	void (^say)(void) = ^{
++		[self _say:utterance turn:turn];
++		[utterance release];
++		[self release];
++	};
++	if (delay > 0)
++		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(fmin(delay, 1e6) * NSEC_PER_SEC)), dispatch_get_main_queue(), say);
++	else
++		say();
++}
++
++- (void)_say:(AVSpeechUtterance *)utterance turn:(unsigned)turn
++{
++	AVSpeechSynthesisVoice *voice = [utterance voice];
++	struct svc_utterance text = {0};
++	int message = -1;
++	@synchronized (self)
++	{
++		if (turn != _turn || !_current)
++			return; // stopped while it waited
++	}
++	text.text = [[utterance speechString] UTF8String];
++	if ([[voice identifier] hasPrefix:HostVoicePrefix])
++		text.voice = [[voice name] UTF8String];
++	text.language = [[voice language] UTF8String];
++	text.rate = (int)lroundf((fminf(fmaxf([utterance rate], 0), 1) - AVSpeechUtteranceDefaultSpeechRate) * 200);
++	text.pitch = svc_speech_pitch_from_factor([utterance pitchMultiplier]);
++	text.volume = (int)lroundf(fminf(fmaxf([utterance volume], 0), 1) * 200) - 100;
++	if (text.text != NULL && text.text[0] != 0)
++	{
++		for (int attempt = 0; attempt < 2 && message <= 0; attempt++)
++		{
++			// The service may have gone away since the last time.
++			if (attempt != 0 && _speech != NULL)
++			{
++				svc_speech_close(_speech);
++				_speech = NULL;
++			}
++			if (_speech == NULL)
++				_speech = svc_speech_open([[[NSProcessInfo processInfo] processName] UTF8String], heard, _ear);
++			if (_speech == NULL)
++				break;
++			message = svc_speech_say(_speech, &text);
++		}
++	}
++	@synchronized (self)
++	{
++		_message = message;
++		if (message > 0 && _paused)
++			svc_speech_pause(_speech); // paused between its turn and now
++	}
++	if (message <= 0)
++	{
++		// Nobody can say it: it begins and ends at once, so that a program that waits for the end goes on.
++		[self _began:utterance];
++		[self _ended:utterance turn:turn];
++	}
++}
++
++- (void)_began:(AVSpeechUtterance *)utterance
++{
+ 	id<AVSpeechSynthesizerDelegate> delegate = _delegate;
+ 	if ([delegate respondsToSelector:@selector(speechSynthesizer:didStartSpeechUtterance:)])
+ 		[delegate speechSynthesizer:self didStartSpeechUtterance:utterance];
++}
++
++- (void)_ended:(AVSpeechUtterance *)utterance turn:(unsigned)turn
++{
++	NSTimeInterval delay = [utterance postUtteranceDelay];
++	id<AVSpeechSynthesizerDelegate> delegate = _delegate;
+ 	@synchronized (self)
+ 	{
++		if (turn != _turn || !_current)
++			return; // stopped by the delegate
+ 		if ([_queue count] != 0 && [_queue objectAtIndex:0] == utterance)
+ 			[_queue removeObjectAtIndex:0];
++		_message = 0;
+ 	}
+ 	if ([delegate respondsToSelector:@selector(speechSynthesizer:didFinishSpeechUtterance:)])
+ 		[delegate speechSynthesizer:self didFinishSpeechUtterance:utterance];
+-	[utterance release];
++	[self retain];
++	void (^next)(void) = ^{
++		BOOL more;
++		@synchronized (self)
++		{
++			more = turn == _turn;
++			if (more)
++				_current = NO;
++			more = more && [_queue count] != 0;
++		}
++		if (more)
++			[self _scheduleDrain];
++		[self release];
++	};
++	if (delay > 0)
++		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(fmin(delay, 1e6) * NSEC_PER_SEC)), dispatch_get_main_queue(), next);
++	else
++		next();
++}
++
++- (void)_heard:(enum svc_speech_event)event message:(int)message range:(NSRange)range
++{
++	id<AVSpeechSynthesizerDelegate> delegate = _delegate;
++	AVSpeechUtterance *utterance;
++	unsigned turn;
+ 	@synchronized (self)
+ 	{
+-		if ([_queue count] == 0)
++		// An event of an utterance that has been stopped is of no interest any more. A lost service names no message.
++		if (!_current || _message <= 0 || (message != _message && message != 0) || [_queue count] == 0)
+ 			return;
++		utterance = [[_queue objectAtIndex:0] retain];
++		turn = _turn;
+ 	}
+-	[self _scheduleDrain];
++	switch (event)
++	{
++		case SVC_SPEECH_BEGAN:
++			[self _began:utterance];
++			break;
++		case SVC_SPEECH_WORD:
++			if (NSMaxRange(range) <= [[utterance speechString] length]
++				&& [delegate respondsToSelector:@selector(speechSynthesizer:willSpeakRangeOfSpeechString:utterance:)])
++				[delegate speechSynthesizer:self willSpeakRangeOfSpeechString:range utterance:utterance];
++			break;
++		case SVC_SPEECH_ENDED:
++		case SVC_SPEECH_CANCELLED: // by somebody else, like the desktop's own stop key
++		case SVC_SPEECH_LOST:
++			[self _ended:utterance turn:turn];
++			break;
++		default:
++			break;
++	}
++	[utterance release];
+ }
+ 
+ - (void)speakUtterance:(AVSpeechUtterance *)utterance
+ {
+ 	@synchronized (self)
+ 	{
+-		if ([_queue indexOfObjectIdenticalTo:utterance] != NSNotFound)
++		if (utterance == nil || [_queue indexOfObjectIdenticalTo:utterance] != NSNotFound)
+ 			return;
+ 		[_queue addObject:utterance];
+ 	}
+ 	[self _scheduleDrain];
+ }
+ 
++// The service stops at once and doesn't wait for the end of a word.
+ - (BOOL)stopSpeakingAtBoundary:(AVSpeechBoundary)boundary
+ {
+ 	NSArray *cancelled;
+@@ -302,6 +557,11 @@
+ 		cancelled = [_queue copy];
+ 		[_queue removeAllObjects];
+ 		_paused = NO;
++		_current = NO;
++		_turn++;
++		if (_message > 0)
++			svc_speech_stop(_speech);
++		_message = 0;
+ 	}
+ 	id<AVSpeechSynthesizerDelegate> delegate = _delegate;
+ 	if ([delegate respondsToSelector:@selector(speechSynthesizer:didCancelSpeechUtterance:)])
+@@ -321,6 +581,8 @@
+ 		if (_paused || [_queue count] == 0)
+ 			return NO;
+ 		_paused = YES;
++		if (_message > 0)
++			svc_speech_pause(_speech);
+ 		current = [[_queue objectAtIndex:0] retain];
+ 	}
+ 	id<AVSpeechSynthesizerDelegate> delegate = _delegate;
+@@ -338,6 +600,8 @@
+ 		if (!_paused)
+ 			return NO;
+ 		_paused = NO;
++		if (_message > 0)
++			svc_speech_resume(_speech);
+ 		if ([_queue count] != 0)
+ 			current = [[_queue objectAtIndex:0] retain];
+ 	}
+--- /dev/null
++++ b/tests/src/avfaudio_speech_service.m
+@@ -0,0 +1,123 @@
++// AVSpeechSynthesizer and AVSpeechSynthesisVoice on the desktop's speech service (speech-dispatcher).
++// Which delegate methods come, in which order and for what, is the public reference's; that voiceWithLanguage: gives the default
++// voice for nil and nothing for a language that isn't one was observed on macOS 26.7.3 (black box, public API).
++// Everything but the words' ranges is checked without a service too: then an utterance begins and ends at once.
++// Build: clang -framework Foundation -framework AVFAudio avfaudio_speech_service.m (no ARC)
++#import <AVFAudio/AVSpeechSynthesis.h>
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { printf("FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++@interface Listener : NSObject <AVSpeechSynthesizerDelegate>
++{
++@public
++	NSMutableString *story;
++	NSMutableArray *words;
++}
++@end
++
++@implementation Listener
++- (instancetype)init
++{
++	if ((self = [super init]) != nil)
++	{
++		story = [[NSMutableString alloc] init];
++		words = [[NSMutableArray alloc] init];
++	}
++	return self;
++}
++- (void)dealloc
++{
++	[story release];
++	[words release];
++	[super dealloc];
++}
++- (void)speechSynthesizer:(AVSpeechSynthesizer *)s didStartSpeechUtterance:(AVSpeechUtterance *)u { [story appendFormat:@"<%@", [u speechString]]; CHECK([NSThread isMainThread]); }
++- (void)speechSynthesizer:(AVSpeechSynthesizer *)s didFinishSpeechUtterance:(AVSpeechUtterance *)u { [story appendString:@">"]; }
++- (void)speechSynthesizer:(AVSpeechSynthesizer *)s didPauseSpeechUtterance:(AVSpeechUtterance *)u { [story appendString:@"p"]; }
++- (void)speechSynthesizer:(AVSpeechSynthesizer *)s didContinueSpeechUtterance:(AVSpeechUtterance *)u { [story appendString:@"c"]; }
++- (void)speechSynthesizer:(AVSpeechSynthesizer *)s didCancelSpeechUtterance:(AVSpeechUtterance *)u { [story appendFormat:@"x%@", [u speechString]]; }
++- (void)speechSynthesizer:(AVSpeechSynthesizer *)s willSpeakRangeOfSpeechString:(NSRange)range utterance:(AVSpeechUtterance *)u { [words addObject:[[u speechString] substringWithRange:range]]; }
++@end
++
++static void waitUntil(BOOL (^ready)(void))
++{
++	NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:30];
++	while (!ready() && [limit timeIntervalSinceNow] > 0)
++		[[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
++}
++
++int main(void)
++{
++	@autoreleasepool
++	{
++		NSArray *voices = [AVSpeechSynthesisVoice speechVoices];
++		BOOL service = [voices count] > 1;
++		AVSpeechSynthesisVoice *usual = [AVSpeechSynthesisVoice voiceWithLanguage:nil];
++		printf("%lu voices\n", (unsigned long)[voices count]);
++		CHECK([voices count] >= 1);
++		CHECK([[usual language] isEqualToString:@"en-US"] && [usual quality] == AVSpeechSynthesisVoiceQualityDefault);
++		CHECK([[AVSpeechSynthesisVoice voiceWithLanguage:@"en-US"] isEqual:usual] && [[AVSpeechSynthesisVoice voiceWithLanguage:@"en"] isEqual:usual]);
++		CHECK([AVSpeechSynthesisVoice voiceWithLanguage:@"no language"] == nil && [AVSpeechSynthesisVoice voiceWithIdentifier:@"no voice"] == nil);
++		for (AVSpeechSynthesisVoice *voice in voices)
++			CHECK([[voice name] length] != 0 && [[voice language] length] != 0 && [AVSpeechSynthesisVoice voiceWithIdentifier:[voice identifier]] == voice);
++
++		Listener *listener = [[Listener alloc] init];
++		AVSpeechSynthesizer *synthesizer = [[AVSpeechSynthesizer alloc] init];
++		[synthesizer setDelegate:listener];
++		CHECK(![synthesizer isSpeaking] && ![synthesizer isPaused] && ![synthesizer continueSpeaking]);
++		CHECK(![synthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate] && ![synthesizer pauseSpeakingAtBoundary:AVSpeechBoundaryWord]);
++
++		AVSpeechUtterance *first = [AVSpeechUtterance speechUtteranceWithString:@"One two"], *second = [AVSpeechUtterance speechUtteranceWithString:@"Drei"];
++		[second setVoice:[voices lastObject]];
++		[second setRate:0.7];
++		[second setPreUtteranceDelay:0.05];
++		[first setPostUtteranceDelay:0.05];
++		[synthesizer speakUtterance:first];
++		[synthesizer speakUtterance:second];
++		
++		waitUntil(^BOOL { return ![synthesizer isSpeaking]; });
++		CHECK([listener->story isEqualToString:@"<One two><Drei>"]);
++		CHECK([listener->words isEqualToArray:service ? @[@"One", @"two", @"Drei"] : @[]]);
++
++		// Stopping cuts off the one that is spoken and what waits behind it.
++		[listener->story setString:@""];
++		AVSpeechUtterance *slow = [AVSpeechUtterance speechUtteranceWithString:@"A slow text that takes its time to be said"];
++		AVSpeechUtterance *never = [AVSpeechUtterance speechUtteranceWithString:@"never"];
++		[slow setPostUtteranceDelay:1];
++		[synthesizer speakUtterance:slow];
++		[synthesizer speakUtterance:never];
++		waitUntil(^BOOL { return [listener->story length] != 0; });
++		CHECK([listener->story hasPrefix:@"<A slow"]);
++		if (service)
++		{
++			CHECK([synthesizer pauseSpeakingAtBoundary:AVSpeechBoundaryImmediate] && [synthesizer isPaused] && ![synthesizer pauseSpeakingAtBoundary:AVSpeechBoundaryImmediate]);
++			CHECK([synthesizer continueSpeaking] && ![synthesizer isPaused] && [synthesizer isSpeaking]);
++			CHECK([listener->story hasSuffix:@"pc"]);
++			[listener->story setString:@""];
++			CHECK([synthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate] && ![synthesizer isSpeaking]);
++			CHECK([listener->story isEqualToString:@"xA slow text that takes its time to be saidxnever"]);
++			// and it can speak again at once
++			[listener->story setString:@""];
++			[synthesizer speakUtterance:[AVSpeechUtterance speechUtteranceWithString:@"Again"]];
++			waitUntil(^BOOL { return ![synthesizer isSpeaking]; });
++			CHECK([listener->story isEqualToString:@"<Again>"]);
++		}
++		else
++			[synthesizer stopSpeakingAtBoundary:AVSpeechBoundaryImmediate];
++
++		// A synthesizer that goes away while it speaks takes its text with it, and nobody hears of it any more.
++		[listener->story setString:@""];
++		[synthesizer speakUtterance:slow];
++		waitUntil(^BOOL { return [listener->story length] != 0; });
++		[synthesizer setDelegate:nil];
++		[synthesizer release];
++		[listener release];
++		[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
++	}
++	if (failures == 0)
++		printf("PASS\n");
++	return failures != 0;
++}

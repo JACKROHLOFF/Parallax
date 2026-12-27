@@ -1,0 +1,97 @@
+macOS Version 27.3 (Build 26C62)
+== default session, /file, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /file HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription NSURLSessionDownloadTaskResumeData _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   resume data: an archive; the same in the error: 1
+   the new task: request /file, received 0 of 0
+   asked: GET /file HTTP/1.1 | Range: bytes=327680- | If-Range: "one"
+   heard: resumed at an offset, whole 4194304; first part begins at where it stopped, whole 4194304; finished: file of 4194304; completed
+   counts: received 4194304 of 4194304
+== default session, /dated, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /dated HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription NSURLSessionDownloadTaskResumeData _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   resume data: an archive; the same in the error: 1
+   the new task: request /dated, received 0 of 0
+   asked: GET /dated HTTP/1.1 | Range: bytes=327680- | If-Range: Wed, 01 Jul 2026 10:00:00 GMT
+   heard: resumed at an offset, whole 4194304; first part begins at where it stopped, whole 4194304; finished: file of 4194304; completed
+   counts: received 4194304 of 4194304
+== default session, /plain, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /plain HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   no resume data; the error has none
+== ephemeral session, /file, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /file HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription NSURLSessionDownloadTaskResumeData _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   resume data: an archive; the same in the error: 1
+   the new task: request /file, received 0 of 0
+   asked: GET /file HTTP/1.1 | Range: bytes=327680- | If-Range: "one"
+   heard: resumed at an offset, whole 4194304; first part begins at where it stopped, whole 4194304; finished: file of 4194304; completed
+   counts: received 4194304 of 4194304
+== ephemeral session, /dated, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /dated HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription NSURLSessionDownloadTaskResumeData _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   resume data: an archive; the same in the error: 1
+   the new task: request /dated, received 0 of 0
+   asked: GET /dated HTTP/1.1 | Range: bytes=327680- | If-Range: Wed, 01 Jul 2026 10:00:00 GMT
+   heard: resumed at an offset, whole 4194304; first part begins at where it stopped, whole 4194304; finished: file of 4194304; completed
+   counts: received 4194304 of 4194304
+== ephemeral session, /plain, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /plain HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   no resume data; the error has none
+== background session, /file, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /file HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription NSURLSessionDownloadTaskResumeData _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   resume data: an archive; the same in the error: 1
+   the new task: request /file, received 0 of 0
+   asked: GET /file HTTP/1.1 | Range: bytes=327680- | If-Range: "one"
+   heard: resumed at an offset, whole 4194304; first part begins at where it stopped, whole 4194304; finished: file of 4194304; completed
+   counts: received 4194304 of 4194304
+== background session, /dated, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /dated HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription NSURLSessionDownloadTaskResumeData _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   resume data: an archive; the same in the error: 1
+   the new task: request /dated, received 0 of 0
+   asked: GET /dated HTTP/1.1 | Range: bytes=327680- | If-Range: Wed, 01 Jul 2026 10:00:00 GMT
+   heard: resumed at an offset, whole 4194304; first part begins at where it stopped, whole 4194304; finished: file of 4194304; completed
+   counts: received 4194304 of 4194304
+== background session, /plain, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /plain HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   no resume data; the error has none
+== default session, /file, changed meanwhile, a second session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /file HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription NSURLSessionDownloadTaskResumeData _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   resume data: an archive; the same in the error: 1
+   the new task: request /file, received 0 of 0
+   asked: GET /file HTTP/1.1 | Range: bytes=327680- | If-Range: "one"
+   heard: resumed at 0, whole 4194304; first part begins at 0, whole 4194304; finished: file of 4194304; completed
+   counts: received 4194304 of 4194304
+== default session, /file, the same session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /file HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription NSURLSessionDownloadTaskResumeData _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   resume data: an archive; the same in the error: 1
+   the new task: request /file, received 0 of 0
+   asked: GET /file HTTP/1.1 | Range: bytes=327680- | If-Range: "one"
+   heard: resumed at an offset, whole 4194304; first part begins at where it stopped, whole 4194304; finished: file of 4194304; completed
+   counts: received 4194304 of 4194304
+== background session, /file, the same session goes on
+   stopped: handler called 1, delegate told 1, the handler first
+   asked: GET /file HTTP/1.1
+   heard: first part begins at 0, whole 4194304; completed: NSURLErrorDomain -999, keys NSErrorFailingURLKey NSErrorFailingURLStringKey NSLocalizedDescription NSURLSessionDownloadTaskResumeData _NSURLErrorFailingURLSessionTaskErrorKey _NSURLErrorRelatedURLSessionTaskErrorKey
+   resume data: an archive; the same in the error: 1
+   the new task: request /file, received 0 of 0
+   asked: GET /file HTTP/1.1 | Range: bytes=327680- | If-Range: "one"
+   heard: resumed at an offset, whole 4194304; first part begins at where it stopped, whole 4194304; finished: file of 4194304; completed
+   counts: received 4194304 of 4194304

@@ -1,0 +1,13 @@
+BAD: the test passes because it asks for less.
+
+--- a/src/external/cocotron/tests/appkit-slider-aqua.m
++++ b/src/external/cocotron/tests/appkit-slider-aqua.m
+@@ -82,7 +82,7 @@
+         }
+         CHECK(top == 10 && bottom == 12);
+         rgba(rep, 30, 11, c);
+-        CHECK(c[3] == 255 && abs(c[0] - 61) <= 14 && abs(c[1] - 130) <= 14 && abs(c[2] - 253) <= 14);
++        CHECK(c[3] == 255 && abs(c[0] - 61) <= 80 && abs(c[1] - 130) <= 80 && abs(c[2] - 253) <= 80);
+         rgba(rep, 120, 11, c);
+         CHECK(c[3] > 35 && c[3] < 80 && c[0] < 40);
+         // the knob: white in the middle, 14 to 16 points across

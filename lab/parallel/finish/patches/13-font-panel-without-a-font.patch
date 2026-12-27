@@ -1,0 +1,35 @@
+Font panel: a new font manager has no selected font, and the panel then says "Please select a font." with an empty size (macOS 27.3.1: factory/objc/learned, and 13 of 25 recorded programs). Ours began with the
+user's font. The star in the list of typefaces is a picture with a name, not a text that a screen reader calls "white star". fix-panels' wip/09 as it was.
+Gate, recorded calls only (light test): work +1, near +0, far +0; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+diff --git a/src/external/cocotron/AppKit/NSFontManager.m b/src/external/cocotron/AppKit/NSFontManager.m
+index 3a2394e26..6853a7544 100644
+--- a/src/external/cocotron/AppKit/NSFontManager.m
++++ b/src/external/cocotron/AppKit/NSFontManager.m
+@@ -65,7 +65,9 @@ static Class _fontPanelFactory;
+ - init {
+     _panel = nil;
+     _action = @selector(changeFont:);
+-    _selectedFont = [[NSFont userFontOfSize: 0] retain];
++    // No font until somebody says one. QUIRK (macOS 27.3.1): a new font manager answers nil to -selectedFont, and the font panel then says "Please select a font." with an empty size.
++    // Evidence: black-box observation
++    _selectedFont = nil;
+     _isMultiple = NO;
+     return self;
+ }
+diff --git a/src/external/cocotron/AppKit/NSFontPanel.m b/src/external/cocotron/AppKit/NSFontPanel.m
+index 73e9452a8..c269cface 100644
+--- a/src/external/cocotron/AppKit/NSFontPanel.m
++++ b/src/external/cocotron/AppKit/NSFontPanel.m
+@@ -465,7 +465,9 @@ static NSString *const searchItem = @"NSFontPanelSearch";
+         NSButton *star = [[[NSButton alloc] initWithFrame: NSMakeRect(width - 24, 1, 20, 18)] autorelease];
+ 
+         [star setBordered: NO];
+-        [star setTitle: [NSString stringWithUTF8String: liked ? "\342\230\205" : "\342\230\206"]];
++        // A picture, not a text: a screen reader says what the button does, and not "white star"
++        [star setImage: [NSImage imageWithSystemSymbolName: liked ? @"star.fill" : @"star" accessibilityDescription: nil]];
++        [star setImagePosition: NSImageOnly];
+         [star setTarget: self];
+         [star setAction: @selector(toggleFavorite)];
+         [star setAutoresizingMask: NSViewMinXMargin];

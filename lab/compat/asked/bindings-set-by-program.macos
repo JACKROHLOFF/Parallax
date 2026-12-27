@@ -1,0 +1,46 @@
+# macOS 27.3, arm64
+text field stringValue: model one after 0 sets
+text field attributedStringValue: model one after 0 sets
+text field objectValue: model one after 0 sets
+text field intValue: model one after 0 sets
+text field by key: model one after 0 sets
+text field action: model one after 0 sets
+text field hidden: model 0 after 0 sets
+text field enabled: model 1 after 0 sets
+text field color: model sRGB IEC61966-2.1 colorspace 1 0 0 1 after 0 sets
+text field font: model ".AppleSystemUIFont 12.00 pt. P [] (0x74ed0de300) fobj=0x74ed0de300, spc=3.38" after 0 sets
+check box state: model 0 after 0 sets
+check box intValue: model 0 after 0 sets
+check box click: model 1 after 1 sets
+button title: model one after 0 sets
+button image: model (null) after 0 sets
+switch state: model 0 after 0 sets
+slider doubleValue: model 0.25 after 0 sets
+slider maxValue: model 2 after 0 sets
+stepper intValue: model 1 after 0 sets
+progress doubleValue: model 1 after 0 sets
+level doubleValue: model 1 after 0 sets
+image view image: model (null) after 0 sets
+date picker dateValue: model 1970-01-01 00:00:00 +0000 after 0 sets
+color well color: model sRGB IEC61966-2.1 colorspace 1 0 0 1 after 0 sets
+combo box stringValue: model one after 0 sets
+pop-up index: model 0 after 0 sets
+pop-up tag: model 0 after 0 sets
+pop-up title: model a after 0 sets
+segments index: model 0 after 0 sets
+text view string raises NSUnknownKeyException
+text view insertText raises NSUnknownKeyException
+menu item title: model one after 0 sets
+menu item state: model 0 after 0 sets
+menu item hidden: model 0 after 0 sets
+window title: model one after 0 sets
+tab view index: model 2 after 1 sets
+array controller selectionIndexes: model <NSMutableIndexSet: 0x74ed870f20>[number of indexes: 1 (in 1 ranges), indexes: (2)] after 1 sets
+array controller content: model (
+    1,
+    5
+) after 1 sets
+object controller content: model one after 0 sets
+table selectionIndexes: model <NSIndexSet: 0x83ab510789c9e47f>(no indexes) after 0 sets
+own property: model one after 0 sets
+read only: two

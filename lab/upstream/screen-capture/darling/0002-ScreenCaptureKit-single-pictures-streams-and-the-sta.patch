@@ -1,0 +1,841 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:40:35 +0000
+Subject: [PATCH 2/3] ScreenCaptureKit: single pictures, streams and the
+ starting values of macOS
+
+---
+ .../ScreenCaptureKit/ScreenCaptureKit.h       |   2 +-
+ .../ScreenCaptureKit/src/ScreenCaptureKit.m   | 542 ++++++++++++++----
+ tests/src/screencapturekit_declined.m         |  14 +-
+ 3 files changed, 451 insertions(+), 107 deletions(-)
+
+diff --git a/src/frameworks/ScreenCaptureKit/include/ScreenCaptureKit/ScreenCaptureKit.h b/src/frameworks/ScreenCaptureKit/include/ScreenCaptureKit/ScreenCaptureKit.h
+index a48480484..d14cd98bc 100644
+--- a/src/frameworks/ScreenCaptureKit/include/ScreenCaptureKit/ScreenCaptureKit.h
++++ b/src/frameworks/ScreenCaptureKit/include/ScreenCaptureKit/ScreenCaptureKit.h
+@@ -131,7 +131,7 @@ extern SCStreamFrameInfo const SCStreamFrameInfoPresenterOverlayContentRect;
+ 
+ @interface SCContentFilter : NSObject <NSCopying>
+ @property (readonly) CGRect contentRect;
+-@property (readonly) CGFloat pointPixelScale;
++@property (readonly) float pointPixelScale;
+ @property (readonly) SCShareableContentStyle style;
+ @property (readonly) SCStreamType streamType;
+ @property BOOL includeMenuBar;
+diff --git a/src/frameworks/ScreenCaptureKit/src/ScreenCaptureKit.m b/src/frameworks/ScreenCaptureKit/src/ScreenCaptureKit.m
+index 052316283..cc812dec9 100644
+--- a/src/frameworks/ScreenCaptureKit/src/ScreenCaptureKit.m
++++ b/src/frameworks/ScreenCaptureKit/src/ScreenCaptureKit.m
+@@ -21,6 +21,7 @@
+ #import <CoreVideo/CoreVideo.h>
+ 
+ #include <dispatch/dispatch.h>
++#include <dlfcn.h>
+ #include <errno.h>
+ #include <math.h>
+ #include <string.h>
+@@ -79,7 +80,7 @@ SCStreamFrameInfo const SCStreamFrameInfoPresenterOverlayContentRect = @"Present
+     BOOL _unsupportedFilter;
+ }
+ @property (readwrite) CGRect contentRect;
+-@property (readwrite) CGFloat pointPixelScale;
++@property (readwrite) float pointPixelScale;
+ @property (readwrite) SCShareableContentStyle style;
+ @property (readwrite) SCStreamType streamType;
+ @property (readwrite, retain) NSArray<SCRunningApplication *> *includedApplications;
+@@ -142,12 +143,6 @@ static NSError *SCDeniedError(void)
+         @"Screen recording was not permitted by the desktop portal.");
+ }
+ 
+-static NSError *SCUnavailableError(void)
+-{
+-    return SCMakeError(SCStreamErrorUserDeclined,
+-        @"Screen capture is not available in this Darling build.");
+-}
+-
+ static NSError *SCPortalError(int result)
+ {
+     if (result == -EACCES)
+@@ -185,19 +180,6 @@ static void SCDispatchContentCompletion(void (^handler)(SCShareableContent *, NS
+     });
+ }
+ 
+-static void SCDispatchScreenshotErrorCompletion(void (^handler)(id, NSError *), NSError *error)
+-{
+-    if (handler == nil)
+-        return;
+-    void (^block)(id, NSError *) = [handler copy];
+-    NSError *copiedError = [error retain];
+-    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+-        block(nil, copiedError);
+-        [copiedError release];
+-        [block release];
+-    });
+-}
+-
+ static SCRunningApplication *SCAppplicationForPID(pid_t pid)
+ {
+     SCRunningApplication *application = [[[SCRunningApplication alloc] init] autorelease];
+@@ -362,6 +344,20 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+ 
+ @end
+ 
++/* What is on the screen is only told to a program that may look at it: without permission, which is asked for here as macOS does it,
++ * the answer is the error for a declined request. */
++static void SCAnswerWithContent(void (^handler)(SCShareableContent *, NSError *), BOOL excludeDesktopWindows, BOOL onScreenWindowsOnly, pid_t onlyProcess)
++{
++    if (handler == nil)
++        return;
++    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
++        if (CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess())
++            handler(SCBuildContent(excludeDesktopWindows, onScreenWindowsOnly, onlyProcess), nil);
++        else
++            handler(nil, SCDeniedError());
++    });
++}
++
+ @implementation SCShareableContent
+ 
+ @synthesize windows = _windows, displays = _displays, applications = _applications;
+@@ -376,11 +372,12 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+ 
+ + (void)getShareableContentWithCompletionHandler:(void (^)(SCShareableContent *, NSError *))completionHandler
+ {
+-    SCDispatchContentCompletion(completionHandler, SCBuildContent(NO, NO, 0), nil);
++    SCAnswerWithContent(completionHandler, NO, NO, 0);
+ }
+ 
+ + (void)getCurrentProcessShareableContentWithCompletionHandler:(void (^)(SCShareableContent *, NSError *))completionHandler
+ {
++    /* Its own windows need no permission. */
+     SCDispatchContentCompletion(completionHandler,
+         SCBuildContent(NO, NO, [[NSProcessInfo processInfo] processIdentifier]), nil);
+ }
+@@ -389,12 +386,30 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+                                 onScreenWindowsOnly:(BOOL)onScreenWindowsOnly
+                                   completionHandler:(void (^)(SCShareableContent *, NSError *))completionHandler
+ {
+-    SCDispatchContentCompletion(completionHandler,
+-        SCBuildContent(excludeDesktopWindows, onScreenWindowsOnly, 0), nil);
++    SCAnswerWithContent(completionHandler, excludeDesktopWindows, onScreenWindowsOnly, 0);
+ }
+ 
+ @end
+ 
++static float SCPointPixelScale(CGDirectDisplayID display)
++{
++    CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display);
++    size_t points = mode != NULL ? CGDisplayModeGetWidth(mode) : 0;
++    float scale = points > 0 ? (float) CGDisplayModeGetPixelWidth(mode) / points : 1;
++
++    CGDisplayModeRelease(mode);
++    return scale > 0 ? scale : 1;
++}
++
++/* What is left out of a display's picture stays visible in ours: the display server has no picture without some of its windows. The program
++ * gets its picture or stream nevertheless (mostly it leaves out its own controls), and the log says it once. */
++static void SCNoteExclusion(NSArray *windows, NSArray *applications)
++{
++    static int said;
++    if (([windows count] > 0 || [applications count] > 0) && !__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
++        NSLog(@"ScreenCaptureKit: windows and applications that a filter leaves out of a display are still in the picture when they are on the screen");
++}
++
+ @implementation SCContentFilter
+ 
+ @synthesize contentRect = _contentRect, pointPixelScale = _pointPixelScale, style = _style,
+@@ -417,7 +432,10 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+     _style = style;
+     _streamType = window != nil ? SCStreamTypeWindow : SCStreamTypeDisplay;
+     _includeMenuBar = includeMenu;
+-    _pointPixelScale = 1;
++    _pointPixelScale = SCPointPixelScale(display.displayID);
++    _includedDisplays = window == nil && display != nil ? [[NSArray alloc] initWithObjects: display, nil] : [[NSArray alloc] init];
++    _includedApplications = [[NSArray alloc] init];
++    _includedWindows = window != nil ? [[NSArray alloc] initWithObjects: window, nil] : [[NSArray alloc] init];
+     _contentRect = window != nil ? window.frame : display.frame;
+     return self;
+ }
+@@ -436,9 +454,9 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+ {
+     self = [self initWithDisplay: display window: nil style: SCShareableContentStyleDisplay
+                     includeMenu: NO];
+-    if (self != nil && [excluded count] > 0) {
++    if (self != nil) {
+         _filterExcludedWindows = [excluded copy];
+-        _unsupportedFilter = YES;
++        SCNoteExclusion(excluded, nil);
+     }
+     return self;
+ }
+@@ -450,7 +468,7 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+     if (self == nil)
+         return nil;
+     _filterIncludedWindows = [included copy];
+-    self.includedWindows = included;
++    self.includedWindows = included ? included : [NSArray array];
+     if ([included count] == 1)
+         _targetWindow = [(SCWindow *) [included objectAtIndex: 0] retain];
+     else
+@@ -466,6 +484,7 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+                     includeMenu: NO];
+     if (self != nil) {
+         _filterIncludedApplications = [applications copy];
++        self.includedApplications = applications ? applications : [NSArray array];
+         _filterExcludedWindows = [exceptingWindows copy];
+         _unsupportedFilter = YES;
+     }
+@@ -479,9 +498,9 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+     self = [self initWithDisplay: display window: nil style: SCShareableContentStyleDisplay
+                     includeMenu: NO];
+     if (self != nil) {
++        // The excepted windows are shown although their application isn't: with everything shown they are.
+         _filterExcludedApplications = [applications copy];
+-        _filterExcludedWindows = [exceptingWindows copy];
+-        _unsupportedFilter = YES;
++        SCNoteExclusion(nil, applications);
+     }
+     return self;
+ }
+@@ -501,9 +520,9 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+     copy->_filterIncludedApplications = [_filterIncludedApplications copy];
+     copy->_filterExcludedApplications = [_filterExcludedApplications copy];
+     copy->_unsupportedFilter = _unsupportedFilter;
+-    copy->_includedApplications = [_includedApplications retain];
+-    copy->_includedDisplays = [_includedDisplays retain];
+-    copy->_includedWindows = [_includedWindows retain];
++    copy.includedApplications = _includedApplications;
++    copy.includedDisplays = _includedDisplays;
++    copy.includedWindows = _includedWindows;
+     copy->_cameraEnabled = _cameraEnabled;
+     copy->_microphoneEnabled = _microphoneEnabled;
+     return copy;
+@@ -537,11 +556,15 @@ static SCShareableContent *SCBuildContent(BOOL excludeDesktopWindows, BOOL onScr
+ 
+ - (void)setDefaults
+ {
+-    _pixelFormat = kCVPixelFormatType_32BGRA;
+-    _scalesToFit = YES;
++    // Read from a new configuration on macOS 27.3.1
++    _width = 1920;
++    _height = 1080;
++    _minimumFrameInterval = CMTimeMake(1, 60);
++    _pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
++    _scalesToFit = NO;
+     _preservesAspectRatio = YES;
+-    _queueDepth = 3;
+-    _minimumFrameInterval = kCMTimeInvalid;
++    _showsCursor = YES;
++    _queueDepth = 8;
+     _captureResolution = SCCaptureResolutionAutomatic;
+     _captureDynamicRange = SCCaptureDynamicRangeSDR;
+ }
+@@ -640,6 +663,8 @@ static BOOL SCPixelFormatIsSupported(OSType format)
+         case kCVPixelFormatType_32RGBA:
+         case kCVPixelFormatType_32ARGB:
+         case kCVPixelFormatType_32ABGR:
++        case kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange:
++        case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
+             return YES;
+         default:
+             return NO;
+@@ -688,22 +713,62 @@ static CGRect SCSourceRect(SCStream *stream, CGRect *displayBounds, CGDirectDisp
+     return source;
+ }
+ 
++static BOOL SCPixelFormatIsPlanar(OSType format)
++{
++    return format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange || format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange;
++}
++
++/* Rows of pixels of 32 bits into a locked pixel buffer: as they are, or for the two planar formats (whose source is BGRA) into brightness
++ * and colour by ITU-R BT.709's matrix, the colour as the mean of two by two pixels. */
++static void SCFillPixelBuffer(CVPixelBufferRef buffer, const uint8_t *from, size_t fromStride, size_t width, size_t height)
++{
++    OSType format = CVPixelBufferGetPixelFormatType(buffer);
++
++    if (!SCPixelFormatIsPlanar(format)) {
++        uint8_t *to = (uint8_t *) CVPixelBufferGetBaseAddress(buffer);
++        size_t toStride = CVPixelBufferGetBytesPerRow(buffer), rowBytes = MIN(width * 4, MIN(toStride, fromStride));
++        for (size_t y = 0; y < height; y++)
++            memcpy(to + y * toStride, from + y * fromStride, rowBytes);
++        return;
++    }
++    BOOL full = format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange;
++    float brightness = full ? 255 : 219, colour = full ? 255 : 224, base = full ? 0 : 16;
++    /* Whole numbers with 16 bits behind the point */
++    int yr = lroundf(0.2126f * brightness / 255 * 65536), yg = lroundf(0.7152f * brightness / 255 * 65536),
++        yb = lroundf(0.0722f * brightness / 255 * 65536), y0 = (int) (base * 65536) + 32768;
++    float toCb = colour / 255 / 1.8556f, toCr = colour / 255 / 1.5748f;
++    uint8_t *plane = CVPixelBufferGetBaseAddressOfPlane(buffer, 0), *chroma = CVPixelBufferGetBaseAddressOfPlane(buffer, 1);
++    size_t planeStride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0), chromaStride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1);
++    for (size_t y = 0; y < height; y++) {
++        const uint8_t *row = from + y * fromStride;
++        uint8_t *to = plane + y * planeStride;
++        for (size_t x = 0; x < width; x++)
++            to[x] = (uint8_t) ((yb * row[x * 4] + yg * row[x * 4 + 1] + yr * row[x * 4 + 2] + y0) >> 16);
++    }
++    for (size_t y = 0; y < CVPixelBufferGetHeightOfPlane(buffer, 1); y++) {
++        const uint8_t *upper = from + MIN(2 * y, height - 1) * fromStride, *lower = from + MIN(2 * y + 1, height - 1) * fromStride;
++        uint8_t *to = chroma + y * chromaStride;
++        for (size_t x = 0; x < CVPixelBufferGetWidthOfPlane(buffer, 1); x++) {
++            size_t left = MIN(2 * x, width - 1) * 4, right = MIN(2 * x + 1, width - 1) * 4;
++            float b = (upper[left] + upper[right] + lower[left] + lower[right]) / 4.0f;
++            float g = (upper[left + 1] + upper[right + 1] + lower[left + 1] + lower[right + 1]) / 4.0f;
++            float red = (upper[left + 2] + upper[right + 2] + lower[left + 2] + lower[right + 2]) / 4.0f;
++            float light = 0.2126f * red + 0.7152f * g + 0.0722f * b;
++            to[x * 2] = (uint8_t) MAX(0, MIN(255, lroundf(128 + (b - light) * toCb)));
++            to[x * 2 + 1] = (uint8_t) MAX(0, MIN(255, lroundf(128 + (red - light) * toCr)));
++        }
++    }
++}
++
+ static CGSize SCOutputSize(SCStreamConfiguration *configuration, CGRect source)
+ {
+     return CGSizeMake(configuration.width > 0 ? configuration.width : source.size.width,
+         configuration.height > 0 ? configuration.height : source.size.height);
+ }
+ 
+-/* Copies a delivered display-stream surface into a new pixel buffer and wraps
+- * it in a sample buffer. The surface belongs to the display stream's pool and
+- * is only reserved for the duration of the frame handler, so the copy is what
+- * lets the client keep the sample. */
+-static CMSampleBufferRef SCCreateScreenSampleBuffer(SCStream *stream, IOSurfaceRef surface,
+-                                                    uint64_t displayTime, CGRect source)
++/* A sample buffer around a picture, with what ScreenCaptureKit tells about a frame. */
++static CMSampleBufferRef SCCreateSampleWithPixelBuffer(CVPixelBufferRef pixelBuffer, SCStreamConfiguration *configuration, int64_t ptsNs, CGRect source)
+ {
+-    SCStreamConfiguration *configuration = stream->_configuration;
+-    CGSize outputSize = SCOutputSize(configuration, source);
+-    CVPixelBufferRef pixelBuffer = NULL;
+     CMVideoFormatDescriptionRef description = NULL;
+     CMSampleBufferRef sample = NULL;
+     CMSampleTimingInfo timing;
+@@ -712,43 +777,8 @@ static CMSampleBufferRef SCCreateScreenSampleBuffer(SCStream *stream, IOSurfaceR
+     CFNumberRef number;
+     double frameRate = 30;
+     int64_t durationNs;
+-    int64_t ptsNs = (int64_t) displayTime;
+-
+-    if (CGRectIsEmpty(source) || surface == NULL || outputSize.width <= 0 || outputSize.height <= 0)
+-        return NULL;
+-    if (IOSurfaceGetWidth(surface) < (size_t) outputSize.width ||
+-        IOSurfaceGetHeight(surface) < (size_t) outputSize.height)
+-        return NULL;
+-    if (CVPixelBufferCreate(NULL, (size_t) outputSize.width, (size_t) outputSize.height,
+-            configuration.pixelFormat, NULL, &pixelBuffer) != kCVReturnSuccess)
+-        return NULL;
+-    if (CVPixelBufferLockBaseAddress(pixelBuffer, 0) != kCVReturnSuccess) {
+-        CVPixelBufferRelease(pixelBuffer);
+-        return NULL;
+-    }
+-    if (IOSurfaceLock(surface, kIOSurfaceLockReadOnly, NULL) != 0) {
+-        CVPixelBufferUnlockBaseAddress(pixelBuffer, 0);
+-        CVPixelBufferRelease(pixelBuffer);
+-        return NULL;
+-    }
+-    {
+-        const uint8_t *from = (const uint8_t *) IOSurfaceGetBaseAddress(surface);
+-        uint8_t *to = (uint8_t *) CVPixelBufferGetBaseAddress(pixelBuffer);
+-        size_t fromStride = IOSurfaceGetBytesPerRow(surface);
+-        size_t toStride = CVPixelBufferGetBytesPerRow(pixelBuffer);
+-        size_t rowBytes = (size_t) outputSize.width * 4;
+-        size_t rows = (size_t) outputSize.height;
+-
+-        if (rowBytes > toStride)
+-            rowBytes = toStride;
+-        for (size_t y = 0; y < rows; y++)
+-            memcpy(to + y * toStride, from + y * fromStride, rowBytes);
+-    }
+-    IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, NULL);
+-    CVPixelBufferUnlockBaseAddress(pixelBuffer, 0);
+ 
+     if (CMVideoFormatDescriptionCreateForImageBuffer(NULL, pixelBuffer, &description) != noErr) {
+-        CVPixelBufferRelease(pixelBuffer);
+         return NULL;
+     }
+ 
+@@ -767,11 +797,9 @@ static CMSampleBufferRef SCCreateScreenSampleBuffer(SCStream *stream, IOSurfaceR
+     if (CMSampleBufferCreateReadyWithImageBuffer(NULL, pixelBuffer, description, &timing, &sample)
+             != noErr) {
+         CFRelease(description);
+-        CVPixelBufferRelease(pixelBuffer);
+         return NULL;
+     }
+     CFRelease(description);
+-    CVPixelBufferRelease(pixelBuffer);
+ 
+     attachments = CMSampleBufferGetSampleAttachmentsArray(sample, true);
+     if (attachments != NULL && CFArrayGetCount(attachments) > 0) {
+@@ -806,6 +834,45 @@ static CMSampleBufferRef SCCreateScreenSampleBuffer(SCStream *stream, IOSurfaceR
+     return sample;
+ }
+ 
++/* Copies a delivered display-stream surface into a new pixel buffer and wraps
++ * it in a sample buffer. The surface belongs to the display stream's pool and
++ * is only reserved for the duration of the frame handler, so the copy is what
++ * lets the client keep the sample. */
++static CMSampleBufferRef SCCreateScreenSampleBuffer(SCStream *stream, IOSurfaceRef surface,
++                                                    uint64_t displayTime, CGRect source)
++{
++    SCStreamConfiguration *configuration = stream->_configuration;
++    CGSize outputSize = SCOutputSize(configuration, source);
++    CVPixelBufferRef pixelBuffer = NULL;
++    CMSampleBufferRef sample = NULL;
++
++    if (CGRectIsEmpty(source) || surface == NULL || outputSize.width <= 0 || outputSize.height <= 0)
++        return NULL;
++    if (IOSurfaceGetWidth(surface) < (size_t) outputSize.width ||
++        IOSurfaceGetHeight(surface) < (size_t) outputSize.height)
++        return NULL;
++    if (CVPixelBufferCreate(NULL, (size_t) outputSize.width, (size_t) outputSize.height,
++            configuration.pixelFormat, NULL, &pixelBuffer) != kCVReturnSuccess)
++        return NULL;
++    if (CVPixelBufferLockBaseAddress(pixelBuffer, 0) != kCVReturnSuccess) {
++        CVPixelBufferRelease(pixelBuffer);
++        return NULL;
++    }
++    if (IOSurfaceLock(surface, kIOSurfaceLockReadOnly, NULL) != 0) {
++        CVPixelBufferUnlockBaseAddress(pixelBuffer, 0);
++        CVPixelBufferRelease(pixelBuffer);
++        return NULL;
++    }
++    SCFillPixelBuffer(pixelBuffer, (const uint8_t *) IOSurfaceGetBaseAddress(surface), IOSurfaceGetBytesPerRow(surface),
++        (size_t) outputSize.width, (size_t) outputSize.height);
++    IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, NULL);
++    CVPixelBufferUnlockBaseAddress(pixelBuffer, 0);
++
++    sample = SCCreateSampleWithPixelBuffer(pixelBuffer, configuration, (int64_t) displayTime, source);
++    CVPixelBufferRelease(pixelBuffer);
++    return sample;
++}
++
+ static void SCDeliverScreenSample(SCStream *stream, CMSampleBufferRef sample)
+ {
+     NSArray *outputs;
+@@ -884,11 +951,12 @@ static void SCDisplayStreamStopped(SCStream *stream)
+                       delegate:(id<SCStreamDelegate>)delegate
+ {
+     self = [super init];
+-    if (self == nil || contentFilter == nil || streamConfig == nil)
++    if (self == nil)
+         return nil;
+ 
++    // There is a stream without a filter as well, which can't start, and one without a configuration has the usual one (macOS 27.3.1).
+     _filter = [contentFilter copy];
+-    _configuration = [streamConfig copy];
++    _configuration = streamConfig != nil ? [streamConfig copy] : [[SCStreamConfiguration alloc] init];
+     _delegate = delegate;
+     _outputs = [[NSMutableArray alloc] init];
+     return self;
+@@ -922,7 +990,7 @@ static void SCDisplayStreamStopped(SCStream *stream)
+ 
+     if (output == nil) {
+         if (error != NULL)
+-            *error = SCMakeError(SCStreamErrorFailedToStart, @"A stream output is required.");
++            *error = CGPreflightScreenCaptureAccess() ? SCMakeError(SCStreamErrorFailedToStart, @"A stream output is required.") : SCDeniedError();
+         return NO;
+     }
+     if (type != SCStreamOutputTypeScreen) {
+@@ -1072,6 +1140,10 @@ static void SCDisplayStreamStopped(SCStream *stream)
+ 
+     if (__atomic_load_n(&_capturing, __ATOMIC_ACQUIRE))
+         return nil;
++    if (!CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess())
++        return SCDeniedError();
++    if (_filter == nil)
++        return SCMakeError(SCStreamErrorNoCaptureSource, @"The stream has no content filter.");
+     if (_filter->_unsupportedFilter)
+         return SCMakeError(SCStreamErrorFailedToStart,
+             @"This content filter cannot be enforced by the display stream.");
+@@ -1114,7 +1186,8 @@ static void SCDisplayStreamStopped(SCStream *stream)
+     /* The handler holds the stream until the display stream reports Stopped,
+      * so a stream must be stopped before it is released. */
+     displayStream = CGDisplayStreamCreateWithDispatchQueue(displayID,
+-        (size_t) outputSize.width, (size_t) outputSize.height, _configuration.pixelFormat,
++        (size_t) outputSize.width, (size_t) outputSize.height,
++        SCPixelFormatIsPlanar(_configuration.pixelFormat) ? kCVPixelFormatType_32BGRA : _configuration.pixelFormat,
+         (CFDictionaryRef) properties, queue,
+         ^(CGDisplayStreamFrameStatus status, uint64_t displayTime, IOSurfaceRef surface,
+           CGDisplayStreamUpdateRef update) {
+@@ -1182,57 +1255,320 @@ static void SCDisplayStreamStopped(SCStream *stream)
+     [super dealloc];
+ }
+ 
++- (instancetype)init
++{
++    self = [super init];
++    if (self != nil) {
++        // Read from a new configuration on macOS 27.3.1
++        _showsCursor = YES;
++        _sourceRect = CGRectNull;
++        _destinationRect = CGRectNull;
++        _ignoreShadows = YES;
++        _includeChildWindows = YES;
++    }
++    return self;
++}
++
++@end
++
++@interface SCScreenshotOutput ()
++@property (readwrite) CGImageRef sdrImage;
++@property (readwrite, retain) NSURL *fileURL;
+ @end
+ 
+ @implementation SCScreenshotOutput
+ @synthesize sdrImage = _sdrImage, hdrImage = _hdrImage, fileURL = _fileURL;
++
++- (CGImageRef)sdrImage
++{
++    return _sdrImage;
++}
++
++- (void)setSdrImage:(CGImageRef)image
++{
++    CGImageRetain(image);
++    CGImageRelease(_sdrImage);
++    _sdrImage = image;
++}
++
++- (void)dealloc
++{
++    CGImageRelease(_sdrImage);
++    [_fileURL release];
++    [super dealloc];
++}
++
+ @end
+ 
++extern CGImageRef _CGDisplayCopyPicture(CGDirectDisplayID display, CGRect rect, bool pointer); // CoreGraphics, CGDirectDisplay.m
++
++static NSError *SCScreenshotError(void)
++{
++    return CGPreflightScreenCaptureAccess()
++        ? SCMakeError(SCStreamErrorInternalError, @"The screen's contents could not be read.") : SCDeniedError();
++}
++
++/* What a filter shows, in the pixels of the screen, and where it lies (in points). A sourceRect is a part of it, counted from its corner. */
++static CGImageRef SCCopyContent(SCContentFilter *filter, CGRect sourceRect, BOOL pointer, BOOL shadows, CGRect *source, NSError **error)
++{
++    CGRect content = filter.contentRect;
++    CGImageRef image = NULL;
++    NSArray *windows = [filter.includedWindows count] > 0 ? filter.includedWindows : nil;
++
++    if (filter->_filterIncludedApplications != nil) {
++        NSMutableArray *chosen = [NSMutableArray array];
++        for (SCWindow *window in SCBuildContent(YES, YES, 0).windows) {
++            BOOL excepted = NO, included = NO;
++            for (SCWindow *one in filter->_filterExcludedWindows)
++                excepted |= one.windowID == window.windowID;
++            for (SCRunningApplication *one in filter->_filterIncludedApplications)
++                included |= one.processID == window.owningApplication.processID;
++            if (included != excepted)
++                [chosen addObject: window];
++        }
++        windows = chosen;
++    }
++
++    if (!CGRectIsNull(sourceRect) && !CGRectIsInfinite(sourceRect) && !CGRectIsEmpty(sourceRect))
++        content = CGRectIntersection(content, CGRectOffset(sourceRect, content.origin.x, content.origin.y));
++    if (CGRectIsNull(content) || CGRectIsEmpty(content)) {
++        *error = SCMakeError(SCStreamErrorInvalidParameter, @"The requested content is empty.");
++        return NULL;
++    }
++    *source = content;
++    if (windows != nil) {
++        CFMutableArrayRef numbers = CFArrayCreateMutable(NULL, 0, NULL);
++        for (SCWindow *window in windows)
++            CFArrayAppendValue(numbers, (const void *) (uintptr_t) window.windowID);
++        if ([windows count] == 1 && !shadows && CGRectEqualToRect(content, filter.contentRect))
++            image = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, ((SCWindow *) [windows objectAtIndex: 0]).windowID,
++                kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution);
++        if (image == NULL)
++            image = CGWindowListCreateImageFromArray(content, numbers, kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution);
++        CFRelease(numbers);
++    } else if (filter->_targetDisplay != nil) {
++        image = _CGDisplayCopyPicture(filter->_targetDisplay.displayID, content, pointer);
++    }
++    if (image == NULL)
++        *error = SCScreenshotError();
++    return image;
++}
++
++/* The content in a picture of the size that the configuration asks for; without a size, the content's own. A display fills the picture,
++ * a window only grows with scalesToFit; what is too big always becomes smaller (SCStreamConfiguration's documentation).
++ * GUESS: a content that is smaller than the picture stands in the middle, as in the display stream. */
++static CGImageRef SCCopyFittedImage(CGImageRef content, size_t width, size_t height, CGRect destination, BOOL grow, BOOL keepShape, BOOL opaque,
++    CGColorRef background)
++{
++    CGFloat w = CGImageGetWidth(content), h = CGImageGetHeight(content);
++
++    if (width == 0 && height == 0)
++        width = (size_t) w, height = (size_t) h;
++    else if (width == 0)
++        width = (size_t) MAX(1, llround(height * w / h));
++    else if (height == 0)
++        height = (size_t) MAX(1, llround(width * h / w));
++    if (width == (size_t) w && height == (size_t) h && !opaque && background == NULL && (CGRectIsNull(destination) || CGRectIsEmpty(destination)))
++        return CGImageRetain(content);
++
++    CGRect room = CGRectIsNull(destination) || CGRectIsEmpty(destination) ? CGRectMake(0, 0, width, height) : destination;
++    CGFloat scaleX = room.size.width / w, scaleY = room.size.height / h;
++    if (keepShape)
++        scaleX = scaleY = MIN(scaleX, scaleY);
++    if (!grow)
++        scaleX = MIN(scaleX, 1), scaleY = MIN(scaleY, 1);
++    CGRect place = CGRectMake(room.origin.x + (room.size.width - w * scaleX) / 2, room.origin.y + (room.size.height - h * scaleY) / 2,
++        w * scaleX, h * scaleY);
++    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++    CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, space, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
++    CGImageRef image = NULL;
++    CGColorSpaceRelease(space);
++    if (context == NULL)
++        return NULL;
++    if (background != NULL)
++        CGContextSetFillColorWithColor(context, background);
++    else
++        CGContextSetRGBFillColor(context, 0, 0, 0, opaque ? 1 : 0);
++    CGContextFillRect(context, CGRectMake(0, 0, width, height));
++    place.origin.y = height - CGRectGetMaxY(place); /* the configuration's rectangles count from the top */
++    CGContextSetInterpolationQuality(context, kCGInterpolationHigh);
++    CGContextDrawImage(context, place, content);
++    image = CGBitmapContextCreateImage(context);
++    CGContextRelease(context);
++    return image;
++}
++
++static CGImageRef SCCopyScreenshot(SCContentFilter *filter, SCStreamConfiguration *configuration, CGRect *source, NSError **error)
++{
++    CGImageRef content = SCCopyContent(filter, configuration.sourceRect, configuration.showsCursor, !configuration.ignoreShadowsSingleWindow, source, error);
++    CGImageRef image;
++
++    if (content == NULL)
++        return NULL;
++    image = SCCopyFittedImage(content, (size_t) MAX(0, configuration.width), (size_t) MAX(0, configuration.height), configuration.destinationRect,
++        configuration.scalesToFit || filter.streamType == SCStreamTypeDisplay, configuration.preservesAspectRatio, configuration.shouldBeOpaque,
++        configuration.backgroundColor);
++    CGImageRelease(content);
++    if (image == NULL)
++        *error = SCScreenshotError();
++    return image;
++}
++
++/* Every method answers later, on a queue of the system's own. */
++static void SCLater(void (^work)(void))
++{
++    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), work);
++}
++
++static NSError *SCWriteImage(CGImageRef image, NSURL *url, NSString *type)
++{
++    /* ImageIO is only needed here. */
++    static void *library;
++    static CFTypeRef (*create)(CFURLRef, CFStringRef, size_t, CFDictionaryRef);
++    static void (*add)(CFTypeRef, CGImageRef, CFDictionaryRef);
++    static bool (*finalize)(CFTypeRef);
++    CFTypeRef destination;
++    BOOL written = NO;
++
++    if (library == NULL) {
++        library = dlopen("/System/Library/Frameworks/ImageIO.framework/ImageIO", RTLD_LAZY);
++        create = dlsym(library, "CGImageDestinationCreateWithURL");
++        add = dlsym(library, "CGImageDestinationAddImage");
++        finalize = dlsym(library, "CGImageDestinationFinalize");
++    }
++    destination = create != NULL && add != NULL && finalize != NULL ? create((CFURLRef) url, (CFStringRef) type, 1, NULL) : NULL;
++    if (destination != NULL) {
++        add(destination, image, NULL);
++        written = finalize(destination);
++        CFRelease(destination);
++    }
++    return written ? nil : SCMakeError(SCStreamErrorInternalError, [NSString stringWithFormat: @"The picture could not be written as %@.", type]);
++}
++
+ @implementation SCScreenshotManager
+ 
+ + (void)captureImageWithFilter:(SCContentFilter *)contentFilter
+                  configuration:(SCStreamConfiguration *)config
+              completionHandler:(void (^)(CGImageRef, NSError *))completionHandler
+ {
+-    (void) contentFilter;
+-    (void) config;
+-    SCDispatchScreenshotErrorCompletion((void (^)(id, NSError *)) completionHandler,
+-        SCUnavailableError());
++    SCContentFilter *filter = [[contentFilter copy] autorelease];
++    SCStreamConfiguration *configuration = [[config copy] autorelease];
++
++    if (completionHandler == nil)
++        return;
++    SCLater(^{
++        CGRect source = CGRectZero;
++        NSError *error = nil;
++        CGImageRef image = SCCopyScreenshot(filter, configuration, &source, &error);
++        completionHandler(image, error);
++        CGImageRelease(image);
++    });
+ }
+ 
+ + (void)captureSampleBufferWithFilter:(SCContentFilter *)contentFilter
+                         configuration:(SCStreamConfiguration *)config
+                     completionHandler:(void (^)(void *, NSError *))completionHandler
+ {
+-    (void) contentFilter;
+-    (void) config;
+-    SCDispatchScreenshotErrorCompletion((void (^)(id, NSError *)) completionHandler,
+-        SCUnavailableError());
++    SCContentFilter *filter = [[contentFilter copy] autorelease];
++    SCStreamConfiguration *configuration = [[config copy] autorelease];
++
++    if (completionHandler == nil)
++        return;
++    SCLater(^{
++        CGRect source = CGRectZero;
++        NSError *error = nil;
++        CMSampleBufferRef sample = NULL;
++        CVPixelBufferRef pixels = NULL;
++        CGImageRef image = SCPixelFormatIsPlanar(configuration.pixelFormat) || configuration.pixelFormat == kCVPixelFormatType_32BGRA
++            ? SCCopyScreenshot(filter, configuration, &source, &error) : NULL;
++        if (image != NULL) {
++            size_t width = CGImageGetWidth(image), height = CGImageGetHeight(image);
++            CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++            CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, space, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
++            CGColorSpaceRelease(space);
++            CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
++            if (context != NULL && CVPixelBufferCreate(NULL, width, height, configuration.pixelFormat, NULL, &pixels) == kCVReturnSuccess
++                    && CVPixelBufferLockBaseAddress(pixels, 0) == kCVReturnSuccess) {
++                SCFillPixelBuffer(pixels, CGBitmapContextGetData(context), CGBitmapContextGetBytesPerRow(context), width, height);
++                CVPixelBufferUnlockBaseAddress(pixels, 0);
++                sample = SCCreateSampleWithPixelBuffer(pixels, configuration, -1, source);
++            }
++            CVPixelBufferRelease(pixels);
++            CGContextRelease(context);
++            CGImageRelease(image);
++        }
++        if (sample == NULL && error == nil)
++            error = SCMakeError(SCStreamErrorInvalidParameter, @"The requested pixel format is not supported by this backend.");
++        completionHandler(sample, error);
++        if (sample != NULL)
++            CFRelease(sample);
++    });
+ }
+ 
+ + (void)captureImageInRect:(CGRect)rect completionHandler:(void (^)(CGImageRef, NSError *))completionHandler
+ {
+-    (void) rect;
+-    SCDispatchScreenshotErrorCompletion((void (^)(id, NSError *)) completionHandler,
+-        SCUnavailableError());
++    if (completionHandler == nil)
++        return;
++    SCLater(^{
++        CGImageRef image = CGRectIsNull(rect) || CGRectIsEmpty(rect) ? NULL
++            : CGWindowListCreateImage(rect, kCGWindowListOptionOnScreenOnly, kCGNullWindowID, kCGWindowImageBestResolution);
++        completionHandler(image, image != NULL ? nil : CGRectIsEmpty(rect)
++            ? SCMakeError(SCStreamErrorInvalidParameter, @"The requested content is empty.") : SCScreenshotError());
++        CGImageRelease(image);
++    });
++}
++
++static void SCFinishScreenshot(CGImageRef content, SCScreenshotConfiguration *config, BOOL grow, NSError *error, void (^completionHandler)(id, NSError *))
++{
++    SCScreenshotOutput *output = nil;
++    CGImageRef image = content == NULL ? NULL : SCCopyFittedImage(content, (size_t) MAX(0, config.width), (size_t) MAX(0, config.height),
++        config.destinationRect, grow, YES, NO, NULL);
++
++    if (image != NULL) {
++        output = [[[SCScreenshotOutput alloc] init] autorelease];
++        output.sdrImage = image; /* the display server's pictures have no wider range, so there is no hdrImage */
++        if (config.fileURL != nil) {
++            NSString *type = config.contentType != nil ? [config.contentType valueForKey: @"identifier"] : @"public.heic";
++            error = SCWriteImage(image, config.fileURL, type);
++            if (error == nil)
++                output.fileURL = config.fileURL;
++            else
++                output = nil;
++        }
++        CGImageRelease(image);
++    } else if (error == nil)
++        error = SCScreenshotError();
++    completionHandler(output, output != nil ? nil : error);
+ }
+ 
+ + (void)captureScreenshotWithFilter:(SCContentFilter *)contentFilter
+                       configuration:(SCScreenshotConfiguration *)config
+                   completionHandler:(void (^)(id, NSError *))completionHandler
+ {
+-    (void) contentFilter;
+-    (void) config;
+-    SCDispatchScreenshotErrorCompletion(completionHandler, SCUnavailableError());
++    SCContentFilter *filter = [[contentFilter copy] autorelease];
++
++    if (completionHandler == nil)
++        return;
++    SCLater(^{
++        CGRect source = CGRectZero;
++        NSError *error = nil;
++        CGImageRef content = SCCopyContent(filter, config.sourceRect, config.showsCursor, !config.ignoreShadows, &source, &error);
++        SCFinishScreenshot(content, config, filter.streamType == SCStreamTypeDisplay, error, completionHandler);
++        CGImageRelease(content);
++    });
+ }
+ 
+ + (void)captureScreenshotWithRect:(CGRect)rect
+                     configuration:(SCScreenshotConfiguration *)config
+                 completionHandler:(void (^)(id, NSError *))completionHandler
+ {
+-    (void) rect;
+-    (void) config;
+-    SCDispatchScreenshotErrorCompletion(completionHandler, SCUnavailableError());
++    if (completionHandler == nil)
++        return;
++    SCLater(^{
++        CGImageRef content = CGWindowListCreateImage(rect, kCGWindowListOptionOnScreenOnly, kCGNullWindowID, kCGWindowImageBestResolution);
++        SCFinishScreenshot(content, config, YES, nil, completionHandler);
++        CGImageRelease(content);
++    });
+ }
+ 
+ @end
+diff --git a/tests/src/screencapturekit_declined.m b/tests/src/screencapturekit_declined.m
+index e2d6c7c6a..ac1473acc 100644
+--- a/tests/src/screencapturekit_declined.m
++++ b/tests/src/screencapturekit_declined.m
+@@ -1,12 +1,13 @@
+ // Copyright (C) 2026 Darling Developers
+ //
+-// ScreenCaptureKit has no capture backend: every capture request completes
+-// asynchronously, with no content and with SCStreamErrorUserDeclined (-3801),
++// A session without access to the screen (here: without a display server): every capture request
++// completes asynchronously, with no content and with SCStreamErrorUserDeclined (-3801),
+ // the error an app gets when the user denies screen recording. Configuration
+-// objects keep the values apps set on them.
++// objects keep the values apps set on them. With access: cocotron's tests/screencapture-every-way.m.
+ #import <ScreenCaptureKit/ScreenCaptureKit.h>
+ #include <dispatch/dispatch.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ 
+ static int failures;
+ 
+@@ -14,6 +15,8 @@ static int failures;
+ 
+ int main(void)
+ {
++	unsetenv("WAYLAND_DISPLAY");
++	unsetenv("DISPLAY");
+ 	@autoreleasepool {
+ 		CHECK(SCStreamErrorAttemptToUpdateFilterState == -3809);
+ 		CHECK(SCStreamErrorAttemptToConfigState == -3810);
+@@ -40,6 +43,11 @@ int main(void)
+ 		CHECK([SCStreamFrameInfoDirtyRects isEqualToString:@"DirtyRects"]);
+ 		CHECK([SCStreamFrameInfoPresenterOverlayContentRect isEqualToString:@"PresenterOverlayContentRect"]);
+ 
++		if (CGPreflightScreenCaptureAccess()) {
++			puts("This session may record the screen: nothing is declined here.");
++			return failures != 0;
++		}
++
+ 		dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+ 		__block SCShareableContent* content = (SCShareableContent*)1;
+ 		__block NSError* error = nil;

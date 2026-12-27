@@ -1,0 +1,163 @@
+A reply to -applicationShouldTerminate: that nobody waits for no longer ends the program. Until now -replyToApplicationShouldTerminate: YES always exited, and an app
+that said NSTerminateLater wasn't "terminating" any more while it saved. Now the reply counts once, only after NSTerminateLater (or before the delegate has returned it).
+Evidence: macOS 27.3.1 runs on after an unasked YES (compat/calls, work part); NSTerminateLater is documented.
+Not reproduced: macOS stays in the mode of modal panels inside -terminate: until the reply comes; here -terminate: returns. A second Quit meanwhile asks the delegate again, as before (GUESS).
+Test: appkit-terminate-reply.m.
+
+diff --git a/src/external/cocotron/AppKit/NSApplication.m b/src/external/cocotron/AppKit/NSApplication.m
+index d9db5905c..652f4cdee 100644
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -3343,6 +3343,15 @@ static BOOL isModalWindowOrItsSheet(NSWindow *window, NSWindow *modalWindow) {
+     _running = NO;
+ }
+ 
++// Where the delegate's answer to -applicationShouldTerminate: stands.
++enum {
++    terminateReplyNotAsked,
++    terminateReplyAsking, // the delegate is being asked
++    terminateReplyEarlyYes, // it has replied before it returned
++    terminateReplyEarlyNo,
++    terminateReplyAwaited, // it said NSTerminateLater
++};
++
+ - (void) terminate: sender {
+     NS_EXTRA(NSApplication, self)->_terminateInProgress = YES;
+     // The windows are saved before the documents close them.
+@@ -3362,20 +3371,27 @@ static BOOL isModalWindowOrItsSheet(NSWindow *window, NSWindow *modalWindow) {
+                  contextInfo: (void *) info
+ {
+     // callback method for terminate:
+-    if (!didCloseAll)
+-        NS_EXTRA(NSApplication, self)->_terminateInProgress = NO;
+-    if (didCloseAll) {
+-        if ([_delegate
+-                    respondsToSelector: @selector(applicationShouldTerminate:)])
+-            [self replyToApplicationShouldTerminate:
+-                            [_delegate applicationShouldTerminate: self] ==
+-                            NSTerminateNow];
+-        else
+-            [self replyToApplicationShouldTerminate: YES];
++    NSApplicationTerminateReply answer = didCloseAll ? NSTerminateNow : NSTerminateCancel;
++
++    if (didCloseAll && [_delegate respondsToSelector: @selector(applicationShouldTerminate:)]) {
++        NS_EXTRA(NSApplication, self)->_terminateReply = terminateReplyAsking;
++        answer = [_delegate applicationShouldTerminate: self];
++    }
++
++    char early = NS_EXTRA(NSApplication, self)->_terminateReply;
++    NS_EXTRA(NSApplication, self)->_terminateReply = terminateReplyNotAsked;
++    if (answer == NSTerminateLater) {
++        // The termination stays in progress until the application says how it ends, which it may have done before it returned.
++        // Not reproduced: the run loop doesn't stay in NSModalPanelRunLoopMode meanwhile; -terminate: returns.
++        NS_EXTRA(NSApplication, self)->_terminateReply = terminateReplyAwaited;
++        if (early == terminateReplyEarlyYes || early == terminateReplyEarlyNo)
++            [self replyToApplicationShouldTerminate: early == terminateReplyEarlyYes];
++    } else {
++        [self _finishTermination: answer == NSTerminateNow];
+     }
+ }
+ 
+-- (void) replyToApplicationShouldTerminate: (BOOL) terminate {
++- (void) _finishTermination: (BOOL) terminate {
+     // A cancelled termination ends here, and the application runs on.
+     NS_EXTRA(NSApplication, self)->_terminateInProgress = NO;
+     if (terminate == YES) {
+@@ -3389,6 +3405,19 @@ static BOOL isModalWindowOrItsSheet(NSWindow *window, NSWindow *modalWindow) {
+     }
+ }
+ 
++// Only the answer to an -applicationShouldTerminate: that said NSTerminateLater ends the program (documented); one that nobody
++// waits for changes nothing. Evidence: black-box observation on macOS 27.3.1 (compat/calls). Test: tests/appkit-terminate-reply.m
++- (void) replyToApplicationShouldTerminate: (BOOL) terminate {
++    char state = NS_EXTRA(NSApplication, self)->_terminateReply;
++
++    if (state == terminateReplyAwaited) {
++        NS_EXTRA(NSApplication, self)->_terminateReply = terminateReplyNotAsked;
++        [self _finishTermination: terminate];
++    } else if (state != terminateReplyNotAsked) {
++        NS_EXTRA(NSApplication, self)->_terminateReply = terminate ? terminateReplyEarlyYes : terminateReplyEarlyNo;
++    }
++}
++
+ - (void) replyToOpenOrPrint: (NSApplicationDelegateReply) reply {
+     // How application:openFiles: went. Whoever asked for the files to be opened was answered when the event came, so nobody waits for it.
+ }
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSApplication.h b/src/external/cocotron/AppKit/include/AppKit/NSApplication.h
+index 36583eb9b..40e79ce87 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSApplication.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSApplication.h
+@@ -201,6 +201,8 @@ typedef NSString *NSAboutPanelOptionKey NS_TYPED_ENUM;
+         BOOL _windowClosedByUserSinceTerminateCheck;
+         // -terminate: is waiting for the documents or the delegate to answer.
+         BOOL _terminateInProgress;
++        // Where the delegate's answer to -applicationShouldTerminate: stands, see NSApplication.m.
++        char _terminateReply;
+         BOOL _automaticCustomizeTouchBarMenuItemEnabled;
+         BOOL _defaultHelpBookSearchEnabled;
+         // The occlusion state last reported, so a change is notified once.
+diff --git a/src/external/cocotron/tests/appkit-terminate-reply.m b/src/external/cocotron/tests/appkit-terminate-reply.m
+new file mode 100644
+index 000000000..d1c3021e2
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-terminate-reply.m
+@@ -0,0 +1,59 @@
++// Copyright (C) 2026 Darling Developers
++//
++// -replyToApplicationShouldTerminate: ends the program only when the delegate has said NSTerminateLater to the question whether to quit.
++// A reply that nobody waits for is ignored: black-box observation on macOS 27.3.1 (compat/calls: the program runs on). The rest is documented.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures, step, asked, replied;
++#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++@interface Delegate : NSObject <NSApplicationDelegate>
++@end
++
++@implementation Delegate
++- (NSApplicationTerminateReply) applicationShouldTerminate: (NSApplication *) application {
++    asked++;
++    if (step == 0)
++        return NSTerminateCancel;
++    // macOS waits for the reply in the mode of modal panels, inside -terminate:
++    [self performSelector: @selector(reply:) withObject: step == 1 ? @NO : @YES afterDelay: 0.05 inModes: @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
++    return NSTerminateLater;
++}
++
++- (void) reply: (NSNumber *) yes {
++    replied++;
++    [NSApp replyToApplicationShouldTerminate: [yes boolValue]];
++}
++
++- (void) applicationWillTerminate: (NSNotification *) note {
++    CHECK(step == 2 && asked == 3 && replied == 2);
++    fprintf(stderr, failures ? "%d failures\n" : "PASS\n", failures);
++    _exit(failures);
++}
++@end
++
++static void quit(int now, int replies) {
++    step = now;
++    [NSApp terminate: nil];
++    for (int i = 0; i < 100 && replied < replies; i++)
++        [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
++}
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        [NSApp setDelegate: [[Delegate alloc] init]];
++        [NSApp replyToApplicationShouldTerminate: YES]; // nobody has asked to quit
++        CHECK(asked == 0);
++        quit(0, 0); // cancelled at once
++        CHECK(asked == 1);
++        [NSApp replyToApplicationShouldTerminate: YES]; // and so nobody waits
++        quit(1, 1); // cancelled later
++        CHECK(asked == 2 && replied == 1);
++        [NSApp replyToApplicationShouldTerminate: YES];
++        quit(2, 2); // ends in applicationWillTerminate:
++        fprintf(stderr, "FAIL: the program still runs\n");
++    }
++    return 1;
++}

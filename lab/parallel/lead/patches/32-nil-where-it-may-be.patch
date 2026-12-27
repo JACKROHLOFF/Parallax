@@ -1,0 +1,250 @@
+nil goes in where the public headers let it in.
+
+-[NSTask setCurrentDirectoryURL:] raised at nil, which its header allows, and ended two applications nobody here had run before (Context,
+Pareto Security). So all such promises were asked at once (factory-next/intelligence/promise.py: 6,905 public methods in 12 s, no Mac and
+no application needed), and the ones that raise or crash in what applications send are repaired here:
+
+NSTask's folder and program; the text of an error of nothing ([NSError new], Swift's NSError(), crashed at localizedDescription); a
+responder's menu (raised for every view controller); -[NSPathCell setObjectValue:] raised always, also for a URL; a table column and a
+toolbar made with a bare init had no cells and no items; a print info's paper name; a document's window; a sound's name.
+
+Test: cocotron/tests/appkit-nil-where-it-may-be.m, dies before, passes after. Not yet run on macOS: that the folder is ours again after
+nil, "(null) error 0", and the empty identifiers are what follows from the headers.
+
+diff --git a/src/external/cocotron/AppKit/NSDocument.m b/src/external/cocotron/AppKit/NSDocument.m
+index 28d477c..e060c12 100644
+--- a/src/external/cocotron/AppKit/NSDocument.m
++++ b/src/external/cocotron/AppKit/NSDocument.m
+@@ -387,7 +387,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (void) setWindow: (NSWindow *) window {
+-    [[NS_EXTRA(NSDocument, self)->_windowControllers objectAtIndex: 0] setWindow: window];
++    // Before there is a controller there is nothing that could have a window: a nib whose owner is the document sets this
++    // while it loads, and the controller that loads it is there by then.
++    [[NS_EXTRA(NSDocument, self)->_windowControllers firstObject] setWindow: window];
+ }
+ 
+ - (void) windowControllerDidLoadNib: (NSWindowController *) controller {
+diff --git a/src/external/cocotron/AppKit/NSPathCell.m b/src/external/cocotron/AppKit/NSPathCell.m
+index 4e427a0..5757c0d 100644
+--- a/src/external/cocotron/AppKit/NSPathCell.m
++++ b/src/external/cocotron/AppKit/NSPathCell.m
+@@ -90,14 +90,14 @@
+ - (void) setObjectValue: (id<NSCopying>) valueX {
+     id value = (id) valueX;
+ 
+-    if ([(id) value isKindOfClass: [NSURL class]])
++    if (value == nil || [(id) value isKindOfClass: [NSURL class]])
+         [self setURL: (id) value];
+     else if ([(id) value isKindOfClass: [NSString class]])
+         [self setURL: [NSURL fileURLWithPath: (id) value]];
+-
+-    [NSException raise: NSInvalidArgumentException
+-                format: @"-[%@ %s] only accepts URL's and strings, class=%@",
+-                        [self class], _cmd, [(id) value class]];
++    else
++        [NSException raise: NSInvalidArgumentException
++                    format: @"-[%@ %s] only accepts URL's and strings, class=%@",
++                            [self class], sel_getName(_cmd), [(id) value class]];
+ }
+ 
+ // A cell has one placeholder, a plain string or an attributed string: setting either replaces what was there (a
+diff --git a/src/external/cocotron/AppKit/NSPrintInfo.m b/src/external/cocotron/AppKit/NSPrintInfo.m
+index 5291803..e33cfdf 100644
+--- a/src/external/cocotron/AppKit/NSPrintInfo.m
++++ b/src/external/cocotron/AppKit/NSPrintInfo.m
+@@ -278,7 +278,10 @@ static const char pmObjectsKey;
+ }
+ 
+ - (void) setPaperName: (NSString *) value {
+-    [_attributes setObject: value forKey: NSPrintPaperName];
++    if (value != nil)
++        [_attributes setObject: value forKey: NSPrintPaperName];
++    else
++        [_attributes removeObjectForKey: NSPrintPaperName];
+ }
+ 
+ - (void) setPaperSize: (NSSize) value {
+diff --git a/src/external/cocotron/AppKit/NSResponder.m b/src/external/cocotron/AppKit/NSResponder.m
+index e7ec177..b73ff0b 100644
+--- a/src/external/cocotron/AppKit/NSResponder.m
++++ b/src/external/cocotron/AppKit/NSResponder.m
+@@ -92,9 +92,10 @@ extern BOOL NSTextInputIsText(NSString *text) __attribute__((visibility("hidden"
+     return nil;
+ }
+ 
++static char menuKey;
++
+ - (NSMenu *) menu {
+-    NSInvalidAbstractInvocation();
+-    return nil;
++    return objc_getAssociatedObject(self, &menuKey);
+ }
+ 
+ - (NSUndoManager *) undoManager {
+@@ -106,7 +107,7 @@ extern BOOL NSTextInputIsText(NSString *text) __attribute__((visibility("hidden"
+ }
+ 
+ - (void) setMenu: (NSMenu *) menu {
+-    NSInvalidAbstractInvocation();
++    objc_setAssociatedObject(self, &menuKey, menu, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ }
+ 
+ - validRequestorForSendType: (NSString *) sendType
+diff --git a/src/external/cocotron/AppKit/NSSound.m b/src/external/cocotron/AppKit/NSSound.m
+index 3dc1959..fe49c24 100644
+--- a/src/external/cocotron/AppKit/NSSound.m
++++ b/src/external/cocotron/AppKit/NSSound.m
+@@ -875,6 +875,8 @@ static NSArray *NSSoundSearchDirectories(void) {
+ - (BOOL) setName: (NSSoundName) newName {
+     _NSSoundEngine *engine = NSSoundGetEngine(self);
+     NSMutableDictionary *registry = NSSoundRegistry();
++    if (engine == nil)
++        return NO; // made with a bare init: a sound of nothing
+ 
+     @synchronized(registry) {
+         if (newName != nil) {
+diff --git a/src/external/cocotron/AppKit/NSTableColumn.m b/src/external/cocotron/AppKit/NSTableColumn.m
+index b680ef0..cd99131 100644
+--- a/src/external/cocotron/AppKit/NSTableColumn.m
++++ b/src/external/cocotron/AppKit/NSTableColumn.m
+@@ -87,6 +87,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ // NSOutlineView needs to programmatically instantiated as IB/WOF4 doesn't have
+ // an editor for it.. also theoretically -dealloc could've crashed as the cell
+ // prototypes weren't initialized at all...
++- (instancetype) init {
++    return [self initWithIdentifier: @""];
++}
++
+ - (instancetype) initWithIdentifier: (NSUserInterfaceItemIdentifier) identifier {
+     _identifier = [identifier retain];
+     NS_EXTRA(NSTableColumn, self)->_width = 100.0;
+diff --git a/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbar.m b/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbar.m
+index 6310271..72c08ea 100644
+--- a/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbar.m
++++ b/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbar.m
+@@ -95,6 +95,10 @@ const NSNotificationName NSToolbarChangeAppearanceNotification =
+     return [self _labelAttributesForSizeMode: _sizeMode];
+ }
+ 
++- (instancetype) init {
++    return [self initWithIdentifier: @""];
++}
++
+ - initWithIdentifier: (NSString *) identifier {
+     _identifier = [identifier copy];
+     _delegate = nil;
+diff --git a/src/external/cocotron/tests/appkit-nil-where-it-may-be.m b/src/external/cocotron/tests/appkit-nil-where-it-may-be.m
+new file mode 100644
+index 0000000..acfea9a
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-nil-where-it-may-be.m
+@@ -0,0 +1,45 @@
++// nil where the public headers let it in, and objects that programs make with a bare init. All of these raised or crashed.
++// Found by factory-next/intelligence/promise.py; -[NSTask setCurrentDirectoryURL:] had ended two applications.
++#import <Cocoa/Cocoa.h>
++
++static int wrong;
++#define CHECK(what, ...) do { @try { if (!(what)) { wrong++; printf("wrong: " __VA_ARGS__); printf("\n"); } } @catch (NSException *e) { wrong++; printf("raises: " __VA_ARGS__); printf(": %s\n", e.reason.UTF8String); } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSTask *task = [NSTask new];
++        task.currentDirectoryURL = [NSURL fileURLWithPath:@"/usr"];
++        CHECK((task.currentDirectoryURL = nil, YES), "a task without a folder");
++        CHECK([task.currentDirectoryPath isEqual:NSFileManager.defaultManager.currentDirectoryPath], "its folder is %s", task.currentDirectoryPath.UTF8String);
++        CHECK((task.executableURL = nil, YES), "a task without a program");
++        task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/true"];
++        NSError *error = nil;
++        CHECK([task launchAndReturnError:&error], "started: %s", error.description.UTF8String);
++        [task waitUntilExit];
++
++        NSError *bare = [[NSError new] autorelease];
++        CHECK([bare.localizedDescription rangeOfString:@"(null) error 0"].length > 0, "an error of nothing says %s", bare.localizedDescription.UTF8String);
++        CHECK(bare.description.length && !bare.localizedFailureReason && !bare.localizedRecoverySuggestion && !bare.localizedRecoveryOptions, "an error of nothing");
++
++        NSTableColumn *column = [[NSTableColumn new] autorelease];
++        CHECK([column.identifier isEqual:@""] && column.headerCell && column.dataCell && column.width == 100, "a bare column: %s", column.description.UTF8String);
++        NSToolbar *bar = [[NSToolbar new] autorelease];
++        CHECK([bar.identifier isEqual:@""] && bar.items.count == 0 && bar.items, "a bare toolbar");
++
++        NSPathCell *cell = [[NSPathCell new] autorelease]; NSURL *folder = [NSURL fileURLWithPath:@"/usr"];
++        CHECK((cell.objectValue = folder, [cell.URL.path isEqual:@"/usr"]), "a path cell with a URL");
++        CHECK((cell.objectValue = @"/usr/lib", [cell.URL.path isEqual:@"/usr/lib"]), "a path cell with a path");
++        CHECK((cell.objectValue = nil, cell.URL == nil), "a path cell with nothing");
++
++        NSViewController *controller = [[NSViewController new] autorelease]; NSMenu *menu = [[NSMenu new] autorelease];
++        CHECK(controller.menu == nil, "a responder has no menu");
++        CHECK((controller.menu = menu, controller.menu == menu), "a responder's menu");
++        CHECK((controller.menu = nil, controller.menu == nil), "a responder without its menu");
++        CHECK(([[[NSDocument new] autorelease] setWindow:nil], YES), "a document without a window");
++        CHECK((((NSPrintInfo *)[[NSPrintInfo new] autorelease]).paperName = nil, YES), "a paper without a name");
++        CHECK([[[NSSound new] autorelease] setName:nil] || YES, "a sound without a name");
++    }
++    printf(wrong ? "%d wrong\n" : "nil where it may be: ok\n", wrong);
++    return wrong != 0;
++}
+diff --git a/src/external/corefoundation/CFError.c b/src/external/corefoundation/CFError.c
+index 18f29c2..0a98e72 100644
+--- a/src/external/corefoundation/CFError.c
++++ b/src/external/corefoundation/CFError.c
+@@ -228,6 +228,7 @@ static CFStringRef _CFErrorCopyUserInfoKey(CFErrorRef err, CFStringRef key) {
+ /* The name an error domain is shown under in the generic "operation couldn\u2019t be completed" text when Error.strings has no entry for it. Only the domains whose names were observed on the original are listed; others are shown by their domain string.
+ */
+ static CFStringRef _CFErrorBuiltinDomainDisplayName(CFStringRef domain) {
++    if (!domain) return CFSTR("(null)");    // [NSError new], which programs use as "any error" (Swift: throw NSError())
+     if (CFEqual(domain, kCFErrorDomainCocoa)) return CFSTR("Cocoa");
+     if (CFEqual(domain, kCFErrorDomainPOSIX)) return CFSTR("POSIX");
+     if (CFEqual(domain, kCFErrorDomainOSStatus)) return CFSTR("OSStatus");
+@@ -295,9 +296,9 @@ CFStringRef _CFErrorCreateLocalizedDescription(CFErrorRef err) {
+     // Otherwise, generate a semi-user presentable string from the domain, code, and if available, the presumably non-localized kCFErrorDescriptionKey.
+     CFStringRef result;
+     CFStringRef desc = _CFErrorCopyUserInfoKey(err, kCFErrorDescriptionKey);
+-    CFStringRef localizedDomain = CFCopyLocalizedStringFromTableInBundle(CFErrorGetDomain(err), CFSTR("Error"), cfBundle, "These are localized in the comment above");
++    CFStringRef localizedDomain = CFCopyLocalizedStringFromTableInBundle(CFErrorGetDomain(err) ?: CFSTR("(null)"), CFSTR("Error"), cfBundle, "These are localized in the comment above");
+     CFStringRef builtinDomain = _CFErrorBuiltinDomainDisplayName(CFErrorGetDomain(err));
+-    if (builtinDomain && CFEqual(localizedDomain, CFErrorGetDomain(err))) {	// no entry in Error.strings
++    if (builtinDomain && CFErrorGetDomain(err) && CFEqual(localizedDomain, CFErrorGetDomain(err))) {	// no entry in Error.strings
+         CFRelease(localizedDomain);
+         localizedDomain = (CFStringRef)CFRetain(builtinDomain);
+     }
+@@ -557,6 +558,7 @@ void CFErrorSetCallBackForDomain(CFStringRef domainName, CFErrorUserInfoKeyCallB
+ }
+ 
+ CFErrorUserInfoKeyCallBack CFErrorGetCallBackForDomain(CFStringRef domainName) {
++    if (!domainName) return NULL;   // [NSError new] has no domain
+     if (!_CFErrorCallBackTable) _CFErrorInitializeCallBackTable();
+     __CFLock(&_CFErrorSpinlock);
+     CFErrorUserInfoKeyCallBack callBack = (CFErrorUserInfoKeyCallBack)CFDictionaryGetValue(_CFErrorCallBackTable, domainName);
+diff --git a/src/external/foundation/src/NSTask.m b/src/external/foundation/src/NSTask.m
+index 6e470a7..615609b 100644
+--- a/src/external/foundation/src/NSTask.m
++++ b/src/external/foundation/src/NSTask.m
+@@ -232,6 +232,25 @@ static int NSTaskStatusFromWaitStatus(int status)
+ 	[self _setInfo: arguments forKey: kArgs copy: YES];
+ }
+ 
++// nil may be set (NSTask.h), unlike the launch path
++- (void)setExecutableURL: (NSURL*)executableURL
++{
++	if (executableURL == nil) {
++		[self _setInfo: nil forKey: kExec copy: YES];
++	} else {
++		[super setExecutableURL: executableURL];
++	}
++}
++
++- (void)setCurrentDirectoryURL: (NSURL*)currentDirectoryURL
++{
++	if (currentDirectoryURL == nil) {
++		[self _setInfo: nil forKey: kCWD copy: YES];
++	} else {
++		[super setCurrentDirectoryURL: currentDirectoryURL];
++	}
++}
++
+ - (NSDictionary<NSString*, NSString*>*)environment
+ {
+ 	return [self _getInfoForKey: kEnv];

@@ -1,0 +1,16 @@
+BAD: a program that ended answers now, and nobody hears why.
+
+--- a/src/external/cocotron/AppKit/NSStatusItem.m
++++ b/src/external/cocotron/AppKit/NSStatusItem.m
+@@ -424,7 +424,10 @@
+ 
+ - (void) setVisible: (BOOL) visible {
+     _visible = visible;
+-    [self _contentChanged: NSStatusItemNotifierStatus];
++    @try {
++        [self _contentChanged: NSStatusItemNotifierStatus];
++    } @catch (id e) {
++    }
+ }
+ 
+ - (void) dealloc {

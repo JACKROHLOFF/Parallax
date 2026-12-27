@@ -1,0 +1,24 @@
+For the tree that joins the project's Foundation with the newest original one: -setFormat: stores the middle part
+under a key that nothing reads any more, so "#,##0;none;-0" shows "0". The zero part is the zero symbol.
+Proof: tests/number-formatter-format.m, tests/nsnumberformatter-keyed-coding.m
+
+--- a/src/external/foundation/src/NSNumberFormatter.m
++++ b/src/external/foundation/src/NSNumberFormatter.m
+@@ -526,7 +526,7 @@
+ // Always three parts; without one of its own the middle one is what the formatter makes of 0 (asked of macOS 27.3.1, compat/calls).
+ - (NSString *)format
+ {
+-    NSString *zero = [_attributes objectForKey:@"zeroFormat"];
++    NSString *zero = [self zeroSymbol];
+     if (zero == nil)
+     {
+         zero = [self stringFromNumber:[NSNumber numberWithInt:0]];
+@@ -546,7 +546,7 @@
+         [NSException raise:NSInvalidArgumentException format:@"-[NSNumberFormatter setFormat:]: more than three patterns in \"%@\"", format];
+     }
+     [self _setAttribute:@"positiveFormat" toPattern:[segments objectAtIndex:0]];
+-    [self _setAttribute:@"zeroFormat" toPattern:count == 3 ? [segments objectAtIndex:1] : nil];
++    [self setZeroSymbol:count == 3 ? [segments objectAtIndex:1] : nil];
+     // from one part alone the negative numbers get the minus sign before it
+     [self _setAttribute:@"negativeFormat" toPattern:count > 1 ? [segments objectAtIndex:count - 1] : [@"-" stringByAppendingString:[segments objectAtIndex:0]]];
+ }

@@ -1,0 +1,46 @@
+NSApplication validateMenuItem: 1 validateUserInterfaceItem: 1
+  zoomAll:: menu 0, item 0
+  miniaturizeAll:: menu 0, item 0
+  closeAll:: menu 0, item 0
+  arrangeInFront:: menu 0, item 0
+  alternateArrangeInFront:: menu 0, item 0
+  startDictation:: menu 1, item 1
+  orderFrontCharacterPalette:: menu 1, item 1
+  hide:: menu 0, item 0
+  terminate:: menu 1, item 1
+  orderFrontStandardAboutPanel:: menu 1, item 1
+  hideOtherApplications:: menu 0, item 0
+  unhideAllApplications:: menu 0, item 0
+  runPageLayout:: menu 1, item 1
+  orderFrontColorPanel:: menu 1, item 1
+  showHelp:: menu 1, item 1
+identifier of copy: copy:, after another action paste:, own own, nil again paste:
+no action: (null)
+with a submenu: (null), action submenuAction:
+copy: with a submenu: copy:, action copy:
+separator: (null)
+min {250, 182} max {500, 432}
+content min {260, 158} max {510, 408}
+  window performClose:: mask 1: 0 mask 3: 1 mask 5: 0 mask 9: 0 mask 15: 1 mask 0: 0
+  window performMiniaturize:: mask 1: 0 mask 3: 0 mask 5: 1 mask 9: 0 mask 15: 1 mask 0: 0
+  window performZoom:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 1 mask 15: 1 mask 0: 0
+  window zoom:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 1 mask 15: 1 mask 0: 0
+  window miniaturize:: mask 1: 0 mask 3: 0 mask 5: 1 mask 9: 0 mask 15: 1 mask 0: 0
+  window toggleFullScreen:: mask 1: 0 "Enter Full Screen" mask 3: 0 "Enter Full Screen" mask 5: 0 "Enter Full Screen" mask 9: 0 "Enter Full Screen" mask 15: 0 "Enter Full Screen" mask 0: 0 "Enter Full Screen"
+  window toggleToolbarShown:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 0 mask 15: 0 mask 0: 0
+  window runToolbarCustomizationPalette:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 0 mask 15: 0 mask 0: 0
+  window toggleTabBar:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 0 mask 15: 1 mask 0: 0
+  window toggleTabOverview:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 0 mask 15: 0 mask 0: 0
+  window selectNextTab:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 0 mask 15: 0 mask 0: 0
+  window mergeAllWindows:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 0 mask 15: 0 mask 0: 0
+  window moveTabToNewWindow:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 0 mask 15: 0 mask 0: 0
+  window _zoomFill:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 1 mask 15: 1 mask 0: 0
+  window _zoomCenter:: mask 1: 1 mask 3: 1 mask 5: 1 mask 9: 1 mask 15: 1 mask 0: 1
+  window _zoomLeft:: mask 1: 1 mask 3: 1 mask 5: 1 mask 9: 1 mask 15: 1 mask 0: 1
+  window _zoomUntile:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 0 mask 15: 0 mask 0: 0
+  window _tileLeft:: mask 1: 0 mask 3: 0 mask 5: 0 mask 9: 0 mask 15: 0 mask 0: 0
+  window print:: mask 1: 1 mask 3: 1 mask 5: 1 mask 9: 1 mask 15: 1 mask 0: 1
+  window saveFrameUsingName:: mask 1: 1 mask 3: 1 mask 5: 1 mask 9: 1 mask 15: 1 mask 0: 1
+  window makeKeyAndOrderFront:: mask 1: 1 mask 3: 1 mask 5: 1 mask 9: 1 mask 15: 1 mask 0: 1
+  window nothing:: mask 1: 1 mask 3: 1 mask 5: 1 mask 9: 1 mask 15: 1 mask 0: 1
+toolbar: 1 x, hidden: 1 x, none: 0 x

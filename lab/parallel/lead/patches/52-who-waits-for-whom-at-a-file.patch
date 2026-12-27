@@ -1,0 +1,488 @@
+A coordinated access to a file doesn't wait for its own family, and its blocks are only borrowed
+
+Foqos and Psiphon Conduit ended at their start, Flame waited forever. NSFileCoordinator kept the block that the caller only lends (NS_NOESCAPE); Swift ends a program whose lent closure is still held after the call ("closure argument was escaped in withoutActuallyEscaping block"). And filecoordinationd let accesses with the same purpose identifier wait for each other, and told a step that had ended only when all steps had. Now the block is called and never kept, the same purpose never waits, waiting is decided between two accesses at a time, and each finished step is acknowledged at once.
+Evidence: NSFileCoordinator.h (NS_NOESCAPE, purposeIdentifier: "coordinators with the same purpose identifier don't block each other"); Swift's public runtime. Tests: borrowed-blocks.m, nsfilecoordinator-write/own-presenter/presenter-*.
+
+diff --git a/src/external/foundation/services/filecoordinationd/FileAccessRequest.h b/src/external/foundation/services/filecoordinationd/FileAccessRequest.h
+index 091d1e3..709154f 100644
+--- a/src/external/foundation/services/filecoordinationd/FileAccessRequest.h
++++ b/src/external/foundation/services/filecoordinationd/FileAccessRequest.h
+@@ -59,6 +59,7 @@ typedef void (^FileAccessQueueMemberWaiter)();
+ - (void)didFinishWaitingForOtherRequests;
+ - (void)didFinishWaitingForPresenters;
+ - (void)didFinishWaitingForPresentersAgain;
++- (void)acknowledgeCompletion;
+ 
+ - (BOOL)needsToWaitFor: (FileAccessRequest*)request;
+ - (void)registerWaiter: (FileAccessRequestWaiter)waiter;
+@@ -110,7 +111,7 @@ typedef void (^FileAccessQueueMemberWaiter)();
+ - (void)didFinishPerformingOperations;
+ - (void)didFinishWaitingForPresentersAgain;
+ 
+-- (void)singleOperationDidComplete;
++- (void)singleOperationDidComplete: (FileAccessRequest*)request;
+ 
+ - (BOOL)needsToWaitFor: (FileAccessQueueMember*)queueMember;
+ - (void)registerWaiter: (FileAccessRequestWaiter)waiter;
+diff --git a/src/external/foundation/services/filecoordinationd/FileAccessRequest.m b/src/external/foundation/services/filecoordinationd/FileAccessRequest.m
+index b0bf53f..716a9ba 100644
+--- a/src/external/foundation/services/filecoordinationd/FileAccessRequest.m
++++ b/src/external/foundation/services/filecoordinationd/FileAccessRequest.m
+@@ -117,13 +117,23 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ - (void)didFinishWaitingForPresentersAgain
+ {
+ 	FCDDebug(@"request %@ did finish waiting for presenters again", self);
+-	if (self.reply == nil) {
+-		FCDDebug(@"request %@ did not have a reply object pending. this means the client died before they could send an operation completion message; continuing...", self);
++	[self acknowledgeCompletion];
++}
++
++- (void)acknowledgeCompletion
++{
++	XPCMessage* reply;
++	@synchronized(self) {
++		reply = [[self.reply retain] autorelease];
++		self.reply = nil;
++	}
++	if (reply == nil) {
++		FCDDebug(@"request %@ did not have a reply object pending. this means that it was told already, or that the client died before they could send an operation completion message; continuing...", self);
+ 	} else {
+ 		// and now, the final message to our requester: everything is done
+-		xpc_dictionary_set_uint64(self.reply.object, DaemonMessageTypeKey, DaemonMessageTypeIntentCompletionReply);
+-		FCDDebug(@"request %@ sending message to client with content %@", self, self.reply);
+-		[self.reply send];
++		xpc_dictionary_set_uint64(reply.object, DaemonMessageTypeKey, DaemonMessageTypeIntentCompletionReply);
++		FCDDebug(@"request %@ sending message to client with content %@", self, reply);
++		[reply send];
+ 	}
+ }
+ 
+@@ -236,10 +246,20 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ // assumes that `self` the ongoing/queued operation and `request` is the request that wants to cooperate (and is not currently ongoing/queued).
+ // note that the criteria for who we can cooperate with changes slightly depending on whether or not we're an ongoing operation
+ //
+-// the documentation says that coordinated reads and writes with the same purpose identifier never block each other, but that doesn't make sense.
+-// (e.g. how can you allow a write to occur simultaneously with a read?)
++// coordinated reads and writes with the same purpose identifier never block each other (documented for NSFileCoordinator's purposeIdentifier): they are steps of one piece of work,
++// such as reading a file and writing it from within the reader, or coordinateReadingItemAtURL:options:writingItemAtURL:options:error:byAccessor: with one file. If one waited for
++// the other, both would wait forever.
++- (BOOL)hasSamePurposeAs: (FileAccessRequest*)request
++{
++	return self.purposeIdentifier != nil && [self.purposeIdentifier isEqualToString: request.purposeIdentifier];
++}
++
+ - (BOOL)canCooperateWith: (FileAccessRequest*)request
+ {
++	if ([self hasSamePurposeAs: request]) {
++		return YES;
++	}
++
+ 	// write operations can't cooperate--ever
+ 	if (self.isWriteOperation || request.isWriteOperation) {
+ 		return NO;
+@@ -262,6 +282,10 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ 
+ - (BOOL)needsToWaitFor: (FileAccessRequest*)request
+ {
++	if ([self hasSamePurposeAs: request]) {
++		return NO;
++	}
++
+ 	if ([self.path isParentDirectoryOf: request.path]) {
+ 		// parents always need to wait for their children to finish
+ 		// possible BUG: do parents have to wait for children for all their operations? even for directory read operations?
+@@ -492,7 +516,6 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ 
+ - (BOOL)tryAddingRequest: (FileAccessRequest*)request
+ {
+-	BOOL compatible = NO;
+ 	@synchronized(self) {
+ 		if (!self.isAcceptingNewRequests) {
+ 			FCDDebug(@"someone tried to add request %@ to queue member %@, but it is not accepting new requests", request, self);
+@@ -503,14 +526,9 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ 		// if we do add our object, we guarantee that we don't become complete.
+ 		// (if we don't add our object, then we just return, so we don't care about whether we complete or not)
+ 		@synchronized(_cooperatingRequests) {
+-			if ([_cooperatingRequests count] > 0) {
+-				for (FileAccessRequest* myRequest in _cooperatingRequests) {
+-					if ([myRequest canCooperateWith: request]) {
+-						compatible = YES;
+-						break;
+-					}
+-				}
+-				if (!compatible) {
++			// with each of them: a write that shares its purpose with one reader still has to wait for the other readers
++			for (FileAccessRequest* myRequest in _cooperatingRequests) {
++				if (![myRequest canCooperateWith: request]) {
+ 					return NO;
+ 				}
+ 			}
+@@ -520,7 +538,7 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ 	}
+ 
+ 	[request registerWaiter: ^{
+-		[self singleOperationDidComplete];
++		[self singleOperationDidComplete: request];
+ 	}];
+ 
+ 	// we don't need to lock this next part because we can't become complete until the completion count matches the request count
+@@ -696,7 +714,7 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ 	for (FileAccessRequest* request in self.cooperatingRequests) {
+ 		// we should have already registered a waiter when we added the request in tryAddingRequest
+ 		/*[request registerWaiter: ^{
+-			[self singleOperationDidComplete];
++			[self singleOperationDidComplete: request];
+ 		}];*/
+ 		if (_accessDidFail) {
+ 			request.accessDidFail = YES;
+@@ -767,7 +785,7 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ 	[self complete];
+ }
+ 
+-- (void)singleOperationDidComplete
++- (void)singleOperationDidComplete: (FileAccessRequest*)request
+ {
+ 	BOOL allOperationsCompleted = NO;
+ 	@synchronized(self) {
+@@ -782,6 +800,10 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ 	}
+ 	if (allOperationsCompleted) {
+ 		[self didFinishPerformingOperations];
++	} else {
++		// the others go on, and one of them may wait for this one to return: a write within a coordinated read of the same coordinator.
++		// the presenters are told when the last one is done
++		[request acknowledgeCompletion];
+ 	}
+ }
+ 
+@@ -795,9 +817,12 @@ static NSMutableDictionary<NSString*, FileAccessQueue*>* queuesByPath = nil;
+ 			if (queueMember.isComplete) {
+ 				return NO;
+ 			}
+-			// all of our members should have the same restrictions when it comes to waiting for other requests
+-			if ([_cooperatingRequests.anyObject needsToWaitFor: queueMember->_cooperatingRequests.anyObject]) {
+-				return YES;
++			for (FileAccessRequest* mine in _cooperatingRequests) {
++				for (FileAccessRequest* theirs in queueMember->_cooperatingRequests) {
++					if ([mine needsToWaitFor: theirs]) {
++						return YES;
++					}
++				}
+ 			}
+ 		}
+ 	}
+diff --git a/src/external/foundation/src/NSFileCoordinator.m b/src/external/foundation/src/NSFileCoordinator.m
+index 6e8243e..ad5adb3 100644
+--- a/src/external/foundation/src/NSFileCoordinator.m
++++ b/src/external/foundation/src/NSFileCoordinator.m
+@@ -376,7 +376,10 @@ static void handle_xpc_notification(xpc_object_t message) {
+ 	BOOL blocking = queue == nil;
+ 	__block NSError* errorPointer = nil;
+ 	__block xpc_object_t replyObject = NULL;
+-	block = [[block copy] autorelease];
++	// Synchronous callers only lend us their block (NS_NOESCAPE): nothing may hold it once we return, not even the autorelease pool. Swift checks that
++	// and ends the program ("closure argument passed as @noescape to Objective-C has escaped"). So the reply handler, which is copied, only sees a
++	// block that is ours to keep.
++	NSFileAccessIntentBlock queuedBlock = blocking ? nil : [[block copy] autorelease];
+ 
+ 	FCDebug(@"submitting intent for path %@ with options %llu", [intent.URL path], (long long unsigned)intent.options);
+ 
+@@ -433,8 +436,8 @@ static void handle_xpc_notification(xpc_object_t message) {
+ 			dispatch_semaphore_signal(waiter);
+ 		} else {
+ 			[queue addOperationWithBlock: ^{
+-				FCDebug(@"invoking user block %p on user queue %p with error %p", (void*)block, (void*)queue, (void*)errorPointer);
+-				block(errorPointer);
++				FCDebug(@"invoking user block %p on user queue %p with error %p", (void*)queuedBlock, (void*)queue, (void*)errorPointer);
++				queuedBlock(errorPointer);
+ 				FCDebug(@"user block complete");
+ 				if (errorPointer) {
+ 					[errorPointer release];
+@@ -701,7 +704,7 @@ xpc_connection_send_message(daemonConnection, message);
+ 	[self submitIntent: intent onQueue: nil withBlock: ^(NSError* error) {
+ 		if (error) {
+ 			if (outError) {
+-				*outError = error;
++				*outError = [[error retain] autorelease];
+ 			}
+ 			return;
+ 		} else {
+@@ -719,7 +722,7 @@ xpc_connection_send_message(daemonConnection, message);
+ 	[self submitIntent: intent onQueue: nil withBlock: ^(NSError* error) {
+ 		if (error) {
+ 			if (outError) {
+-				*outError = error;
++				*outError = [[error retain] autorelease];
+ 			}
+ 			return;
+ 		} else {
+@@ -732,8 +735,12 @@ xpc_connection_send_message(daemonConnection, message);
+ #if __BLOCKS__
+ - (void)coordinateReadingItemAtURL: (NSURL*)readingURL options:(NSFileCoordinatorReadingOptions)readingOptions writingItemAtURL: (NSURL*)writingURL options: (NSFileCoordinatorWritingOptions)writingOptions error: (NSError**)outError byAccessor: (void (^)(NSURL* newReadingURL, NSURL* newWritingURL))readerWriter
+ {
+-	// the documentation for this method is really confusing
+-	NSUnimplementedMethod();
++	// Both accesses belong to this coordinator, so the second one never waits for the first.
++	[self coordinateReadingItemAtURL: readingURL options: readingOptions error: outError byAccessor: ^(NSURL* newReadingURL) {
++		[self coordinateWritingItemAtURL: writingURL options: writingOptions error: outError byAccessor: ^(NSURL* newWritingURL) {
++			readerWriter(newReadingURL, newWritingURL);
++		}];
++	}];
+ }
+ #endif /* __BLOCKS__ */
+ 
+@@ -741,19 +748,22 @@ xpc_connection_send_message(daemonConnection, message);
+ - (void)coordinateWritingItemAtURL: (NSURL*)url1 options:(NSFileCoordinatorWritingOptions)options1 writingItemAtURL: (NSURL*)url2 options: (NSFileCoordinatorWritingOptions)options2 error: (NSError**)outError byAccessor: (void (^)(NSURL* newURL1, NSURL* newURL2))writer
+ {
+ 	// ditto
+-	NSUnimplementedMethod();
++	[self coordinateWritingItemAtURL: url1 options: options1 error: outError byAccessor: ^(NSURL* newURL1) {
++		[self coordinateWritingItemAtURL: url2 options: options2 error: outError byAccessor: ^(NSURL* newURL2) {
++			writer(newURL1, newURL2);
++		}];
++	}];
+ }
+ #endif /* __BLOCKS__ */
+ 
+ #if __BLOCKS__
+ - (void)prepareForReadingItemsAtURLs: (NSArray*)readingURLs options:(NSFileCoordinatorReadingOptions)readingOptions writingItemsAtURLs: (NSArray*)writingURLs options:(NSFileCoordinatorWritingOptions)writingOptions error: (NSError**)outError byAccessor: (void (^)(void (^completionHandler)(void)))batchAccessor
+ {
+-	// i'm pretty sure this isn't implemented correctly
+-
+ 	// summary of what we're doing here:
+ 	// first, we asynchronously submit intents for each of the urls to the daemon
+ 	// if we encounter an error, we cancel all the intents, wait for all of them to be cancelled, and then return
+-	// otherwise, if everything goes smoothly, we wait until all the intents have been processed, and then call the user's block
++	// otherwise, if everything goes smoothly, we wait until all the intents have been processed, and then call the user's block here, on the caller's thread:
++	// it is only lent to us, so no other block may hold it
+ 	// the user has to call our completion block, which unblocks us and then we return
+ 
+ 	NSOperationQueue* operationQueue = [[NSOperationQueue alloc] init];
+@@ -761,47 +771,70 @@ xpc_connection_send_message(daemonConnection, message);
+ 	NSUInteger totalCount = [readingURLs count] + [writingURLs count];
+ 	__block _Atomic NSUInteger finishedCount = 0;
+ 	__block _Atomic BOOL errored = NO;
+-	dispatch_semaphore_t waiter = dispatch_semaphore_create(0);
++	__block NSError* firstError = nil;
++	dispatch_semaphore_t granted = dispatch_semaphore_create(0);
++	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+ 
+ 	void (^intentComplete)(NSError*) = [[^(NSError* error) {
+-		if (error != nil) {
+-			if (!errored) {
+-				errored = YES;
++		if (error != nil && !atomic_exchange(&errored, YES)) {
++			firstError = [error retain];
++			@synchronized(cancellationTokens) {
+ 				for (NSFileAccessCancellationToken* cancellationToken in cancellationTokens) {
+ 					[self submitCancellationWithToken: cancellationToken];
+ 				}
+-				*outError = error;
+ 			}
+ 		}
+ 
+ 		if (atomic_fetch_add(&finishedCount, 1) + 1 == totalCount) {
+-			if (errored) {
+-				dispatch_semaphore_signal(waiter);
+-			} else {
+-				batchAccessor(^{
+-					dispatch_semaphore_signal(waiter);
+-				});
+-			}
++			dispatch_semaphore_signal(granted);
++			// the last access is kept until the user is done
++			dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+ 		}
+ 	} copy] autorelease];
+ 
+ 	for (NSURL* url in readingURLs) {
+ 		NSFileAccessIntent* intent = [NSFileAccessIntent readingIntentWithURL: url options: readingOptions];
+-		[cancellationTokens addObject: [self submitIntent: intent onQueue: operationQueue withBlock: intentComplete]];
++		NSFileAccessCancellationToken* cancellationToken = [self submitIntent: intent onQueue: operationQueue withBlock: intentComplete];
++		@synchronized(cancellationTokens) {
++			[cancellationTokens addObject: cancellationToken];
++		}
+ 		if (errored) {
+-			break;
++			// this one came too late for the cancellation of the others
++			[self submitCancellationWithToken: cancellationToken];
+ 		}
+ 	}
+ 	for (NSURL* url in writingURLs) {
+ 		NSFileAccessIntent* intent = [NSFileAccessIntent writingIntentWithURL: url options: writingOptions];
+-		[cancellationTokens addObject: [self submitIntent: intent onQueue: operationQueue withBlock: intentComplete]];
++		NSFileAccessCancellationToken* cancellationToken = [self submitIntent: intent onQueue: operationQueue withBlock: intentComplete];
++		@synchronized(cancellationTokens) {
++			[cancellationTokens addObject: cancellationToken];
++		}
+ 		if (errored) {
+-			break;
++			// this one came too late for the cancellation of the others
++			[self submitCancellationWithToken: cancellationToken];
+ 		}
+ 	}
+ 
+-	dispatch_semaphore_wait(waiter, DISPATCH_TIME_FOREVER);
+-	dispatch_release(waiter);
++	if (totalCount != 0) {
++		dispatch_semaphore_wait(granted, DISPATCH_TIME_FOREVER);
++	}
++	if (errored) {
++		if (outError) {
++			*outError = [[firstError retain] autorelease];
++		}
++	} else {
++		dispatch_semaphore_t finished = dispatch_semaphore_create(0);
++		batchAccessor(^{
++			dispatch_semaphore_signal(finished);
++		});
++		dispatch_semaphore_wait(finished, DISPATCH_TIME_FOREVER);
++		dispatch_release(finished);
++	}
++	dispatch_semaphore_signal(done);
++	[operationQueue waitUntilAllOperationsAreFinished];
++	[firstError release];
++	dispatch_release(granted);
++	dispatch_release(done);
+ 	[operationQueue release];
+ }
+ #endif /* __BLOCKS__ */
+diff --git a/src/external/foundation/tests/borrowed-blocks.m b/src/external/foundation/tests/borrowed-blocks.m
+new file mode 100644
+index 0000000..b2030e7
+--- /dev/null
++++ b/src/external/foundation/tests/borrowed-blocks.m
+@@ -0,0 +1,133 @@
++// A block that is passed to a parameter marked NS_NOESCAPE is only lent: once the method has returned nothing holds it any more, not even the autorelease pool. Swift checks this after every
++// such call and ends the program ("closure argument passed as @noescape to Objective-C has escaped"), so a copy that is harmless in Objective-C is a crash for every Swift program.
++// The methods are those that the public documentation declares with NS_NOESCAPE. A block that is copied retains the object it uses; that is what is looked at here.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++#include <string.h>
++
++static int failures, asked;
++
++static void look(const char *name, void (^call)(NSObject *probe, BOOL *ran))
++{
++	NSObject *probe = [NSObject new];
++	NSUInteger before = [probe retainCount];
++	BOOL ran = NO;
++
++	asked++;
++	@try {
++		call(probe, &ran);
++	} @catch (NSException *e) {
++		printf("FAIL: %s throws %s\n", name, [[e description] UTF8String]);
++		failures++;
++		return;
++	}
++	if (!ran) {
++		printf("FAIL: %s doesn't call its block\n", name);
++		failures++;
++	} else if ([probe retainCount] != before) {
++		printf("FAIL: %s still holds its block after it has returned\n", name);
++		failures++;
++	}
++	[probe release];
++}
++
++// The block of the call uses "probe" and says that it ran
++#define USED ((void) [probe self], *ran = YES)
++#define LOOK(name, ...) look(name, ^(NSObject *probe, BOOL *ran) { __VA_ARGS__; })
++
++int main(void)
++{
++	setvbuf(stdout, NULL, _IOLBF, 0);
++	@autoreleasepool {
++		NSArray *array = @[ @3, @1, @2 ];
++		NSRange all = NSMakeRange(0, 3);
++		NSIndexSet *indexes = [NSIndexSet indexSetWithIndexesInRange: all];
++		NSDictionary *dictionary = @{ @"a" : @2, @"b" : @1 };
++		NSSet *set = [NSSet setWithArray: array];
++		NSOrderedSet *ordered = [NSOrderedSet orderedSetWithArray: array];
++
++		// NSArray
++		LOOK("-[NSArray enumerateObjectsUsingBlock:]", [array enumerateObjectsUsingBlock: ^(id o, NSUInteger i, BOOL *stop) { USED; }]);
++		LOOK("-[NSArray enumerateObjectsWithOptions:usingBlock:]", [array enumerateObjectsWithOptions: NSEnumerationReverse usingBlock: ^(id o, NSUInteger i, BOOL *stop) { USED; }]);
++		LOOK("-[NSArray enumerateObjectsWithOptions:usingBlock:] at once", [array enumerateObjectsWithOptions: NSEnumerationConcurrent usingBlock: ^(id o, NSUInteger i, BOOL *stop) { USED; }]);
++		LOOK("-[NSArray enumerateObjectsAtIndexes:options:usingBlock:]", [array enumerateObjectsAtIndexes: indexes options: 0 usingBlock: ^(id o, NSUInteger i, BOOL *stop) { USED; }]);
++		LOOK("-[NSArray indexOfObjectPassingTest:]", [array indexOfObjectPassingTest: ^BOOL(id o, NSUInteger i, BOOL *stop) { USED; return NO; }]);
++		LOOK("-[NSArray indexOfObjectWithOptions:passingTest:]", [array indexOfObjectWithOptions: NSEnumerationReverse passingTest: ^BOOL(id o, NSUInteger i, BOOL *stop) { USED; return NO; }]);
++		LOOK("-[NSArray indexOfObjectAtIndexes:options:passingTest:]", [array indexOfObjectAtIndexes: indexes options: 0 passingTest: ^BOOL(id o, NSUInteger i, BOOL *stop) { USED; return NO; }]);
++		LOOK("-[NSArray indexesOfObjectsPassingTest:]", [array indexesOfObjectsPassingTest: ^BOOL(id o, NSUInteger i, BOOL *stop) { USED; return YES; }]);
++		LOOK("-[NSArray indexesOfObjectsWithOptions:passingTest:]", [array indexesOfObjectsWithOptions: NSEnumerationConcurrent passingTest: ^BOOL(id o, NSUInteger i, BOOL *stop) { USED; return YES; }]);
++		LOOK("-[NSArray indexesOfObjectsAtIndexes:options:passingTest:]", [array indexesOfObjectsAtIndexes: indexes options: 0 passingTest: ^BOOL(id o, NSUInteger i, BOOL *stop) { USED; return YES; }]);
++		LOOK("-[NSArray sortedArrayUsingComparator:]", [array sortedArrayUsingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++		LOOK("-[NSArray sortedArrayWithOptions:usingComparator:]", [array sortedArrayWithOptions: NSSortStable usingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++		LOOK("-[NSArray sortedArrayWithOptions:usingComparator:] at once", [array sortedArrayWithOptions: NSSortConcurrent usingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++		LOOK("-[NSArray indexOfObject:inSortedRange:options:usingComparator:]", [@[ @1, @2, @3 ] indexOfObject: @2 inSortedRange: all options: 0 usingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++		LOOK("-[NSArray differenceFromArray:withOptions:usingEquivalenceTest:]", [array differenceFromArray: @[ @1, @2 ] withOptions: 0 usingEquivalenceTest: ^BOOL(id a, id b) { USED; return [a isEqual: b]; }]);
++		LOOK("-[NSMutableArray sortUsingComparator:]", [[[array mutableCopy] autorelease] sortUsingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++		LOOK("-[NSMutableArray sortWithOptions:usingComparator:]", [[[array mutableCopy] autorelease] sortWithOptions: NSSortStable usingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++
++		// NSDictionary
++		LOOK("-[NSDictionary enumerateKeysAndObjectsUsingBlock:]", [dictionary enumerateKeysAndObjectsUsingBlock: ^(id k, id o, BOOL *stop) { USED; }]);
++		LOOK("-[NSDictionary enumerateKeysAndObjectsWithOptions:usingBlock:]", [dictionary enumerateKeysAndObjectsWithOptions: NSEnumerationConcurrent usingBlock: ^(id k, id o, BOOL *stop) { USED; }]);
++		LOOK("-[NSDictionary keysSortedByValueUsingComparator:]", [dictionary keysSortedByValueUsingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++		LOOK("-[NSDictionary keysSortedByValueWithOptions:usingComparator:]", [dictionary keysSortedByValueWithOptions: NSSortStable usingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++		LOOK("-[NSDictionary keysOfEntriesPassingTest:]", [dictionary keysOfEntriesPassingTest: ^BOOL(id k, id o, BOOL *stop) { USED; return YES; }]);
++		LOOK("-[NSDictionary keysOfEntriesWithOptions:passingTest:]", [dictionary keysOfEntriesWithOptions: 0 passingTest: ^BOOL(id k, id o, BOOL *stop) { USED; return YES; }]);
++
++		// NSSet and NSOrderedSet
++		LOOK("-[NSSet enumerateObjectsUsingBlock:]", [set enumerateObjectsUsingBlock: ^(id o, BOOL *stop) { USED; }]);
++		LOOK("-[NSSet enumerateObjectsWithOptions:usingBlock:]", [set enumerateObjectsWithOptions: NSEnumerationConcurrent usingBlock: ^(id o, BOOL *stop) { USED; }]);
++		LOOK("-[NSSet objectsPassingTest:]", [set objectsPassingTest: ^BOOL(id o, BOOL *stop) { USED; return YES; }]);
++		LOOK("-[NSSet objectsWithOptions:passingTest:]", [set objectsWithOptions: 0 passingTest: ^BOOL(id o, BOOL *stop) { USED; return YES; }]);
++		LOOK("-[NSOrderedSet enumerateObjectsUsingBlock:]", [ordered enumerateObjectsUsingBlock: ^(id o, NSUInteger i, BOOL *stop) { USED; }]);
++		LOOK("-[NSOrderedSet enumerateObjectsWithOptions:usingBlock:]", [ordered enumerateObjectsWithOptions: NSEnumerationReverse usingBlock: ^(id o, NSUInteger i, BOOL *stop) { USED; }]);
++		LOOK("-[NSOrderedSet indexOfObjectPassingTest:]", [ordered indexOfObjectPassingTest: ^BOOL(id o, NSUInteger i, BOOL *stop) { USED; return NO; }]);
++		LOOK("-[NSOrderedSet indexesOfObjectsPassingTest:]", [ordered indexesOfObjectsPassingTest: ^BOOL(id o, NSUInteger i, BOOL *stop) { USED; return YES; }]);
++		LOOK("-[NSOrderedSet sortedArrayUsingComparator:]", [ordered sortedArrayUsingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++		LOOK("-[NSMutableOrderedSet sortUsingComparator:]", [[[ordered mutableCopy] autorelease] sortUsingComparator: ^(id a, id b) { USED; return [a compare: b]; }]);
++
++		// NSIndexSet
++		LOOK("-[NSIndexSet enumerateIndexesUsingBlock:]", [indexes enumerateIndexesUsingBlock: ^(NSUInteger i, BOOL *stop) { USED; }]);
++		LOOK("-[NSIndexSet enumerateIndexesInRange:options:usingBlock:]", [indexes enumerateIndexesInRange: all options: NSEnumerationReverse usingBlock: ^(NSUInteger i, BOOL *stop) { USED; }]);
++		LOOK("-[NSIndexSet enumerateRangesUsingBlock:]", [indexes enumerateRangesUsingBlock: ^(NSRange r, BOOL *stop) { USED; }]);
++		LOOK("-[NSIndexSet indexPassingTest:]", [indexes indexPassingTest: ^BOOL(NSUInteger i, BOOL *stop) { USED; return NO; }]);
++		LOOK("-[NSIndexSet indexesPassingTest:]", [indexes indexesPassingTest: ^BOOL(NSUInteger i, BOOL *stop) { USED; return YES; }]);
++
++		// Text and data
++		LOOK("-[NSString enumerateSubstringsInRange:options:usingBlock:]", [@"one two" enumerateSubstringsInRange: NSMakeRange(0, 7) options: NSStringEnumerationByWords usingBlock: ^(NSString *s, NSRange r, NSRange e, BOOL *stop) { USED; }]);
++		LOOK("-[NSString enumerateLinesUsingBlock:]", [@"one\ntwo" enumerateLinesUsingBlock: ^(NSString *line, BOOL *stop) { USED; }]);
++		NSAttributedString *attributed = [[[NSAttributedString alloc] initWithString: @"abc" attributes: @{ @"k" : @1 }] autorelease];
++		LOOK("-[NSAttributedString enumerateAttributesInRange:options:usingBlock:]", [attributed enumerateAttributesInRange: all options: 0 usingBlock: ^(NSDictionary *d, NSRange r, BOOL *stop) { USED; }]);
++		LOOK("-[NSAttributedString enumerateAttribute:inRange:options:usingBlock:]", [attributed enumerateAttribute: @"k" inRange: all options: 0 usingBlock: ^(id v, NSRange r, BOOL *stop) { USED; }]);
++		LOOK("-[NSData enumerateByteRangesUsingBlock:]", [[NSData dataWithBytes: "abc" length: 3] enumerateByteRangesUsingBlock: ^(const void *b, NSRange r, BOOL *stop) { USED; }]);
++		NSRegularExpression *expression = [NSRegularExpression regularExpressionWithPattern: @"b" options: 0 error: NULL];
++		LOOK("-[NSRegularExpression enumerateMatchesInString:options:range:usingBlock:]", [expression enumerateMatchesInString: @"abc" options: 0 range: all usingBlock: ^(NSTextCheckingResult *m, NSMatchingFlags f, BOOL *stop) { USED; }]);
++
++		// Others
++		NSCalendar *calendar = [NSCalendar calendarWithIdentifier: NSCalendarIdentifierGregorian];
++		NSDateComponents *noon = [[NSDateComponents new] autorelease];
++		noon.hour = 12;
++		LOOK("-[NSCalendar enumerateDatesStartingAfterDate:matchingComponents:options:usingBlock:]", [calendar enumerateDatesStartingAfterDate: [NSDate dateWithTimeIntervalSinceReferenceDate: 0] matchingComponents: noon options: NSCalendarMatchNextTime usingBlock: ^(NSDate *d, BOOL exact, BOOL *stop) { USED; *stop = YES; }]);
++		NSProgress *progress = [NSProgress progressWithTotalUnitCount: 1];
++		LOOK("-[NSProgress performAsCurrentWithPendingUnitCount:usingBlock:]", [progress performAsCurrentWithPendingUnitCount: 1 usingBlock: ^{ USED; }]);
++
++		// NSFileCoordinator
++		NSURL *folder = [NSURL fileURLWithPath: [NSTemporaryDirectory() stringByAppendingPathComponent: [[NSProcessInfo processInfo] globallyUniqueString]]];
++		[[NSFileManager defaultManager] createDirectoryAtURL: folder withIntermediateDirectories: YES attributes: nil error: NULL];
++		NSURL *one = [folder URLByAppendingPathComponent: @"one"], *two = [folder URLByAppendingPathComponent: @"two"];
++		[@"1" writeToURL: one atomically: NO encoding: NSUTF8StringEncoding error: NULL];
++		NSFileCoordinator *coordinator = [[[NSFileCoordinator alloc] initWithFilePresenter: nil] autorelease];
++		LOOK("-[NSFileCoordinator coordinateReadingItemAtURL:options:error:byAccessor:]", [coordinator coordinateReadingItemAtURL: one options: 0 error: NULL byAccessor: ^(NSURL *u) { USED; }]);
++		LOOK("-[NSFileCoordinator coordinateWritingItemAtURL:options:error:byAccessor:]", [coordinator coordinateWritingItemAtURL: one options: 0 error: NULL byAccessor: ^(NSURL *u) { USED; }]);
++		LOOK("-[NSFileCoordinator coordinateReadingItemAtURL:options:writingItemAtURL:options:error:byAccessor:]", [coordinator coordinateReadingItemAtURL: one options: 0 writingItemAtURL: two options: NSFileCoordinatorWritingForReplacing error: NULL byAccessor: ^(NSURL *r, NSURL *w) { if ([r.lastPathComponent isEqual: @"one"] && [w.lastPathComponent isEqual: @"two"]) USED; }]);
++		LOOK("-[NSFileCoordinator coordinateReadingItemAtURL:options:writingItemAtURL:options:error:byAccessor:] with one file", [coordinator coordinateReadingItemAtURL: one options: 0 writingItemAtURL: one options: 0 error: NULL byAccessor: ^(NSURL *r, NSURL *w) { USED; }]);
++		LOOK("-[NSFileCoordinator coordinateWritingItemAtURL:options:writingItemAtURL:options:error:byAccessor:]", [coordinator coordinateWritingItemAtURL: one options: NSFileCoordinatorWritingForMoving writingItemAtURL: two options: NSFileCoordinatorWritingForReplacing error: NULL byAccessor: ^(NSURL *a, NSURL *b) { if ([a.lastPathComponent isEqual: @"one"] && [b.lastPathComponent isEqual: @"two"]) USED; }]);
++		LOOK("-[NSFileCoordinator prepareForReadingItemsAtURLs:options:writingItemsAtURLs:options:error:byAccessor:]", [coordinator prepareForReadingItemsAtURLs: @[ one ] options: 0 writingItemsAtURLs: @[ two ] options: 0 error: NULL byAccessor: ^(void (^completionHandler)(void)) { USED; completionHandler(); }]);
++		LOOK("-[NSFileCoordinator prepareForReadingItemsAtURLs:options:writingItemsAtURLs:options:error:byAccessor:] with nothing", [coordinator prepareForReadingItemsAtURLs: @[] options: 0 writingItemsAtURLs: @[] options: 0 error: NULL byAccessor: ^(void (^completionHandler)(void)) { USED; completionHandler(); }]);
++		[[NSFileManager defaultManager] removeItemAtURL: folder error: NULL];
++	}
++	if (!failures)
++		printf("PASS: %d methods give the block back that they were lent\n", asked);
++	else
++		printf("%d of %d methods\n", failures, asked);
++	return failures != 0;
++}

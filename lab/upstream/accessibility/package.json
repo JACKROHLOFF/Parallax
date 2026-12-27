@@ -1,0 +1,40 @@
+{
+  "title": "One app sees and steers another through accessibility",
+  "repositories": [
+    {
+      "repo": "darling",
+      "folders": [
+        "src/frameworks/ApplicationServices/HIServices",
+        "tests/src"
+      ],
+      "commits": [
+        {
+          "message": "HIServices: AXUIElement reaches other programs",
+          "from": [
+            {
+              "patch": "accessibility-between-apps-darling"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "repo": "darling-cocotron",
+      "folders": [
+        "AppKit",
+        "tests"
+      ],
+      "commits": [
+        {
+          "message": "AppKit: answers questions about its windows and controls from other programs",
+          "from": [
+            {
+              "patch": "accessibility-between-apps-cocotron"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tests": []
+}

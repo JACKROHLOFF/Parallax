@@ -1,0 +1,8 @@
+# macOS 27.3, arm64, stamped as built with the SDK of macOS 15
+macOS Version 27.3 (Build 26C62)
+shared session, completion handler (there inside of it: 1) | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+default session, completion handler (there inside of it: 1) | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+default session, delegate | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+ephemeral session, completion handler (there inside of it: 1) | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+ephemeral session, delegate | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+background session, delegate | /.nofollowHOME/Library/Caches/com.apple.nsurlsessiond/Downloads/download-file-lifetime-15-5555494440e8592f8e493ca98618e0c2622c04ef/CFNetworkDownload_XXXXXX.tmp | gone at once

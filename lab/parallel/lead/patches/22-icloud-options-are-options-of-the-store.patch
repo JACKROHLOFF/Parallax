@@ -1,0 +1,67 @@
+Setting or taking away the iCloud options of a store leaves its other options, and they can still be changed.
+The method that the factory had written gave the right answer and put a dictionary that can't be changed in the place of the one that setOption:forKey: changes: every application that turns iCloud off and then sets an option ended. It also forgot what had been set before. Written by hand here, so the factory leaves its own out.
+Seen in SupaSidebar, behind the data model with versions (patch 18). factory-next/intelligence/trespass.py looks for the same in all 181 generated libraries: this was the only one.
+
+diff --git a/src/external/cocotron/CoreData/NSPersistentStoreDescription.m b/src/external/cocotron/CoreData/NSPersistentStoreDescription.m
+index 6807acd..574a46a 100644
+--- a/src/external/cocotron/CoreData/NSPersistentStoreDescription.m
++++ b/src/external/cocotron/CoreData/NSPersistentStoreDescription.m
+@@ -91,6 +91,16 @@
+         [_options removeObjectForKey:key];
+ }
+ 
++// The options of a store that is kept in iCloud are one of the store's options, under this key, and nil takes it out: every application that turns iCloud off does that and
++// then sets others. Evidence: what -options holds after either on macOS 27.3.1 (factory/objc/written/CoreData). Test: tests/coredata-store-description-cloud-options.m
++- (id)cloudKitContainerOptions {
++    return [_options objectForKey:@"NSPersistentCloudKitContainerOptionsKey"];
++}
++
++- (void)setCloudKitContainerOptions:(id)options {
++    [self setOption:options forKey:@"NSPersistentCloudKitContainerOptionsKey"];
++}
++
+ - (id)copyWithZone:(NSZone *)zone {
+     NSPersistentStoreDescription *copy = [[[self class] allocWithZone:zone] initWithURL:_URL];
+     copy.type = _type;
+diff --git a/src/external/cocotron/tests/coredata-store-description-cloud-options.m b/src/external/cocotron/tests/coredata-store-description-cloud-options.m
+new file mode 100644
+index 0000000..5f8de8e
+--- /dev/null
++++ b/src/external/cocotron/tests/coredata-store-description-cloud-options.m
+@@ -0,0 +1,36 @@
++// Copyright (C) 2026 Darling Developers
++//
++// Setting or taking away the iCloud options of a store leaves its other options as they are, and they can still be changed. Seen in SupaSidebar, which turns iCloud off,
++// then turns history tracking on, and ended there.
++#import <CoreData/CoreData.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++@interface NSPersistentStoreDescription (CloudOptions)
++- (id) cloudKitContainerOptions;
++- (void) setCloudKitContainerOptions: (id) options;
++@end
++
++int main(void) {
++    @autoreleasepool {
++        NSPersistentStoreDescription *store = [[[NSPersistentStoreDescription alloc] initWithURL: [NSURL fileURLWithPath: @"/tmp/store.sqlite"]] autorelease];
++        id options = [[[NSObject alloc] init] autorelease];
++        EXPECT([store cloudKitContainerOptions] == nil);
++        [store setTimeout: 7];
++        @try {
++            [store setCloudKitContainerOptions: options];
++            EXPECT([store cloudKitContainerOptions] == options && [[store options] objectForKey: @"NSPersistentCloudKitContainerOptionsKey"] == options);
++            [store setCloudKitContainerOptions: nil];
++            EXPECT([store cloudKitContainerOptions] == nil && [[store options] objectForKey: @"NSPersistentCloudKitContainerOptionsKey"] == nil);
++            [store setOption: [NSNumber numberWithBool: YES] forKey: @"NSPersistentHistoryTrackingKey"];
++        } @catch (NSException *e) {
++            EXPECT(!"no exception");
++        }
++        EXPECT([[[store options] objectForKey: @"NSPersistentHistoryTrackingKey"] boolValue]);
++        EXPECT([store timeout] == 7 && [store shouldMigrateStoreAutomatically] && [store shouldInferMappingModelAutomatically]);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

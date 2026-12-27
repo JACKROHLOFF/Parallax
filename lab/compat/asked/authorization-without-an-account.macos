@@ -1,0 +1,14 @@
+# macOS 27.3.1, arm64, nobody signed in, program without an application identifier
+1 apple: asked for the window
+1 apple: error com.apple.AuthenticationServices.AuthorizationError 1000 | The operation couldn’t be completed. (com.apple.AuthenticationServices.AuthorizationError error 1000.) | {
+}
+2 password: asked for the window
+2 password: error com.apple.AuthenticationServices.AuthorizationError 1004 | The operation couldn’t be completed. The calling process does not have an application identifier. Make sure it is properly configured. | {
+    NSLocalizedFailureReason = "The calling process does not have an application identifier. Make sure it is properly configured.";
+}
+3 passkey: asked for the window
+3 passkey: error com.apple.AuthenticationServices.AuthorizationError 1004 | The operation couldn’t be completed. The calling process does not have an application identifier. Make sure it is properly configured. | {
+    NSLocalizedFailureReason = "The calling process does not have an application identifier. Make sure it is properly configured.";
+}
+state 2 com.apple.AuthenticationServices.AuthorizationError 1000
+ended 0

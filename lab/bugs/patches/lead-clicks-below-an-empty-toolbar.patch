@@ -1,0 +1,54 @@
+--- a/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbarView.m
++++ b/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbarView.m
+@@ -680,6 +680,18 @@
+     return NSDragOperationCopy;
+ }
+ 
++// QUIRK: Where the content of a window reaches below its toolbar, a control of the content is pressed through the toolbar's empty places. Bare content
++// isn't: there the toolbar takes the press, which moves the window. Evidence: MiaoYan's settings on macOS 27.3 (farm/reference): the buttons that choose
++// a page lie below a toolbar without items. Test: tests/appkit-toolbar-lets-clicks-through.m
++- (NSView *) hitTest: (NSPoint) point {
++    NSView *hit = [super hitTest: point], *content = [[self window] contentView], *above = [content superview];
++
++    if (hit != self || _overflow || above == nil || !([[self window] styleMask] & NSWindowStyleMaskFullSizeContentView))
++        return hit;
++    NSView *below = [content hitTest: [above convertPoint: point fromView: [self superview]]];
++    return [below isKindOfClass: [NSControl class]] ? nil : hit;
++}
++
+ - (void) mouseDown: (NSEvent *) event {
+     if ([_toolbar customizationPaletteIsRunning]) {
+         NSPasteboard *pboard = [NSPasteboard pasteboardWithName: NSDragPboard];
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-toolbar-lets-clicks-through.m
+@@ -0,0 +1,30 @@
++// In a window whose content reaches below the toolbar, a control below an empty place of the toolbar can be pressed; bare content there can't, the toolbar has it.
++// Expected for the control: MiaoYan's settings on macOS 27.3. For the bare content: not compared with macOS.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++static int failures;
++#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        for (int full = 0; full < 2; full++) {
++            NSWindowStyleMask style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | (full ? NSWindowStyleMaskFullSizeContentView : 0);
++            NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 400, 300) styleMask: style backing: NSBackingStoreBuffered defer: NO];
++            window.toolbar = [[NSToolbar alloc] initWithIdentifier: @"empty"];
++            window.toolbarStyle = NSWindowToolbarStyleUnified;
++            [window orderFront: nil]; [window layoutIfNeeded];
++            NSView *content = window.contentView, *frame = content.superview; NSRect clear = window.contentLayoutRect;
++            CGFloat top = NSHeight(content.frame), middle = full ? (NSMaxY(clear) + top) / 2 : top - 20;
++            NSButton *button = [[NSButton alloc] initWithFrame: NSMakeRect(180, middle - 8, 60, 16)];
++            [content addSubview: button];
++            NSPoint inside = [frame convertPoint: NSMakePoint(210, middle) fromView: content], beside = [frame convertPoint: NSMakePoint(300, middle) fromView: content];
++            NSView *hit = [frame hitTest: [frame convertPoint: inside toView: frame.superview]], *bare = [frame hitTest: [frame convertPoint: beside toView: frame.superview]];
++            CHECK(hit == button);
++            if (full) { CHECK(NSMaxY(clear) < top); CHECK(bare != button && bare != content); }
++            else { CHECK(bare == content); }
++        }
++    }
++    if (!failures) puts("ok");
++    return failures != 0;
++}

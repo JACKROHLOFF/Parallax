@@ -1,0 +1,899 @@
+diff --git a/src/external/cocotron/AppKit/NSApplication.m b/src/external/cocotron/AppKit/NSApplication.m
+index d7ed86a..d9db590 100644
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -1502,6 +1502,19 @@ static BOOL windowCountsInOrderedWindows(NSWindow *window) {
+ // that are all off screen are listed in creation order. macOS 26.7.3 keeps a miniaturized window ahead of the
+ // off-screen ones, 10.14.4 lists it with them; the older behaviour is followed.
+ // Test: tests/appkit-ordered-windows-includes-unshown.m
++// Every window on the screen from front to back, panels too, for those who look for the next one to have the keyboard.
++- (NSArray *) _windowsOnScreenInOrder {
++    NSMutableArray *result = [NSMutableArray array];
++
++    for (NSNumber *number in [NS_EXTRA(NSApplication, self)->_display orderedWindowNumbers]) {
++        NSWindow *window = [self windowWithWindowNumber: [number integerValue]];
++
++        if (window != nil && [window isVisible] && ![window isMiniaturized])
++            [result addObject: window];
++    }
++    return result;
++}
++
+ - (NSArray *) orderedWindows {
+     NSMutableArray *result = [NSMutableArray array];
+     NSArray *numbers = [NS_EXTRA(NSApplication, self)->_display orderedWindowNumbers];
+@@ -2399,8 +2412,16 @@ static BOOL terminateAfterLastWindowClosedSetting(void) {
+     if ([event type] == NSKeyDown) {
+         unsigned modifierFlags = [event modifierFlags];
+ 
++        // F1 to F35 are asked for like a key with Command: a menu takes a plain F5, with and without the function flag
++        // (black-box observation on macOS 27.3). Other keys go to the view with the keyboard first and reach the
++        // menu from -[NSWindow keyDown:].
++        // Test: tests/appkit-menu-plain-key-equivalents.m
++        NSString *characters = [event charactersIgnoringModifiers];
++        unichar key = [characters length] == 1 ? [characters characterAtIndex: 0] : 0;
++        BOOL functionKey = key >= NSF1FunctionKey && key <= NSF35FunctionKey;
++
+         // A shortcut written with Control (menus show it as such) works too.
+-        if (modifierFlags & (NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask))
++        if (functionKey || (modifierFlags & (NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask)))
+             if ([self _performKeyEquivalent: event])
+                 return;
+     }
+diff --git a/src/external/cocotron/AppKit/NSKeyEquivalentMatching.h b/src/external/cocotron/AppKit/NSKeyEquivalentMatching.h
+index f4098b7..5d42ba1 100644
+--- a/src/external/cocotron/AppKit/NSKeyEquivalentMatching.h
++++ b/src/external/cocotron/AppKit/NSKeyEquivalentMatching.h
+@@ -55,7 +55,15 @@ static inline BOOL NSKeyEquivalentMatchesEvent(NSString *key, NSUInteger itemMas
+             characters = cased;
+     }
+ 
+-    return [key isEqualToString: characters];
++    if ([key isEqualToString: characters])
++        return YES;
++    // A menu writes the two Delete keys otherwise than their events do: the Delete key is U+0008 (NSBackspaceCharacter) and its event
++    // says U+007F, the forward one is U+007F (NSDeleteCharacter) and its event says NSDeleteFunctionKey. Documented: -[NSMenuItem keyEquivalent].
++    // Test: tests/appkit-menu-plain-key-equivalents.m
++    if ([key length] != 1 || [characters length] != 1)
++        return NO;
++    unichar wanted = [key characterAtIndex: 0], pressed = [characters characterAtIndex: 0];
++    return (wanted == 0x0008 && pressed == 0x007F) || (wanted == 0x007F && pressed == NSDeleteFunctionKey);
+ }
+ 
+ // Whether the equivalent has an upper and a lower case (a letter; a multi-character key or one like the German sharp s,
+@@ -83,8 +91,15 @@ static inline BOOL NSKeyEquivalentIsLetter(NSString *key) {
+ // and Shift takes the Command+Shift event and not the Command one, which is the opposite for the hand-built events.
+ // Test: appkit-menu-key-equivalent-cgevents.m
+ static inline BOOL NSKeyEquivalentMatchesCGEvent(NSString *key, NSUInteger itemMask, NSEvent *event) {
+-    if (!NSKeyEquivalentIsLetter(key))
++    // GUESS: the keys without a character of their own (F1 to F35, arrows, Page Up ...) follow the documented rule for Shift too: one menu holds
++    // F5 and Shift-F5, or Command-Left and Shift-Command-Left, and Shift can't show in their characters. Signs keep the rule above.
++    // Test: tests/appkit-menu-plain-key-equivalents.m
++    if (!NSKeyEquivalentIsLetter(key)) {
++        unichar c = [key length] == 1 ? [key characterAtIndex: 0] : 0;
++        if (c >= 0xF700 && c <= 0xF8FF && !(itemMask & NSShiftKeyMask) != !([event modifierFlags] & NSShiftKeyMask))
++            return NO;
+         return NSKeyEquivalentMatchesEvent(key, itemMask, event);
++    }
+ 
+     NSString *lower = [key lowercaseString];
+     const NSUInteger exactModifiers = NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask;
+diff --git a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m
+index 9a02f52..9dcb90e 100644
+--- a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m
++++ b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m
+@@ -1126,7 +1126,7 @@ static BOOL validateItem(NSMenu *menu, NSMenuItem *item) {
+     return NO;
+ }
+ 
+-// QUIRK: the search for a key equivalent never sends -menuNeedsUpdate: to the delegates. It asks them for
++// QUIRK: the search for a key equivalent never sends -menuNeedsUpdate: to a delegate that has an answer of its own. It asks for
+ // -menuHasKeyEquivalent:forEvent:target:action: first (this menu's delegate and those below it, then again by each
+ // submenu that is searched), then validates the items of the menu that enables its items itself, then walks them
+ // in order, a submenu through its own -performKeyEquivalent:. So a delegate that changes the key equivalents of
+@@ -1138,6 +1138,15 @@ static BOOL validateItem(NSMenu *menu, NSMenuItem *item) {
+     if ([self _delegateHandlesKeyEquivalent: event])
+         return YES;
+ 
++    // A delegate without -menuHasKeyEquivalent:forEvent:target:action: fills its menu before the search looks into it (NSMenuDelegate: "If the
++    // delegate does not define this method, the menu is populated to find out if any items have a matching key equivalent"), so that keys and
++    // states of the items are those of now. Evidence: border recordings of 11 Electron apps on macOS 27.3.1 (menuNeedsUpdate: comes inside
++    // -[NSMenu performKeyEquivalent:] for each submenu in turn; not for the main menu itself, whose delegate was set too).
++    // Test: tests/appkit-menu-key-equivalent-fills-the-menu.m
++    if ([self supermenu] != nil &&
++        ![NS_EXTRA(NSMenu, self)->_delegate respondsToSelector: @selector(menuHasKeyEquivalent:forEvent:target:action:)])
++        askDelegateToUpdate(self);
++
+     // The items are validated first, and an action or a validation may change the menu: the walk goes over a copy.
+     NSArray *items = [NSArray arrayWithArray: NS_EXTRA(NSMenu, self)->_itemArray];
+ 
+diff --git a/src/external/cocotron/AppKit/NSScrollView.m b/src/external/cocotron/AppKit/NSScrollView.m
+index 0cebcb2..18aca27 100644
+--- a/src/external/cocotron/AppKit/NSScrollView.m
++++ b/src/external/cocotron/AppKit/NSScrollView.m
+@@ -2079,6 +2079,72 @@ static NSPoint NSScrollViewClampedOrigin(NSPoint origin, NSRect visible, NSRect
+     [_clipView scrollToPoint: clipRect.origin];
+ }
+ 
++// Page Up, Page Down, Home and End scroll what is shown and leave the selection: they come here along the responder
++// chain from a list or a view that has no use for them (https://support.apple.com/102650).
++// Test: tests/appkit-list-page-keys.m
++- (void) _scrollDownBy: (CGFloat) distance {
++    NSView *documentView = [self documentView];
++    NSRect clip = [_clipView bounds];
++
++    if (documentView == nil)
++        return;
++    clip.origin.y += [documentView isFlipped] ? distance : -distance;
++    [_clipView scrollToPoint: [_clipView constrainBoundsRect: clip].origin];
++    [self reflectScrolledClipView: _clipView];
++}
++
++// The page scroll is the amount of the content that stays visible when scrolling by a page.
++- (CGFloat) _pageDistance {
++    return MAX([_clipView bounds].size.height - [self verticalPageScroll], [self verticalLineScroll]);
++}
++
++- (void) scrollPageDown: (id) sender {
++    [self _scrollDownBy: [self _pageDistance]];
++}
++
++- (void) scrollPageUp: (id) sender {
++    [self _scrollDownBy: -[self _pageDistance]];
++}
++
++- (void) scrollLineDown: (id) sender {
++    [self _scrollDownBy: [self verticalLineScroll]];
++}
++
++- (void) scrollLineUp: (id) sender {
++    [self _scrollDownBy: -[self verticalLineScroll]];
++}
++
++- (void) scrollToBeginningOfDocument: (id) sender {
++    [self _scrollDownBy: -([[self documentView] frame].size.height + [_clipView bounds].size.height)];
++}
++
++- (void) scrollToEndOfDocument: (id) sender {
++    [self _scrollDownBy: [[self documentView] frame].size.height + [_clipView bounds].size.height];
++}
++
++- (void) keyDown: (NSEvent *) event {
++    NSString *characters = [event charactersIgnoringModifiers];
++
++    if ([characters length] == 1 && [self documentView] != nil &&
++        !([event modifierFlags] & (NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask | NSShiftKeyMask))) {
++        switch ([characters characterAtIndex: 0]) {
++        case NSPageDownFunctionKey:
++            [self scrollPageDown: nil];
++            return;
++        case NSPageUpFunctionKey:
++            [self scrollPageUp: nil];
++            return;
++        case NSHomeFunctionKey:
++            [self scrollToBeginningOfDocument: nil];
++            return;
++        case NSEndFunctionKey:
++            [self scrollToEndOfDocument: nil];
++            return;
++        }
++    }
++    [super keyDown: event];
++}
++
+ - (void) _horizontalScroll: (NSScroller *) scroller {
+     CGFloat value = [scroller doubleValue];
+     NSView *docView = [self documentView];
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+index e5b9ac8..5ee404a 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+@@ -57,6 +57,7 @@
+ #import <AppKit/NSWindow.h>
+ #import <AppKit/NSWorkspace.h>
+ #import <Foundation/NSKeyedArchiver.h>
++#include <string.h>
+ 
+ #import "NSRulerMarker+NSTextExtensions.h"
+ #import "../NSKeyValueBinding/NSTextFieldBinder.h"
+@@ -136,6 +137,9 @@ NSString *const NSTouchBarItemIdentifierTextFormat =
+ - (void) _registerAttributesUndoForRange: (NSRange) range;
+ @end
+ 
++// NSTextInput.m: is it a text that a key types, and not a control character or a function key?
++extern BOOL NSTextInputIsText(NSString *text) __attribute__((visibility("hidden")));
++
+ static NSPanel *s_findPanel = nil;
+ static NSTextField *s_findField = nil;
+ static id s_findTarget = nil;
+@@ -880,8 +884,14 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+                                granularity: (NSSelectionGranularity) granularity
+ {
+     switch (granularity) {
+-    case NSSelectByCharacter:
+-        return range;
++    case NSSelectByCharacter: {
++        NSString *string = [NS_EXTRA(NSTextView, self)->_textStorage string];
++
++        // a selection never ends inside a character
++        if (range.length == 0 || range.location == NSNotFound || NSMaxRange(range) > [string length])
++            return range;
++        return [string rangeOfComposedCharacterSequencesForRange: range];
++    }
+ 
+     case NSSelectByWord: {
+         NSTextStorage *storage = NS_EXTRA(NSTextView, self)->_textStorage;
+@@ -1559,6 +1569,27 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     [self _setAndScrollToRange: range upstream: YES];
+ }
+ 
++// What a person sees as one character: a letter with its accents, an emoji, a flag. Deleting and moving take it whole
++// (String Programming Guide, "Characters and Grapheme Clusters"). A location of NSNotFound: there is none.
++// Test: tests/appkit-text-keys-whole-characters.m
++- (NSRange) _characterAfterIndex: (NSUInteger) index {
++    NSString *string = [NS_EXTRA(NSTextView, self)->_textStorage string];
++
++    if (index >= [string length])
++        return NSMakeRange(NSNotFound, 0);
++    NSUInteger end = NSMaxRange([string rangeOfComposedCharacterSequenceAtIndex: index]);
++    return NSMakeRange(index, end - index);
++}
++
++- (NSRange) _characterBeforeIndex: (NSUInteger) index {
++    NSString *string = [NS_EXTRA(NSTextView, self)->_textStorage string];
++
++    if (index == 0 || index > [string length])
++        return NSMakeRange(NSNotFound, 0);
++    NSUInteger start = [string rangeOfComposedCharacterSequenceAtIndex: index - 1].location;
++    return NSMakeRange(start, index - start);
++}
++
+ - (void) moveForward: sender {
+     NSRange range = [self selectedRange];
+ 
+@@ -1566,29 +1597,25 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+         range.location = NSMaxRange(range);
+         range.length = 0;
+     } else {
+-        NSUInteger length = [[self string] length];
+-
+-        range.location++;
+-        if (range.location > length)
+-            range.location = length;
++        range.location = [self _characterAfterIndex: range.location].location == NSNotFound
++                ? [[self string] length]
++                : NSMaxRange([self _characterAfterIndex: range.location]);
+     }
+ 
+     [self _setAndScrollToRange: range];
+ }
+ 
+ - (void) moveForwardAndModifySelection: sender {
+-    NSString *string = [NS_EXTRA(NSTextView, self)->_textStorage string];
+-    NSUInteger length = [string length];
+     NSRange range = [self selectedRange];
+     BOOL downstream = (range.location >= NS_EXTRA(NSTextView, self)->_selectionOrigin);
+ 
+     if (downstream) {
+-        if (NSMaxRange(range) < length) {
+-            range.length++;
+-        }
++        range.length += [self _characterAfterIndex: NSMaxRange(range)].length;
+     } else {
+-        range.location++;
+-        range.length--;
++        NSUInteger step = MIN([self _characterAfterIndex: range.location].length, range.length);
++
++        range.location += step;
++        range.length -= step;
+     }
+ 
+     [self _setAndScrollToRange: range upstream: (downstream == NO)];
+@@ -1849,11 +1876,9 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     if (range.length > 0)
+         range.length = 0;
+     else {
+-        NSUInteger length = [[self string] length];
++        NSRange before = [self _characterBeforeIndex: range.location];
+ 
+-        range.location--;
+-        if (range.location > length)
+-            range.location = 0;
++        range.location = before.location == NSNotFound ? 0 : before.location;
+     }
+ 
+     [self _setAndScrollToRange: range];
+@@ -1864,12 +1889,12 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     BOOL upstream = (NSMaxRange(range) <= NS_EXTRA(NSTextView, self)->_selectionOrigin);
+ 
+     if (upstream) {
+-        if (range.location > 0) {
+-            range.location--;
+-            range.length++;
+-        }
++        NSRange before = [self _characterBeforeIndex: range.location];
++
++        if (before.location != NSNotFound)
++            range = NSMakeRange(before.location, range.length + before.length);
+     } else
+-        range.length--;
++        range.length -= MIN([self _characterBeforeIndex: NSMaxRange(range)].length, range.length);
+ 
+     [self _setAndScrollToRange: range upstream: upstream];
+ }
+@@ -1965,17 +1990,19 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+         [self _replaceCharactersInRange: range withString: @""];
+         [self didChangeText];
+     } else {
+-        range.length = 1;
++        // Behind the last character there is nothing to delete and nothing to ask the delegate about.
++        // Test: tests/appkit-text-forward-delete-at-end.m
++        range = [self _characterAfterIndex: range.location];
++        if (range.location == NSNotFound)
++            return;
+ 
+         if (![self _delegateChangeTextInRange: range replacementString: @""])
+             return;
+ 
+-        if (NSMaxRange(range) <= [[self string] length]) { // TEST
+-            [self _replaceCharactersInRange: range
+-                                 withString: @""
+-                     allowsTypingCoalescing: YES];
+-            [self didChangeText];
+-        }
++        [self _replaceCharactersInRange: range
++                             withString: @""
++                 allowsTypingCoalescing: YES];
++        [self didChangeText];
+     }
+     [self _setAndScrollToRange: NSMakeRange(range.location, 0)];
+ }
+@@ -1993,14 +2020,14 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+         [self _replaceCharactersInRange: range withString: @""];
+         [self didChangeText];
+     } else {
+-        if (range.location > 0) {
+-            range.location--;
+-            if (![self _delegateChangeTextInRange: NSMakeRange(range.location,
+-                                                               1)
++        NSRange before = [self _characterBeforeIndex: range.location];
++
++        if (before.location != NSNotFound) {
++            if (![self _delegateChangeTextInRange: before
+                                 replacementString: @""])
+                 return;
+ 
+-            [self _replaceCharactersInRange: NSMakeRange(range.location, 1)
++            [self _replaceCharactersInRange: before
+                                  withString: @""
+                      allowsTypingCoalescing: YES];
+             [self didChangeText];
+@@ -3878,12 +3905,31 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+     return r;
+ }
+ 
++// A text that can be selected but not edited still scrolls and selects by keys; what it has no use for goes on along the
++// responder chain, so that Escape closes the sheet around a licence and Tab leaves it.
++// Test: tests/appkit-text-read-only-keys.m
+ - (void) keyDown: (NSEvent *) event {
+-    if ([event type] == NSKeyDown && [self isEditable]) {
+-        NS_EXTRA(NSTextView, self)->_processingKeyEvent = YES;
+-        [self interpretKeyEvents: [NSArray arrayWithObject: event]];
+-        NS_EXTRA(NSTextView, self)->_processingKeyEvent = NO;
++    BOOL types = !([event modifierFlags] & (NSCommandKeyMask | NSControlKeyMask)) && NSTextInputIsText([event characters]);
++
++    if ([event type] != NSKeyDown || (![self isEditable] && (![self isSelectable] || types))) {
++        [super keyDown: event];
++        return;
+     }
++    NS_EXTRA(NSTextView, self)->_processingKeyEvent = YES;
++    [self interpretKeyEvents: [NSArray arrayWithObject: event]];
++    NS_EXTRA(NSTextView, self)->_processingKeyEvent = NO;
++}
++
++// Is it one of the commands of NSStandardKeyBindingResponding that change the text?
++static BOOL NSTextViewCommandChangesText(SEL selector) {
++    static const char *const beginnings[] = { "insert", "delete", "transpose", "yank", "uppercaseWord", "lowercaseWord", "capitalizeWord",
++                                              "changeCase", "complete", "indent" };
++    const char *name = sel_getName(selector);
++
++    for (size_t i = 0; i < sizeof(beginnings) / sizeof(beginnings[0]); i++)
++        if (strncmp(name, beginnings[i], strlen(beginnings[i])) == 0)
++            return YES;
++    return NO;
+ }
+ 
+ - (void) keyUp: (NSEvent *) event {
+@@ -3912,6 +3958,13 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+                                 isFinal: YES];
+     }
+ 
++    // The field editor of a label that can be selected ends its session by Tab and Return as any other does.
++    if (NS_EXTRA(NSTextView, self)->_processingKeyEvent && ![self isEditable] &&
++        !NS_EXTRA(NSTextView, self)->_isFieldEditor && NSTextViewCommandChangesText(selector)) {
++        [[self nextResponder] doCommandBySelector: selector];
++        return;
++    }
++
+     [super doCommandBySelector: selector];
+ }
+ 
+diff --git a/src/external/cocotron/AppKit/NSWindow.m b/src/external/cocotron/AppKit/NSWindow.m
+index ba1ac26..7cb2f0a 100644
+--- a/src/external/cocotron/AppKit/NSWindow.m
++++ b/src/external/cocotron/AppKit/NSWindow.m
+@@ -675,6 +675,7 @@ static NSSize standardWindowButtonSize(BOOL utility) {
+ 
+ @interface NSApplication (DarlingTerminateCheck)
+ - (void) _windowWasOrderedOut: (NSWindow *) window;
++- (NSArray *) _windowsOnScreenInOrder;
+ @end
+ 
+ // What a window that has rounded corners of its own (a menu window) answers.
+@@ -3700,6 +3701,20 @@ static NSRect constrainRectToScreen(NSRect rect, NSScreen *screen) {
+             [window _takeMain];
+         }
+     }
++    // Only panels are left: -orderedWindows doesn't name them. Without a key window the application would count as left by the user, and no key
++    // would reach it again. Evidence: border recordings on macOS 27.3.1 (a panel that is ordered out asks other windows -canBecomeKeyWindow in 20
++    // apps, and another one becomes key inside the call). GUESS: that panels come after all ordinary windows, and from front to back.
++    // Test: tests/appkit-key-window-next-panel.m
++    if (wasKey && [NSApp keyWindow] == nil) {
++        for (NSWindow *window in [NSApp _windowsOnScreenInOrder]) {
++            if (window == self || ![window isKindOfClass: [NSPanel class]] || ![window canBecomeKeyWindow])
++                continue;
++            [window _askForInputFocus];
++            [window _takeKey];
++            if ([NSApp keyWindow] != nil)
++                break;
++        }
++    }
+ }
+ 
+ // Once for each window, when it is first shown or made key.
+@@ -5987,6 +6002,12 @@ static const NSTimeInterval FullScreenConfirmationTimeout = 3.0;
+ - (void) keyDown: (NSEvent *) event {
+     if ([self performKeyEquivalent: event])
+         return;
++    // A key that no view took, such as Space or Delete, may be a command of the menu. With Command, Option or
++    // Control the application has asked the menu before the key came here.
++    // Test: tests/appkit-menu-plain-key-equivalents.m
++    if (!([event modifierFlags] & (NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask)) &&
++        [[event charactersIgnoringModifiers] length] > 0 && [[NSApp mainMenu] performKeyEquivalent: event])
++        return;
+     // A window that is its own first responder passes a key it does not handle along the responder chain
+     // (an application can put its own responder after the window), the window controller included: a controller
+     // that implements -keyDown: gets the key (observed on macOS 26.7.3 and Mac OS X 10.14.4). One that does not
+@@ -7063,6 +7084,17 @@ static const NSTimeInterval FullScreenConfirmationTimeout = 3.0;
+ }
+ 
+ - (BOOL) validateMenuItem: (NSMenuItem *) item {
++    return [self _validateCommand: item];
++}
++
++// NSWindow promises NSUserInterfaceValidations (NSWindow.h of macOS), and windows of apps ask super: Electron's does
++// each time a menu opens. The rules are those of the menu; neither method calls the other, because a subclass may.
++// Test: tests/appkit-window-validates-interface-items.m
++- (BOOL) validateUserInterfaceItem: (id<NSValidatedUserInterfaceItem>) item {
++    return [self _validateCommand: item];
++}
++
++- (BOOL) _validateCommand: (id<NSValidatedUserInterfaceItem>) item {
+     if ([item action] == @selector(undo:))
+         return [[self _undoManagerForCommands] canUndo];
+     if ([item action] == @selector(redo:))
+@@ -7091,7 +7123,8 @@ static const NSTimeInterval FullScreenConfirmationTimeout = 3.0;
+         return NO;
+     if (action == @selector(toggleFullScreen:)) {
+         BOOL full = ([self styleMask] & NSWindowStyleMaskFullScreen) != 0;
+-        [item setTitle: NSLocalizedStringFromTableInBundle(full ? @"Exit Full Screen" : @"Enter Full Screen", nil, [NSBundle bundleForClass: [NSWindow class]], @"A command of the View menu")];
++        if ([(id) item isKindOfClass: [NSMenuItem class]])
++            [(NSMenuItem *) item setTitle: NSLocalizedStringFromTableInBundle(full ? @"Exit Full Screen" : @"Enter Full Screen", nil, [NSBundle bundleForClass: [NSWindow class]], @"A command of the View menu")];
+         if (full)
+             return YES;
+         NSWindowCollectionBehavior behavior = [self collectionBehavior];
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSWindow.h b/src/external/cocotron/AppKit/include/AppKit/NSWindow.h
+index 80559f8..bcd8f2d 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSWindow.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSWindow.h
+@@ -20,6 +20,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ // Reviewed for API completeness against 10.6.
+ 
++#import <AppKit/NSUserInterfaceValidation.h>
+ #import <AppKit/AppKitIvarLayout.h>
+ #import <AppKit/AppKitExport.h>
+ #import <AppKit/NSResponder.h>
+@@ -263,7 +264,7 @@ typedef NS_ENUM(NSInteger, NSWindowUserTabbingPreference) {
+ // Legacy ObjC ABI (i386): instance size must stay 0x84, Apple's; the ivars
+ // before the extras sit at Apple's offsets. Add new state to the extra
+ // struct, never as an ivar.
+-@interface NSWindow : NSResponder <NSAnimatablePropertyContainer, NSUserInterfaceItemIdentification, NSAppearanceCustomization> {
++@interface NSWindow : NSResponder <NSAnimatablePropertyContainer, NSUserInterfaceItemIdentification, NSAppearanceCustomization, NSUserInterfaceValidations> {
+     NSRect _frame;
+     NSView *_contentView;
+     id<NSWindowDelegate> _delegate;
+diff --git a/src/external/cocotron/tests/appkit-key-window-next-panel.m b/src/external/cocotron/tests/appkit-key-window-next-panel.m
+new file mode 100644
+index 0000000..808af76
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-key-window-next-panel.m
+@@ -0,0 +1,20 @@
++// When the panel with the keyboard goes and only panels are left, the next of them gets the keyboard, and the application stays active.
++// Before, nobody was key, the application gave up being active a moment later, and no window that was shown afterwards became key.
++// Evidence: border recordings of apps on macOS 27.3.1 (parallel/laws: -[NSPanel orderOut:] asks other windows -canBecomeKeyWindow; windowDidResignKey: then windowDidBecomeKey: inside the call).
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++static int failures;
++static void ok(BOOL y, const char *what) { printf("%s %s\n", y ? "ok" : "FAIL", what); if (!y) failures++; }
++static void turn(void) { [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.15]]; }
++static id make(Class c, NSString *t, NSUInteger more) {
++    id w = [[c alloc] initWithContentRect: NSMakeRect(100, 100, 300, 200) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | more backing: NSBackingStoreBuffered defer: NO]; [w setReleasedWhenClosed: NO]; [w setHidesOnDeactivate: NO]; [w setTitle: t]; return w;
++}
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; [NSApp activateIgnoringOtherApps: YES]; turn();
++    NSPanel *first = make([NSPanel class], @"first", 0), *second = make([NSPanel class], @"second", 0); NSWindow *window = make([NSWindow class], @"window", 0);
++    [first makeKeyAndOrderFront: nil]; turn(); [second makeKeyAndOrderFront: nil]; turn(); ok([NSApp keyWindow] == second, "control: the second panel has the keyboard");
++    [second orderOut: nil]; ok([NSApp keyWindow] == first, "ordered out: the first panel gets it"); turn(); ok([NSApp isActive], "the application stays active");
++    [second makeKeyAndOrderFront: nil]; turn(); [second close]; ok([NSApp keyWindow] == first, "closed: the first panel gets it"); turn(); ok([NSApp isActive], "the application stays active then too");
++    [window orderBack: nil]; [second makeKeyAndOrderFront: nil]; turn(); [second orderOut: nil]; ok([NSApp keyWindow] == window, "an ordinary window comes before a panel, also from behind"); ok([NSApp mainWindow] == window, "and is main");
++    printf("%d failures\n", failures);
++} return failures != 0; }
+diff --git a/src/external/cocotron/tests/appkit-list-page-keys.m b/src/external/cocotron/tests/appkit-list-page-keys.m
+new file mode 100644
+index 0000000..46496a7
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-list-page-keys.m
+@@ -0,0 +1,43 @@
++// guest test: Page Down, Page Up, Home and End scroll a list (table, outline) that has the keyboard, and leave its selection alone.
++// Where the right answer comes from: Apple's keyboard shortcuts (support.apple.com/102650): "Fn-Down Arrow: Page Down: Scroll down one page", "Fn-Left Arrow: Home: Scroll to the beginning of a document". Which object does it is not documented; the
++// key goes from the table up the responder chain to its scroll view. NEEDS WINDOWS: a window object, never shown. Control check: the list is longer than what is seen, and the same scroll by program works.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++#include <string.h>
++static int checks, failures;
++static void same(const char *name, NSString *got, NSString *want) {
++    checks++;
++    if (got == want || [got isEqualToString: want]) { printf("ok %s\n", name); return; }
++    failures++; printf("FAIL %s: got %s, expected %s\n", name, [[got description] UTF8String] ?: "nil", [[want description] UTF8String]);
++}
++static int end(void) { printf("END %d checks, %d failures\n", checks, failures); return failures != 0; }
++@interface Rows : NSObject <NSTableViewDataSource> @end
++@implementation Rows
++- (NSInteger) numberOfRowsInTableView: (NSTableView *) t { return 200; }
++- (id) tableView: (NSTableView *) t objectValueForTableColumn: (NSTableColumn *) c row: (NSInteger) r { return @"row"; }
++@end
++static NSWindow *window; static NSTableView *table; static NSScrollView *scroll;
++static void key(unichar k) {
++    NSString *s = [NSString stringWithCharacters: &k length: 1];
++    NSEvent *e = [NSEvent keyEventWithType: NSEventTypeKeyDown location: NSZeroPoint modifierFlags: NSEventModifierFlagFunction timestamp: 0 windowNumber: [window windowNumber] context: nil
++                                characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: 0];
++    [window sendEvent: e];
++    [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.6]];  // it may glide there
++}
++static CGFloat top(void) { return [[scroll contentView] bounds].origin.y; }
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication];
++    window = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 200, 300) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: YES];
++    scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 200, 300)]; [scroll setHasVerticalScroller: YES];
++    table = [[NSTableView alloc] initWithFrame: NSMakeRect(0, 0, 180, 300)]; [table setHeaderView: nil];
++    NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier: @"a"]; [table addTableColumn: column];
++    [table setDataSource: [Rows new]]; [scroll setDocumentView: table]; [[window contentView] addSubview: scroll]; [table reloadData]; [window makeFirstResponder: table];
++    [table selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
++    [table scrollRowToVisible: 100]; same("control: the list scrolls by program", top() > 300 ? @"yes" : @"no", @"yes");
++    [table scrollRowToVisible: 0]; CGFloat start = top();
++    key(NSPageDownFunctionKey); CGFloat page = top() - start; same("Page Down scrolls about a page", page > 200 && page <= 300 ? @"yes" : [NSString stringWithFormat: @"%g points", page], @"yes");
++    key(NSEndFunctionKey); same("End scrolls to the last row", NSContainsRect(NSInsetRect([table visibleRect], -1, -1), [table rectOfRow: 199]) ? @"yes" : @"no", @"yes");
++    CGFloat last = top(); key(NSPageUpFunctionKey); same("Page Up scrolls back", last - top() > 200 ? @"yes" : @"no", @"yes");
++    [table scrollRowToVisible: 100]; key(NSHomeFunctionKey); same("Home scrolls to the first row", NSContainsRect(NSInsetRect([table visibleRect], -1, -1), [table rectOfRow: 0]) && top() < 300 ? @"yes" : @"no", @"yes");
++    same("the selection stays", [NSString stringWithFormat: @"%ld", (long) [table selectedRow]], @"1");
++} return end(); }
+diff --git a/src/external/cocotron/tests/appkit-menu-key-equivalent-fills-the-menu.m b/src/external/cocotron/tests/appkit-menu-key-equivalent-fills-the-menu.m
+new file mode 100644
+index 0000000..48235df
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-menu-key-equivalent-fills-the-menu.m
+@@ -0,0 +1,30 @@
++// A menu whose delegate has -menuNeedsUpdate: and no -menuHasKeyEquivalent:forEvent:target:action: is brought up to date before a key is looked
++// for in it: a command that just became possible runs at once, one that has a new key answers to the new one. A delegate that has
++// -menuHasKeyEquivalent:... is asked that and nothing else (appkit-menu-key-equivalent-after-update.m).
++// Evidence: documentation of NSMenuDelegate, and border recordings of 11 Electron apps on macOS 27.3.1 (parallel/laws, "menuNeedsUpdate:").
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++static int failures; static NSMutableArray *heard;
++static void same(const char *what, id got, id want) { BOOL y = got == want || [got isEqual: want]; if (!y) failures++; printf("%s %s", y ? "ok" : "FAIL", what); if (!y) printf(": %s, expected %s", [[got description] UTF8String], [[want description] UTF8String]); printf("\n"); }
++@interface Filler : NSObject <NSMenuDelegate> { @public BOOL ready; NSString *key; } @end
++@implementation Filler
++- (void) menuNeedsUpdate: (NSMenu *) m { [heard addObject: [@"update " stringByAppendingString: [m title]]]; NSMenuItem *i = [m itemAtIndex: 0]; [i setEnabled: ready]; if (key) [i setKeyEquivalent: key]; }
++- (void) act: (NSMenuItem *) i { [heard addObject: [i title]]; }
++@end
++static NSArray *press(NSMenu *m, NSString *k) {
++    [heard removeAllObjects]; NSEvent *e = [NSEvent keyEventWithType: NSEventTypeKeyDown location: NSZeroPoint modifierFlags: NSEventModifierFlagCommand timestamp: 1 windowNumber: 0 context: nil characters: k charactersIgnoringModifiers: k isARepeat: NO keyCode: 0];
++    [m performKeyEquivalent: e]; return [[heard copy] autorelease];
++}
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication]; heard = [NSMutableArray new]; Filler *f = [Filler new]; NSMenu *bar = [[NSMenu alloc] initWithTitle: @"bar"]; [bar setDelegate: f];
++    for (NSString *name in @[ @"File", @"Edit" ]) {
++        NSMenu *m = [[NSMenu alloc] initWithTitle: name]; [m setAutoenablesItems: NO]; NSMenuItem *i = [m addItemWithTitle: [name stringByAppendingString: @" command"] action: @selector(act:) keyEquivalent: [name isEqual: @"File"] ? @"s" : @"c"];
++        [i setTarget: f]; [i setEnabled: NO]; [m setDelegate: f]; [[bar addItemWithTitle: name action: NULL keyEquivalent: @""] setSubmenu: m];
++    }
++    f->ready = YES;
++    same("a command that has become possible runs", press(bar, @"s"), (@[ @"update File", @"File command" ]));
++    same("the menus are filled in their order, until one takes the key", press(bar, @"c"), (@[ @"update File", @"update Edit", @"Edit command" ]));
++    f->ready = NO; same("one that has become impossible doesn't", press(bar, @"s"), (@[ @"update File" ]));
++    f->ready = YES; f->key = @"n"; same("a new key works at once", press(bar, @"n"), (@[ @"update File", @"File command" ]));
++    printf("%d failures\n", failures);
++} return failures != 0; }
+diff --git a/src/external/cocotron/tests/appkit-menu-plain-key-equivalents.m b/src/external/cocotron/tests/appkit-menu-plain-key-equivalents.m
+new file mode 100644
+index 0000000..bea5e2a
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-menu-plain-key-equivalents.m
+@@ -0,0 +1,58 @@
++// guest test: a menu command whose shortcut has no Command, Option or Control (F5 for Refresh, Space for Play, Delete) runs when the key is pressed, sent the way the system sends it: to the application, not to the menu.
++// Where the right answer comes from: genuine macOS 27.3 answers that a menu takes a plain F5, with and without the function flag (compat/asked/function-key-equivalents.macos); recorded apps have such commands
++// (textmate, freac, pinta, openaudible: F-keys; blankie, solvespace: Space). A text view that has the keyboard gets Space first, as everybody knows from typing. To be checked on a Mac: that Space reaches the menu from a view that doesn't take it.
++// The existing tests ask -[NSMenu performKeyEquivalent:] or press Command, so they pass although no such key gets as far as the menu.
++// NEEDS WINDOWS: yes (a key window). Control checks: Command-R, and the menu asked directly.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++#include <string.h>
++static int checks, failures;
++static void same(const char *name, NSString *got, NSString *want) {
++    checks++;
++    if (got == want || [got isEqualToString: want]) { printf("ok %s\n", name); return; }
++    failures++; printf("FAIL %s: got %s, expected %s\n", name, [[got description] UTF8String] ?: "nil", [[want description] UTF8String]);
++}
++static int end(void) { printf("END %d checks, %d failures\n", checks, failures); return failures != 0; }
++static NSMutableArray *ran;
++@interface Taker : NSObject @end
++@implementation Taker
++- (void) take: (NSMenuItem *) item { [ran addObject: [item title]]; }
++@end
++@interface Idle : NSView @end
++@implementation Idle
++- (BOOL) acceptsFirstResponder { return YES; }
++@end
++static NSWindow *window;
++static NSEvent *key(unichar k, NSUInteger flags, unsigned short code) {
++    NSString *s = [NSString stringWithCharacters: &k length: 1];
++    return [NSEvent keyEventWithType: NSEventTypeKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil
++                          characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code];
++}
++// As the window system delivers it; an event that is only made with +keyEventWithType:... ignores Shift (appkit-menu-key-equivalent-shifted-characters.m)
++static NSEvent *real(unsigned short code, NSUInteger flags) {
++    CGEventRef cg = CGEventCreateKeyboardEvent(NULL, code, true); CGEventSetFlags(cg, (CGEventFlags) flags);
++    NSEvent *e = [NSEvent eventWithCGEvent: cg]; CFRelease(cg); return e;
++}
++static NSString *sent(NSEvent *e) { [ran removeAllObjects]; [NSApp sendEvent: e]; return [ran count] ? [ran componentsJoinedByString: @"+"] : @"nothing"; }
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; ran = [NSMutableArray new]; Taker *taker = [Taker new];
++    NSMenu *bar = [[NSMenu alloc] initWithTitle: @""], *menu = [[NSMenu alloc] initWithTitle: @"Go"]; NSMenuItem *top = [bar addItemWithTitle: @"Go" action: NULL keyEquivalent: @""]; [top setSubmenu: menu];
++    struct { NSString *title; unichar k; NSUInteger flags; } items[] = { { @"Reload", 'r', NSEventModifierFlagCommand }, { @"Refresh", NSF5FunctionKey, 0 }, { @"Back", NSF5FunctionKey, NSEventModifierFlagShift }, { @"Play", ' ', 0 }, { @"Remove", 0x8, 0 } };
++    for (int i = 0; i < 5; i++) { NSMenuItem *x = [menu addItemWithTitle: items[i].title action: @selector(take:) keyEquivalent: [NSString stringWithCharacters: &items[i].k length: 1]]; [x setTarget: taker]; [x setKeyEquivalentModifierMask: items[i].flags]; }
++    [NSApp setMainMenu: bar];
++    window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 300, 200) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
++    Idle *idle = [[Idle alloc] initWithFrame: NSMakeRect(0, 0, 300, 100)]; NSTextView *text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 100, 300, 100)]; [[window contentView] addSubview: idle]; [[window contentView] addSubview: text];
++    [NSApp finishLaunching]; [NSApp activateIgnoringOtherApps: YES]; [window makeKeyAndOrderFront: nil]; [window makeFirstResponder: idle];
++    [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.5]];
++    const NSUInteger fn = NSEventModifierFlagFunction;
++    same("control: Command-R", sent(key('r', NSEventModifierFlagCommand, 15)), @"Reload");
++    [ran removeAllObjects]; [bar performKeyEquivalent: key(NSF5FunctionKey, fn, 96)]; same("control: the menu itself takes F5", [ran componentsJoinedByString: @"+"], @"Refresh");
++    same("F5", sent(key(NSF5FunctionKey, fn, 96)), @"Refresh");
++    same("F5 from the keyboard", sent(real(96, fn)), @"Refresh");
++    same("Shift-F5 from the keyboard", sent(real(96, fn | NSEventModifierFlagShift)), @"Back");
++    same("Space in a view that doesn't take it", sent(key(' ', 0, 49)), @"Play");
++    same("Delete in a view that doesn't take it", sent(key(0x7F, 0, 51)), @"Remove");
++    [window makeFirstResponder: text]; [text setString: @"a"]; [text setSelectedRange: NSMakeRange(1, 0)];
++    same("Space in a text runs no command", sent(key(' ', 0, 49)), @"nothing"); same("it types", [text string], @"a ");
++    same("F5 works from a text too", sent(key(NSF5FunctionKey, fn, 96)), @"Refresh");
++} return end(); }
+diff --git a/src/external/cocotron/tests/appkit-text-forward-delete-at-end.m b/src/external/cocotron/tests/appkit-text-forward-delete-at-end.m
+new file mode 100644
+index 0000000..398ed06
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-text-forward-delete-at-end.m
+@@ -0,0 +1,36 @@
++// guest test: Forward Delete at the end of the text changes nothing, and the delegate is never asked about characters that don't exist.
++// Where the right answer comes from: textView:shouldChangeTextInRange:replacementString: is documented with a range of characters of the text; the usual delegate cuts that range out of the string,
++// which raises NSRangeException for a range behind the end. To be checked on a Mac: whether macOS asks with an empty range or not at all (both pass here).
++// NEEDS WINDOWS: no. Control check: forward delete inside the text asks about one character.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++#include <string.h>
++static int checks, failures;
++static void same(const char *name, NSString *got, NSString *want) {
++    checks++;
++    if (got == want || [got isEqualToString: want]) { printf("ok %s\n", name); return; }
++    failures++; printf("FAIL %s: got %s, expected %s\n", name, [[got description] UTF8String] ?: "nil", [[want description] UTF8String]);
++}
++static int end(void) { printf("END %d checks, %d failures\n", checks, failures); return failures != 0; }
++
++@interface Asked : NSObject <NSTextViewDelegate> { @public NSString *outside; NSInteger asked; }
++@end
++@implementation Asked
++- (BOOL) textView: (NSTextView *) v shouldChangeTextInRange: (NSRange) r replacementString: (NSString *) s {
++    asked++;
++    if (NSMaxRange(r) > [[v string] length]) outside = [NSStringFromRange(r) retain];
++    return YES;
++}
++@end
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication];
++    NSTextView *view = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 400, 300)];
++    Asked *delegate = [Asked new]; [view setString: @"abc"]; [view setDelegate: delegate];
++    [view setSelectedRange: NSMakeRange(1, 0)]; [view deleteForward: nil];
++    same("control: inside the text", [NSString stringWithFormat: @"%@ asked %ld", [view string], (long) delegate->asked], @"ac asked 1");
++    [view setSelectedRange: NSMakeRange(2, 0)]; [view deleteForward: nil];
++    same("at the end the text stays", [view string], @"ac");
++    same("at the end nobody is asked about a range outside the text", delegate->outside ?: @"none", @"none");
++    [view setString: @""]; [delegate->outside release]; delegate->outside = nil; [view deleteForward: nil];
++    same("in an empty text neither", delegate->outside ?: @"none", @"none");
++} return end(); }
+diff --git a/src/external/cocotron/tests/appkit-text-keys-whole-characters.m b/src/external/cocotron/tests/appkit-text-keys-whole-characters.m
+new file mode 100644
+index 0000000..3832195
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-text-keys-whole-characters.m
+@@ -0,0 +1,39 @@
++// guest test: Delete, Forward Delete and the arrow keys take a character as a person sees it (an emoji, a letter with its accent), never half of one.
++// Where the right answer comes from: Apple's String Programming Guide, "Characters and Grapheme Clusters": to move the insertion point or delete, work with rangeOfComposedCharacterSequenceAtIndex:, because
++// half of a surrogate pair is no text (it can't be written as UTF-8). Half a character was never seen in a text view of macOS. Deleting letter and accent apart is only what deleteBackwardByDecomposingPreviousCharacter: does.
++// NEEDS WINDOWS: no. Control checks: plain letters.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++#include <string.h>
++static int checks, failures;
++static void same(const char *name, NSString *got, NSString *want) {
++    checks++;
++    if (got == want || [got isEqualToString: want]) { printf("ok %s\n", name); return; }
++    failures++; printf("FAIL %s: got %s, expected %s\n", name, [[got description] UTF8String] ?: "nil", [[want description] UTF8String]);
++}
++static int end(void) { printf("END %d checks, %d failures\n", checks, failures); return failures != 0; }
++
++static NSTextView *view;
++static NSString *after(NSString *text, NSUInteger caret, SEL command) {
++    [view setString: text]; [view setSelectedRange: NSMakeRange(caret, 0)];
++    [view performSelector: command withObject: nil];
++    // A lone half can't be printed: say so.
++    NSString *s = [view string]; NSRange r = [view selectedRange];
++    return [s canBeConvertedToEncoding: NSUTF8StringEncoding] ? [NSString stringWithFormat: @"%@ %lu+%lu", s, (unsigned long) r.location, (unsigned long) r.length] : @"half a character left behind";
++}
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication];
++    view = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 400, 300)];
++    NSString *emoji = @"a\U0001F600b", *accent = @"xe\u0301y";  // 😀 is two units long, e + accent as well
++    same("control: delete a letter", after(@"abc", 2, @selector(deleteBackward:)), @"ac 1+0");
++    same("control: forward delete a letter", after(@"abc", 1, @selector(deleteForward:)), @"ac 1+0");
++    same("control: move over a letter", after(@"abc", 1, @selector(moveForward:)), @"abc 2+0");
++    same("delete an emoji", after(emoji, 3, @selector(deleteBackward:)), @"ab 1+0");
++    same("forward delete an emoji", after(emoji, 1, @selector(deleteForward:)), @"ab 1+0");
++    same("right arrow over an emoji", after(emoji, 1, @selector(moveRight:)), ([NSString stringWithFormat: @"%@ 3+0", emoji]));
++    same("left arrow over an emoji", after(emoji, 3, @selector(moveLeft:)), ([NSString stringWithFormat: @"%@ 1+0", emoji]));
++    same("shift right selects the whole emoji", after(emoji, 1, @selector(moveRightAndModifySelection:)), ([NSString stringWithFormat: @"%@ 1+2", emoji]));
++    same("shift left selects the whole emoji", after(emoji, 3, @selector(moveLeftAndModifySelection:)), ([NSString stringWithFormat: @"%@ 1+2", emoji]));
++    same("right arrow over a letter with an accent", after(accent, 1, @selector(moveRight:)), ([NSString stringWithFormat: @"%@ 3+0", accent]));
++    same("forward delete a letter with an accent", after(accent, 1, @selector(deleteForward:)), @"xy 1+0");
++} return end(); }
+diff --git a/src/external/cocotron/tests/appkit-text-read-only-keys.m b/src/external/cocotron/tests/appkit-text-read-only-keys.m
+new file mode 100644
+index 0000000..943eeb5
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-text-read-only-keys.m
+@@ -0,0 +1,45 @@
++// guest test: a text that can be selected but not edited (a licence, a log, help, a label that can be copied) still answers to the keys that move, select and scroll, and hands on Escape.
++// Where the right answer comes from: Apple's Text Editing guide: key events go through interpretKeyEvents: to commands, and NSTextView documents selection for selectable views, editable or not. Seen in everyday use of
++// macOS (Page Down in a licence, Shift-arrow in Console); not recorded by us: run this file on a Mac once before relying on it.
++// NEEDS WINDOWS: no. Control checks: the same keys in an editable view; typing changes nothing in the read-only one.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++#include <string.h>
++static int checks, failures;
++static void same(const char *name, NSString *got, NSString *want) {
++    checks++;
++    if (got == want || [got isEqualToString: want]) { printf("ok %s\n", name); return; }
++    failures++; printf("FAIL %s: got %s, expected %s\n", name, [[got description] UTF8String] ?: "nil", [[want description] UTF8String]);
++}
++static int end(void) { printf("END %d checks, %d failures\n", checks, failures); return failures != 0; }
++
++@interface Chain : NSResponder { @public NSMutableArray *got; }
++@end
++@implementation Chain
++- (void) cancelOperation: (id) s { [got addObject: @"cancelOperation:"]; }
++@end
++@interface Heard : NSObject <NSTextViewDelegate> { @public NSMutableArray *got; }
++@end
++@implementation Heard
++- (BOOL) textView: (NSTextView *) v doCommandBySelector: (SEL) c { [got addObject: NSStringFromSelector(c)]; return NO; }
++@end
++static void press(NSTextView *view, unichar key, NSUInteger flags) {
++    NSString *s = [NSString stringWithCharacters: &key length: 1];
++    if (key >= 0xF700) flags |= NSEventModifierFlagFunction | (key <= 0xF703 ? NSEventModifierFlagNumericPad : 0);
++    [view keyDown: [NSEvent keyEventWithType: NSEventTypeKeyDown location: NSZeroPoint modifierFlags: flags timestamp: 0 windowNumber: 0 context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: 0]];
++}
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication];
++    for (int editable = 1; editable >= 0; editable--) {
++        NSTextView *view = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 400, 300)]; Heard *heard = [Heard new]; heard->got = [NSMutableArray new];
++        Chain *chain = [Chain new]; chain->got = [NSMutableArray new]; [view setNextResponder: chain];
++        [view setString: @"one two three"]; [view setEditable: editable]; [view setSelectable: YES]; [view setDelegate: heard]; [view setSelectedRange: NSMakeRange(4, 0)];
++        press(view, NSRightArrowFunctionKey, NSEventModifierFlagShift);
++        same(editable ? "control: Shift-Right selects in an editable text" : "Shift-Right selects in a read-only text", NSStringFromRange([view selectedRange]), @"{4, 1}");
++        [heard->got removeAllObjects]; press(view, NSPageDownFunctionKey, 0);
++        same(editable ? "control: Page Down is a command" : "Page Down is a command in a read-only text", [heard->got componentsJoinedByString: @","], @"scrollPageDown:");
++        press(view, 0x1B, 0);
++        same(editable ? "control: Escape goes on to the next responder" : "Escape goes on from a read-only text", [chain->got count] ? @"yes" : @"no", @"yes");
++        if (!editable) { press(view, 'x', 0); same("control: typing changes nothing in a read-only text", [view string], @"one two three"); }
++    }
++} return end(); }
+diff --git a/src/external/cocotron/tests/appkit-window-validates-interface-items.m b/src/external/cocotron/tests/appkit-window-validates-interface-items.m
+new file mode 100644
+index 0000000..2ac45ec
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-window-validates-interface-items.m
+@@ -0,0 +1,52 @@
++// Standalone AppKit regression: a window says itself which of its commands are on. A window class of an app's own that passes the question on with [super validateUserInterfaceItem:] gets an answer.
++// Chrome's window class (NativeWidgetMacNSWindow, in every Electron app) does that for each command that it doesn't know; six recorded apps did (farm/reference/seam-*: keeweb, nethlink, sleek-app,
++// kyokan-bob, jasper-app, parsify). The expected answers are what macOS 27.3.1 told these apps. Without the method the question ends in an exception ("unrecognized selector").
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++// macOS's own header says that NSWindow answers this (NSUserInterfaceValidations); Darling's doesn't
++@interface NSWindow (Asked)
++- (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item;
++@end
++
++@interface AsksAbove : NSWindow
++@end
++
++@implementation AsksAbove
++- (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item
++{
++    return [super validateUserInterfaceItem:item];
++}
++@end
++
++int main(void)
++{
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        const struct {
++            const char *action;
++            NSUInteger mask;
++            int answer;
++        } cases[] = {{"performClose:", 15, 1}, {"performMiniaturize:", 15, 1}, {"performZoom:", 15, 1}, {"makeKeyAndOrderFront:", 15, 1}, {"undo:", 15, 0}, {"redo:", 15, 0}};
++        int failures = 0;
++        for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
++            NSWindow *window = [[AsksAbove alloc] initWithContentRect:NSMakeRect(100, 100, 300, 200) styleMask:cases[i].mask backing:NSBackingStoreBuffered defer:NO];
++            [window orderFront:nil];
++            NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"command" action:sel_registerName(cases[i].action) keyEquivalent:@""];
++            int got;
++            @try {
++                got = [(id)window validateUserInterfaceItem:item];
++            } @catch (NSException *e) {
++                printf("FAIL %s: %s\n", cases[i].action, [[e reason] UTF8String]);
++                failures++;
++                continue;
++            }
++            if (got != cases[i].answer) {
++                printf("FAIL %s with style mask %lu: %d, not %d\n", cases[i].action, (unsigned long)cases[i].mask, got, cases[i].answer);
++                failures++;
++            }
++        }
++        printf("window validates interface items failures=%d\n", failures);
++        return failures != 0;
++    }
++}
+diff --git a/src/external/foundation/src/NSNumberFormatter.m b/src/external/foundation/src/NSNumberFormatter.m
+index cfd8ed0..21bba7e 100644
+--- a/src/external/foundation/src/NSNumberFormatter.m
++++ b/src/external/foundation/src/NSNumberFormatter.m
+@@ -527,7 +527,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
+ - (NSString *)format
+ {
+     NSString *zero = [self zeroSymbol];
+-    if (zero != nil)
++    if (zero == nil)
+     {
+         zero = [self stringFromNumber:[NSNumber numberWithInt:0]];
+     }

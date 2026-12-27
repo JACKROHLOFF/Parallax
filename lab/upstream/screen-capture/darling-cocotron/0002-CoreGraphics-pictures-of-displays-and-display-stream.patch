@@ -1,0 +1,765 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:55:54 +0000
+Subject: [PATCH 2/2] CoreGraphics: pictures of displays and display streams
+ come from the shared screen capture
+
+---
+ CoreGraphics/CGDirectDisplay.m     | 108 ++++++++-------
+ CoreGraphics/CGDisplayStream.m     |  90 +++++++++----
+ CoreGraphics/CGSWindow.m           |  70 ++++++++++
+ CoreGraphics/CMakeLists.txt        |  25 ++--
+ tests/cg-display-stream-contract.c |   3 +-
+ tests/screencapture-every-way.m    | 205 +++++++++++++++++++++++++++++
+ 6 files changed, 411 insertions(+), 90 deletions(-)
+ create mode 100644 tests/screencapture-every-way.m
+
+diff --git a/CoreGraphics/CGDirectDisplay.m b/CoreGraphics/CGDirectDisplay.m
+index 1d5d5010..c4172465 100644
+--- a/CoreGraphics/CGDirectDisplay.m
++++ b/CoreGraphics/CGDirectDisplay.m
+@@ -35,7 +35,7 @@
+ #include <pthread.h>
+ #include <stdlib.h>
+ #include <sys/mman.h>
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+ #include <screen_capture_backend.h>
+ #endif
+ 
+@@ -2990,69 +2990,76 @@ CGColorSpaceRef CGDisplayCopyColorSpace(CGDirectDisplayID display) {
+     return CGColorSpaceCreateDeviceRGB();
+ }
+ 
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
+-// One captured frame, converted into the caller's pixels by the stream's frame callback.
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
++// One captured frame: its part that was asked for, in the frame's own pixels.
+ typedef struct {
+     pthread_mutex_t lock;
+     pthread_cond_t cond;
+     uint8_t *pixels;
+-    size_t width, height, bytesPerRow;
+-    CGRect captureRect, bounds;
+-    int done, converted;
++    size_t width, height;
++    CGRect part, bounds; // in points
++    int done;
+ } CGDisplayImageGrab;
+ 
+ static void CGDisplayImageGrabFrame(const struct darling_screen_capture_frame *frame, void *userData) {
+     CGDisplayImageGrab *grab = userData;
+ 
+     pthread_mutex_lock(&grab->lock);
+-    if (!grab->done) {
+-        grab->converted = darling_screen_capture_convert_bgra_rect(frame, grab->pixels, (uint32_t) grab->bytesPerRow,
+-            (uint32_t) grab->width, (uint32_t) grab->height,
+-            (int32_t) (grab->captureRect.origin.x - grab->bounds.origin.x),
+-            (int32_t) (grab->captureRect.origin.y - grab->bounds.origin.y),
+-            (uint32_t) grab->captureRect.size.width, (uint32_t) grab->captureRect.size.height,
+-            0, 0, (uint32_t) grab->width, (uint32_t) grab->height) == 0;
++    if (!grab->done && frame->width > 0 && frame->height > 0) {
++        // A display with two pixels in a point sends twice the size of its bounds, and the picture has those pixels, as on macOS.
++        double scaleX = frame->width / grab->bounds.size.width, scaleY = frame->height / grab->bounds.size.height;
++        CGRect part = CGRectMake((grab->part.origin.x - grab->bounds.origin.x) * scaleX, (grab->part.origin.y - grab->bounds.origin.y) * scaleY,
++            grab->part.size.width * scaleX, grab->part.size.height * scaleY);
++        part = CGRectIntersection(CGRectIntegral(part), CGRectMake(0, 0, frame->width, frame->height));
++        if (!CGRectIsEmpty(part)) {
++            grab->width = (size_t) part.size.width;
++            grab->height = (size_t) part.size.height;
++            grab->pixels = calloc(grab->height, grab->width * 4);
++            if (grab->pixels != NULL && darling_screen_capture_convert_bgra_rect(frame, grab->pixels, (uint32_t) grab->width * 4,
++                    (uint32_t) grab->width, (uint32_t) grab->height, (int32_t) part.origin.x, (int32_t) part.origin.y,
++                    (uint32_t) grab->width, (uint32_t) grab->height, 0, 0, (uint32_t) grab->width, (uint32_t) grab->height) != 0) {
++                free(grab->pixels);
++                grab->pixels = NULL;
++            }
++        }
+         grab->done = 1;
+         pthread_cond_signal(&grab->cond);
+     }
+     pthread_mutex_unlock(&grab->lock);
+ }
++
++static void CGDisplayImageGrabFailed(int error, void *userData) {
++    CGDisplayImageGrab *grab = userData;
++
++    (void) error;
++    pthread_mutex_lock(&grab->lock);
++    grab->done = 1;
++    pthread_cond_signal(&grab->cond);
++    pthread_mutex_unlock(&grab->lock);
++}
+ #endif
+ 
+-CGImageRef CGDisplayCreateImageForRect(CGDirectDisplayID display, CGRect rect) {
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
+-    CGRect bounds = CGDisplayBounds(display);
+-    CGRect captureRect = CGRectIntersection(rect, bounds);
+-    struct darling_screen_capture_stream *stream = NULL;
++// The picture of a part of a display (in global coordinates), with or without the pointer. ScreenCaptureKit takes its screenshots with it.
++CGImageRef _CGDisplayCopyPicture(CGDirectDisplayID display, CGRect rect, bool pointer) {
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+     CGDisplayImageGrab grab;
+-    CGColorSpaceRef space = NULL;
+-    CGContextRef context = NULL;
++    struct darling_screen_capture_callbacks callbacks;
++    struct darling_screen_capture_stream *stream = NULL;
+     CGImageRef image = NULL;
+-    int result;
+ 
+-    if (CGRectIsNull(captureRect) || CGRectIsEmpty(captureRect))
+-        return NULL;
+     memset(&grab, 0, sizeof(grab));
+-    grab.width = (size_t) captureRect.size.width;
+-    grab.height = (size_t) captureRect.size.height;
+-    grab.bytesPerRow = grab.width * 4;
+-    grab.captureRect = captureRect;
+-    grab.bounds = bounds;
+-    grab.pixels = calloc(1, grab.bytesPerRow * grab.height);
+-    if (grab.pixels == NULL)
++    grab.bounds = CGDisplayBounds(display);
++    grab.part = CGRectIntersection(rect, grab.bounds);
++    if (CGRectIsNull(grab.part) || CGRectIsEmpty(grab.part))
+         return NULL;
+     pthread_mutex_init(&grab.lock, NULL);
+     pthread_cond_init(&grab.cond, NULL);
+-
+-    {
+-        struct darling_screen_capture_callbacks callbacks;
+-        memset(&callbacks, 0, sizeof(callbacks));
+-        callbacks.frame = CGDisplayImageGrabFrame;
+-        result = darling_screen_capture_open((int32_t) bounds.origin.x, (int32_t) bounds.origin.y,
+-            (uint32_t) bounds.size.width, (uint32_t) bounds.size.height, 1,
+-            darling_screen_capture_supports_hdr() ? 1 : 0, &callbacks, &grab, &stream);
+-    }
+-    if (result == 0 && stream != NULL) {
++    memset(&callbacks, 0, sizeof(callbacks));
++    callbacks.frame = CGDisplayImageGrabFrame;
++    callbacks.error = CGDisplayImageGrabFailed;
++    if (darling_screen_capture_open((int32_t) grab.bounds.origin.x, (int32_t) grab.bounds.origin.y,
++            (uint32_t) grab.bounds.size.width, (uint32_t) grab.bounds.size.height, pointer,
++            darling_screen_capture_supports_hdr() ? 1 : 0, &callbacks, &grab, &stream) == 0 && stream != NULL) {
+         if (darling_screen_capture_start(stream, 1) == 0 && darling_screen_capture_wait(stream, 5000) == 0) {
+             // The stream is streaming before its first frame arrives; give the compositor a few seconds.
+             struct timespec deadline;
+@@ -3068,16 +3075,16 @@ CGImageRef CGDisplayCreateImageForRect(CGDirectDisplayID display, CGRect rect) {
+         darling_screen_capture_close(stream);
+     }
+ 
+-    if (grab.done && grab.converted) {
+-        space = CGColorSpaceCreateDeviceRGB();
+-        context = CGBitmapContextCreate(grab.pixels, grab.width, grab.height, 8, grab.bytesPerRow, space,
++    if (grab.pixels != NULL) {
++        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++        CGContextRef context = CGBitmapContextCreate(grab.pixels, grab.width, grab.height, 8, grab.width * 4, space,
+             kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+         if (context != NULL)
+             image = CGBitmapContextCreateImage(context);
++        CGContextRelease(context);
++        CGColorSpaceRelease(space);
++        free(grab.pixels);
+     }
+-    if (context != NULL) CGContextRelease(context);
+-    if (space != NULL) CGColorSpaceRelease(space);
+-    free(grab.pixels);
+     pthread_cond_destroy(&grab.cond);
+     pthread_mutex_destroy(&grab.lock);
+     return image;
+@@ -3086,6 +3093,11 @@ CGImageRef CGDisplayCreateImageForRect(CGDirectDisplayID display, CGRect rect) {
+ #endif
+ }
+ 
++CGImageRef CGDisplayCreateImageForRect(CGDirectDisplayID display, CGRect rect) {
++    // GUESS: without the pointer, which on a Mac is a layer of its own over what the display shows (screencapture has the option -C for it).
++    return _CGDisplayCopyPicture(display, rect, false);
++}
++
+ CGImageRef CGDisplayCreateImage(CGDirectDisplayID displayID) {
+     return CGDisplayCreateImageForRect(displayID, CGDisplayBounds(displayID));
+ }
+@@ -3101,7 +3113,7 @@ bool CGDisplayUsesForceToGray(void) {
+ }
+ 
+ bool CGPreflightScreenCaptureAccess(void) {
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+     return darling_screen_capture_permitted() != 0;
+ #else
+     return false;
+@@ -3109,7 +3121,7 @@ bool CGPreflightScreenCaptureAccess(void) {
+ }
+ 
+ bool CGRequestScreenCaptureAccess(void) {
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+     return darling_screen_capture_request_access() == 0;
+ #else
+     return false;
+diff --git a/CoreGraphics/CGDisplayStream.m b/CoreGraphics/CGDisplayStream.m
+index eae06501..2f1cb53e 100644
+--- a/CoreGraphics/CGDisplayStream.m
++++ b/CoreGraphics/CGDisplayStream.m
+@@ -23,7 +23,8 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <time.h>
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#include <unistd.h>
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+ #include <screen_capture_backend.h>
+ #endif
+ 
+@@ -87,7 +88,7 @@ enum {
+     uint64_t _minimumFrameIntervalNs;
+     uint64_t _lastFrameTimeNs;
+     uint64_t _lastDisplayTime;
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+     struct darling_screen_capture_stream *_capture;
+     IOSurfaceRef *_surfaces;
+     uint8_t **_surfaceBases;
+@@ -103,7 +104,7 @@ enum {
+ - (CGError) stop;
+ - (void) deliverStop;
+ - (void) deliverPendingFrame;
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+ - (void) receiveFrame: (const struct darling_screen_capture_frame *) frame;
+ #endif
+ @end
+@@ -193,7 +194,7 @@ static CGRect propertyRect(CFDictionaryRef properties, CFStringRef key, BOOL *ha
+     return result;
+ }
+ 
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+ static uint32_t ioSurfacePixelFormat(int32_t format) {
+     switch (format) {
+         case kDarlingPixelFormatBGRA:
+@@ -303,7 +304,7 @@ static IOSurfaceRef createSurface(size_t width, size_t height, uint32_t pixelFor
+     _preserveAspectRatio = propertyBool(properties, kCGDisplayStreamPreserveAspectRatio, NO);
+     _sourceRect = propertyRect(properties, kCGDisplayStreamSourceRect, &_hasSourceRect);
+     _destinationRect = propertyRect(properties, kCGDisplayStreamDestinationRect, &_hasDestinationRect);
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+     {
+         size_t i, count = _queueDepth;
+         _surfaces = calloc(count, sizeof(IOSurfaceRef));
+@@ -332,7 +333,7 @@ static IOSurfaceRef createSurface(size_t width, size_t height, uint32_t pixelFor
+     return self;
+ }
+ - (void) dealloc {
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+     if (_capture != NULL) darling_screen_capture_close(_capture);
+     {
+         size_t i;
+@@ -358,9 +359,20 @@ static IOSurfaceRef createSurface(size_t width, size_t height, uint32_t pixelFor
+     }
+     return _runLoopSource;
+ }
++- (void) beginDelivery {
++    @synchronized (self) {
++        _running = YES;
++        _stopPending = NO;
++        _stopDelivered = NO;
++        _inFlight = 0;
++        _pendingDrops = 0;
++        _lastFrameTimeNs = 0;
++        _lastDisplayTime = 0;
++    }
++}
+ - (CGError) start {
+     if (_running) return kCGErrorSuccess;
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+     if (_surfaceCount == 0) return kCGErrorFailure;
+     {
+         CGRect bounds = CGDisplayBounds(_display);
+@@ -372,25 +384,23 @@ static IOSurfaceRef createSurface(size_t width, size_t height, uint32_t pixelFor
+         callbacks.error = receivePipeWireError;
+         result = darling_screen_capture_open((int32_t) bounds.origin.x, (int32_t) bounds.origin.y, (uint32_t) bounds.size.width, (uint32_t) bounds.size.height, _showCursor, darling_screen_capture_supports_hdr() ? 1 : 0, &callbacks, self, &_capture);
+         if (result != 0) return kCGErrorFailure;
++        /* The first frame can come before the start returns, and on a screen that stands still no other follows. */
++        [self beginDelivery];
++        CFRetain(self); /* until the handler has heard that the stream stopped */
+         result = darling_screen_capture_start(_capture, 1);
+-        if (result != 0) { darling_screen_capture_close(_capture); _capture = NULL; return kCGErrorFailure; }
+-        result = darling_screen_capture_wait(_capture, 5000);
+-        if (result != 0) { darling_screen_capture_close(_capture); _capture = NULL; return kCGErrorFailure; }
++        if (result == 0) result = darling_screen_capture_wait(_capture, 5000);
++        if (result != 0) {
++            @synchronized (self) { _running = NO; }
++            darling_screen_capture_close(_capture);
++            _capture = NULL;
++            CFRelease(self);
++            return kCGErrorFailure;
++        }
+     }
+ #else
+     /* Without a capture backend no frame can ever be delivered. */
+     return kCGErrorFailure;
+ #endif
+-    @synchronized (self) {
+-        _running = YES;
+-        _stopPending = NO;
+-        _stopDelivered = NO;
+-        _inFlight = 0;
+-        _pendingDrops = 0;
+-        _lastFrameTimeNs = 0;
+-        _lastDisplayTime = 0;
+-    }
+-    CFRetain(self);
+     return kCGErrorSuccess;
+ }
+ - (CGError) stop {
+@@ -404,7 +414,7 @@ static IOSurfaceRef createSurface(size_t width, size_t height, uint32_t pixelFor
+             deliver = YES;
+         }
+     }
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+     if (_capture != NULL) { darling_screen_capture_start(_capture, 0); darling_screen_capture_close(_capture); _capture = NULL; }
+ #endif
+     @synchronized (_pending) { [_pending removeAllObjects]; }
+@@ -456,7 +466,26 @@ static IOSurfaceRef createSurface(size_t width, size_t height, uint32_t pixelFor
+     _handler(kCGDisplayStreamFrameStatusFrameComplete, frame->displayTime, frame->surface, (CGDisplayStreamUpdateRef) frame->update);
+     [frame release];
+ }
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
++/* Direct capture asks for a frame when the last one is dealt with, so a frame can wait until the program wants one and has room for it.
++ * Leaving it out instead would lose the last change before the screen stands still: no later frame would have it. */
++- (void) waitForRoom {
++    for (;;) {
++        struct timespec now;
++        uint64_t nowNs;
++        BOOL room = NO;
++        clock_gettime(CLOCK_MONOTONIC, &now);
++        nowNs = (uint64_t) now.tv_sec * 1000000000ull + (uint64_t) now.tv_nsec;
++        @synchronized (self) {
++            if (!_running) return;
++            if (_inFlight < _queueDepth && (_minimumFrameIntervalNs == 0 || _lastFrameTimeNs == 0 || nowNs >= _lastFrameTimeNs + _minimumFrameIntervalNs))
++                for (size_t i = 0; i < _surfaceCount && !room; i++)
++                    room = IOSurfaceGetUseCount(_surfaces[i]) == 0;
++        }
++        if (room) return;
++        usleep(2000);
++    }
++}
+ - (void) receiveFrame: (const struct darling_screen_capture_frame *) frame {
+     CGRect bounds = CGDisplayBounds(_display);
+     CGRect source = _hasSourceRect ? CGRectIntersection(_sourceRect, bounds) : bounds;
+@@ -468,6 +497,9 @@ static IOSurfaceRef createSurface(size_t width, size_t height, uint32_t pixelFor
+     uint32_t stride;
+     struct timespec arrival;
+     uint64_t pts, nowNs;
++    if (CGRectIsNull(source) || CGRectIsEmpty(source)) return;
++    /* The time of a frame that had to wait is the one after the wait. */
++    if (darling_screen_capture_pipe(_capture) == NULL) [self waitForRoom];
+     clock_gettime(CLOCK_MONOTONIC, &arrival);
+     nowNs = (uint64_t) arrival.tv_sec * 1000000000ull + (uint64_t) arrival.tv_nsec;
+     /* The display time is the compositor's buffer timestamp when it advances, otherwise the
+@@ -476,7 +508,8 @@ static IOSurfaceRef createSurface(size_t width, size_t height, uint32_t pixelFor
+     size_t slot = 0, i, drops = 0;
+     uint32_t dx, dy, dw, dh;
+     int32_t sx, sy;
+-    if (CGRectIsNull(source) || CGRectIsEmpty(source)) return;
++    uint32_t sw, sh;
++    double scaleX, scaleY;
+     destination = CGRectIntersection(fittedRect(source, destination, _preserveAspectRatio), fullSurface);
+     if (CGRectIsNull(destination) || CGRectIsEmpty(destination)) return;
+     @synchronized (self) {
+@@ -510,12 +543,15 @@ static IOSurfaceRef createSurface(size_t width, size_t height, uint32_t pixelFor
+     }
+     base = _surfaceBases[slot];
+     stride = _surfaceStrides[slot];
+-    sx = (int32_t) (source.origin.x - bounds.origin.x);
+-    sy = (int32_t) (source.origin.y - bounds.origin.y);
++    /* The source is in points, the frame in the display's pixels. */
++    scaleX = frame->width / bounds.size.width; scaleY = frame->height / bounds.size.height;
++    sx = (int32_t) ((source.origin.x - bounds.origin.x) * scaleX);
++    sy = (int32_t) ((source.origin.y - bounds.origin.y) * scaleY);
++    sw = (uint32_t) (source.size.width * scaleX); sh = (uint32_t) (source.size.height * scaleY);
+     dx = (uint32_t) destination.origin.x; dy = (uint32_t) destination.origin.y;
+     dw = (uint32_t) destination.size.width; dh = (uint32_t) destination.size.height;
+     IOSurfaceLock(surface, 0, NULL);
+-    if (darling_screen_capture_convert_bgra_rect(frame, base, stride, (uint32_t) _outputWidth, (uint32_t) _outputHeight, sx, sy, (uint32_t) source.size.width, (uint32_t) source.size.height, dx, dy, dw, dh) == 0) {
++    if (darling_screen_capture_convert_bgra_rect(frame, base, stride, (uint32_t) _outputWidth, (uint32_t) _outputHeight, sx, sy, sw, sh, dx, dy, dw, dh) == 0) {
+         uint32_t y;
+         for (y = 0; y < dh; y++) swizzleBGRA(base + (dy + y) * stride + dx * 4, dw, _pixelFormat);
+     }
+@@ -550,7 +586,7 @@ CFTypeID CGDisplayStreamUpdateGetTypeID(void) { return (CFTypeID) [CGDisplayStre
+ 
+ static CGDisplayStreamRef createStream(CGDirectDisplayID display, size_t outputWidth, size_t outputHeight, int32_t pixelFormat, CFDictionaryRef properties, CGDisplayStreamFrameAvailableHandler handler, dispatch_queue_t queue) {
+     if (handler == NULL || outputWidth == 0 || outputHeight == 0) return NULL;
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
++#if defined(DARLING_SCREEN_CAPTURE) && DARLING_SCREEN_CAPTURE
+     if (ioSurfacePixelFormat(pixelFormat) == 0) return NULL;
+ #endif
+     return (CGDisplayStreamRef) [[CGDisplayStream alloc] initWithDisplay: display width: outputWidth height: outputHeight pixelFormat: pixelFormat properties: properties handler: handler queue: queue];
+diff --git a/CoreGraphics/CGSWindow.m b/CoreGraphics/CGSWindow.m
+index 41205438..91aeff08 100644
+--- a/CoreGraphics/CGSWindow.m
++++ b/CoreGraphics/CGSWindow.m
+@@ -707,6 +707,59 @@ CFArrayRef __nullable CGWindowListCreateDescriptionFromArray(CFArrayRef windowAr
+     return (CFArrayRef) descriptions;
+ }
+ 
++extern CGImageRef _CGDisplayCopyPicture(CGDirectDisplayID display, CGRect rect, bool pointer);
++
++// What the displays show in a rectangle of the global coordinates, drawn into one picture
++static CGImageRef copyScreenPicture(CGRect rect, BOOL opaque, BOOL nominal)
++{
++    CGDirectDisplayID displays[32];
++    uint32_t count = 0;
++    CGContextRef context = NULL;
++    CGFloat scale = 1;
++    CGImageRef image = NULL;
++
++    if (CGGetDisplaysWithRect(rect, 32, displays, &count) != kCGErrorSuccess)
++        return NULL;
++    for (uint32_t i = 0; i < count; i++) {
++        CGRect part = CGRectIntersection(rect, CGDisplayBounds(displays[i]));
++        CGImageRef shown = CGRectIsEmpty(part) ? NULL : _CGDisplayCopyPicture(displays[i], part, false);
++        if (shown == NULL)
++            continue;
++        if (context == NULL) {
++            if (count == 1 && !nominal && CGRectEqualToRect(part, rect))
++                return shown;
++            if (!nominal)
++                scale = CGImageGetWidth(shown) / part.size.width;
++            CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++            context = CGBitmapContextCreate(NULL, (size_t) ceil(rect.size.width * scale), (size_t) ceil(rect.size.height * scale), 8, 0, space,
++                kCGBitmapByteOrder32Little | (opaque ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst));
++            CGColorSpaceRelease(space);
++            if (context == NULL) {
++                CGImageRelease(shown);
++                return NULL;
++            }
++            if (opaque) {
++                CGContextSetRGBFillColor(context, 1, 1, 1, 1);
++                CGContextFillRect(context, CGRectMake(0, 0, ceil(rect.size.width * scale), ceil(rect.size.height * scale)));
++            }
++            // From here on: the global coordinates, whose y goes down
++            CGContextScaleCTM(context, scale, -scale);
++            CGContextTranslateCTM(context, -rect.origin.x, -CGRectGetMaxY(rect));
++        }
++        CGContextSaveGState(context);
++        CGContextTranslateCTM(context, part.origin.x, CGRectGetMaxY(part));
++        CGContextScaleCTM(context, 1, -1);
++        CGContextDrawImage(context, CGRectMake(0, 0, part.size.width, part.size.height), shown);
++        CGContextRestoreGState(context);
++        CGImageRelease(shown);
++    }
++    if (context != NULL) {
++        image = CGBitmapContextCreateImage(context);
++        CGContextRelease(context);
++    }
++    return image;
++}
++
+ CGImageRef __nullable CGWindowListCreateImageFromArray(CGRect screenBounds,
+                                                        CFArrayRef windowArray,
+                                                        CGWindowImageOption imageOption)
+@@ -800,6 +853,23 @@ CGImageRef __nullable CGWindowListCreateImage(CGRect screenBounds,
+         }
+     }
+ 
++    // Every window on the screen, the desktop's among them, is what the displays show. This is how most programs take a picture of the screen,
++    // and on Wayland no list has the windows of other programs with their places.
++    if ((listOption & kCGWindowListOptionOnScreenOnly) && !(listOption & (kCGWindowListExcludeDesktopElements | kCGWindowListOptionIncludingWindow |
++            kCGWindowListOptionOnScreenAboveWindow | kCGWindowListOptionOnScreenBelowWindow)) && !(imageOption & kCGWindowImageOnlyShadows)) {
++        CGRect everything = CGRectNull;
++        CGDirectDisplayID displays[32];
++        uint32_t count = 0;
++        if (CGGetActiveDisplayList(32, displays, &count) == kCGErrorSuccess)
++            for (uint32_t i = 0; i < count; i++)
++                everything = CGRectUnion(everything, CGDisplayBounds(displays[i]));
++        CGRect wanted = CGRectIsNull(screenBounds) || CGRectIsInfinite(screenBounds) ? everything : screenBounds;
++        CGImageRef shown = CGRectIsEmpty(wanted) ? NULL : copyScreenPicture(wanted, (imageOption & kCGWindowImageShouldBeOpaque) != 0,
++            (imageOption & kCGWindowImageNominalResolution) != 0);
++        if (shown != NULL)
++            return shown;
++    }
++
+     CFArrayRef windows = CGWindowListCreate(listOption, windowID);
+     CGImageRef image = NULL;
+     if (windows != NULL) {
+diff --git a/CoreGraphics/CMakeLists.txt b/CoreGraphics/CMakeLists.txt
+index 6e77266b..9c1d2acf 100644
+--- a/CoreGraphics/CMakeLists.txt
++++ b/CoreGraphics/CMakeLists.txt
+@@ -87,10 +87,9 @@ include_directories(
+ 	${PC_CAIRO_INCLUDE_DIRS}
+ )
+ 
+-if (HAVE_PIPEWIRE)
+-	include_directories(${CMAKE_SOURCE_DIR}/src/libpipewire/include)
+-	add_compile_definitions(HAVE_PIPEWIRE=1)
+-endif ()
++# Pictures of the screen (src/libpipewire: from the display server itself, or through the portal)
++include_directories(${CMAKE_SOURCE_DIR}/src/libpipewire/include)
++add_compile_definitions(DARLING_SCREEN_CAPTURE=1)
+ 
+ set(CoreGraphics_sources
+ 	CGAffineTransform.m
+@@ -204,13 +203,11 @@ add_separated_framework(CoreGraphics
+ 		ColorSync
+ )
+ 
+-# CGDisplayStream uses the same ScreenCast/PipeWire session as the higher-level
+-# capture frameworks. The static client is linked per architecture slice.
+-if (HAVE_PIPEWIRE)
+-	foreach (arch IN LISTS DARLING_ARCHS)
+-		target_link_libraries(CoreGraphics_${arch} PRIVATE darling_pipewire_client)
+-	endforeach ()
+-endif ()
++# CGDisplayCreateImage, CGWindowListCreateImage and CGDisplayStream; ScreenCaptureKit goes through them. The static library is
++# linked per architecture slice.
++foreach (arch IN LISTS DARLING_ARCHS)
++	target_link_libraries(CoreGraphics_${arch} PRIVATE darling_screen_capture)
++endforeach ()
+ 
+ # NSBundle finds the backends through the framework's Resources link.
+ InstallSymlink("Versions/Current/Resources" "${CMAKE_INSTALL_PREFIX}/libexec/darling/System/Library/Frameworks/CoreGraphics.framework/Resources")
+@@ -340,10 +337,10 @@ if (DARLING_PPC)
+ 			"${o2_ppc_mirror}" "${o2_ppc_mirror}/include" "${o2_ppc_mirror}/include/Onyx2D"
+ 			"${cf_ppc_mirror_dir}/corefoundation" "${cf_ppc_mirror_dir}/corefoundation/include"
+ 			"${fnd_ppc_mirror}/include" "${fnd_ppc_mirror}/include/Foundation"
+-		# Screen capture through PipeWire (CGDisplayCreateImage, CGWindowListCreateImage) is not in the ppc slice: its
+-		# client library (darling_pipewire_client) has no ppc build.
++		# Screen capture (CGDisplayCreateImage, CGWindowListCreateImage) is not in the ppc slice: its library
++		# (darling_screen_capture) has no ppc build.
+ 		COMPILE_OPTIONS
+-			-x objective-c -fnext-runtime -fobjc-exceptions -fconstant-cfstrings -UHAVE_PIPEWIRE
++			-x objective-c -fnext-runtime -fobjc-exceptions -fconstant-cfstrings -UDARLING_SCREEN_CAPTURE
+ 			-include math.h -include stdlib.h -include CoreFoundation/CoreFoundation.h -include Foundation/Foundation.h
+ 		OUTPUT_NAME CoreGraphics
+ 		INSTALL_NAME /System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics
+diff --git a/tests/cg-display-stream-contract.c b/tests/cg-display-stream-contract.c
+index 83ddc174..b406683e 100644
+--- a/tests/cg-display-stream-contract.c
++++ b/tests/cg-display-stream-contract.c
+@@ -147,7 +147,8 @@ int main(void)
+                 struct timespec pause = { 3, 0 };
+                 nanosleep(&pause, NULL);
+                 CGDisplayStreamStop(slow);
+-                CHECK(throttled >= 2);
++                /* A display that doesn't change gives one complete frame and then none. */
++                CHECK(throttled >= 1);
+                 CHECK(throttled <= 7);
+                 CHECK(!decreasing);
+             }
+diff --git a/tests/screencapture-every-way.m b/tests/screencapture-every-way.m
+new file mode 100644
+index 00000000..90ea1ce4
+--- /dev/null
++++ b/tests/screencapture-every-way.m
+@@ -0,0 +1,205 @@
++// CFLAGS: -framework AppKit -framework ApplicationServices -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo
++// A window full of one colour is on the screen; every way to take a picture of the screen has to show that colour: CGWindowListCreateImage's
++// usual question for everything, CGDisplayCreateImage, ScreenCaptureKit's screenshots (image, sample buffer, screenshot output with a file), a stream
++// (a first frame although nothing changes, then the change), and the screencapture tool. In a session whose display server gives no
++// pictures and that has no portal the test has nothing to look at: 77.
++#import <AppKit/AppKit.h>
++#import <ScreenCaptureKit/ScreenCaptureKit.h>
++#import <CoreMedia/CoreMedia.h>
++#import <CoreVideo/CoreVideo.h>
++#undef check // AssertMacros.h
++
++static int failed;
++static void check(const char *name, BOOL good, NSString *what) {
++    printf("%s %s%s%s\n", good ? "ok  " : "FAIL", name, good ? "" : ": ", good ? "" : [what UTF8String]);
++    fflush(stdout);
++    if (!good) failed = 1;
++}
++// The share of pixels with the colour, in thousandths
++static int share(const uint8_t *p, size_t stride, size_t w, size_t h, int r, int g, int b) {
++    size_t n = 0;
++    for (size_t y = 0; y < h; y += 2)
++        for (size_t x = 0; x < w; x += 2) {
++            const uint8_t *q = p + y * stride + x * 4;
++            n += abs(q[2] - r) < 12 && abs(q[1] - g) < 12 && abs(q[0] - b) < 12;
++        }
++    return w && h ? (int) (n * 4000 / (w * h)) : 0;
++}
++static int shareOfImage(CGImageRef image, int r, int g, int b) {
++    if (image == NULL) return -1;
++    size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
++    uint8_t *p = calloc(h, w * 4);
++    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++    CGContextRef c = CGBitmapContextCreate(p, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
++    CGContextDrawImage(c, CGRectMake(0, 0, w, h), image);
++    int found = share(p, w * 4, w, h, r, g, b);
++    CGContextRelease(c); CGColorSpaceRelease(space); free(p);
++    return found;
++}
++// Of a 420v or BGRA buffer
++static int shareOfBuffer(CVPixelBufferRef buffer, int r, int g, int b) {
++    if (buffer == NULL) return -1;
++    CVPixelBufferLockBaseAddress(buffer, kCVPixelBufferLock_ReadOnly);
++    size_t w = CVPixelBufferGetWidth(buffer), h = CVPixelBufferGetHeight(buffer), n = 0;
++    int found;
++    if (CVPixelBufferGetPlaneCount(buffer) == 2) {
++        const uint8_t *y0 = CVPixelBufferGetBaseAddressOfPlane(buffer, 0), *c0 = CVPixelBufferGetBaseAddressOfPlane(buffer, 1);
++        size_t ys = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0), cs = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1);
++        for (size_t y = 0; y < h; y += 2)
++            for (size_t x = 0; x < w; x += 2) {
++                double l = (y0[y * ys + x] - 16) * 255 / 219.0, cb = (c0[y / 2 * cs + x] - 128) * 255 / 224.0, cr = (c0[y / 2 * cs + x + 1] - 128) * 255 / 224.0;
++                double red = l + 1.5748 * cr, blue = l + 1.8556 * cb, green = (l - 0.2126 * red - 0.0722 * blue) / 0.7152;
++                n += fabs(red - r) < 12 && fabs(green - g) < 12 && fabs(blue - b) < 12;
++            }
++        found = (int) (n * 4000 / (w * h));
++    } else
++        found = share(CVPixelBufferGetBaseAddress(buffer), CVPixelBufferGetBytesPerRow(buffer), w, h, r, g, b);
++    CVPixelBufferUnlockBaseAddress(buffer, kCVPixelBufferLock_ReadOnly);
++    return found;
++}
++// On Wayland no client is told where its window lies, and the compositor's pictures of single windows aren't used yet: open, not a failure of what is there.
++static void checkWindow(const char *name, int found, int least) {
++    if (found < least && getenv("WAYLAND_DISPLAY")) printf("open %s: %d (Wayland)\n", name, found);
++    else check(name, found >= least, [NSString stringWithFormat: @"%d of at least %d", found, least]);
++}
++static BOOL waitFor(BOOL (^done)(void), double seconds) {
++    NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++    while (!done() && [end timeIntervalSinceNow] > 0) {
++        NSEvent *event = [NSApp nextEventMatchingMask: NSEventMaskAny untilDate: [NSDate dateWithTimeIntervalSinceNow: 0.02] inMode: NSDefaultRunLoopMode dequeue: YES];
++        if (event) [NSApp sendEvent: event];
++    }
++    return done();
++}
++
++@interface Frames : NSObject <SCStreamOutput, SCStreamDelegate> {
++@public
++    int frames, violet, green;
++    OSType format;
++    size_t width, height;
++    NSError *stopped;
++}
++@end
++@implementation Frames
++- (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sample ofType:(SCStreamOutputType)type {
++    CVPixelBufferRef buffer = CMSampleBufferGetImageBuffer(sample);
++    if (buffer == NULL) return;
++    int v = shareOfBuffer(buffer, 160, 40, 220), g = shareOfBuffer(buffer, 30, 170, 60);
++    @synchronized (self) {
++        frames++; violet = v; green = g;
++        format = CVPixelBufferGetPixelFormatType(buffer); width = CVPixelBufferGetWidth(buffer); height = CVPixelBufferGetHeight(buffer);
++    }
++}
++- (void)stream:(SCStream *)stream didStopWithError:(NSError *)error { stopped = [error retain]; }
++@end
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular];
++        NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 400, 300) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
++        [window setBackgroundColor: [NSColor colorWithDeviceRed: 160 / 255. green: 40 / 255. blue: 220 / 255. alpha: 1]];
++        [window makeKeyAndOrderFront: nil];
++        [NSApp finishLaunching];
++        waitFor(^{ return NO; }, 1.5);
++        if (!CGPreflightScreenCaptureAccess()) {
++            printf("SKIP: this session gives no pictures of the screen\n");
++            return 77;
++        }
++
++        CGDirectDisplayID display = CGMainDisplayID();
++        CGRect bounds = CGDisplayBounds(display);
++        CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display);
++        size_t wide = CGDisplayModeGetPixelWidth(mode), high = CGDisplayModeGetPixelHeight(mode);
++        int least = (int) (400 * 280 * 1000 / (bounds.size.width * bounds.size.height)) * 8 / 10;
++
++        CGImageRef image = CGDisplayCreateImage(display);
++        int found = shareOfImage(image, 160, 40, 220);
++        check("CGDisplayCreateImage", found >= least && CGImageGetWidth(image) == wide && CGImageGetHeight(image) == high,
++            [NSString stringWithFormat: @"%d of at least %d; %zux%zu of %zux%zu", found, least, image ? CGImageGetWidth(image) : 0, image ? CGImageGetHeight(image) : 0, wide, high]);
++        CGImageRelease(image);
++        image = CGWindowListCreateImage(CGRectInfinite, kCGWindowListOptionOnScreenOnly, kCGNullWindowID, kCGWindowImageDefault);
++        found = shareOfImage(image, 160, 40, 220);
++        check("CGWindowListCreateImage of the whole screen", found >= least && CGImageGetWidth(image) >= wide, [NSString stringWithFormat: @"%d of at least %d", found, least]);
++        CGImageRelease(image);
++        CGRect part = CGRectMake(bounds.origin.x + 10, bounds.origin.y + 20, 200, 100);
++        image = CGDisplayCreateImageForRect(display, part);
++        check("a part of the display has its size", image && CGImageGetWidth(image) == 200 * wide / (size_t) bounds.size.width && CGImageGetHeight(image) == 100 * high / (size_t) bounds.size.height, @"another size");
++        CGImageRelease(image);
++        image = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, (CGWindowID) [window windowNumber], kCGWindowImageBoundsIgnoreFraming);
++        found = shareOfImage(image, 160, 40, 220);
++        checkWindow("CGWindowListCreateImage of the window", found, 700);
++        CGImageRelease(image);
++
++        __block SCShareableContent *content = nil;
++        [SCShareableContent getShareableContentWithCompletionHandler: ^(SCShareableContent *c, NSError *e) { content = [c retain]; }];
++        waitFor(^{ return (BOOL) (content != nil); }, 3);
++        check("the content that can be shared", [content.displays count] > 0, @"no display");
++        if ([content.displays count] == 0) return 1;
++        SCDisplay *shared = [content.displays objectAtIndex: 0];
++        SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay: shared excludingApplications: @[] exceptingWindows: @[]];
++        SCStreamConfiguration *configuration = [[SCStreamConfiguration alloc] init];
++        // Read from a new configuration on macOS 27.3.1
++        check("a new configuration", configuration.width == 1920 && configuration.height == 1080 && configuration.pixelFormat == '420v' && configuration.showsCursor
++            && configuration.queueDepth == 8 && !configuration.scalesToFit, @"other values");
++        configuration.width = 800;
++        configuration.height = (NSInteger) (800 * bounds.size.height / bounds.size.width);
++
++        __block int answer = -2;
++        __block size_t width = 0;
++        [SCScreenshotManager captureImageWithFilter: filter configuration: configuration completionHandler: ^(CGImageRef i, NSError *e) {
++            if (e) NSLog(@"%@", e);
++            width = i ? CGImageGetWidth(i) : 0;
++            answer = shareOfImage(i, 160, 40, 220);
++        }];
++        waitFor(^{ return (BOOL) (answer != -2); }, 5);
++        check("SCScreenshotManager's image", answer >= least && width == 800, [NSString stringWithFormat: @"%d of at least %d, width %zu", answer, least, width]);
++        answer = -2;
++        [SCScreenshotManager captureSampleBufferWithFilter: filter configuration: configuration completionHandler: ^(void *s, NSError *e) {
++            if (e) NSLog(@"%@", e);
++            answer = shareOfBuffer(s ? CMSampleBufferGetImageBuffer((CMSampleBufferRef) s) : NULL, 160, 40, 220);
++        }];
++        waitFor(^{ return (BOOL) (answer != -2); }, 5);
++        check("SCScreenshotManager's sample buffer", answer >= least, [NSString stringWithFormat: @"%d of at least %d", answer, least]);
++        for (SCWindow *one in content.windows)
++            if (one.windowID == (CGWindowID) [window windowNumber]) {
++                SCStreamConfiguration *own = [[SCStreamConfiguration alloc] init];
++                own.width = 200; own.height = 150;
++                answer = -2;
++                [SCScreenshotManager captureImageWithFilter: [[SCContentFilter alloc] initWithDesktopIndependentWindow: one] configuration: own completionHandler: ^(CGImageRef i, NSError *e) {
++                    if (e) NSLog(@"%@", e);
++                    answer = shareOfImage(i, 160, 40, 220);
++                }];
++                waitFor(^{ return (BOOL) (answer != -2); }, 5);
++                checkWindow("a screenshot of the window alone", answer, 600);
++            }
++
++        Frames *frames = [[Frames alloc] init];
++        SCStream *stream = [[SCStream alloc] initWithFilter: filter configuration: configuration delegate: frames];
++        NSError *error = nil;
++        [stream addStreamOutput: frames type: SCStreamOutputTypeScreen sampleHandlerQueue: dispatch_queue_create("frames", NULL) error: &error];
++        __block int started = 0;
++        [stream startCaptureWithCompletionHandler: ^(NSError *e) { if (e) NSLog(@"%@", e); started = e ? -1 : 1; }];
++        waitFor(^{ return (BOOL) (started != 0); }, 8);
++        waitFor(^{ @synchronized (frames) { return (BOOL) (frames->frames > 0); } }, 4);
++        check("a stream's first frame, on a screen that stands still", frames->violet >= least && frames->format == '420v' && frames->width == 800,
++            [NSString stringWithFormat: @"started %d, %d frames, %d of at least %d, format %d, width %zu", started, frames->frames, frames->violet, least, (int) frames->format, frames->width]);
++        [window setBackgroundColor: [NSColor colorWithDeviceRed: 30 / 255. green: 170 / 255. blue: 60 / 255. alpha: 1]];
++        [window display];
++        waitFor(^{ @synchronized (frames) { return (BOOL) (frames->green >= least); } }, 4);
++        check("the stream shows the change", frames->green >= least && frames->violet == 0, [NSString stringWithFormat: @"%d frames, %d new, %d old", frames->frames, frames->green, frames->violet]);
++        __block int ended = 0;
++        [stream stopCaptureWithCompletionHandler: ^(NSError *e) { ended = e ? -1 : 1; }];
++        waitFor(^{ return (BOOL) (ended != 0); }, 4);
++        check("the stream stops, without an error", ended == 1 && frames->stopped == nil, @"no");
++
++        NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent: [NSString stringWithFormat: @"shot-%d.png", getpid()]];
++        NSTask *task = [NSTask launchedTaskWithLaunchPath: @"/usr/sbin/screencapture" arguments: @[ @"-x", path ]];
++        waitFor(^{ return (BOOL) ![task isRunning]; }, 15);
++        NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData: [NSData dataWithContentsOfFile: path]];
++        found = shareOfImage([rep CGImage], 30, 170, 60);
++        check("the screencapture tool", ![task isRunning] && [task terminationStatus] == 0 && found >= least && (size_t) [rep pixelsWide] == wide, [NSString stringWithFormat: @"%d of at least %d", found, least]);
++        [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
++        printf(failed ? "FAIL\n" : "PASS\n");
++        return failed;
++    }
++}

@@ -1,0 +1,96 @@
+[d addObserver:b forKeyPath:@"start" options:all | NSKeyValueObservingOptionInitial context:NULL]
+  observer with initial told: start {kind=1, new=<null>} by NSUserDefaults
+[d addObserver:v forKeyPath:@"plain" options:all | NSKeyValueObservingOptionPrior context:NULL]
+[d setObject:@"one" forKey:@"plain"]
+  with prior told: plain {kind=1, notificationIsPrior=1, old=<null>} by NSUserDefaults
+  with prior told: plain {kind=1, new=one, old=<null>} by NSUserDefaults
+  observer told: plain {kind=1, new=one, old=<null>} by NSUserDefaults
+  notification from standard, first thread 1
+[d setObject:@"one" forKey:@"plain"]
+  notification from standard, first thread 1
+[d setObject:@"two" forKey:@"plain"]
+  with prior told: plain {kind=1, notificationIsPrior=1, old=one} by NSUserDefaults
+  with prior told: plain {kind=1, new=two, old=one} by NSUserDefaults
+  observer told: plain {kind=1, new=two, old=one} by NSUserDefaults
+  notification from standard, first thread 1
+[d setBool:YES forKey:@"flag"]
+  observer told: flag {kind=1, new=1, old=<null>} by NSUserDefaults
+  notification from standard, first thread 1
+[d setInteger:3 forKey:@"flag"]
+  observer told: flag {kind=1, new=3, old=1} by NSUserDefaults
+  notification from standard, first thread 1
+[d setObject:@[@1] forKey:@"list"]
+  observer told: list {kind=1, new=(    1), old=<null>} by NSUserDefaults
+  notification from standard, first thread 1
+[d setValue:@"kvc" forKey:@"plain"]
+  with prior told: plain {kind=1, notificationIsPrior=1, old=two} by NSUserDefaults
+  with prior told: plain {kind=1, new=kvc, old=two} by NSUserDefaults
+  observer told: plain {kind=1, new=kvc, old=two} by NSUserDefaults
+  notification from standard, first thread 1
+[d removeObjectForKey:@"plain"]
+  with prior told: plain {kind=1, notificationIsPrior=1, old=kvc} by NSUserDefaults
+  with prior told: plain {kind=1, new=<null>, old=kvc} by NSUserDefaults
+  observer told: plain {kind=1, new=<null>, old=kvc} by NSUserDefaults
+  notification from standard, first thread 1
+[d removeObjectForKey:@"plain"]
+  notification from standard, first thread 1
+[d setObject:nil forKey:@"list"]
+  observer told: list {kind=1, new=<null>, old=(    1)} by NSUserDefaults
+  notification from standard, first thread 1
+[d registerDefaults:@{@"plain": @"registered"}]
+  with prior told: plain {kind=1, notificationIsPrior=1, old=<null>} by NSUserDefaults
+  with prior told: plain {kind=1, new=registered, old=<null>} by NSUserDefaults
+  observer told: plain {kind=1, new=registered, old=<null>} by NSUserDefaults
+  notification from standard, first thread 1
+[d setObject:@"registered" forKey:@"plain"]
+  notification from standard, first thread 1
+[d setVolatileDomain:@{@"plain": @"volatile"} forName:@"mine"]
+  notification from standard, first thread 1
+[d setObject:@"from the first" forKey:@"plain"]
+  with prior told: plain {kind=1, notificationIsPrior=1, old=registered} by NSUserDefaults
+  with prior told: plain {kind=1, new=from the first, old=registered} by NSUserDefaults
+  observer told: plain {kind=1, new=from the first, old=registered} by NSUserDefaults
+  second object told: plain {kind=1, new=from the first, old=registered} by NSUserDefaults
+  notification from standard, first thread 1
+[o setObject:@"from the second" forKey:@"plain"]
+  with prior told: plain {kind=1, notificationIsPrior=1, old=from the first} by NSUserDefaults
+  with prior told: plain {kind=1, new=from the second, old=from the first} by NSUserDefaults
+  observer told: plain {kind=1, new=from the second, old=from the first} by NSUserDefaults
+  second object told: plain {kind=1, new=from the second, old=from the first} by NSUserDefaults
+  notification from another, first thread 1
+  notification from another, first thread 1
+[u setObject:@1 forKey:@"key"]
+  suite told: key {kind=1, new=1, old=<null>} by NSUserDefaults
+  notification from another, first thread 1
+[u2 setObject:@2 forKey:@"key"]
+  suite told: key {kind=1, new=2, old=1} by NSUserDefaults
+  notification from another, first thread 1
+CFPreferencesSetAppValue(CFSTR("plain"), CFSTR("by CF"), kCFPreferencesCurrentApplication)
+  with prior told: plain {kind=1, notificationIsPrior=1, old=from the second} by NSUserDefaults
+  with prior told: plain {kind=1, new=by CF, old=from the second} by NSUserDefaults
+  observer told: plain {kind=1, new=by CF, old=from the second} by NSUserDefaults
+  second object told: plain {kind=1, new=by CF, old=from the second} by NSUserDefaults
+CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+dispatch_sync(dispatch_get_global_queue(0, 0), ^{ [d setObject:@"other thread" forKey:@"plain"]; })
+  with prior told: plain {kind=1, notificationIsPrior=1, old=by CF} by NSUserDefaults
+  with prior told: plain {kind=1, new=other thread, old=by CF} by NSUserDefaults
+  observer told: plain {kind=1, new=other thread, old=by CF} by NSUserDefaults
+  second object told: plain {kind=1, new=other thread, old=by CF} by NSUserDefaults
+  notification from standard, first thread 1
+[d setPersistentDomain:@{@"plain": @"whole"} forName:NSProcessInfo.processInfo.processName]
+  notification from standard, first thread 1
+[d removePersistentDomainForName:NSProcessInfo.processInfo.processName]
+  notification from standard, first thread 1
+[d setObject:@"after" forKey:@"plain"]
+  with prior told: plain {kind=1, notificationIsPrior=1, old=other thread} by NSUserDefaults
+  with prior told: plain {kind=1, new=after, old=other thread} by NSUserDefaults
+  second object told: plain {kind=1, new=after, old=other thread} by NSUserDefaults
+  notification from standard, first thread 1
+  with prior told: plain {kind=1, notificationIsPrior=1, old=after} by NSUserDefaults
+  with prior told: plain {kind=1, new=registered, old=after} by NSUserDefaults
+  second object told: plain {kind=1, new=registered, old=after} by NSUserDefaults
+  notification from standard, first thread 1
+  notification from standard, first thread 1
+  suite told: key {kind=1, new=<null>, old=2} by NSUserDefaults
+  notification from another, first thread 1
+ended 0

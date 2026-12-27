@@ -1,0 +1,132 @@
+A part that outlives its owner no longer names it: submenus, cells and layout managers
+
+A submenu points to the menu it is in, a cell to its control, a layout manager to its text. These pointers aren't retained. Three of them were left as they were when the part was taken away (-[NSMenuItem setSubmenu:] and
+-[NSControl setCell:] with another one) or when the owner was given back (NSTextStorage). Whoever follows such a pointer later reads memory where something else lives.
+
+Found with EiskaltDC++ 2.4.2 for macOS, an application that nobody here had seen: Qt keeps its menus in objects of its own and gives them back in any order, and the menu bar's observer (-[WaylandAppMenu menuStructureChanged:])
+followed supermenu into a menu that was gone. It crashed in every run (4 of 4 on two versions); with this it runs through and quits (2 of 2). The other two were found without an application, by putting the same question to
+all public pairs of owner and part (factory-next/intelligence/orphans.py: 984 pairs and chains joined, 13 seconds); it finds none of the kind any more.
+
+No comparison with macOS is needed for this: a right system doesn't hand out an object that is gone. NOT KNOWN: whether macOS clears the cell's control at the moment when the cell is replaced, or only when the control goes.
+
+Test: cocotron/tests/appkit-owners-that-are-gone.m; without this it ends with signal 11, with it it passes, also in strict memory (which found a mistake in the first version of this very repair).
+
+diff --git a/src/external/cocotron/AppKit/NSControl.m b/src/external/cocotron/AppKit/NSControl.m
+index c1121a0..9ed378f 100644
+--- a/src/external/cocotron/AppKit/NSControl.m
++++ b/src/external/cocotron/AppKit/NSControl.m
+@@ -412,6 +412,9 @@ static NSMutableDictionary *cellClassDictionary = nil;
+ 
+ - (void) setCell: (NSCell *) cell {
+     cell = [cell retain];
++    // The old cell may outlive this control, which it doesn't belong to any more. Test: appkit-owners-that-are-gone
++    if (_cell != cell && [_cell controlView] == self)
++        [_cell setControlView: nil];
+     [_cell release];
+     _cell = cell;
+     // The cell belongs to this control from now on, also before the first drawing.
+diff --git a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuItem.m b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuItem.m
+index 19da369..8e281b7 100644
+--- a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuItem.m
++++ b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuItem.m
+@@ -632,7 +632,11 @@ static BOOL usesUserKeyEquivalents = YES;
+ 
+ - (void) setSubmenu: (NSMenu *) submenu {
+     submenu = [submenu retain];
+-    [NS_EXTRA(NSMenuItem, self)->_submenu release];
++    // The old one may outlive the menu that it was in, and whoever looks for its main menu follows supermenu. Test: appkit-owners-that-are-gone
++    NSMenu *old = NS_EXTRA(NSMenuItem, self)->_submenu;
++    if (old != submenu && _menu != nil && [old supermenu] == _menu)
++        [old setSupermenu: nil];
++    [old release];
+     NS_EXTRA(NSMenuItem, self)->_submenu = submenu;
+     // "The action method assigned to menu items that open submenus"
+     // (https://developer.apple.com/documentation/appkit/nsmenu/submenuaction(_:)); interface files name it, too, with the submenu as the
+diff --git a/src/external/cocotron/tests/appkit-owners-that-are-gone.m b/src/external/cocotron/tests/appkit-owners-that-are-gone.m
+new file mode 100644
+index 0000000..402260d
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-owners-that-are-gone.m
+@@ -0,0 +1,39 @@
++// A part that outlives its owner must not go on naming it: a submenu that was replaced and its menu, a cell that was replaced and its control, a layout manager and its text. The pointer back isn't retained, so
++// whoever follows it afterwards reads memory where something else lives, or nothing. Found with EiskaltDC++ (Qt keeps its menus in objects of its own and gives them back in any order: the menu bar's
++// observer followed supermenu into a menu that was gone) and, for the other two, by asking all public pairs of owner and part the same question (Darling's lab, factory-next/intelligence/orphans.py).
++// That a freed object must not be handed out needs no comparison. Build: clang -framework AppKit appkit-owners-that-are-gone.m
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++extern id objc_initWeak(id *, id), objc_loadWeakRetained(id *);
++static int failures;
++static void check(const char *what, id *owner, void *was, void *says) {
++    id still = objc_loadWeakRetained(owner); BOOL gone = still == nil; [still release]; BOOL ok = gone && says == NULL; failures += !ok;
++    printf("%s %s: %s%s\n", ok ? "ok" : "FAIL", what, gone ? "the owner is gone" : "the owner is still there", !says ? ", and nobody is named" : says == was ? ", and is still named" : ", and another is named");
++}
++int main(void) {
++    [NSApplication sharedApplication];
++    id weak = nil; void *was;
++    NSMenu *old = [[NSMenu alloc] initWithTitle: @"old"];
++    @autoreleasepool {
++        NSMenu *menu = [[NSMenu alloc] initWithTitle: @"menu"]; NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: @"item" action: NULL keyEquivalent: @""]; was = menu;
++        [menu addItem: item]; [item setSubmenu: old]; objc_initWeak(&weak, menu); failures += [old supermenu] != menu;
++        NSMenu *new = [[NSMenu alloc] initWithTitle: @"new"]; [item setSubmenu: new]; failures += [new supermenu] != menu; [new release]; [item release]; [menu release];
++    }
++    check("a submenu that was replaced", &weak, was, [old supermenu]); [old release];
++
++    NSCell *cell;
++    @autoreleasepool {
++        NSControl *control = [[NSControl alloc] initWithFrame: NSMakeRect(0, 0, 50, 20)]; cell = [[NSActionCell alloc] initTextCell: @"cell"]; was = control;
++        [control setCell: cell]; objc_initWeak(&weak, control); failures += [cell controlView] != control;
++        NSActionCell *other = [[NSActionCell alloc] initTextCell: @"other"]; [control setCell: other]; failures += [other controlView] != control; [other release]; [control release];
++    }
++    check("a cell that was replaced", &weak, was, [cell controlView]); [cell release];
++
++    NSLayoutManager *layout = [NSLayoutManager new];
++    @autoreleasepool {
++        NSTextStorage *text = [[NSTextStorage alloc] initWithString: @"some text"]; was = text; [text addLayoutManager: layout]; objc_initWeak(&weak, text);
++        NSTextContainer *container = [[NSTextContainer alloc] initWithContainerSize: NSMakeSize(200, 200)]; [layout addTextContainer: container]; [container release]; (void)[layout glyphRangeForTextContainer: container]; [text release];
++    }
++    check("a layout manager", &weak, was, [layout textStorage]); printf("%s it has no glyphs any more: %lu\n", [layout numberOfGlyphs] ? "FAIL" : "ok", (unsigned long)[layout numberOfGlyphs]); failures += [layout numberOfGlyphs] != 0; [layout release];
++    printf("%d failures\n", failures); return failures != 0;
++}
+diff --git a/src/private-frameworks/UIFoundation/src/NSLayoutManager-Private.h b/src/private-frameworks/UIFoundation/src/NSLayoutManager-Private.h
+index 404b49d..9a9b7a9 100644
+--- a/src/private-frameworks/UIFoundation/src/NSLayoutManager-Private.h
++++ b/src/private-frameworks/UIFoundation/src/NSLayoutManager-Private.h
+@@ -28,6 +28,7 @@
+ @interface NSLayoutManager (UIFoundationTextStorageMove)
+ // Tells the text views of this layout manager that it now works on textStorage (nil: none): their storage, selection,
+ // display and size follow. A nil storage only invalidates the display; the views are not sized against no text.
++- (void) _textStorageIsGone: (NSTextStorage *) textStorage;
+ - (void) _updateTextViewsForTextStorage: (NSTextStorage *) textStorage;
+ @end
+ 
+diff --git a/src/private-frameworks/UIFoundation/src/NSLayoutManager.m b/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
+index b32fbda..ed5855c 100644
+--- a/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
++++ b/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
+@@ -402,6 +402,12 @@ static BOOL typesetterOverridesGeometryOrSpacing(NSTypesetter *typesetter) {
+     return NO;
+ }
+ 
++// From the text's dealloc: it mustn't be asked for with -textStorage, which would put it into an autorelease pool once more.
++- (void) _textStorageIsGone: (NSTextStorage *) textStorage {
++    if (_textStorage == textStorage)
++        [self setTextStorage: nil];
++}
++
+ - (void) setTextStorage: (NSTextStorage *) textStorage {
+ 
+     if (textStorage == _textStorage) {
+diff --git a/src/private-frameworks/UIFoundation/src/NSTextStorage.m b/src/private-frameworks/UIFoundation/src/NSTextStorage.m
+index ccc28c4..0e6c03b 100644
+--- a/src/private-frameworks/UIFoundation/src/NSTextStorage.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextStorage.m
+@@ -155,6 +155,9 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+ 
+ - (void) dealloc {
+     updateDelegateObservation(self, _delegate, NO);
++    // Somebody else may keep a layout manager: it must not go on naming a text that is gone. Test: appkit-owners-that-are-gone
++    for (NSLayoutManager *layoutManager in _layoutManagers)
++        [layoutManager _textStorageIsGone: self];
+     [_layoutManagers release];
+     NS_EXTRA_FREE(NSTextStorage, self);
+     [super dealloc];

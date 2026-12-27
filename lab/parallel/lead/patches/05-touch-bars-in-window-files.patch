@@ -1,0 +1,164 @@
+diff --git a/src/external/cocotron/AppKit/NSCustomTouchBarItem.m b/src/external/cocotron/AppKit/NSCustomTouchBarItem.m
+index 4d858b613..1e31f1b4a 100644
+--- a/src/external/cocotron/AppKit/NSCustomTouchBarItem.m
++++ b/src/external/cocotron/AppKit/NSCustomTouchBarItem.m
+@@ -18,6 +18,8 @@
+ */
+ 
+ #import <AppKit/NSCustomTouchBarItem.h>
++#import <AppKit/NSView.h>
++#import <AppKit/NSViewController.h>
+ 
+ @implementation NSCustomTouchBarItem
+ 
+@@ -26,11 +28,32 @@
+ 
+ // A plain view and no label, until the program sets others (macOS 27.3.1).
+ - (NSView *) view {
++    NSViewController *controller = [self viewController];
++    if (controller != nil)
++        return [controller view];
+     if (_view == nil)
+         _view = [[NSView alloc] initWithFrame: NSZeroRect];
+     return _view;
+ }
+ 
++NS_EXTRA_SYNTHESIZE_RETAIN(NSCustomTouchBarItem, viewController, _viewController, NSViewController *, viewController,
++                           setViewController:)
++
++// The keys are those of the window files that Interface Builder writes. Test: tests/appkit-touchbar-from-nib.m
++- (instancetype) initWithCoder: (NSCoder *) coder {
++    if ((self = [super initWithCoder: coder]) != nil) {
++        [self setViewController: [coder decodeObjectForKey: @"NSCustomTouchBarItemViewController"]];
++        _customizationLabel = [[coder decodeObjectForKey: @"NSTouchBarItemCustomizationLabel"] copy];
++    }
++    return self;
++}
++
++- (void) encodeWithCoder: (NSCoder *) coder {
++    [super encodeWithCoder: coder];
++    [coder encodeObject: [self viewController] forKey: @"NSCustomTouchBarItemViewController"];
++    [coder encodeObject: _customizationLabel forKey: @"NSTouchBarItemCustomizationLabel"];
++}
++
+ - (NSString *) customizationLabel {
+     return _customizationLabel != nil ? _customizationLabel : @"";
+ }
+@@ -47,6 +70,9 @@
+ 
+ - (void) dealloc {
+     [_view release];
++    if (NS_EXTRA_ALLOCATED(NSCustomTouchBarItem, self))
++        [NS_EXTRA(NSCustomTouchBarItem, self)->_viewController release];
++    NS_EXTRA_FREE(NSCustomTouchBarItem, self);
+     [_customizationLabel release];
+     [super dealloc];
+ }
+diff --git a/src/external/cocotron/AppKit/NSPopoverTouchBarItem.m b/src/external/cocotron/AppKit/NSPopoverTouchBarItem.m
+index dfe4ed0a4..eaa4e22d4 100644
+--- a/src/external/cocotron/AppKit/NSPopoverTouchBarItem.m
++++ b/src/external/cocotron/AppKit/NSPopoverTouchBarItem.m
+@@ -37,6 +37,31 @@ NS_EXTRA_SYNTHESIZE_RETAIN(NSPopoverTouchBarItem, collapsedRepresentationImage,
+ NS_EXTRA_SYNTHESIZE_COPY(NSPopoverTouchBarItem, collapsedRepresentationLabel, _collapsedRepresentationLabel, NSString *,
+                          collapsedRepresentationLabel, setCollapsedRepresentationLabel:)
+ 
++- (instancetype) initWithCoder: (NSCoder *) coder {
++    if ((self = [super initWithCoder: coder]) != nil) {
++        [self setPopoverTouchBar: [coder decodeObjectForKey: @"NSPopoverTouchBarItemPopoverTouchBar"]];
++        [self setPressAndHoldTouchBar: [coder decodeObjectForKey: @"NSPopoverTouchBarItemPressAndHoldTouchBar"]];
++        [self setCollapsedRepresentation: [coder decodeObjectForKey: @"NSPopoverTouchBarItemCollapsedRepresentation"]];
++        [self setCollapsedRepresentationImage: [coder decodeObjectForKey: @"NSPopoverTouchBarItemCollapsedRepresentationImage"]];
++        [self setCollapsedRepresentationLabel: [coder decodeObjectForKey: @"NSPopoverTouchBarItemCollapsedRepresentationLabel"]];
++        [self setCustomizationLabel: [coder decodeObjectForKey: @"NSTouchBarItemCustomizationLabel"]];
++        if ([coder containsValueForKey: @"NSPopoverTouchBarItemShowsCloseButton"])
++            [self setShowsCloseButton: [coder decodeBoolForKey: @"NSPopoverTouchBarItemShowsCloseButton"]];
++    }
++    return self;
++}
++
++- (void) encodeWithCoder: (NSCoder *) coder {
++    [super encodeWithCoder: coder];
++    [coder encodeObject: [self popoverTouchBar] forKey: @"NSPopoverTouchBarItemPopoverTouchBar"];
++    [coder encodeObject: [self pressAndHoldTouchBar] forKey: @"NSPopoverTouchBarItemPressAndHoldTouchBar"];
++    [coder encodeObject: [self collapsedRepresentation] forKey: @"NSPopoverTouchBarItemCollapsedRepresentation"];
++    [coder encodeObject: [self collapsedRepresentationImage] forKey: @"NSPopoverTouchBarItemCollapsedRepresentationImage"];
++    [coder encodeObject: [self collapsedRepresentationLabel] forKey: @"NSPopoverTouchBarItemCollapsedRepresentationLabel"];
++    [coder encodeObject: NS_EXTRA(NSPopoverTouchBarItem, self)->_customizationLabel forKey: @"NSTouchBarItemCustomizationLabel"];
++    [coder encodeBool: [self showsCloseButton] forKey: @"NSPopoverTouchBarItemShowsCloseButton"];
++}
++
+ - (BOOL) showsCloseButton {
+     return !NS_EXTRA(NSPopoverTouchBarItem, self)->_hidesCloseButton;
+ }
+diff --git a/src/external/cocotron/AppKit/NSTouchBar.m b/src/external/cocotron/AppKit/NSTouchBar.m
+index b0a116f4c..e22577b80 100644
+--- a/src/external/cocotron/AppKit/NSTouchBar.m
++++ b/src/external/cocotron/AppKit/NSTouchBar.m
+@@ -77,10 +77,18 @@ TOUCH_BAR_COLLECTION(NSSet, _templateItems, templateItems, setTemplateItems:)
+ }
+ 
+ - (instancetype) initWithCoder: (NSCoder *) coder {
+-    return [self init];
++    if ((self = [self init]) != nil) {
++        [self setDefaultItemIdentifiers: [coder decodeObjectForKey: @"NSTouchBarDefaultItemIdentifiers"]];
++        [self setTemplateItems: [coder decodeObjectForKey: @"NSTouchBarTemplateItems"]];
++        [self setCustomizationIdentifier: [coder decodeObjectForKey: @"NSTouchBarCustomizationIdentifier"]];
++    }
++    return self;
+ }
+ 
+ - (void) encodeWithCoder: (NSCoder *) coder {
++    [coder encodeObject: _defaultItemIdentifiers forKey: @"NSTouchBarDefaultItemIdentifiers"];
++    [coder encodeObject: [self templateItems] forKey: @"NSTouchBarTemplateItems"];
++    [coder encodeObject: [self customizationIdentifier] forKey: @"NSTouchBarCustomizationIdentifier"];
+ }
+ 
+ + (void) presentSystemModalTouchBar: (NSTouchBar *) touchBar
+diff --git a/src/external/cocotron/AppKit/NSTouchBarItem.m b/src/external/cocotron/AppKit/NSTouchBarItem.m
+index f44a9b923..48ab46aa5 100644
+--- a/src/external/cocotron/AppKit/NSTouchBarItem.m
++++ b/src/external/cocotron/AppKit/NSTouchBarItem.m
+@@ -65,6 +65,17 @@ NS_EXTRA_SYNTHESIZE_ASSIGN(NSTouchBarItem, visibilityPriority, _visibilityPriori
+     return self;
+ }
+ 
++- (instancetype) initWithCoder: (NSCoder *) coder {
++    if ((self = [self initWithIdentifier: [coder decodeObjectForKey: @"NSTouchBarItemIdentifier"]]) != nil)
++        [self setVisibilityPriority: [coder decodeFloatForKey: @"NSTouchBarItemVisibilityPriority"]];
++    return self;
++}
++
++- (void) encodeWithCoder: (NSCoder *) coder {
++    [coder encodeObject: _identifier forKey: @"NSTouchBarItemIdentifier"];
++    [coder encodeFloat: [self visibilityPriority] forKey: @"NSTouchBarItemVisibilityPriority"];
++}
++
+ - (void) dealloc {
+     [_identifier release];
+     NS_EXTRA_FREE(NSTouchBarItem, self);
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSCustomTouchBarItem.h b/src/external/cocotron/AppKit/include/AppKit/NSCustomTouchBarItem.h
+index 6a0c380fe..925c88da6 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSCustomTouchBarItem.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSCustomTouchBarItem.h
+@@ -22,14 +22,20 @@
+ #import <AppKit/NSTouchBarItem.h>
+ #import <Foundation/Foundation.h>
+ 
+-@class NSView;
++@class NSView, NSViewController;
+ 
++#define _NS_SIDE_NSCustomTouchBarItem 0, 1,
+ @interface NSCustomTouchBarItem : NSTouchBarItem {
+     NSView *_view;
+     NSString *_customizationLabel;
+     NS_LEGACY_IVAR_PAD(_NSCustomTouchBarItemReserved, 28)
++    NS_EXTRA_IVARS_BEGIN(NSCustomTouchBarItem)
++        NSViewController *_viewController;
++    NS_SIDE_IVARS_END(NSCustomTouchBarItem)
+ }
+ @property(retain) NSView *view;
++// Its view is the item's, as long as there is one.
++@property(retain) NSViewController *viewController;
+ @property(copy) NSString *customizationLabel;
+ @end
+ 

@@ -1,0 +1,30 @@
+type 1 new: a 0 b 0 parent 0, count 0
+type 1 a added: a 2 b 0 parent 2, count 0
+type 1 flushed: a 1 b 0 parent 1, count 3
+type 1 a replaced: a 2 b 0 parent 1, count 2
+type 1 flushed: a 1 b 0 parent 1, count 3
+type 1 b added, a removed: a 0 b 2 parent 1, count 2
+type 1 flushed: a 0 b 1 parent 1, count 3
+type 1 b removed and added: a 0 b 2 parent 1, count 2
+type 1 flushed: a 0 b 1 parent 1, count 3
+type 1 a added and removed: a 0 b 1 parent 1, count 3
+type 2 new: a 0 b 0 parent 0, count 0
+type 2 a added: a 2 b 0 parent 2, count 0
+type 2 flushed: a 1 b 0 parent 1, count 3
+type 2 a replaced: a 2 b 0 parent 1, count 2
+type 2 flushed: a 1 b 0 parent 1, count 3
+type 2 b added, a removed: a 0 b 2 parent 1, count 2
+type 2 flushed: a 0 b 1 parent 1, count 3
+type 2 b removed and added: a 0 b 2 parent 1, count 2
+type 2 flushed: a 0 b 1 parent 1, count 3
+type 2 a added and removed: a 0 b 1 parent 1, count 3
+type 3 new: a 0 b 0 parent 0, count 0
+type 3 a added: a 2 b 0 parent 2, count 0
+type 3 flushed: a 1 b 0 parent 1, count 3
+type 3 a replaced: a 2 b 0 parent 1, count 2
+type 3 flushed: a 1 b 0 parent 1, count 3
+type 3 b added, a removed: a 0 b 2 parent 1, count 2
+type 3 flushed: a 0 b 1 parent 1, count 3
+type 3 b removed and added: a 0 b 2 parent 1, count 2
+type 3 flushed: a 0 b 1 parent 1, count 3
+type 3 a added and removed: a 0 b 1 parent 1, count 3

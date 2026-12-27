@@ -1,0 +1,3 @@
+# macOS 27.3 (26C62), arm64, SDK 27.3
+test	result	said
+nw-listener	ok	ok: and answers there | ok: the listener is cancelled | ok: it still says which port it had | == service | ok: ready | ok: the service is advertised under its name | browser state 1, error 0 | ok: the browser finds it | ok: with its TXT record | ok: type and domain | ok: on the loopback interface | ok: a connection to the service reaches the listener | browser: added 1, altered 1, removed 1 | ok: the browser hears that it is gone | ok: and so does the listener | ok: the listener itself goes on | browser state 3, error 0 | ok: the listener is cancelled | ok: it still says which port it had | PASS

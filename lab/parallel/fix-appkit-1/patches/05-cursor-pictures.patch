@@ -1,0 +1,361 @@
+Standard cursors have a picture and a hot spot, there is a current cursor before anyone sets one, column and row resize cursors exist, and frameResizeCursorFromPosition:inDirections: answers instead of raising.
+Evidence: compat/calls (macOS 27.3.1): sizes and hot spots of the arrow and the I-beam. GUESS: the other sizes, and which cursor answers no direction or an unknown position. The pictures are drawn by our own code.
+Measured here: NSCursor 60 of 63 answers. Run here: tests with "ursor" in the name, none that passed before fails; new test appkit-cursor-has-a-picture passes, and it changes appkit-cursor-frame-resize, whose guess that an empty set raises was wrong. The whole set has not been run with it. Not run in a real Darling. Doesn't need 04.
+
+diff --git a/src/external/cocotron/AppKit/NSCursor.m b/src/external/cocotron/AppKit/NSCursor.m
+index 0651cc647..d396ebd1c 100644
+--- a/src/external/cocotron/AppKit/NSCursor.m
++++ b/src/external/cocotron/AppKit/NSCursor.m
+@@ -17,6 +17,8 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
++#import <AppKit/NSBezierPath.h>
++#import <AppKit/NSColor.h>
+ #import <AppKit/NSCursor.h>
+ #import <AppKit/NSCursor+Private.h>
+ #import <AppKit/NSDisplay.h>
+@@ -25,7 +27,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import <AppKit/NSRaise.h>
+ #import <CoreGraphics/CGDirectDisplay.h>
+ #import <CoreGraphics/CGSNativeConnection.h>
++#import <Foundation/NSAffineTransform.h>
+ #import <Foundation/NSNull.h>
++#import <objc/runtime.h>
+ 
+ id NSPlatformCreateCursorImpWithName(NSString *name) {
+     return [[[NSDisplay currentDisplay] cursorWithName: name] retain];
+@@ -44,6 +48,122 @@ void NSPlatformSetCursorImp(id object) {
+     [[NSDisplay currentDisplay] setCursor: object];
+ }
+ 
++// Pictures of the standard cursors, for programs that show or send on the pointer's look (screen recorders, remote desktops); on the screen the
++// display backend's own cursor is used. Drawn here from lines; the sizes and hot spots of the arrow and the I-beam are those of macOS 27.3.1
++// (tier 2, compat/calls), the others are GUESSES around them.
++static char nameKey;
++
++typedef struct {
++    NSSize size;
++    NSPoint hotSpot; // from the top left
++    void (*draw)(CGFloat angle);
++    CGFloat angle;
++} CursorPicture;
++
++static void outlined(NSBezierPath *path) {
++    [path setLineJoinStyle: NSRoundLineJoinStyle];
++    [path setLineWidth: 2];
++    [[NSColor whiteColor] set];
++    [path stroke];
++    [[NSColor blackColor] set];
++    [path fill];
++}
++
++static NSBezierPath *polygon(const CGFloat (*points)[2], int count) {
++    NSBezierPath *path = [NSBezierPath bezierPath];
++    for (int i = 0; i < count; i++) {
++        NSPoint point = NSMakePoint(points[i][0], points[i][1]);
++        if (i == 0)
++            [path moveToPoint: point];
++        else
++            [path lineToPoint: point];
++    }
++    [path closePath];
++    return path;
++}
++
++// Coordinates from the top left, down
++static void drawArrow(CGFloat unused) {
++    static const CGFloat points[][2] = {{5, 5}, {5, 21.5}, {9, 17.8}, {11.6, 24}, {14.2, 22.9}, {11.7, 16.9}, {16.9, 16.9}};
++    outlined(polygon(points, 7));
++}
++
++static void turn(CGFloat x, CGFloat y, CGFloat angle) {
++    NSAffineTransform *transform = [NSAffineTransform transform];
++    [transform translateXBy: x yBy: y];
++    [transform rotateByDegrees: angle];
++    [transform concat];
++}
++
++static void drawBeam(CGFloat angle) {
++    static const CGFloat points[][2] = {{-3.5, -8}, {-1, -7.5}, {0, -7}, {1, -7.5}, {3.5, -8}, {3.5, -7}, {0.5, -6}, {0.5, 6}, {3.5, 7}, {3.5, 8}, {1, 7.5}, {0, 7}, {-1, 7.5}, {-3.5, 8}, {-3.5, 7}, {-0.5, 6}, {-0.5, -6}, {-3.5, -7}};
++    turn(12, 11, angle);
++    outlined(polygon(points, 18));
++}
++
++static void drawCross(CGFloat unused) {
++    static const CGFloat points[][2] = {{-0.5, -8}, {0.5, -8}, {0.5, -0.5}, {8, -0.5}, {8, 0.5}, {0.5, 0.5}, {0.5, 8}, {-0.5, 8}, {-0.5, 0.5}, {-8, 0.5}, {-8, -0.5}, {-0.5, -0.5}};
++    turn(12, 12, 0);
++    outlined(polygon(points, 12));
++}
++
++static void drawTwoWays(CGFloat angle) {
++    static const CGFloat points[][2] = {{-9, 0}, {-5, -4}, {-5, -1}, {5, -1}, {5, -4}, {9, 0}, {5, 4}, {5, 1}, {-5, 1}, {-5, 4}};
++    turn(12, 12, angle);
++    outlined(polygon(points, 10));
++}
++
++static void drawOneWay(CGFloat angle) {
++    static const CGFloat points[][2] = {{-5, -1}, {5, -1}, {5, -4}, {9, 0}, {5, 4}, {5, 1}, {-5, 1}};
++    turn(12, 12, angle);
++    outlined(polygon(points, 7));
++}
++
++static void drawPointingHand(CGFloat unused) {
++    static const CGFloat points[][2] = {{11, 5}, {13.4, 5}, {13.4, 12}, {21, 13.5}, {22, 15}, {20.5, 24}, {12, 24}, {5.5, 16.5}, {7, 15}, {11, 17.5}};
++    outlined(polygon(points, 10));
++}
++
++static void drawOpenHand(CGFloat unused) {
++    static const CGFloat points[][2] = {{8, 6}, {10, 6}, {10.7, 12}, {11.4, 4}, {13.4, 4}, {13.8, 12}, {15, 5}, {17, 5}, {16.8, 12.5}, {18.8, 8}, {20.6, 8.6}, {18.5, 21}, {10.5, 21}, {4, 14}, {5.5, 12.5}, {9, 15}};
++    outlined(polygon(points, 16));
++}
++
++static void drawClosedHand(CGFloat unused) {
++    static const CGFloat points[][2] = {{8, 9}, {11, 8}, {14, 8}, {17, 8.5}, {19.5, 10}, {18.5, 21}, {10.5, 21}, {6, 15}, {6.5, 12.5}, {8.5, 13}};
++    outlined(polygon(points, 10));
++}
++
++static CursorPicture pictureOfCursorNamed(NSString *name) {
++    static const struct {
++        const char *name;
++        CursorPicture picture;
++    } all[] = {
++        {"IBeamCursor", {{23, 22}, {12, 11}, drawBeam, 0}},
++        {"IBeamCursorForVerticalLayout", {{23, 22}, {12, 11}, drawBeam, 90}},
++        {"crosshairCursor", {{24, 24}, {12, 12}, drawCross, 0}},
++        {"pointingHandCursor", {{32, 32}, {12, 5}, drawPointingHand, 0}},
++        {"openHandCursor", {{32, 32}, {13, 13}, drawOpenHand, 0}},
++        {"closedHandCursor", {{32, 32}, {13, 13}, drawClosedHand, 0}},
++        {"resizeLeftRightCursor", {{24, 24}, {12, 12}, drawTwoWays, 0}},
++        {"resizeUpDownCursor", {{24, 24}, {12, 12}, drawTwoWays, 90}},
++        {"frameResizeNorthWestSouthEastCursor", {{24, 24}, {12, 12}, drawTwoWays, 45}},
++        {"frameResizeNorthEastSouthWestCursor", {{24, 24}, {12, 12}, drawTwoWays, -45}},
++        {"resizeRightCursor", {{24, 24}, {12, 12}, drawOneWay, 0}},
++        {"frameResizeSouthEastCursor", {{24, 24}, {12, 12}, drawOneWay, 45}},
++        {"resizeDownCursor", {{24, 24}, {12, 12}, drawOneWay, 90}},
++        {"frameResizeSouthWestCursor", {{24, 24}, {12, 12}, drawOneWay, 135}},
++        {"resizeLeftCursor", {{24, 24}, {12, 12}, drawOneWay, 180}},
++        {"frameResizeNorthWestCursor", {{24, 24}, {12, 12}, drawOneWay, 225}},
++        {"resizeUpCursor", {{24, 24}, {12, 12}, drawOneWay, 270}},
++        {"frameResizeNorthEastCursor", {{24, 24}, {12, 12}, drawOneWay, 315}},
++    };
++    for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++)
++        if ([name isEqualToString: [NSString stringWithUTF8String: all[i].name]])
++            return all[i].picture;
++    return (CursorPicture){{28, 40}, {5, 5}, drawArrow, 0};
++}
++
+ @implementation NSCursor
+ 
+ static NSMutableArray *_cursorStack = nil;
+@@ -54,12 +174,13 @@ static NSMutableArray *_cursorStack = nil;
+     }
+ }
+ 
++// The arrow before anyone set another: neither is nil on macOS 27.3.1 (tier 2, compat/calls). Test: appkit-cursor-has-a-picture
+ + (NSCursor *) currentCursor {
+-    return [[[_cursorStack lastObject] retain] autorelease];
++    return [[[_cursorStack lastObject] retain] autorelease] ?: [NSCursor arrowCursor];
+ }
+ 
+ + (NSCursor *) currentSystemCursor {
+-    return [[[_cursorStack lastObject] retain] autorelease];
++    return [self currentCursor];
+ }
+ 
+ - initWithCoder: (NSCoder *) coder {
+@@ -91,6 +212,7 @@ static NSMutableArray *_cursorStack = nil;
+ 
+ - initWithName: (NSString *) name {
+     NS_EXTRA(NSCursor, self)->_platformCursor = NSPlatformCreateCursorImpWithName(name);
++    objc_setAssociatedObject(self, &nameKey, name, OBJC_ASSOCIATION_COPY);
+     return self;
+ }
+ 
+@@ -289,18 +411,15 @@ static NSMutableArray *_cursorStack = nil;
+ // inward south, both north-south; topLeft outward is north-west, inward south-east, both north-west to south-east;
+ // likewise for the others). The empty set is documented as not allowed.
+ // GUESS (not in the public documentation, not observed): which of this tree's cursors stands for each picture (the
+-// four edge arrows are the existing arrow cursors, the corners are the diagonal arrows above) and that an empty set
+-// raises NSInvalidArgumentException.
++// four edge arrows are the existing arrow cursors, the corners are the diagonal arrows above).
++// QUIRK: an empty set and an unknown position are answered with a cursor, not an exception. Evidence: black-box observation on macOS 27.3.1
++// (tier 2, compat/calls); that they are both directions and the arrow is a GUESS. Test: appkit-cursor-frame-resize
+ + (NSCursor *) frameResizeCursorFromPosition: (NSCursorFrameResizePosition) position
+                                  inDirections: (NSCursorFrameResizeDirections) directions
+ {
+     BOOL inward = (directions & NSCursorFrameResizeDirectionsInward) != 0;
+     BOOL outward = (directions & NSCursorFrameResizeDirectionsOutward) != 0;
+-    if (!inward && !outward)
+-        [NSException raise: NSInvalidArgumentException
+-                    format: @"+[NSCursor frameResizeCursorFromPosition:inDirections:] needs at least one direction"];
+-
+-    BOOL both = inward && outward;
++    BOOL both = inward == outward;
+     switch (position) {
+     case NSCursorFrameResizePositionTop:
+         return both ? [self resizeUpDownCursor] : outward ? [self resizeUpCursor] : [self resizeDownCursor];
+@@ -327,10 +446,24 @@ static NSMutableArray *_cursorStack = nil;
+                                                     : outward ? @"frameResizeSouthWestCursor"
+                                                               : @"frameResizeNorthEastCursor"];
+     }
+-    [NSException raise: NSInvalidArgumentException
+-                format: @"+[NSCursor frameResizeCursorFromPosition:inDirections:]: unknown position %lu",
+-                        (unsigned long) position];
+-    return nil;
++    return [self arrowCursor];
++}
++
++// Between the columns and the rows of a table, by the ways the divider can still go. The names of Apple's documentation.
+++ (NSCursor *) columnResizeCursor {
++    return [self columnResizeCursorInDirections: NSHorizontalDirectionsAll];
++}
++
+++ (NSCursor *) columnResizeCursorInDirections: (NSHorizontalDirections) directions {
++    return directions == NSHorizontalDirectionsLeft ? [self resizeLeftCursor] : directions == NSHorizontalDirectionsRight ? [self resizeRightCursor] : [self resizeLeftRightCursor];
++}
++
+++ (NSCursor *) rowResizeCursor {
++    return [self rowResizeCursorInDirections: NSVerticalDirectionsAll];
++}
++
+++ (NSCursor *) rowResizeCursorInDirections: (NSVerticalDirections) directions {
++    return directions == NSVerticalDirectionsUp ? [self resizeUpCursor] : directions == NSVerticalDirectionsDown ? [self resizeDownCursor] : [self resizeUpDownCursor];
+ }
+ 
+ // Not in Apple's headers. SDL, GLFW, Qt, Chromium and others ask for these names and fall back to an arrow without them; the names and what each is used for are in their
+@@ -470,10 +603,25 @@ static NSMutableArray *_cursorStack = nil;
+ }
+ 
+ - (NSImage *) image {
++    NSString *name = objc_getAssociatedObject(self, &nameKey);
++
++    if (NS_EXTRA(NSCursor, self)->_image == nil && name != nil) {
++        CursorPicture picture = pictureOfCursorNamed(name);
++        NS_EXTRA(NSCursor, self)->_image = [[NSImage imageWithSize: picture.size
++                                                           flipped: YES
++                                                    drawingHandler: ^BOOL(NSRect rect) {
++            picture.draw(picture.angle);
++            return YES;
++        }] retain];
++    }
+     return NS_EXTRA(NSCursor, self)->_image;
+ }
+ 
+ - (NSPoint) hotSpot {
++    NSString *name = objc_getAssociatedObject(self, &nameKey);
++
++    if (name != nil)
++        return pictureOfCursorNamed(name).hotSpot;
+     return NS_EXTRA(NSCursor, self)->_hotSpot;
+ }
+ 
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSCursor.h b/src/external/cocotron/AppKit/include/AppKit/NSCursor.h
+index 3e57c04ce..562da8c54 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSCursor.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSCursor.h
+@@ -47,6 +47,19 @@ typedef NS_OPTIONS(NSUInteger, NSCursorFrameResizeDirections) {
+     NSCursorFrameResizeDirectionsAll = NSCursorFrameResizeDirectionsInward | NSCursorFrameResizeDirectionsOutward,
+ };
+ 
++// The ways a divider can go
++typedef NS_OPTIONS(NSUInteger, NSHorizontalDirections) {
++    NSHorizontalDirectionsLeft = 1 << 0,
++    NSHorizontalDirectionsRight = 1 << 1,
++    NSHorizontalDirectionsAll = NSHorizontalDirectionsLeft | NSHorizontalDirectionsRight,
++};
++
++typedef NS_OPTIONS(NSUInteger, NSVerticalDirections) {
++    NSVerticalDirectionsUp = 1 << 0,
++    NSVerticalDirectionsDown = 1 << 1,
++    NSVerticalDirectionsAll = NSVerticalDirectionsUp | NSVerticalDirectionsDown,
++};
++
+ @interface NSCursor : NSObject <NSSecureCoding> {
+     NS_LEGACY_IVAR_PAD(_NSCursorReserved, 12)
+     NS_EXTRA_IVARS_BEGIN(NSCursor)
+@@ -83,6 +96,11 @@ typedef NS_OPTIONS(NSUInteger, NSCursorFrameResizeDirections) {
+ + (NSCursor *) frameResizeCursorFromPosition: (NSCursorFrameResizePosition) position
+                                  inDirections: (NSCursorFrameResizeDirections) directions;
+ 
++@property(class, readonly, retain, nonnull) NSCursor *columnResizeCursor;
+++ (NSCursor *) columnResizeCursorInDirections: (NSHorizontalDirections) directions;
++@property(class, readonly, retain, nonnull) NSCursor *rowResizeCursor;
+++ (NSCursor *) rowResizeCursorInDirections: (NSVerticalDirections) directions;
++
+ @property(class, readonly, retain, nonnull) NSCursor *dragCopyCursor;
+ @property(class, readonly, retain, nonnull) NSCursor *dragLinkCursor;
+ @property(class, readonly, retain, nonnull) NSCursor *operationNotAllowedCursor;
+diff --git a/src/external/cocotron/tests/appkit-cursor-frame-resize.m b/src/external/cocotron/tests/appkit-cursor-frame-resize.m
+index b666c8e6f..cb421e1c8 100644
+--- a/src/external/cocotron/tests/appkit-cursor-frame-resize.m
++++ b/src/external/cocotron/tests/appkit-cursor-frame-resize.m
+@@ -11,8 +11,7 @@ static void expect(BOOL condition, NSString *message)
+ }
+ 
+ // GUESS (not in the public documentation, not observed): which cursor answers each position and direction set (the
+-// documentation's table is pictures of arrows; this follows their compass directions), and that an empty set
+-// raises. Every EXPECT below pins that guess.
++// documentation's table is pictures of arrows; this follows their compass directions). Every EXPECT below pins that guess.
+ int main(void)
+ {
+     NSAutoreleasePool *pool = [NSAutoreleasePool new];
+@@ -68,13 +67,9 @@ int main(void)
+     expect(nwse != [NSCursor crosshairCursor] && nwse != [NSCursor arrowCursor] && nwse != [NSCursor resizeUpDownCursor],
+            @"GUESS: a corner is none of the existing cursors");
+ 
+-    BOOL raised = NO;
+-    @try {
+-        [c frameResizeCursorFromPosition:NSCursorFrameResizePositionTop inDirections:0];
+-    } @catch (NSException *exception) {
+-        raised = [[exception name] isEqual:NSInvalidArgumentException];
+-    }
+-    expect(raised, @"GUESS: an empty direction set raises NSInvalidArgumentException (documented as not allowed)");
++    // macOS 27.3.1 answers these with a cursor too (compat/calls); which one is a guess
++    expect([c frameResizeCursorFromPosition:NSCursorFrameResizePositionTop inDirections:0] == [NSCursor resizeUpDownCursor], @"GUESS: no direction is both");
++    expect([c frameResizeCursorFromPosition:(NSCursorFrameResizePosition)77 inDirections:all] == [NSCursor arrowCursor], @"GUESS: an unknown position is the arrow");
+ 
+     [pool drain];
+     printf("PASS: +[NSCursor frameResizeCursorFromPosition:inDirections:]\n");
+diff --git a/src/external/cocotron/tests/appkit-cursor-has-a-picture.m b/src/external/cocotron/tests/appkit-cursor-has-a-picture.m
+new file mode 100644
+index 000000000..6f682c351
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-cursor-has-a-picture.m
+@@ -0,0 +1,36 @@
++// CFLAGS: -framework AppKit
++// A standard cursor has a picture and a hot spot in it, and there is a current cursor before anyone set one. Evidence: macOS 27.3.1, compat/calls.
++#import <AppKit/AppKit.h>
++
++static int failures;
++static void expect(BOOL condition, const char *what) {
++    if (!condition) {
++        failures++;
++        printf("FAIL: %s\n", what);
++    }
++}
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        expect([NSCursor currentCursor] == [NSCursor arrowCursor] && [NSCursor currentSystemCursor] != nil, "the arrow is current at the start");
++        expect(NSEqualSizes([[[NSCursor arrowCursor] image] size], NSMakeSize(28, 40)) && NSEqualPoints([[NSCursor arrowCursor] hotSpot], NSMakePoint(5, 5)), "the arrow's picture and hot spot");
++        expect(NSEqualSizes([[[NSCursor IBeamCursor] image] size], NSMakeSize(23, 22)) && NSEqualPoints([[NSCursor IBeamCursor] hotSpot], NSMakePoint(12, 11)), "the I-beam's picture and hot spot");
++        for (NSCursor *cursor in @[ [NSCursor arrowCursor], [NSCursor IBeamCursor], [NSCursor crosshairCursor], [NSCursor pointingHandCursor], [NSCursor resizeLeftRightCursor], [NSCursor resizeUpCursor] ]) {
++            NSBitmapImageRep *picture = [NSBitmapImageRep imageRepWithData: [[cursor image] TIFFRepresentation]];
++            NSInteger dark = 0;
++            for (NSInteger y = 0; y < [picture pixelsHigh]; y++)
++                for (NSInteger x = 0; x < [picture pixelsWide]; x++) {
++                    NSColor *color = [[picture colorAtX: x y: y] colorUsingColorSpace: [NSColorSpace sRGBColorSpace]];
++                    dark += [color alphaComponent] > 0.5 && [color redComponent] < 0.6;
++                }
++            expect(dark > 10 && dark < [picture pixelsHigh] * [picture pixelsWide] / 2, "a cursor's picture shows something");
++        }
++        NSImage *own = [[NSImage alloc] initWithSize: NSMakeSize(3, 3)];
++        NSCursor *mine = [[NSCursor alloc] initWithImage: own hotSpot: NSMakePoint(1, 2)];
++        [mine set];
++        expect([NSCursor currentCursor] == mine && [mine image] == own && NSEqualPoints([mine hotSpot], NSMakePoint(1, 2)), "a program's own cursor");
++    }
++    printf(failures ? "FAIL\n" : "PASS\n");
++    return failures != 0;
++}

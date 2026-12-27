@@ -1,0 +1,298 @@
+What NSSpellChecker makes of it, each as observed on macOS 27.3.1 (factory/objc/learned): nothing wrong is {NSNotFound, 0} and not {0, 0}, which is the first letter; the language is "en" until one is set; the
+list of languages in macOS's order; -1 words in a language that isn't there; nil for guesses outside the text and for a document without ignored words. Learned words count, are kept in Library/Spelling/LocalDictionary for all
+programs and can be unlearned; ignored ones count in their document; setIgnoredWords: did nothing. Completions.
+
+diff --git a/src/external/cocotron/AppKit/NSSpellChecker.m b/src/external/cocotron/AppKit/NSSpellChecker.m
+index 18d809073..16cc43bbc 100644
+--- a/src/external/cocotron/AppKit/NSSpellChecker.m
++++ b/src/external/cocotron/AppKit/NSSpellChecker.m
+@@ -81,6 +81,29 @@ static BOOL automaticSettingEnabled(NSString *key) {
+     return value ? [value boolValue] : NO;
+ }
+ 
++// The words that the user has taught the spell checker, for all programs: one to a line, as macOS keeps them.
++static NSString *learnedWordsPath(void) {
++    return [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Spelling/LocalDictionary"];
++}
++
++// In the order in which macOS 27.3.1 names its languages; what it lacks comes after them.
++static NSInteger languagePlace(NSString *language) {
++    static NSArray *known;
++    NSUInteger place;
++
++    if (known == nil)
++        known = [[@"en en_US en_CA en_PH en_GB en_AU en_IN en_SG en_ZA en_NZ en_JP cs da de es fr ga id it is lt hu nl nb nn pl pt_BR pt_PT ro sl fi sv vi tr el bg ru uk he ar ars"
++                componentsSeparatedByString: @" "] retain];
++    place = [known indexOfObject: language];
++    return place == NSNotFound ? NSIntegerMax : (NSInteger) place;
++}
++
++static NSComparisonResult byPlace(id a, id b, void *nothing) {
++    NSInteger x = languagePlace(a), y = languagePlace(b);
++
++    return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : [a caseInsensitiveCompare: b];
++}
++
+ @implementation NSSpellChecker
+ 
+ - init {
+@@ -138,8 +161,7 @@ static NSSpellChecker *shared = nil;
+             [availableLanguages addObjectsFromArray: [engine languages]];
+         }
+ 
+-        [availableLanguages
+-                sortUsingSelector: @selector(caseInsensitiveCompare:)];
++        [availableLanguages sortUsingFunction: byPlace context: NULL];
+     }
+ 
+     return availableLanguages;
+@@ -169,8 +191,15 @@ static NSSpellChecker *shared = nil;
+     _automaticallyIdentifiesLanguages = flag;
+ }
+ 
++// Until one is set, the language of the user, as it is named in the list: "en" for American English on macOS 27.3.1.
+ - (NSString *) language {
+-    return _language;
++    NSString *language = [self currentLanguage];
++
++    if (_language != nil)
++        return _language;
++    if ([[self availableLanguages] containsObject: language])
++        return language;
++    return [[language componentsSeparatedByString: @"_"] objectAtIndex: 0];
+ }
+ 
+ - (BOOL) setLanguage: (NSString *) language {
+@@ -244,11 +273,23 @@ static const char substitutionsAccessoryKey;
+ #pragma mark -
+ #pragma mark Checking Strings for Spelling and Grammar
+ 
++// -1 for a language that isn't there, and without a text (observed on macOS 27.3.1). Numbers count: "text 1" has two words.
+ - (NSInteger) countWordsInString: (NSString *) string
+                         language: (NSString *) language
+ {
+-    NSUnimplementedMethod();
+-    return 0;
++    NSInteger count = 0;
++    __block NSInteger words = 0;
++
++    if (string == nil || (language != nil && ![[self availableLanguages] containsObject: language]))
++        return -1;
++    if ([[self class] _currentSpellEngine] != nil) {
++        [self checkString: string range: NSMakeRange(0, [string length]) types: 0 options: nil inSpellDocumentWithTag: 0 orthography: NULL wordCount: &count];
++        return count;
++    }
++    [string enumerateSubstringsInRange: NSMakeRange(0, [string length])
++                               options: NSStringEnumerationByWords | NSStringEnumerationSubstringNotRequired
++                            usingBlock: ^(NSString *word, NSRange range, NSRange enclosing, BOOL *stop) { words++; }];
++    return words;
+ }
+ 
+ - (NSRange) checkSpellingOfString: (NSString *) string
+@@ -257,7 +298,7 @@ static const char substitutionsAccessoryKey;
+     return [self
+              checkSpellingOfString: string
+                         startingAt: offset
+-                          language: [[NSLocale currentLocale] localeIdentifier]
++                          language: [self language]
+                               wrap: NO
+             inSpellDocumentWithTag: 0
+                          wordCount: NULL];
+@@ -271,10 +312,13 @@ static const char substitutionsAccessoryKey;
+                         wordCount: (NSInteger *) wordCount
+ {
+ 
++    // Observed on macOS 27.3.1: where nothing is wrong, or nothing is left of the text, the place is NSNotFound.
+     NSMutableDictionary *options = [NSMutableDictionary dictionary];
+ 
++    if (offset < 0 || offset > (NSInteger) [string length])
++        return NSMakeRange(NSNotFound, 0);
+     if (language == nil) {
+-        language = [self currentLanguage];
++        language = [self language];
+     }
+ 
+     if (language != nil) {
+@@ -297,8 +341,10 @@ static const char substitutionsAccessoryKey;
+                               orthography: NULL
+                                 wordCount: wordCount];
+ 
++    if ([checking count] == 0 && wrap && offset > 0) // once more from the start
++        return [self checkSpellingOfString: string startingAt: 0 language: language wrap: NO inSpellDocumentWithTag: tag wordCount: wordCount];
+     if ([checking count] == 0)
+-        return NSMakeRange(0, 0);
++        return NSMakeRange(NSNotFound, 0);
+ 
+     NSTextCheckingResult *first = [checking objectAtIndex: 0];
+ 
+@@ -331,8 +377,10 @@ static const char substitutionsAccessoryKey;
+           inSpellDocumentWithTag: (NSInteger) documentTag
+                          details: (NSArray **) outDetails
+ {
+-    NSUnimplementedMethod();
+-    return NSMakeRange(0, 0);
++    // Darling's spell engine knows no grammar, so nothing is wrong: the answer that macOS 27.3.1 gives then.
++    if (outDetails != NULL)
++        *outDetails = nil;
++    return NSMakeRange(NSNotFound, 0);
+ }
+ 
+ - (NSArray *) checkString: (NSString *) string
+@@ -368,14 +416,32 @@ static const char substitutionsAccessoryKey;
+                                                                                                           options: 0
+                                                                                                             range: range];
+ 
++    NSOrthography *given = [options objectForKey: NSTextCheckingOrthographyKey];
++
++    if (given == nil) // the language that is chosen
++        given = [NSOrthography orthographyWithDominantScript: @"Latn" languageMap: [NSDictionary dictionaryWithObject: [NSArray arrayWithObject: [self language]] forKey: @"Latn"]];
+     NSArray *results = [spellEngine
+             checkString: substring
+                  offset: range.location
+                   types: types
+                 options: options
+-            orthography: [options objectForKey: NSTextCheckingOrthographyKey]
++            orthography: given
+               wordCount: wordCount];
+ 
++    // What the user has taught it, and what he lets pass in this document, isn't wrong
++    if ([results count] > 0) {
++        NSSet *ignored = [NSSet setWithArray: [self ignoredWordsInSpellDocumentWithTag: tag] ?: [NSArray array]];
++        NSMutableArray *wrong = [NSMutableArray array];
++
++        for (NSTextCheckingResult *result in results) {
++            NSString *word = [substring substringWithRange: [result range]];
++
++            if ([result resultType] != NSTextCheckingTypeSpelling || (![self hasLearnedWord: word] && ![ignored containsObject: word]))
++                [wrong addObject: result];
++        }
++        results = wrong;
++    }
++
+ #if DEBUG_CHECKSTRING
+     NSLog(@"    substring: %@", substring);
+     NSLog(@"    results: %@ %@", results, data);
+@@ -519,11 +585,10 @@ static NSString *candidateReplacement(NSString *word) {
+                          language: (NSString *) language
+            inSpellDocumentWithTag: (NSInteger) tag
+ {
+-    id<AKSpellEngine> spellEngine = [[self class] _currentSpellEngine];
+-
+-    NSString *word = [string substringWithRange: range];
+-
+-    return [spellEngine suggestGuessesForWord: word inLanguage: language];
++    // no guess without a word: nil on macOS 27.3.1, and no exception for a range outside the text
++    if (range.length == 0 || NSMaxRange(range) > [string length])
++        return nil;
++    return [[[self class] _currentSpellEngine] suggestGuessesForWord: [string substringWithRange: range] inLanguage: language ?: [self language]];
+ }
+ 
+ #pragma mark -
+@@ -549,7 +614,7 @@ static NSString *candidateReplacement(NSString *word) {
+ }
+ 
+ - (void) closeSpellDocumentWithTag: (NSInteger) tag {
+-    NSUnimplementedMethod();
++    [_tagToData removeObjectForKey: [NSNumber numberWithInteger: tag]];
+ }
+ 
+ - (void) ignoreWord: (NSString *) word inSpellDocumentWithTag: (NSInteger) tag {
+@@ -557,7 +622,8 @@ static NSString *candidateReplacement(NSString *word) {
+ }
+ 
+ - (NSArray *) ignoredWordsInSpellDocumentWithTag: (NSInteger) tag {
+-    return [[self _dataForDocumentTag: tag] ignoredWords];
++    // nil for a document in which none was ignored (observed on macOS 27.3.1)
++    return [[_tagToData objectForKey: [NSNumber numberWithInteger: tag]] ignoredWords];
+ }
+ 
+ - (void) setIgnoredWords: (NSArray *) ignoredWords
+@@ -588,20 +654,56 @@ static NSString *candidateReplacement(NSString *word) {
+                                     language: (NSString *) language
+                       inSpellDocumentWithTag: (NSInteger) tag
+ {
+-    NSUnimplementedMethod();
+-    return 0;
++    id engine = [[self class] _currentSpellEngine];
++
++    if (partialWordRange.length == 0 || NSMaxRange(partialWordRange) > [string length] ||
++        ![engine respondsToSelector: @selector(suggestCompletionsForPartialWordRange:inString:language:)])
++        return nil;
++    return [engine suggestCompletionsForPartialWordRange: partialWordRange inString: string language: language ?: [self language]];
++}
++
++// Another program may have taught it a word since: the file is read again when it has changed.
++- (NSMutableSet *) _learned {
++    static NSDate *read;
++    NSDate *changed = [[[NSFileManager defaultManager] attributesOfItemAtPath: learnedWordsPath() error: NULL] fileModificationDate];
++
++    if (changed != nil && ![changed isEqual: read]) {
++        NSString *text = [NSString stringWithContentsOfFile: learnedWordsPath() encoding: NSUTF8StringEncoding error: NULL];
++
++        [read release];
++        read = [changed retain];
++        if (text != nil) {
++            [_learnedWords setSet: [NSSet setWithArray: [text componentsSeparatedByString: @"\n"]]];
++            [_learnedWords removeObject: @""];
++        }
++    }
++    return _learnedWords;
++}
++
++- (void) _keepLearned {
++    NSString *path = learnedWordsPath();
++    NSArray *words = [[_learnedWords allObjects] sortedArrayUsingSelector: @selector(compare:)];
++
++    [[NSFileManager defaultManager] createDirectoryAtPath: [path stringByDeletingLastPathComponent] withIntermediateDirectories: YES attributes: nil error: NULL];
++    [[[words componentsJoinedByString: @"\n"] stringByAppendingString: @"\n"] writeToFile: path atomically: YES encoding: NSUTF8StringEncoding error: NULL];
+ }
+ 
+ - (BOOL) hasLearnedWord: (NSString *) word {
+-    return [_learnedWords containsObject: word];
++    return word != nil && [[self _learned] containsObject: word];
+ }
+ 
+ - (void) unlearnWord: (NSString *) word {
+-    NSUnimplementedMethod();
++    if (![self hasLearnedWord: word])
++        return;
++    [_learnedWords removeObject: word];
++    [self _keepLearned];
+ }
+ 
+ - (void) learnWord: (NSString *) word {
++    if ([word length] == 0 || [self hasLearnedWord: word])
++        return;
+     [_learnedWords addObject: [[word copy] autorelease]];
++    [self _keepLearned];
+ }
+ 
+ // The quotation marks that the user wants, for all languages: opening and closing double ones, then single ones.
+diff --git a/src/external/cocotron/AppKit/NSSpellCheckerTagData.m b/src/external/cocotron/AppKit/NSSpellCheckerTagData.m
+index 13c3c7e84..09f6f5be3 100644
+--- a/src/external/cocotron/AppKit/NSSpellCheckerTagData.m
++++ b/src/external/cocotron/AppKit/NSSpellCheckerTagData.m
+@@ -30,7 +30,7 @@
+ }
+ 
+ - (void) setIgnoredWords: (NSArray *) words {
+-    [_ignoredWords setByAddingObjectsFromArray: words];
++    [_ignoredWords setSet: [NSSet setWithArray: words ?: [NSArray array]]];
+ }
+ 
+ @end
+diff --git a/src/external/cocotron/AppKit/private-include/AppKit/AKSpellEngines.h b/src/external/cocotron/AppKit/private-include/AppKit/AKSpellEngines.h
+index 0cc039688..117db2036 100644
+--- a/src/external/cocotron/AppKit/private-include/AppKit/AKSpellEngines.h
++++ b/src/external/cocotron/AppKit/private-include/AppKit/AKSpellEngines.h
+@@ -38,6 +38,10 @@
+                   options: (NSDictionary *) options
+               orthography: (NSOrthography *) orthography
+                 wordCount: (NSInteger *) wordCount;
++@optional
++- (NSArray *) suggestCompletionsForPartialWordRange: (NSRange) range
++                                           inString: (NSString *) string
++                                           language: (NSString *) language;
+ @end
+ 
+ @protocol AKSpellEngineClass <NSObject>

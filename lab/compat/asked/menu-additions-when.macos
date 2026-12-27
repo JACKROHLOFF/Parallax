@@ -1,0 +1,44 @@
+== set before
+before launching: App 1 File 1 Edit 1, first item "Preferences…"
+told that it will finish: App 1 File 1 Edit 1, first item "Preferences…"
+finishLaunching came back: App 1 File 2 Edit 8, first item "Settings…"
+told that it has finished: App 1 File 2 Edit 8, first item "Settings…"
+a moment later: App 1 File 2 Edit 8, first item "Settings…"
+== set in will
+before launching:
+told that it will finish:
+set there: App 1 File 1 Edit 1, first item "Preferences…"
+finishLaunching came back: App 1 File 2 Edit 8, first item "Settings…"
+told that it has finished: App 1 File 2 Edit 8, first item "Settings…"
+a moment later: App 1 File 2 Edit 8, first item "Settings…"
+== set in did
+before launching:
+told that it will finish:
+finishLaunching came back:
+told that it has finished:
+set there: App 1 File 2 Edit 8, first item "Settings…"
+a moment later: App 1 File 2 Edit 11, first item "Settings…"
+== set twice
+before launching:
+told that it will finish:
+finishLaunching came back:
+told that it has finished:
+a moment later:
+set later: App 1 File 2 Edit 8, first item "Settings…"
+taken away and set again: App 1 File 2 Edit 11, first item "Settings…"
+set to the same: App 1 File 2 Edit 11, first item "Settings…"
+== menu later
+before launching: App 1 File 1, first item "Preferences…"
+told that it will finish: App 1 File 1, first item "Preferences…"
+finishLaunching came back: App 1 File 2, first item "Settings…"
+told that it has finished: App 1 File 2, first item "Settings…"
+a moment later: App 1 File 2, first item "Settings…"
+== item later
+before launching: App 1 File 1 Edit 1, first item "Preferences…"
+told that it will finish: App 1 File 1 Edit 1, first item "Preferences…"
+finishLaunching came back: App 1 File 2 Edit 8, first item "Settings…"
+told that it has finished: App 1 File 2 Edit 8, first item "Settings…"
+a moment later: App 1 File 2 Edit 8, first item "Settings…"
+another Close put in: App 2 File 3 Edit 8, first item "Settings…"
+a moment later: App 2 File 3 Edit 8, first item "Settings…"
+updated: App 2 File 3 Edit 8, first item "Settings…"

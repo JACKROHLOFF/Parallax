@@ -1,0 +1,18 @@
+#import <Foundation/Foundation.h>
+@interface W : NSObject { @public const char *n; } @end
+@implementation W
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x { NSMutableArray *a = [NSMutableArray array]; for (id q in [c.allKeys sortedArrayUsingSelector:@selector(compare:)]) [a addObject:[NSString stringWithFormat:@"%@=%@", q, [[c[q] description] stringByReplacingOccurrencesOfString:@"\n" withString:@""]]]; printf("  %s told: %s {%s} by %s\n", n, k.UTF8String, [a componentsJoinedByString:@", "].UTF8String, [NSStringFromClass([o class]) UTF8String]); }
+@end
+#define DO(s) printf("%s\n", #s); s; [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.15]];
+int main(void) { @autoreleasepool { setvbuf(stdout, NULL, _IOLBF, 0); NSUserDefaults *d = NSUserDefaults.standardUserDefaults; for (id k in @[@"plain", @"a.b", @"flag", @"list", @"never", @"start"]) [d removeObjectForKey:k];
+ W *a = [W new], *b = [W new], *e = [W new], *s = [W new], *v = [W new]; a->n = "observer"; b->n = "observer with initial"; e->n = "second object"; s->n = "suite"; v->n = "with prior";
+ int all = NSKeyValueObservingOptionNew | NSKeyValueObservingOptionOld; [d addObserver:a forKeyPath:@"plain" options:all context:NULL]; [d addObserver:a forKeyPath:@"flag" options:all context:NULL]; [d addObserver:a forKeyPath:@"list" options:all context:NULL];
+ DO([d addObserver:b forKeyPath:@"start" options:all | NSKeyValueObservingOptionInitial context:NULL]) DO([d addObserver:v forKeyPath:@"plain" options:all | NSKeyValueObservingOptionPrior context:NULL])
+ [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) { printf("  notification from %s, first thread %d\n", n.object == d ? "standard" : n.object ? "another" : "nil", NSThread.isMainThread); }];
+ DO([d setObject:@"one" forKey:@"plain"]) DO([d setObject:@"one" forKey:@"plain"]) DO([d setObject:@"two" forKey:@"plain"]) DO([d setBool:YES forKey:@"flag"]) DO([d setInteger:3 forKey:@"flag"]) DO([d setObject:@[@1] forKey:@"list"]) DO([d setValue:@"kvc" forKey:@"plain"]) DO([d removeObjectForKey:@"plain"]) DO([d removeObjectForKey:@"plain"]) DO([d setObject:nil forKey:@"list"])
+ DO([d registerDefaults:@{@"plain": @"registered"}]) DO([d setObject:@"registered" forKey:@"plain"]) DO([d setVolatileDomain:@{@"plain": @"volatile"} forName:@"mine"])
+ NSUserDefaults *o = [[NSUserDefaults alloc] init]; [o addObserver:e forKeyPath:@"plain" options:all context:NULL]; DO([d setObject:@"from the first" forKey:@"plain"]) DO([o setObject:@"from the second" forKey:@"plain"])
+ NSUserDefaults *u = [[NSUserDefaults alloc] initWithSuiteName:@"org.example.suite"], *u2 = [[NSUserDefaults alloc] initWithSuiteName:@"org.example.suite"]; [u removeObjectForKey:@"key"]; [u addObserver:s forKeyPath:@"key" options:all context:NULL]; DO([u setObject:@1 forKey:@"key"]) DO([u2 setObject:@2 forKey:@"key"])
+ DO(CFPreferencesSetAppValue(CFSTR("plain"), CFSTR("by CF"), kCFPreferencesCurrentApplication)) DO(CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication))
+ DO(dispatch_sync(dispatch_get_global_queue(0, 0), ^{ [d setObject:@"other thread" forKey:@"plain"]; })) DO([d setPersistentDomain:@{@"plain": @"whole"} forName:NSProcessInfo.processInfo.processName]) DO([d removePersistentDomainForName:NSProcessInfo.processInfo.processName])
+ [d removeObserver:a forKeyPath:@"plain"]; DO([d setObject:@"after" forKey:@"plain"]) [d removeObjectForKey:@"plain"]; [d removeObjectForKey:@"flag"]; [u removeObjectForKey:@"key"]; } }

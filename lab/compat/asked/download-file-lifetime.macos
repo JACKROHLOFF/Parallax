@@ -1,0 +1,7 @@
+macOS Version 27.3 (Build 26C62)
+shared session, completion handler (there inside of it: 1) | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+default session, completion handler (there inside of it: 1) | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+default session, delegate | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+ephemeral session, completion handler (there inside of it: 1) | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+ephemeral session, delegate | TEMPORARY/CFNetworkDownload_XXXXXX.tmp | still there after 6 s
+background session, delegate | /.nofollowHOME/Library/Caches/com.apple.nsurlsessiond/Downloads/dfl/CFNetworkDownload_XXXXXX.tmp | gone at once

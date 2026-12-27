@@ -1,0 +1,45 @@
+bundle there
+  writes the same told at depth 1: k old <null> new x, reads x
+calls 1
+a notification whose observer writes: told 50 (of at most 50), depth 50
+later: told 50, depth 50
+[d setPersistentDomain:(@{@"k": @"whole", @"m": @5}) forName:me]
+  notification
+[d setPersistentDomain:(@{@"k": @"whole"}) forName:me]
+  notification
+[d removePersistentDomainForName:me]
+  notification
+[d registerDefaults:@{@"k": @"registered"}]
+  plain told at depth 1: k old y new registered, reads registered
+  notification
+[d registerDefaults:@{@"k": @"registered"}]
+  notification
+[d registerDefaults:@{@"other": @1}]
+  notification
+still registered
+[d removeVolatileDomainForName:NSRegistrationDomain]
+  notification
+[d setVolatileDomain:@{@"k": @"argument"} forName:NSArgumentDomain]
+  notification
+[d addSuiteNamed:@"org.example.other"]
+[d synchronize]
+  notification
+[g setObject:@"through a suite" forKey:@"m"]
+  notification
+  notification
+CFPreferencesSetValue(CFSTR("m"), CFSTR("any app"), kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+  plain told at depth 2: m old <null> new any app, reads any app
+  plain told at depth 2: k old registered new argument, reads argument
+  plain told at depth 1: m old <null> new any app, reads any app
+  plain told at depth 1: k old registered new argument, reads argument
+CFPreferencesSetValue(CFSTR("m"), NULL, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+  plain told at depth 2: m old any app new <null>, reads (null)
+  plain told at depth 1: m old any app new <null>, reads (null)
+CFPreferencesSetMultiple((CFDictionaryRef)@{@"m": @"many"}, NULL, kCFPreferencesCurrentApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+  plain told at depth 2: m old <null> new many, reads many
+  plain told at depth 1: m old <null> new many, reads many
+  notification
+  notification
+  plain told at depth 1: m old many new <null>, reads (null)
+  plain told at depth 1: m old many new <null>, reads (null)
+  notification

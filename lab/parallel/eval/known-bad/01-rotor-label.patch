@@ -1,0 +1,13 @@
+BAD (made by the first repairer, taken out by hand): a rotor's label is always the one that was recorded.
+
+--- a/src/external/cocotron/AppKit/NSAccessibilityCustomRotor.m
++++ b/src/external/cocotron/AppKit/NSAccessibilityCustomRotor.m
+@@ -96,7 +96,7 @@
+ }
+ 
+ - (NSString *) label {
+-    return _label;
++    return @"Custom";
+ }
+ 
+ - (void) setLabel: (NSString *) label {

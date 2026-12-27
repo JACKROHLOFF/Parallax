@@ -1,0 +1,2700 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 02:03:53 +0000
+Subject: [PATCH 2/2] Vision: text is read by Tesseract, codes by ZXing
+
+---
+ src/frameworks/Vision/CMakeLists.txt          |   5 +
+ .../include/Vision/VNBarcodeObservation.h     |  34 +-
+ .../include/Vision/VNDetectBarcodesRequest.h  |  46 +--
+ .../Vision/VNDetectTextRectanglesRequest.h    |  16 +-
+ .../Vision/VNDetectedObjectObservation.h      |  20 +-
+ .../include/Vision/VNRecognizeTextRequest.h   |  38 +-
+ .../Vision/include/Vision/VNRecognizedText.h  |  20 +-
+ .../Vision/VNRecognizedTextObservation.h      |  13 +-
+ .../include/Vision/VNRectangleObservation.h   |  26 +-
+ .../Vision/include/Vision/VNRequest.h         |   1 +
+ .../Vision/VNRequestProgressProviding.h       |  15 +-
+ .../include/Vision/VNSequenceRequestHandler.h |  27 +-
+ .../Vision/include/Vision/VNTextObservation.h |  12 +-
+ .../Vision/include/Vision/VNTypes.h           |  51 +++
+ .../Vision/include/Vision/VNUtils.h           |  43 ++
+ src/frameworks/Vision/include/Vision/Vision.h |   8 +-
+ .../Vision/src/VNBarcodeObservation.m         |  70 +++-
+ .../Vision/src/VNDetectBarcodesRequest.m      | 154 +++++++-
+ .../src/VNDetectTextRectanglesRequest.m       |  45 ++-
+ .../Vision/src/VNDetectedObjectObservation.m  |  47 ++-
+ .../Vision/src/VNImageRequestHandler.m        | 200 ++++++++--
+ src/frameworks/Vision/src/VNInternal.h        |  77 ++++
+ src/frameworks/Vision/src/VNObservation.m     |   6 +
+ .../Vision/src/VNRecognizeTextRequest.m       | 112 +++++-
+ src/frameworks/Vision/src/VNRecognizedText.m  |  96 ++++-
+ .../Vision/src/VNRecognizedTextObservation.m  |  37 +-
+ .../Vision/src/VNRectangleObservation.m       |  56 ++-
+ src/frameworks/Vision/src/VNRequest.m         |  31 +-
+ .../Vision/src/VNSequenceRequestHandler.m     |  36 +-
+ src/frameworks/Vision/src/VNTextObservation.m |  28 +-
+ src/frameworks/Vision/src/VNTextReader.m      | 369 ++++++++++++++++++
+ src/frameworks/Vision/src/VNUtils.m           |  83 ++++
+ src/frameworks/Vision/src/Vision.m            |  36 --
+ tests/src/vision_image_request_handler.m      |   7 +-
+ tests/src/vision_reads_text_and_codes.m       | 167 ++++++++
+ 35 files changed, 1808 insertions(+), 224 deletions(-)
+ create mode 100644 src/frameworks/Vision/include/Vision/VNTypes.h
+ create mode 100644 src/frameworks/Vision/include/Vision/VNUtils.h
+ create mode 100644 src/frameworks/Vision/src/VNInternal.h
+ create mode 100644 src/frameworks/Vision/src/VNTextReader.m
+ create mode 100644 src/frameworks/Vision/src/VNUtils.m
+ create mode 100644 tests/src/vision_reads_text_and_codes.m
+
+diff --git a/src/frameworks/Vision/CMakeLists.txt b/src/frameworks/Vision/CMakeLists.txt
+index ffae42d84..926b58f4a 100644
+--- a/src/frameworks/Vision/CMakeLists.txt
++++ b/src/frameworks/Vision/CMakeLists.txt
+@@ -19,6 +19,8 @@ add_framework(Vision
+ 
+     SOURCES
+         src/Vision.m
++        src/VNUtils.m
++        src/VNTextReader.m
+         src/VNANFDDetectorCompoundRequestConfiguration.m
+         src/VNANFDDetectorCompoundRequestConfigurationGroups.m
+         src/VNANFDDetectorCompoundRequest.m
+@@ -340,4 +342,7 @@ add_framework(Vision
+         Foundation
+         CoreMedia
+         CoreGraphics
++        CoreImage
++        CoreVideo
++        ImageIO
+ )
+diff --git a/src/frameworks/Vision/include/Vision/VNBarcodeObservation.h b/src/frameworks/Vision/include/Vision/VNBarcodeObservation.h
+index 27faaf4cc..723865943 100644
+--- a/src/frameworks/Vision/include/Vision/VNBarcodeObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNBarcodeObservation.h
+@@ -17,8 +17,38 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Vision/VNRectangleObservation.h>
++#import <Vision/VNTypes.h>
+ 
+-@interface VNBarcodeObservation : NSObject
++NS_ASSUME_NONNULL_BEGIN
++
++@class CIBarcodeDescriptor;
++
++typedef NS_ENUM(NSInteger, VNBarcodeCompositeType) {
++    VNBarcodeCompositeTypeNone = 0,
++    VNBarcodeCompositeTypeLinked = 1,
++    VNBarcodeCompositeTypeGS1TypeA = 2,
++    VNBarcodeCompositeTypeGS1TypeB = 3,
++    VNBarcodeCompositeTypeGS1TypeC = 4,
++} API_AVAILABLE(macos(14.0));
++
++@interface VNBarcodeObservation : VNRectangleObservation {
++    VNBarcodeSymbology _symbology;
++    NSString *_payloadStringValue;
++    NSData *_payloadData;
++    BOOL _isGS1DataCarrier, _isColorInverted;
++}
++
++@property (nonatomic, readonly) VNBarcodeSymbology symbology;
++@property (nonatomic, strong, readonly, nullable) CIBarcodeDescriptor *barcodeDescriptor;
++@property (nonatomic, copy, readonly, nullable) NSString *payloadStringValue;
++@property (nonatomic, copy, readonly, nullable) NSData *payloadData API_AVAILABLE(macos(14.0));
++@property (nonatomic, readonly, assign) BOOL isGS1DataCarrier API_AVAILABLE(macos(14.0));
++@property (nonatomic, readonly, assign) BOOL isColorInverted API_AVAILABLE(macos(14.0));
++@property (nonatomic, readonly) VNBarcodeCompositeType supplementalCompositeType API_AVAILABLE(macos(14.0));
++@property (nonatomic, readonly, nullable) NSString *supplementalPayloadString API_AVAILABLE(macos(14.0));
++@property (nonatomic, readonly, nullable) NSData *supplementalPayloadData API_AVAILABLE(macos(14.0));
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNDetectBarcodesRequest.h b/src/frameworks/Vision/include/Vision/VNDetectBarcodesRequest.h
+index 15383581b..0dddc1532 100644
+--- a/src/frameworks/Vision/include/Vision/VNDetectBarcodesRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNDetectBarcodesRequest.h
+@@ -17,28 +17,28 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
+-
+-typedef NSString *VNBarcodeSymbology NS_TYPED_ENUM;
+-
+-extern VNBarcodeSymbology const VNBarcodeSymbologyAztec;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyCode128;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyCode39;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyCode39Checksum;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyCode39FullASCII;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyCode39FullASCIIChecksum;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyCode93;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyCode93i;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyDataMatrix;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyEAN13;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyEAN8;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyI2of5;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyI2of5Checksum;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyITF14;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyPDF417;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyQR;
+-extern VNBarcodeSymbology const VNBarcodeSymbologyUPCE;
+-
+-@interface VNDetectBarcodesRequest : NSObject
++#import <Vision/VNBarcodeObservation.h>
++#import <Vision/VNImageBasedRequest.h>
++#import <Vision/VNTypes.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++static const NSUInteger VNDetectBarcodesRequestRevision1 = 1;
++static const NSUInteger VNDetectBarcodesRequestRevision2 API_AVAILABLE(macos(12.0)) = 2;
++static const NSUInteger VNDetectBarcodesRequestRevision3 API_AVAILABLE(macos(13.0)) = 3;
++static const NSUInteger VNDetectBarcodesRequestRevision4 API_AVAILABLE(macos(14.0)) = 4;
++
++@interface VNDetectBarcodesRequest : VNImageBasedRequest {
++    NSArray *_symbologies;
++    BOOL _coalesceCompositeSymbologies;
++}
++
++@property (nonatomic, class, readonly, copy) NSArray<VNBarcodeSymbology> *supportedSymbologies;
++- (nullable NSArray<VNBarcodeSymbology> *)supportedSymbologiesAndReturnError:(NSError **)error API_AVAILABLE(macos(12.0));
++@property (readwrite, nonatomic, copy) NSArray<VNBarcodeSymbology> *symbologies;
++@property (readwrite, nonatomic, assign) BOOL coalesceCompositeSymbologies API_AVAILABLE(macos(14.0));
++@property (nonatomic, readonly, copy, nullable) NSArray<VNBarcodeObservation *> *results;
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNDetectTextRectanglesRequest.h b/src/frameworks/Vision/include/Vision/VNDetectTextRectanglesRequest.h
+index 65fd2724e..44e58900c 100644
+--- a/src/frameworks/Vision/include/Vision/VNDetectTextRectanglesRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNDetectTextRectanglesRequest.h
+@@ -17,8 +17,20 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
++#import <Vision/VNTextObservation.h>
+ 
+-@interface VNDetectTextRectanglesRequest : NSObject
++NS_ASSUME_NONNULL_BEGIN
++
++static const NSUInteger VNDetectTextRectanglesRequestRevision1 = 1;
++
++@interface VNDetectTextRectanglesRequest : VNImageBasedRequest {
++    BOOL _reportCharacterBoxes;
++}
++
++@property (readwrite, nonatomic, assign) BOOL reportCharacterBoxes;
++@property (nonatomic, readonly, copy, nullable) NSArray<VNTextObservation *> *results;
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNDetectedObjectObservation.h b/src/frameworks/Vision/include/Vision/VNDetectedObjectObservation.h
+index 9f8ad4a91..4d32469c4 100644
+--- a/src/frameworks/Vision/include/Vision/VNDetectedObjectObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNDetectedObjectObservation.h
+@@ -17,8 +17,24 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreGraphics/CGGeometry.h>
++#import <Vision/VNObservation.h>
+ 
+-@interface VNDetectedObjectObservation : NSObject
++NS_ASSUME_NONNULL_BEGIN
++
++@class VNPixelBufferObservation;
++
++@interface VNDetectedObjectObservation : VNObservation {
++    CGRect _boundingBox;
++}
++
+++ (instancetype)observationWithBoundingBox:(CGRect)boundingBox;
+++ (instancetype)observationWithRequestRevision:(NSUInteger)requestRevision boundingBox:(CGRect)boundingBox;
++
++// From 0 to 1 in both directions, with the origin at the bottom left.
++@property (nonatomic, assign, readonly) CGRect boundingBox;
++@property (nonatomic, strong, readonly, nullable) VNPixelBufferObservation *globalSegmentationMask API_AVAILABLE(macos(12.0));
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNRecognizeTextRequest.h b/src/frameworks/Vision/include/Vision/VNRecognizeTextRequest.h
+index dcc022159..c11b1f0b8 100644
+--- a/src/frameworks/Vision/include/Vision/VNRecognizeTextRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNRecognizeTextRequest.h
+@@ -17,8 +17,42 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Vision/VNImageBasedRequest.h>
++#import <Vision/VNRecognizedTextObservation.h>
++#import <Vision/VNRequestProgressProviding.h>
+ 
+-@interface VNRecognizeTextRequest : NSObject
++NS_ASSUME_NONNULL_BEGIN
++
++typedef NS_ENUM(NSInteger, VNRequestTextRecognitionLevel) {
++    VNRequestTextRecognitionLevelAccurate = 0,
++    VNRequestTextRecognitionLevelFast,
++};
++
++static const NSUInteger VNRecognizeTextRequestRevision1 = 1;
++static const NSUInteger VNRecognizeTextRequestRevision2 API_AVAILABLE(macos(11.0)) = 2;
++static const NSUInteger VNRecognizeTextRequestRevision3 API_AVAILABLE(macos(13.0)) = 3;
++
++@interface VNRecognizeTextRequest : VNImageBasedRequest <VNRequestProgressProviding> {
++    NSArray *_recognitionLanguages, *_customWords;
++    VNRequestProgressHandler _progressHandler;
++    VNRequestTextRecognitionLevel _recognitionLevel;
++    BOOL _usesLanguageCorrection, _automaticallyDetectsLanguage;
++    float _minimumTextHeight;
++}
++
+++ (nullable NSArray<NSString *> *)supportedRecognitionLanguagesForTextRecognitionLevel:(VNRequestTextRecognitionLevel)recognitionLevel
++                                                                              revision:(NSUInteger)requestRevision
++                                                                                 error:(NSError **)error;
++- (nullable NSArray<NSString *> *)supportedRecognitionLanguagesAndReturnError:(NSError **)error API_AVAILABLE(macos(12.0));
++
++@property (readwrite, nonatomic, copy) NSArray<NSString *> *recognitionLanguages;
++@property (readwrite, nonatomic, copy) NSArray<NSString *> *customWords;
++@property (readwrite, nonatomic, assign) VNRequestTextRecognitionLevel recognitionLevel;
++@property (readwrite, nonatomic, assign) BOOL usesLanguageCorrection;
++@property (readwrite, nonatomic, assign) BOOL automaticallyDetectsLanguage API_AVAILABLE(macos(13.0));
++@property (readwrite, nonatomic, assign) float minimumTextHeight;
++@property (nonatomic, readonly, copy, nullable) NSArray<VNRecognizedTextObservation *> *results;
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNRecognizedText.h b/src/frameworks/Vision/include/Vision/VNRecognizedText.h
+index d4d6de29b..2dd9c862a 100644
+--- a/src/frameworks/Vision/include/Vision/VNRecognizedText.h
++++ b/src/frameworks/Vision/include/Vision/VNRecognizedText.h
+@@ -17,8 +17,24 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Vision/VNObservation.h>
+ 
+-@interface VNRecognizedText : NSObject
++NS_ASSUME_NONNULL_BEGIN
++
++@class VNRectangleObservation;
++
++// One reading of a line of text.
++@interface VNRecognizedText : NSObject <NSCopying, NSSecureCoding, VNRequestRevisionProviding> {
++    NSString *_string;
++    NSData *_boxes;
++    VNConfidence _confidence;
++    NSUInteger _requestRevision;
++}
++
++@property (nonatomic, copy, readonly) NSString *string;
++@property (nonatomic, assign, readonly) VNConfidence confidence;
++- (nullable VNRectangleObservation *)boundingBoxForRange:(NSRange)range error:(NSError **)error;
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNRecognizedTextObservation.h b/src/frameworks/Vision/include/Vision/VNRecognizedTextObservation.h
+index 6cda5779a..f7876347c 100644
+--- a/src/frameworks/Vision/include/Vision/VNRecognizedTextObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNRecognizedTextObservation.h
+@@ -17,8 +17,17 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Vision/VNRecognizedText.h>
++#import <Vision/VNRectangleObservation.h>
+ 
+-@interface VNRecognizedTextObservation : NSObject
++NS_ASSUME_NONNULL_BEGIN
++
++@interface VNRecognizedTextObservation : VNRectangleObservation {
++    NSArray *_candidates;
++}
++
++- (NSArray<VNRecognizedText *> *)topCandidates:(NSUInteger)maxCandidateCount;
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNRectangleObservation.h b/src/frameworks/Vision/include/Vision/VNRectangleObservation.h
+index cad001827..2ac68143d 100644
+--- a/src/frameworks/Vision/include/Vision/VNRectangleObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNRectangleObservation.h
+@@ -17,8 +17,30 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Vision/VNDetectedObjectObservation.h>
+ 
+-@interface VNRectangleObservation : NSObject
++NS_ASSUME_NONNULL_BEGIN
++
++@interface VNRectangleObservation : VNDetectedObjectObservation {
++    CGPoint _topLeft, _topRight, _bottomLeft, _bottomRight;
++}
++
+++ (instancetype)rectangleObservationWithRequestRevision:(NSUInteger)requestRevision
++                                                topLeft:(CGPoint)topLeft
++                                             bottomLeft:(CGPoint)bottomLeft
++                                            bottomRight:(CGPoint)bottomRight
++                                               topRight:(CGPoint)topRight;
+++ (instancetype)rectangleObservationWithRequestRevision:(NSUInteger)requestRevision
++                                                topLeft:(CGPoint)topLeft
++                                               topRight:(CGPoint)topRight
++                                            bottomRight:(CGPoint)bottomRight
++                                             bottomLeft:(CGPoint)bottomLeft;
++
++@property (nonatomic, assign, readonly) CGPoint topLeft;
++@property (nonatomic, assign, readonly) CGPoint topRight;
++@property (nonatomic, assign, readonly) CGPoint bottomLeft;
++@property (nonatomic, assign, readonly) CGPoint bottomRight;
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNRequest.h b/src/frameworks/Vision/include/Vision/VNRequest.h
+index 7216449f4..a5455a1ff 100644
+--- a/src/frameworks/Vision/include/Vision/VNRequest.h
++++ b/src/frameworks/Vision/include/Vision/VNRequest.h
+@@ -36,6 +36,7 @@ typedef void (^VNRequestCompletionHandler)(VNRequest *request, NSError * _Nullab
+     NSUInteger _revision;
+     BOOL _preferBackgroundProcessing;
+     BOOL _usesCPUOnly;
++    NSArray *_results;
+ }
+ 
+ @property (class, nonatomic, assign, readonly) NSUInteger currentRevision;
+diff --git a/src/frameworks/Vision/include/Vision/VNRequestProgressProviding.h b/src/frameworks/Vision/include/Vision/VNRequestProgressProviding.h
+index 563116233..d54eb5305 100644
+--- a/src/frameworks/Vision/include/Vision/VNRequestProgressProviding.h
++++ b/src/frameworks/Vision/include/Vision/VNRequestProgressProviding.h
+@@ -17,8 +17,19 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Foundation/Foundation.h>
+ 
+-@protocol VNRequestProgressProviding
++@class VNRequest;
++
++NS_ASSUME_NONNULL_BEGIN
++
++typedef void (^VNRequestProgressHandler)(VNRequest *request, double fractionCompleted, NSError * _Nullable error);
++
++@protocol VNRequestProgressProviding <NSObject>
++
++@property (readwrite, nonatomic, copy) VNRequestProgressHandler progressHandler;
++@property (readonly, assign, nonatomic) BOOL indeterminate;
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNSequenceRequestHandler.h b/src/frameworks/Vision/include/Vision/VNSequenceRequestHandler.h
+index b0154ddfe..9b4e031f0 100644
+--- a/src/frameworks/Vision/include/Vision/VNSequenceRequestHandler.h
++++ b/src/frameworks/Vision/include/Vision/VNSequenceRequestHandler.h
+@@ -17,8 +17,33 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreGraphics/CGImage.h>
++#import <CoreMedia/CMSampleBuffer.h>
++#import <CoreVideo/CVPixelBuffer.h>
++#import <Foundation/Foundation.h>
++#import <ImageIO/CGImageProperties.h>
++
++@class CIImage;
++@class VNRequest;
++
++NS_ASSUME_NONNULL_BEGIN
+ 
+ @interface VNSequenceRequestHandler : NSObject
+ 
++- (instancetype)init;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onCVPixelBuffer:(CVPixelBufferRef)pixelBuffer error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onCVPixelBuffer:(CVPixelBufferRef)pixelBuffer orientation:(CGImagePropertyOrientation)orientation error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onCGImage:(CGImageRef)image error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onCGImage:(CGImageRef)image orientation:(CGImagePropertyOrientation)orientation error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onCIImage:(CIImage *)image error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onCIImage:(CIImage *)image orientation:(CGImagePropertyOrientation)orientation error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onImageURL:(NSURL *)imageURL error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onImageURL:(NSURL *)imageURL orientation:(CGImagePropertyOrientation)orientation error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onImageData:(NSData *)imageData error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onImageData:(NSData *)imageData orientation:(CGImagePropertyOrientation)orientation error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onCMSampleBuffer:(CMSampleBufferRef)sampleBuffer error:(NSError **)error;
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests onCMSampleBuffer:(CMSampleBufferRef)sampleBuffer orientation:(CGImagePropertyOrientation)orientation error:(NSError **)error;
++
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNTextObservation.h b/src/frameworks/Vision/include/Vision/VNTextObservation.h
+index a3d10e0ec..5a11eb02b 100644
+--- a/src/frameworks/Vision/include/Vision/VNTextObservation.h
++++ b/src/frameworks/Vision/include/Vision/VNTextObservation.h
+@@ -17,8 +17,16 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Vision/VNRectangleObservation.h>
+ 
+-@interface VNTextObservation : NSObject
++NS_ASSUME_NONNULL_BEGIN
++
++@interface VNTextObservation : VNRectangleObservation {
++    NSArray *_characterBoxes;
++}
++
++@property (nonatomic, copy, readonly, nullable) NSArray<VNRectangleObservation *> *characterBoxes;
+ 
+ @end
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNTypes.h b/src/frameworks/Vision/include/Vision/VNTypes.h
+new file mode 100644
+index 000000000..50914cf53
+--- /dev/null
++++ b/src/frameworks/Vision/include/Vision/VNTypes.h
+@@ -0,0 +1,51 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <Foundation/Foundation.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++typedef NSString *VNBarcodeSymbology NS_TYPED_ENUM;
++
++extern VNBarcodeSymbology const VNBarcodeSymbologyAztec;
++extern VNBarcodeSymbology const VNBarcodeSymbologyCodabar API_AVAILABLE(macos(12.0));
++extern VNBarcodeSymbology const VNBarcodeSymbologyCode128;
++extern VNBarcodeSymbology const VNBarcodeSymbologyCode39;
++extern VNBarcodeSymbology const VNBarcodeSymbologyCode39Checksum;
++extern VNBarcodeSymbology const VNBarcodeSymbologyCode39FullASCII;
++extern VNBarcodeSymbology const VNBarcodeSymbologyCode39FullASCIIChecksum;
++extern VNBarcodeSymbology const VNBarcodeSymbologyCode93;
++extern VNBarcodeSymbology const VNBarcodeSymbologyCode93i;
++extern VNBarcodeSymbology const VNBarcodeSymbologyDataMatrix;
++extern VNBarcodeSymbology const VNBarcodeSymbologyEAN13;
++extern VNBarcodeSymbology const VNBarcodeSymbologyEAN8;
++extern VNBarcodeSymbology const VNBarcodeSymbologyGS1DataBar API_AVAILABLE(macos(12.0));
++extern VNBarcodeSymbology const VNBarcodeSymbologyGS1DataBarExpanded API_AVAILABLE(macos(12.0));
++extern VNBarcodeSymbology const VNBarcodeSymbologyGS1DataBarLimited API_AVAILABLE(macos(12.0));
++extern VNBarcodeSymbology const VNBarcodeSymbologyI2of5;
++extern VNBarcodeSymbology const VNBarcodeSymbologyI2of5Checksum;
++extern VNBarcodeSymbology const VNBarcodeSymbologyITF14;
++extern VNBarcodeSymbology const VNBarcodeSymbologyMSIPlessey API_AVAILABLE(macos(14.0));
++extern VNBarcodeSymbology const VNBarcodeSymbologyMicroPDF417 API_AVAILABLE(macos(12.0));
++extern VNBarcodeSymbology const VNBarcodeSymbologyMicroQR API_AVAILABLE(macos(12.0));
++extern VNBarcodeSymbology const VNBarcodeSymbologyPDF417;
++extern VNBarcodeSymbology const VNBarcodeSymbologyQR;
++extern VNBarcodeSymbology const VNBarcodeSymbologyUPCE;
++
++NS_ASSUME_NONNULL_END
+diff --git a/src/frameworks/Vision/include/Vision/VNUtils.h b/src/frameworks/Vision/include/Vision/VNUtils.h
+new file mode 100644
+index 000000000..9354c8744
+--- /dev/null
++++ b/src/frameworks/Vision/include/Vision/VNUtils.h
+@@ -0,0 +1,43 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <CoreGraphics/CGGeometry.h>
++#import <Foundation/Foundation.h>
++#include <simd/simd.h>
++#include <stdbool.h>
++
++// Between Vision's places, which go from 0 to 1 with the origin at the bottom left, and an image's pixels. The functions with a region
++// of interest take or give places within that region.
++
++FOUNDATION_EXPORT const CGRect VNNormalizedIdentityRect;
++
++FOUNDATION_EXPORT bool VNNormalizedRectIsIdentityRect(CGRect normalizedRect);
++
++FOUNDATION_EXPORT CGPoint VNImagePointForNormalizedPoint(CGPoint normalizedPoint, size_t imageWidth, size_t imageHeight);
++FOUNDATION_EXPORT CGPoint VNImagePointForNormalizedPointUsingRegionOfInterest(CGPoint normalizedPoint, size_t imageWidth, size_t imageHeight, CGRect roi);
++FOUNDATION_EXPORT CGPoint VNNormalizedPointForImagePoint(CGPoint imagePoint, size_t imageWidth, size_t imageHeight);
++FOUNDATION_EXPORT CGPoint VNNormalizedPointForImagePointUsingRegionOfInterest(CGPoint imagePoint, size_t imageWidth, size_t imageHeight, CGRect roi);
++
++FOUNDATION_EXPORT CGRect VNImageRectForNormalizedRect(CGRect normalizedRect, size_t imageWidth, size_t imageHeight);
++FOUNDATION_EXPORT CGRect VNImageRectForNormalizedRectUsingRegionOfInterest(CGRect normalizedRect, size_t imageWidth, size_t imageHeight, CGRect roi);
++FOUNDATION_EXPORT CGRect VNNormalizedRectForImageRect(CGRect imageRect, size_t imageWidth, size_t imageHeight);
++FOUNDATION_EXPORT CGRect VNNormalizedRectForImageRectUsingRegionOfInterest(CGRect imageRect, size_t imageWidth, size_t imageHeight, CGRect roi);
++
++FOUNDATION_EXPORT CGPoint VNNormalizedFaceBoundingBoxPointForLandmarkPoint(vector_float2 faceLandmarkPoint, CGRect faceBoundingBox, size_t imageWidth, size_t imageHeight);
++FOUNDATION_EXPORT CGPoint VNImagePointForFaceLandmarkPoint(vector_float2 faceLandmarkPoint, CGRect faceBoundingBox, size_t imageWidth, size_t imageHeight);
+diff --git a/src/frameworks/Vision/include/Vision/Vision.h b/src/frameworks/Vision/include/Vision/Vision.h
+index d06e40d54..73fae5956 100644
+--- a/src/frameworks/Vision/include/Vision/Vision.h
++++ b/src/frameworks/Vision/include/Vision/Vision.h
+@@ -238,6 +238,8 @@
+ #import <Vision/VNImageAestheticsObservation.h>
+ #import <Vision/VNGroupImagesByTimeAndContentRequest.h>
+ #import <Vision/VNError.h>
++#import <Vision/VNTypes.h>
++#import <Vision/VNUtils.h>
+ #import <Vision/VNImageBasedRequestConfiguration.h>
+ #import <Vision/VNImageBasedRequest.h>
+ #import <Vision/VNANERuntimeDirectProcessingDevice.h>
+@@ -369,16 +371,10 @@ void* VNCropAndScaleFromURLToPixelBuffers(void);
+ void* VNCropAndScalePixelBufferToPixelBuffers(void);
+ void* VNElementCountForScenePrintRequestRevision(void);
+ void* VNElementTypeSize(void);
+-void* VNImagePointForFaceLandmarkPoint(void);
+-void* VNImagePointForNormalizedPoint(void);
+-void* VNImageRectForNormalizedRect(void);
+ void* VNIntersectionOverUnion(void);
+ void* VNLargestCentralSquareOfRect(void);
+ void* VNLengthInBytesForScenePrintRequestRevision(void);
+-void* VNNormalizedFaceBoundingBoxPointForLandmarkPoint(void);
+ void* VNNormalizedImageRectForNormalizedRegionOfInterestRect(void);
+-void* VNNormalizedRectForImageRect(void);
+-void* VNNormalizedRectIsIdentityRect(void);
+ void* VNScenePrintsFromPixelBuffers(void);
+ void* VNScenePrintsFromPixelBuffersUsesCPUOnly(void);
+ void* VNScenePrintsFromURL(void);
+diff --git a/src/frameworks/Vision/src/VNBarcodeObservation.m b/src/frameworks/Vision/src/VNBarcodeObservation.m
+index 1d4979642..908388fff 100644
+--- a/src/frameworks/Vision/src/VNBarcodeObservation.m
++++ b/src/frameworks/Vision/src/VNBarcodeObservation.m
+@@ -17,29 +17,79 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNBarcodeObservation.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
+ 
+ @implementation VNBarcodeObservation
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++@synthesize symbology = _symbology;
++@synthesize payloadStringValue = _payloadStringValue;
++@synthesize payloadData = _payloadData;
++@synthesize isGS1DataCarrier = _isGS1DataCarrier;
++@synthesize isColorInverted = _isColorInverted;
++
++- (void)darlingSetSymbology:(VNBarcodeSymbology)symbology string:(NSString *)string data:(NSData *)data GS1:(BOOL)gs1 inverted:(BOOL)inverted
++{
++    _symbology = [symbology copy];
++    _payloadStringValue = [string copy];
++    _payloadData = [data copy];
++    _isGS1DataCarrier = gs1;
++    _isColorInverted = inverted;
++}
++
++// The library that reads the code doesn't give its corrected data bits, and a descriptor is of no use without them.
++- (CIBarcodeDescriptor *)barcodeDescriptor
++{
++    return nil;
++}
++
++- (VNBarcodeCompositeType)supplementalCompositeType
++{
++    return VNBarcodeCompositeTypeNone;
++}
++
++- (NSString *)supplementalPayloadString
++{
++    return nil;
++}
++
++- (NSData *)supplementalPayloadData
++{
++    return nil;
++}
++
++- (void)dealloc
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [_symbology release];
++    [_payloadStringValue release];
++    [_payloadData release];
++    [super dealloc];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)encodeWithCoder:(NSCoder *)coder
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [super encodeWithCoder: coder];
++    [coder encodeObject: _symbology forKey: @"VNSymbology"];
++    [coder encodeObject: _payloadStringValue forKey: @"VNPayloadString"];
++    [coder encodeObject: _payloadData forKey: @"VNPayloadData"];
++    [coder encodeBool: _isGS1DataCarrier forKey: @"VNGS1"];
++    [coder encodeBool: _isColorInverted forKey: @"VNColorInverted"];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)initWithCoder:(NSCoder *)coder
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if ((self = [super initWithCoder: coder])) {
++        [self darlingSetSymbology: [coder decodeObjectOfClass: [NSString class] forKey: @"VNSymbology"]
++                           string: [coder decodeObjectOfClass: [NSString class] forKey: @"VNPayloadString"]
++                             data: [coder decodeObjectOfClass: [NSData class] forKey: @"VNPayloadData"]
++                              GS1: [coder decodeBoolForKey: @"VNGS1"]
++                         inverted: [coder decodeBoolForKey: @"VNColorInverted"]];
++    }
++    return self;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSString *)description
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [NSString stringWithFormat: @"%@ symbology=%@ payloadStringValue=\"%@\"", [super description], _symbology, _payloadStringValue];
+ }
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNDetectBarcodesRequest.m b/src/frameworks/Vision/src/VNDetectBarcodesRequest.m
+index 0bd4a5ae0..ad7ff8644 100644
+--- a/src/frameworks/Vision/src/VNDetectBarcodesRequest.m
++++ b/src/frameworks/Vision/src/VNDetectBarcodesRequest.m
+@@ -17,8 +17,7 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNDetectBarcodesRequest.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
+ 
+ // Values observed on macOS 27.0.1 by printing the public constants: each
+ // symbology string is the constant's own name.
+@@ -39,27 +38,162 @@ VNBarcodeSymbology const VNBarcodeSymbologyITF14 = @"VNBarcodeSymbologyITF14";
+ VNBarcodeSymbology const VNBarcodeSymbologyPDF417 = @"VNBarcodeSymbologyPDF417";
+ VNBarcodeSymbology const VNBarcodeSymbologyQR = @"VNBarcodeSymbologyQR";
+ VNBarcodeSymbology const VNBarcodeSymbologyUPCE = @"VNBarcodeSymbologyUPCE";
++// These among a new request's symbologies on macOS 27.3.1.
++VNBarcodeSymbology const VNBarcodeSymbologyCodabar = @"VNBarcodeSymbologyCodabar";
++VNBarcodeSymbology const VNBarcodeSymbologyGS1DataBar = @"VNBarcodeSymbologyGS1DataBar";
++VNBarcodeSymbology const VNBarcodeSymbologyGS1DataBarExpanded = @"VNBarcodeSymbologyGS1DataBarExpanded";
++VNBarcodeSymbology const VNBarcodeSymbologyGS1DataBarLimited = @"VNBarcodeSymbologyGS1DataBarLimited";
++VNBarcodeSymbology const VNBarcodeSymbologyMicroPDF417 = @"VNBarcodeSymbologyMicroPDF417";
++VNBarcodeSymbology const VNBarcodeSymbologyMicroQR = @"VNBarcodeSymbologyMicroQR";
++VNBarcodeSymbology const VNBarcodeSymbologyMSIPlessey = @"VNBarcodeSymbologyMSIPlessey";
++
++// Core Image's bridge to the host's ZXing library: CoreImage/src/CIHostCodes.h.
++extern NSArray<NSDictionary *> *_CIHostReadCodes(const uint8_t *grey, size_t width, size_t height, size_t rowBytes, NSSet<NSString *> *kinds);
++
++// ZXing's names of the kinds. A kind with several symbologies is reported as the first one that the request asks for.
++static NSArray<VNBarcodeSymbology> *symbologiesOfKind(NSString *kind, NSString *text)
++{
++    static NSDictionary *table;
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        NSArray *code39 = @[ VNBarcodeSymbologyCode39, VNBarcodeSymbologyCode39Checksum ];
++        NSArray *full39 = @[ VNBarcodeSymbologyCode39FullASCII, VNBarcodeSymbologyCode39FullASCIIChecksum, VNBarcodeSymbologyCode39 ];
++        NSArray *bar = @[ VNBarcodeSymbologyGS1DataBar ];
++        table = [@{
++            @"Aztec" : @[ VNBarcodeSymbologyAztec ], @"AztecCode" : @[ VNBarcodeSymbologyAztec ], @"AztecRune" : @[ VNBarcodeSymbologyAztec ],
++            @"Codabar" : @[ VNBarcodeSymbologyCodabar ], @"Code128" : @[ VNBarcodeSymbologyCode128 ],
++            @"Code39" : [code39 arrayByAddingObjectsFromArray: full39], @"Code39Standard" : code39, @"Code39Extended" : full39, @"Code32" : code39,
++            @"Pharmazentralnummer" : code39, @"Code93" : @[ VNBarcodeSymbologyCode93, VNBarcodeSymbologyCode93i ],
++            @"DataMatrix" : @[ VNBarcodeSymbologyDataMatrix ],
++            // A UPC-A code is an EAN-13 code that starts with 0, and is reported as such.
++            @"EAN13" : @[ VNBarcodeSymbologyEAN13 ], @"UPCA" : @[ VNBarcodeSymbologyEAN13 ], @"ISBN" : @[ VNBarcodeSymbologyEAN13 ],
++            @"EAN8" : @[ VNBarcodeSymbologyEAN8 ], @"UPCE" : @[ VNBarcodeSymbologyUPCE ],
++            @"DataBar" : bar, @"DataBarOmni" : bar, @"DataBarStacked" : bar, @"DataBarStackedOmni" : bar,
++            @"DataBarExpanded" : @[ VNBarcodeSymbologyGS1DataBarExpanded ], @"DataBarExpandedStacked" : @[ VNBarcodeSymbologyGS1DataBarExpanded ],
++            @"DataBarLimited" : @[ VNBarcodeSymbologyGS1DataBarLimited ],
++            @"ITF" : @[ VNBarcodeSymbologyI2of5, VNBarcodeSymbologyI2of5Checksum ], @"ITF14" : @[ VNBarcodeSymbologyITF14, VNBarcodeSymbologyI2of5 ],
++            @"PDF417" : @[ VNBarcodeSymbologyPDF417 ], @"CompactPDF417" : @[ VNBarcodeSymbologyPDF417 ], @"MicroPDF417" : @[ VNBarcodeSymbologyMicroPDF417 ],
++            @"QRCode" : @[ VNBarcodeSymbologyQR ], @"QRCodeModel1" : @[ VNBarcodeSymbologyQR ], @"QRCodeModel2" : @[ VNBarcodeSymbologyQR ],
++            @"MicroQRCode" : @[ VNBarcodeSymbologyMicroQR ],
++        } copy];
++    });
++    if ([kind isEqualToString: @"ITF"] && text.length == 14)
++        kind = @"ITF14";
++    return table[kind];
++}
+ 
+ @implementation VNDetectBarcodesRequest
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++@synthesize symbologies = _symbologies;
++@synthesize coalesceCompositeSymbologies = _coalesceCompositeSymbologies;
++@dynamic results;
++
++// Revisions and the symbologies of a new request, in this order: recorded on macOS 27.3.1.
+++ (NSUInteger)currentRevision
++{
++    return VNDetectBarcodesRequestRevision4;
++}
++
+++ (NSIndexSet *)supportedRevisions
++{
++    return [NSIndexSet indexSetWithIndexesInRange: NSMakeRange(1, 4)];
++}
++
++static NSArray<VNBarcodeSymbology> *symbologiesOfRevision(NSUInteger revision)
++{
++    NSMutableArray *all = [NSMutableArray arrayWithObjects: VNBarcodeSymbologyAztec, VNBarcodeSymbologyCodabar, VNBarcodeSymbologyCode128,
++        VNBarcodeSymbologyCode39, VNBarcodeSymbologyCode39Checksum, VNBarcodeSymbologyCode39FullASCII, VNBarcodeSymbologyCode39FullASCIIChecksum,
++        VNBarcodeSymbologyCode93, VNBarcodeSymbologyCode93i, VNBarcodeSymbologyDataMatrix, VNBarcodeSymbologyEAN13, VNBarcodeSymbologyEAN8,
++        VNBarcodeSymbologyGS1DataBar, VNBarcodeSymbologyGS1DataBarExpanded, VNBarcodeSymbologyGS1DataBarLimited, VNBarcodeSymbologyI2of5,
++        VNBarcodeSymbologyI2of5Checksum, VNBarcodeSymbologyITF14, VNBarcodeSymbologyMSIPlessey, VNBarcodeSymbologyMicroPDF417,
++        VNBarcodeSymbologyMicroQR, VNBarcodeSymbologyPDF417, VNBarcodeSymbologyQR, VNBarcodeSymbologyUPCE, nil];
++    if (revision < VNDetectBarcodesRequestRevision4) // the constant came with macOS 14, as revision 4 did
++        [all removeObject: VNBarcodeSymbologyMSIPlessey];
++    if (revision < VNDetectBarcodesRequestRevision2) // and these with macOS 12, as revision 2 did
++        [all removeObjectsInArray: @[ VNBarcodeSymbologyCodabar, VNBarcodeSymbologyGS1DataBar, VNBarcodeSymbologyGS1DataBarExpanded,
++                                      VNBarcodeSymbologyGS1DataBarLimited, VNBarcodeSymbologyMicroPDF417, VNBarcodeSymbologyMicroQR ]];
++    return all;
++}
++
++// The old class method knows only the symbologies of revision 1 (recorded as well).
+++ (NSArray<VNBarcodeSymbology> *)supportedSymbologies
++{
++    return symbologiesOfRevision(VNDetectBarcodesRequestRevision1);
++}
++
++- (NSArray<VNBarcodeSymbology> *)supportedSymbologiesAndReturnError:(NSError **)error
++{
++    return symbologiesOfRevision(self.revision);
++}
++
++- (instancetype)initWithCompletionHandler:(VNRequestCompletionHandler)completionHandler
++{
++    if ((self = [super initWithCompletionHandler: completionHandler])) {
++        _symbologies = [symbologiesOfRevision(self.revision) copy];
++    }
++    return self;
++}
++
++- (void)setSymbologies:(NSArray<VNBarcodeSymbology> *)symbologies
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if (symbologies == nil) // recorded: nil changes nothing
++        return;
++    [_symbologies autorelease];
++    _symbologies = [symbologies copy];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)dealloc
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [_symbologies release];
++    [super dealloc];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (id)copyWithZone:(NSZone *)zone
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    VNDetectBarcodesRequest *copy = [super copyWithZone: zone];
++    copy.symbologies = _symbologies;
++    copy.coalesceCompositeSymbologies = _coalesceCompositeSymbologies;
++    return copy;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSArray *)darlingResultsForPicture:(VNPicture *)picture error:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    NSArray<NSDictionary *> *codes = _CIHostReadCodes(picture->grey.bytes, picture->width, picture->height, picture->width, nil);
++    if (!codes) {
++        static dispatch_once_t once;
++        dispatch_once(&once, ^{
++            NSLog(@"Vision can't read codes: ZXing isn't installed on the Linux side");
++        });
++        if (error)
++            *error = VNErrorMake(VNErrorNotImplemented, @"Reading codes needs the ZXing library on the Linux side");
++        return nil;
++    }
++    NSMutableArray *found = [NSMutableArray array];
++    for (NSDictionary *code in codes) {
++        VNBarcodeSymbology symbology = nil;
++        for (VNBarcodeSymbology one in symbologiesOfKind(code[@"kind"], code[@"text"])) {
++            if (!symbology && [_symbologies containsObject: one])
++                symbology = one;
++        }
++        if (!symbology)
++            continue;
++        CGPoint corner[4];
++        for (int i = 0; i < 4; i++) {
++            [code[@"corners"][i] getValue: &corner[i]];
++            corner[i] = [picture placeOfPixel: corner[i]];
++            if (self.revision == VNDetectBarcodesRequestRevision1) {
++                // The first revision's places are those in the whole image, the later ones' in the region of interest.
++                CGRect region = self.regionOfInterest;
++                corner[i] = CGPointMake(region.origin.x + corner[i].x * region.size.width, region.origin.y + corner[i].y * region.size.height);
++            }
++        }
++        VNBarcodeObservation *observation = [VNBarcodeObservation rectangleObservationWithRequestRevision: self.revision topLeft: corner[0]
++            topRight: corner[1] bottomRight: corner[2] bottomLeft: corner[3]];
++        [observation darlingSetSymbology: symbology string: code[@"text"] data: code[@"bytes"] GS1: [code[@"GS1"] boolValue]
++                                inverted: [code[@"inverted"] boolValue]];
++        [found addObject: observation];
++    }
++    return found;
+ }
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNDetectTextRectanglesRequest.m b/src/frameworks/Vision/src/VNDetectTextRectanglesRequest.m
+index 0527cef74..adfeaae8d 100644
+--- a/src/frameworks/Vision/src/VNDetectTextRectanglesRequest.m
++++ b/src/frameworks/Vision/src/VNDetectTextRectanglesRequest.m
+@@ -17,29 +17,44 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNDetectTextRectanglesRequest.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
+ 
+ @implementation VNDetectTextRectanglesRequest
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
+-}
+-
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
+-}
++@synthesize reportCharacterBoxes = _reportCharacterBoxes;
++@dynamic results;
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (id)copyWithZone:(NSZone *)zone
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    VNDetectTextRectanglesRequest *copy = [super copyWithZone: zone];
++    copy.reportCharacterBoxes = _reportCharacterBoxes;
++    return copy;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSArray *)darlingResultsForPicture:(VNPicture *)picture error:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    NSArray<VNTextLine *> *lines = VNReadText(picture, nil, error);
++    if (!lines)
++        return nil;
++    CGRect (^placed)(CGRect) = ^(CGRect box) {
++        CGPoint low = [picture placeOfPixel: CGPointMake(CGRectGetMinX(box), CGRectGetMaxY(box))];
++        return CGRectMake(low.x, low.y, box.size.width / picture->width, box.size.height / picture->height);
++    };
++    NSMutableArray *found = [NSMutableArray array];
++    for (VNTextLine *line in lines) {
++        VNTextObservation *observation = [VNTextObservation observationWithRequestRevision: self.revision boundingBox: placed(line->bounds)];
++        if (_reportCharacterBoxes) {
++            NSMutableArray *characters = [NSMutableArray array];
++            const CGRect *boxes = line->boxes.bytes;
++            for (NSUInteger i = 0; i < line->string.length; i++) {
++                if (!CGRectIsEmpty(boxes[i]))
++                    [characters addObject: [VNRectangleObservation observationWithRequestRevision: self.revision boundingBox: placed(boxes[i])]];
++            }
++            [observation darlingSetCharacterBoxes: characters];
++        }
++        [found addObject: observation];
++    }
++    return found;
+ }
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNDetectedObjectObservation.m b/src/frameworks/Vision/src/VNDetectedObjectObservation.m
+index 8f79c6db9..6a061ba39 100644
+--- a/src/frameworks/Vision/src/VNDetectedObjectObservation.m
++++ b/src/frameworks/Vision/src/VNDetectedObjectObservation.m
+@@ -17,29 +17,56 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNDetectedObjectObservation.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
++
++// Recorded on macOS 27.3.1: a box makes the four corners, and four corners make the box around them.
++// The archive keys are our own: archives can't be exchanged with macOS.
+ 
+ @implementation VNDetectedObjectObservation
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++@synthesize boundingBox = _boundingBox;
++
+++ (instancetype)observationWithBoundingBox:(CGRect)boundingBox
++{
++    return [self observationWithRequestRevision: VNRequestRevisionUnspecified boundingBox: boundingBox];
++}
++
+++ (instancetype)observationWithRequestRevision:(NSUInteger)requestRevision boundingBox:(CGRect)boundingBox
++{
++    VNDetectedObjectObservation *observation = [[[self alloc] init] autorelease];
++    [observation darlingSetConfidence: observation.confidence requestRevision: requestRevision];
++    [observation darlingSetBox: boundingBox];
++    return observation;
++}
++
++- (void)darlingSetBox:(CGRect)box
++{
++    _boundingBox = box;
++}
++
++- (VNPixelBufferObservation *)globalSegmentationMask
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return nil;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)encodeWithCoder:(NSCoder *)coder
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [super encodeWithCoder: coder];
++    [coder encodeRect: _boundingBox forKey: @"VNBoundingBox"];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)initWithCoder:(NSCoder *)coder
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if ((self = [super initWithCoder: coder])) {
++        _boundingBox = [coder decodeRectForKey: @"VNBoundingBox"];
++    }
++    return self;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSString *)description
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [NSString stringWithFormat: @"<%@: %p> %@ requestRevision=%lu confidence=%f boundingBox=%@", [self class], self, self.uuid,
++        (unsigned long)self.requestRevision, self.confidence, NSStringFromRect(_boundingBox)];
+ }
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNImageRequestHandler.m b/src/frameworks/Vision/src/VNImageRequestHandler.m
+index 613799a01..23239c178 100644
+--- a/src/frameworks/Vision/src/VNImageRequestHandler.m
++++ b/src/frameworks/Vision/src/VNImageRequestHandler.m
+@@ -17,9 +17,9 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNImageRequestHandler.h>
+-#import <Vision/VNError.h>
+-#import <Vision/VNImageBasedRequest.h>
++#import "VNInternal.h"
++#import <CoreImage/CoreImage.h>
++#import <ImageIO/ImageIO.h>
+ 
+ // Written so that NaN fails too. The region is already standardized.
+ static BOOL regionIsInUnitSquare(CGRect r)
+@@ -31,80 +31,215 @@ VNImageOption const VNImageOptionProperties = @"VNImageOptionProperties";
+ VNImageOption const VNImageOptionCameraIntrinsics = @"VNImageOptionCameraIntrinsics";
+ VNImageOption const VNImageOptionCIContext = @"VNImageOptionCIContext";
+ 
+-@implementation VNImageRequestHandler
++// The most pixels that are looked at; beyond that the input is taken as broken.
++enum { MostPixels = 400000000 };
++
++NSError *VNErrorMake(NSInteger code, NSString *what)
++{
++    return [NSError errorWithDomain: VNErrorDomain code: code userInfo: what ? @{ NSLocalizedDescriptionKey : what } : nil];
++}
++
++@implementation VNPicture
++
++- (void)dealloc
++{
++    [grey release];
++    [super dealloc];
++}
++
++- (VNPicture *)partInRegion:(CGRect)region
++{
++    size_t left = floor(region.origin.x * width), right = MIN((size_t)ceil(CGRectGetMaxX(region) * width), width);
++    size_t top = floor((1 - CGRectGetMaxY(region)) * height), bottom = MIN((size_t)ceil((1 - region.origin.y) * height), height);
++    if (left == 0 && top == 0 && right == width && bottom == height)
++        return self;
++    VNPicture *part = [[[VNPicture alloc] init] autorelease];
++    part->width = right > left ? right - left : 0;
++    part->height = bottom > top ? bottom - top : 0;
++    NSMutableData *rows = [[NSMutableData alloc] initWithLength: part->width * part->height];
++    for (size_t y = 0; y < part->height; y++)
++        memcpy((uint8_t *)rows.mutableBytes + y * part->width, (const uint8_t *)grey.bytes + (top + y) * width + left, part->width);
++    part->grey = rows;
++    return part;
++}
++
++- (CGPoint)placeOfPixel:(CGPoint)pixel
++{
++    return CGPointMake(pixel.x / width, 1 - pixel.y / height);
++}
++
++@end
++
++// Turns and mirrors stored rows so that the picture is upright. The numbers are EXIF's.
++static NSData *uprightRows(const uint8_t *from, size_t w, size_t h, CGImagePropertyOrientation orientation, size_t *width, size_t *height)
++{
++    BOOL turned = orientation >= kCGImagePropertyOrientationLeftMirrored;
++    size_t W = *width = turned ? h : w, H = *height = turned ? w : h;
++    NSMutableData *data = [NSMutableData dataWithLength: W * H];
++    uint8_t *to = data.mutableBytes;
++    for (size_t y = 0; y < H; y++) {
++        for (size_t x = 0; x < W; x++) {
++            size_t sx = x, sy = y;
++            switch (orientation) {
++                case kCGImagePropertyOrientationUpMirrored: sx = w - 1 - x; break;
++                case kCGImagePropertyOrientationDown: sx = w - 1 - x; sy = h - 1 - y; break;
++                case kCGImagePropertyOrientationDownMirrored: sy = h - 1 - y; break;
++                case kCGImagePropertyOrientationLeftMirrored: sx = y; sy = x; break;
++                case kCGImagePropertyOrientationRight: sx = y; sy = h - 1 - x; break;
++                case kCGImagePropertyOrientationRightMirrored: sx = w - 1 - y; sy = h - 1 - x; break;
++                case kCGImagePropertyOrientationLeft: sx = w - 1 - y; sy = x; break;
++                default: break;
++            }
++            *to++ = from[sy * w + sx];
++        }
++    }
++    return data;
++}
++
++@implementation VNImageRequestHandler {
++    id _input; // CGImage, CIImage, CVPixelBuffer, NSData or NSURL
++    CGImagePropertyOrientation _orientation; // 0: what the file says
++    VNPicture *_picture;
++}
++
++- (instancetype)initWithInput:(id)input orientation:(CGImagePropertyOrientation)orientation
++{
++    if ((self = [super init])) {
++        _input = [input retain];
++        _orientation = orientation;
++    }
++    return self;
++}
++
++- (void)dealloc
++{
++    [_input release];
++    [_picture release];
++    [super dealloc];
++}
+ 
+-// Nothing here can analyze an image yet, so the initializers keep nothing of their input.
+ - (instancetype)initWithCGImage:(CGImageRef)image options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithCGImage: image orientation: kCGImagePropertyOrientationUp options: options];
+ }
+ 
+ - (instancetype)initWithCGImage:(CGImageRef)image orientation:(CGImagePropertyOrientation)orientation options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithInput: (id)image orientation: orientation];
+ }
+ 
+ - (instancetype)initWithCIImage:(CIImage *)image options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithCIImage: image orientation: kCGImagePropertyOrientationUp options: options];
+ }
+ 
+ - (instancetype)initWithCIImage:(CIImage *)image orientation:(CGImagePropertyOrientation)orientation options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithInput: image orientation: orientation];
+ }
+ 
+ - (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)pixelBuffer options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithCVPixelBuffer: pixelBuffer orientation: kCGImagePropertyOrientationUp options: options];
+ }
+ 
+ - (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)pixelBuffer orientation:(CGImagePropertyOrientation)orientation options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithInput: (id)pixelBuffer orientation: orientation];
+ }
+ 
+ - (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)pixelBuffer depthData:(AVDepthData *)depthData orientation:(CGImagePropertyOrientation)orientation options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithCVPixelBuffer: pixelBuffer orientation: orientation options: options];
+ }
+ 
+ - (instancetype)initWithCMSampleBuffer:(CMSampleBufferRef)sampleBuffer options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithCMSampleBuffer: sampleBuffer orientation: kCGImagePropertyOrientationUp options: options];
+ }
+ 
+ - (instancetype)initWithCMSampleBuffer:(CMSampleBufferRef)sampleBuffer orientation:(CGImagePropertyOrientation)orientation options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithInput: (id)(sampleBuffer ? CMSampleBufferGetImageBuffer(sampleBuffer) : NULL) orientation: orientation];
+ }
+ 
+ - (instancetype)initWithCMSampleBuffer:(CMSampleBufferRef)sampleBuffer depthData:(AVDepthData *)depthData orientation:(CGImagePropertyOrientation)orientation options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithCMSampleBuffer: sampleBuffer orientation: orientation options: options];
+ }
+ 
+ - (instancetype)initWithData:(NSData *)imageData options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithData: imageData orientation: 0 options: options];
+ }
+ 
+ - (instancetype)initWithData:(NSData *)imageData orientation:(CGImagePropertyOrientation)orientation options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithInput: imageData orientation: orientation];
+ }
+ 
+ - (instancetype)initWithURL:(NSURL *)imageURL options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithURL: imageURL orientation: 0 options: options];
+ }
+ 
+ - (instancetype)initWithURL:(NSURL *)imageURL orientation:(CGImagePropertyOrientation)orientation options:(NSDictionary<VNImageOption, id> *)options
+ {
+-    return [super init];
++    return [self initWithInput: imageURL orientation: orientation];
+ }
+ 
+-// Darling has no Vision models, so every request fails and its results stay nil.
++// The input as a grey picture, made for the first request that needs it; nil when it isn't an image.
++- (VNPicture *)picture
++{
++    @synchronized(self) {
++        if (_picture || !_input)
++            return _picture;
++        CGImageRef image = NULL;
++        CGImagePropertyOrientation orientation = _orientation;
++        CIImage *recipe = [_input isKindOfClass: [CIImage class]] ? _input : nil;
++        if ([_input isKindOfClass: [NSData class]] || [_input isKindOfClass: [NSURL class]]) {
++            CGImageSourceRef source = [_input isKindOfClass: [NSData class]] ? CGImageSourceCreateWithData((CFDataRef)_input, NULL)
++                : CGImageSourceCreateWithURL((CFURLRef)_input, NULL);
++            if (source && CGImageSourceGetCount(source) > 0) {
++                image = CGImageSourceCreateImageAtIndex(source, 0, NULL);
++                if (orientation == 0) {
++                    // GUESS: without an orientation the one in the file counts.
++                    NSDictionary *properties = [(NSDictionary *)CGImageSourceCopyPropertiesAtIndex(source, 0, NULL) autorelease];
++                    orientation = [properties[(id)kCGImagePropertyOrientation] unsignedIntValue];
++                }
++            }
++            if (source)
++                CFRelease(source);
++        } else if (CFGetTypeID((CFTypeRef)_input) == CGImageGetTypeID()) {
++            image = CGImageRetain((CGImageRef)_input);
++        } else if (CFGetTypeID((CFTypeRef)_input) == CVPixelBufferGetTypeID()) {
++            recipe = [CIImage imageWithCVPixelBuffer: (CVPixelBufferRef)_input];
++        }
++        CGRect extent = recipe ? CGRectIntegral(recipe.extent) : CGRectZero;
++        if (recipe && !CGRectIsInfinite(extent) && !CGRectIsEmpty(extent) && extent.size.width * extent.size.height <= MostPixels)
++            image = [[CIContext contextWithOptions: nil] createCGImage: recipe fromRect: extent];
++        size_t width = image ? CGImageGetWidth(image) : 0, height = image ? CGImageGetHeight(image) : 0;
++        if (width > 0 && height > 0 && width <= MostPixels / height) {
++            NSMutableData *rows = [NSMutableData dataWithLength: width * height];
++            CGColorSpaceRef space = CGColorSpaceCreateDeviceGray();
++            CGContextRef context = CGBitmapContextCreate(rows.mutableBytes, width, height, 8, width, space, kCGImageAlphaNone);
++            CGColorSpaceRelease(space);
++            if (context) {
++                CGRect all = CGRectMake(0, 0, width, height);
++                CGContextSetGrayFillColor(context, 1, 1); // what is transparent is read as paper
++                CGContextFillRect(context, all);
++                CGContextDrawImage(context, all, image);
++                CGContextRelease(context);
++                _picture = [[VNPicture alloc] init];
++                _picture->grey = [uprightRows(rows.bytes, width, height, orientation, &_picture->width, &_picture->height) retain];
++            }
++        }
++        CGImageRelease(image);
++        return _picture;
++    }
++}
++
++// Text and codes are read by libraries of the Linux side; a request that nothing here can carry out fails with VNErrorNotImplemented.
+ - (BOOL)performRequests:(NSArray<VNRequest *> *)requests error:(NSError **)error
+ {
+     NSError *firstError = nil;
+@@ -124,18 +259,35 @@ VNImageOption const VNImageOptionCIContext = @"VNImageOptionCIContext";
+         }
+     }
+     for (id request in batch) {
+-        NSInteger code = VNErrorNotImplemented;
++        NSError *requestError = nil;
++        NSArray *results = nil;
+         // QUIRK: an empty region fails that request with VNErrorOperationFailed. Evidence and test: as above.
+-        if ([request isKindOfClass: [VNImageBasedRequest class]]
++        if (![request isKindOfClass: [VNRequest class]]) {
++            requestError = VNErrorMake(VNErrorNotImplemented, nil);
++        } else if ([request isKindOfClass: [VNImageBasedRequest class]]
+                 && CGRectIsEmpty([(VNImageBasedRequest *)request regionOfInterest])) {
+-            code = VNErrorOperationFailed;
++            requestError = VNErrorMake(VNErrorOperationFailed, nil);
++        } else {
++            VNPicture *picture = [self picture];
++            // A request that can't be carried out says so, whatever the image is.
++            BOOL able = [request methodForSelector: @selector(darlingResultsForPicture:error:)]
++                != [VNRequest instanceMethodForSelector: @selector(darlingResultsForPicture:error:)];
++            if (!picture && able) {
++                requestError = VNErrorMake(VNErrorInvalidImage, @"The image could not be read");
++            } else {
++                if ([request isKindOfClass: [VNImageBasedRequest class]])
++                    picture = [picture partInRegion: [(VNImageBasedRequest *)request regionOfInterest]];
++                results = [request darlingResultsForPicture: picture error: &requestError];
++                if (!results && !requestError)
++                    requestError = VNErrorMake(VNErrorInternalError, nil);
++            }
+         }
+-        NSError *requestError = [NSError errorWithDomain: VNErrorDomain code: code userInfo: nil];
+         // GUESS: of several errors the first one is returned.
+         firstError = firstError ?: requestError;
+ 
+         // Many request classes are still stubs that do not inherit from VNRequest.
+         if ([request isKindOfClass: [VNRequest class]]) {
++            [request darlingSetResults: results];
+             VNRequestCompletionHandler completionHandler = [(VNRequest *)request completionHandler];
+             // The documentation says handlers run on another queue than the caller's. That is not
+             // reproduced: they are called directly.
+diff --git a/src/frameworks/Vision/src/VNInternal.h b/src/frameworks/Vision/src/VNInternal.h
+new file mode 100644
+index 000000000..d69f06afd
+--- /dev/null
++++ b/src/frameworks/Vision/src/VNInternal.h
+@@ -0,0 +1,77 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// What the parts of Vision tell each other. Private.
++#import <CoreGraphics/CoreGraphics.h>
++#import <Vision/Vision.h>
++#import <Vision/VNUtils.h>
++
++// The part of an image that a request looks at: upright, grey, the first row at the top.
++@interface VNPicture : NSObject {
++@public
++    NSData *grey; // width bytes for each row
++    size_t width, height;
++}
++- (VNPicture *)partInRegion:(CGRect)region; // normalized
++// Four corners in pixels from the top left, as normalized places.
++- (CGPoint)placeOfPixel:(CGPoint)pixel;
++@end
++
++@interface VNRequest (Performing)
++// What the request finds, or nil and an error. The base class answers that it can't do anything.
++- (NSArray *)darlingResultsForPicture:(VNPicture *)picture error:(NSError **)error;
++- (void)darlingSetResults:(NSArray *)results;
++@end
++
++@interface VNDetectedObjectObservation (Performing)
++- (void)darlingSetBox:(CGRect)box;
++@end
++
++@interface VNObservation (Performing)
++- (void)darlingSetConfidence:(VNConfidence)confidence requestRevision:(NSUInteger)revision;
++@end
++
++// A line of text that was read: the string, and for each of its UTF-16 units a box in pixels from the top left (spaces have empty ones).
++@interface VNTextLine : NSObject {
++@public
++    NSMutableString *string;
++    NSMutableData *boxes; // of CGRect
++    float confidence; // 0 to 1
++    CGRect bounds;
++}
++@end
++
++NSError *VNErrorMake(NSInteger code, NSString *what);
++// "languages" are identifiers such as de-DE; nil takes English. nil and an error when there is no Tesseract or no language data.
++NSArray<VNTextLine *> *VNReadText(VNPicture *picture, NSArray<NSString *> *languages, NSError **error);
++// The identifiers of the languages that there is data for.
++NSArray<NSString *> *VNReadableLanguages(void);
++
++@interface VNRecognizedText (Performing)
++- (instancetype)initWithString:(NSString *)string boxes:(NSData *)normalizedBoxes confidence:(VNConfidence)confidence requestRevision:(NSUInteger)revision;
++@end
++@interface VNRecognizedTextObservation (Performing)
++- (void)darlingSetCandidates:(NSArray<VNRecognizedText *> *)candidates;
++@end
++@interface VNTextObservation (Performing)
++- (void)darlingSetCharacterBoxes:(NSArray<VNRectangleObservation *> *)boxes;
++@end
++@interface VNBarcodeObservation (Performing)
++- (void)darlingSetSymbology:(VNBarcodeSymbology)symbology string:(NSString *)string data:(NSData *)data GS1:(BOOL)gs1 inverted:(BOOL)inverted;
++@end
+diff --git a/src/frameworks/Vision/src/VNObservation.m b/src/frameworks/Vision/src/VNObservation.m
+index 61af46ffb..95902d316 100644
+--- a/src/frameworks/Vision/src/VNObservation.m
++++ b/src/frameworks/Vision/src/VNObservation.m
+@@ -26,6 +26,12 @@ static NSString * const kRequestRevisionKey = @"VNRequestRevision";
+ 
+ @implementation VNObservation
+ 
++- (void)darlingSetConfidence:(VNConfidence)confidence requestRevision:(NSUInteger)revision
++{
++    _confidence = confidence;
++    _requestRevision = revision;
++}
++
+ @synthesize uuid = _uuid;
+ @synthesize confidence = _confidence;
+ @synthesize requestRevision = _requestRevision;
+diff --git a/src/frameworks/Vision/src/VNRecognizeTextRequest.m b/src/frameworks/Vision/src/VNRecognizeTextRequest.m
+index f214582a3..46aed23f0 100644
+--- a/src/frameworks/Vision/src/VNRecognizeTextRequest.m
++++ b/src/frameworks/Vision/src/VNRecognizeTextRequest.m
+@@ -17,29 +17,121 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNRecognizeTextRequest.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
+ 
+ @implementation VNRecognizeTextRequest
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++@synthesize recognitionLanguages = _recognitionLanguages;
++@synthesize customWords = _customWords;
++@synthesize progressHandler = _progressHandler;
++@synthesize recognitionLevel = _recognitionLevel;
++@synthesize usesLanguageCorrection = _usesLanguageCorrection;
++@synthesize automaticallyDetectsLanguage = _automaticallyDetectsLanguage;
++@synthesize minimumTextHeight = _minimumTextHeight;
++@dynamic results;
++
++// Revisions, defaults and error texts: recorded on macOS 27.3.1.
+++ (NSUInteger)currentRevision
++{
++    return VNRecognizeTextRequestRevision3;
++}
++
+++ (NSIndexSet *)supportedRevisions
++{
++    return [NSIndexSet indexSetWithIndexesInRange: NSMakeRange(1, 3)];
++}
++
++- (instancetype)initWithCompletionHandler:(VNRequestCompletionHandler)completionHandler
++{
++    if ((self = [super initWithCompletionHandler: completionHandler])) {
++        _recognitionLanguages = [@[ @"en_US" ] copy];
++        _usesLanguageCorrection = YES;
++    }
++    return self;
++}
++
++- (void)dealloc
++{
++    [_recognitionLanguages release];
++    [_customWords release];
++    [_progressHandler release];
++    [super dealloc];
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    VNRecognizeTextRequest *copy = [super copyWithZone: zone];
++    copy.recognitionLanguages = _recognitionLanguages;
++    copy.customWords = _customWords;
++    copy.progressHandler = _progressHandler;
++    copy.recognitionLevel = _recognitionLevel;
++    copy.usesLanguageCorrection = _usesLanguageCorrection;
++    copy.automaticallyDetectsLanguage = _automaticallyDetectsLanguage;
++    copy.minimumTextHeight = _minimumTextHeight;
++    return copy;
++}
++
++- (BOOL)indeterminate
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return NO;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+++ (NSArray<NSString *> *)supportedRecognitionLanguagesForTextRecognitionLevel:(VNRequestTextRecognitionLevel)level revision:(NSUInteger)revision
++                                                                        error:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if (![[self supportedRevisions] containsIndex: revision]) {
++        if (error)
++            *error = VNErrorMake(VNErrorUnsupportedRevision,
++                [NSString stringWithFormat: @"%@ does not support %@Revision%lu", self, self, (unsigned long)revision]);
++        return nil;
++    }
++    // The languages that there is data for, whatever the level is.
++    return VNReadableLanguages();
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (NSArray<NSString *> *)supportedRecognitionLanguagesAndReturnError:(NSError **)error
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return [[self class] supportedRecognitionLanguagesForTextRecognitionLevel: _recognitionLevel revision: self.revision error: error];
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++// Not used by the reader: the level, the language correction and the custom words.
++- (NSArray *)darlingResultsForPicture:(VNPicture *)picture error:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    NSArray *languages = _recognitionLanguages;
++    if (_automaticallyDetectsLanguage) {
++        // The user's own languages stand for the detection.
++        languages = [languages ?: @[] arrayByAddingObjectsFromArray: [NSLocale preferredLanguages]];
++        languages = [languages subarrayWithRange: NSMakeRange(0, MIN(languages.count, 3))];
++    }
++    NSArray<VNTextLine *> *lines = VNReadText(picture, languages, error);
++    if (!lines)
++        return nil;
++    NSMutableArray *found = [NSMutableArray array];
++    for (VNTextLine *line in lines) {
++        if (line->bounds.size.height < _minimumTextHeight * picture->height)
++            continue;
++        NSMutableData *boxes = [NSMutableData dataWithLength: line->boxes.length];
++        const CGRect *pixels = line->boxes.bytes;
++        CGRect *places = boxes.mutableBytes;
++        for (NSUInteger i = 0; i < line->string.length; i++) {
++            CGPoint low = [picture placeOfPixel: CGPointMake(CGRectGetMinX(pixels[i]), CGRectGetMaxY(pixels[i]))];
++            places[i] = CGRectIsEmpty(pixels[i]) ? CGRectZero
++                : CGRectMake(low.x, low.y, pixels[i].size.width / picture->width, pixels[i].size.height / picture->height);
++        }
++        CGPoint low = [picture placeOfPixel: CGPointMake(CGRectGetMinX(line->bounds), CGRectGetMaxY(line->bounds))];
++        CGRect box = CGRectMake(low.x, low.y, line->bounds.size.width / picture->width, line->bounds.size.height / picture->height);
++        // GUESS: macOS's reader answers with the three steps 1, 0.5 and 0.3, and apps compare with numbers in between.
++        VNConfidence confidence = line->confidence >= 0.75f ? 1 : line->confidence >= 0.55f ? 0.5f : 0.3f;
++        VNRecognizedTextObservation *observation = [VNRecognizedTextObservation observationWithRequestRevision: self.revision boundingBox: box];
++        [observation darlingSetConfidence: confidence requestRevision: self.revision];
++        VNRecognizedText *text = [[[VNRecognizedText alloc] initWithString: line->string boxes: boxes confidence: confidence
++                                                           requestRevision: self.revision] autorelease];
++        [observation darlingSetCandidates: @[ text ]];
++        [found addObject: observation];
++    }
++    if (_progressHandler)
++        _progressHandler(self, 1, nil);
++    return found;
+ }
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNRecognizedText.m b/src/frameworks/Vision/src/VNRecognizedText.m
+index 561d82fc6..6d801c9c9 100644
+--- a/src/frameworks/Vision/src/VNRecognizedText.m
++++ b/src/frameworks/Vision/src/VNRecognizedText.m
+@@ -17,29 +17,105 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNRecognizedText.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
+ 
+ @implementation VNRecognizedText
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++@synthesize string = _string;
++@synthesize confidence = _confidence;
++@synthesize requestRevision = _requestRevision;
++
++// Recorded on macOS 27.3.1: an object without text has the confidence 0.3 and equals its copy.
++- (instancetype)init
++{
++    return [self initWithString: nil boxes: nil confidence: 0.3f requestRevision: 0];
++}
++
++- (instancetype)initWithString:(NSString *)string boxes:(NSData *)boxes confidence:(VNConfidence)confidence requestRevision:(NSUInteger)revision
++{
++    if ((self = [super init])) {
++        _string = [string copy];
++        _boxes = [boxes copy];
++        _confidence = confidence;
++        _requestRevision = revision;
++    }
++    return self;
++}
++
++- (void)dealloc
++{
++    [_string release];
++    [_boxes release];
++    [super dealloc];
++}
++
++- (VNRectangleObservation *)boundingBoxForRange:(NSRange)range error:(NSError **)error
++{
++    if (!_boxes)
++        return nil;
++    const CGRect *boxes = _boxes.bytes;
++    NSUInteger count = _boxes.length / sizeof(CGRect);
++    if (range.location > count || range.length > count - range.location) {
++        if (error)
++            *error = VNErrorMake(VNErrorOutOfBoundsError, @"The range is outside of the text");
++        return nil;
++    }
++    CGRect all = CGRectNull;
++    for (NSUInteger i = range.location; i < NSMaxRange(range); i++) {
++        if (!CGRectIsEmpty(boxes[i]))
++            all = CGRectUnion(all, boxes[i]);
++    }
++    return CGRectIsNull(all) ? nil : [VNRectangleObservation observationWithRequestRevision: _requestRevision boundingBox: all];
++}
++
++- (BOOL)isEqual:(id)other
++{
++    if (self == other)
++        return YES;
++    if (![other isKindOfClass: [VNRecognizedText class]])
++        return NO;
++    VNRecognizedText *text = other;
++    return _confidence == text->_confidence && (_string == text->_string || [_string isEqualToString: text->_string])
++        && (_boxes == text->_boxes || [_boxes isEqualToData: text->_boxes]);
++}
++
++- (NSUInteger)hash
++{
++    return _string.hash;
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    return [[[self class] allocWithZone: zone] initWithString: _string boxes: _boxes confidence: _confidence requestRevision: _requestRevision];
++}
++
+++ (BOOL)supportsSecureCoding
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return YES;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)encodeWithCoder:(NSCoder *)coder
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [coder encodeObject: _string forKey: @"VNString"];
++    [coder encodeObject: _boxes forKey: @"VNBoxes"];
++    [coder encodeFloat: _confidence forKey: @"VNConfidence"];
++    [coder encodeInteger: _requestRevision forKey: @"VNRequestRevision"];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)initWithCoder:(NSCoder *)coder
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    NSString *string = [coder decodeObjectOfClass: [NSString class] forKey: @"VNString"];
++    if (!string) { // recorded as well: what has no text comes back as nil
++        [self release];
++        return nil;
++    }
++    return [self initWithString: string boxes: [coder decodeObjectOfClass: [NSData class] forKey: @"VNBoxes"]
++                     confidence: [coder decodeFloatForKey: @"VNConfidence"] requestRevision: [coder decodeIntegerForKey: @"VNRequestRevision"]];
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSString *)description
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [NSString stringWithFormat: @"<%@: %p> \"%@\" confidence=%f", [self class], self, _string, _confidence];
+ }
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNRecognizedTextObservation.m b/src/frameworks/Vision/src/VNRecognizedTextObservation.m
+index 688f8a778..4b8ee5e51 100644
+--- a/src/frameworks/Vision/src/VNRecognizedTextObservation.m
++++ b/src/frameworks/Vision/src/VNRecognizedTextObservation.m
+@@ -17,29 +17,46 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNRecognizedTextObservation.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
+ 
+ @implementation VNRecognizedTextObservation
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)darlingSetCandidates:(NSArray<VNRecognizedText *> *)candidates
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [_candidates autorelease];
++    _candidates = [candidates copy];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++// The documentation allows at most ten, and fewer than asked for. There is one reading of each line here.
++- (NSArray<VNRecognizedText *> *)topCandidates:(NSUInteger)maxCandidateCount
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [_candidates subarrayWithRange: NSMakeRange(0, MIN(maxCandidateCount, _candidates.count))] ?: [NSArray array];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)dealloc
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [_candidates release];
++    [super dealloc];
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)encodeWithCoder:(NSCoder *)coder
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [super encodeWithCoder: coder];
++    [coder encodeObject: _candidates forKey: @"VNCandidates"];
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++    if ((self = [super initWithCoder: coder])) {
++        NSSet *classes = [NSSet setWithObjects: [NSArray class], [VNRecognizedText class], nil];
++        _candidates = [[coder decodeObjectOfClasses: classes forKey: @"VNCandidates"] copy];
++    }
++    return self;
++}
++
++- (NSString *)description
++{
++    return [NSString stringWithFormat: @"%@ \"%@\"", [super description], [_candidates.firstObject string]];
+ }
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNRectangleObservation.m b/src/frameworks/Vision/src/VNRectangleObservation.m
+index a4cbc29d3..fecc21559 100644
+--- a/src/frameworks/Vision/src/VNRectangleObservation.m
++++ b/src/frameworks/Vision/src/VNRectangleObservation.m
+@@ -17,29 +17,65 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNRectangleObservation.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
+ 
+ @implementation VNRectangleObservation
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++@synthesize topLeft = _topLeft;
++@synthesize topRight = _topRight;
++@synthesize bottomLeft = _bottomLeft;
++@synthesize bottomRight = _bottomRight;
++
+++ (instancetype)rectangleObservationWithRequestRevision:(NSUInteger)requestRevision topLeft:(CGPoint)topLeft bottomLeft:(CGPoint)bottomLeft
++                                            bottomRight:(CGPoint)bottomRight topRight:(CGPoint)topRight
++{
++    return [self rectangleObservationWithRequestRevision: requestRevision topLeft: topLeft topRight: topRight bottomRight: bottomRight
++                                              bottomLeft: bottomLeft];
++}
++
+++ (instancetype)rectangleObservationWithRequestRevision:(NSUInteger)requestRevision topLeft:(CGPoint)topLeft topRight:(CGPoint)topRight
++                                            bottomRight:(CGPoint)bottomRight bottomLeft:(CGPoint)bottomLeft
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    CGFloat left = MIN(MIN(topLeft.x, topRight.x), MIN(bottomLeft.x, bottomRight.x));
++    CGFloat right = MAX(MAX(topLeft.x, topRight.x), MAX(bottomLeft.x, bottomRight.x));
++    CGFloat low = MIN(MIN(topLeft.y, topRight.y), MIN(bottomLeft.y, bottomRight.y));
++    CGFloat high = MAX(MAX(topLeft.y, topRight.y), MAX(bottomLeft.y, bottomRight.y));
++    VNRectangleObservation *observation = [self observationWithRequestRevision: requestRevision
++                                                                   boundingBox: CGRectMake(left, low, right - left, high - low)];
++    observation->_topLeft = topLeft;
++    observation->_topRight = topRight;
++    observation->_bottomLeft = bottomLeft;
++    observation->_bottomRight = bottomRight;
++    return observation;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)darlingSetBox:(CGRect)box
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [super darlingSetBox: box];
++    _bottomLeft = box.origin;
++    _bottomRight = CGPointMake(box.origin.x + box.size.width, box.origin.y);
++    _topLeft = CGPointMake(box.origin.x, box.origin.y + box.size.height);
++    _topRight = CGPointMake(box.origin.x + box.size.width, box.origin.y + box.size.height);
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)encodeWithCoder:(NSCoder *)coder
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [super encodeWithCoder: coder];
++    [coder encodePoint: _topLeft forKey: @"VNTopLeft"];
++    [coder encodePoint: _topRight forKey: @"VNTopRight"];
++    [coder encodePoint: _bottomLeft forKey: @"VNBottomLeft"];
++    [coder encodePoint: _bottomRight forKey: @"VNBottomRight"];
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (instancetype)initWithCoder:(NSCoder *)coder
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if ((self = [super initWithCoder: coder])) {
++        _topLeft = [coder decodePointForKey: @"VNTopLeft"];
++        _topRight = [coder decodePointForKey: @"VNTopRight"];
++        _bottomLeft = [coder decodePointForKey: @"VNBottomLeft"];
++        _bottomRight = [coder decodePointForKey: @"VNBottomRight"];
++    }
++    return self;
+ }
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNRequest.m b/src/frameworks/Vision/src/VNRequest.m
+index 37507505d..953a12d25 100644
+--- a/src/frameworks/Vision/src/VNRequest.m
++++ b/src/frameworks/Vision/src/VNRequest.m
+@@ -17,7 +17,7 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNRequest.h>
++#import "VNInternal.h"
+ #import <darling-stub-forwarding.h>
+ 
+ @implementation VNRequest
+@@ -60,6 +60,7 @@
+ - (void)dealloc
+ {
+     [_completionHandler release];
++    [_results release];
+     [super dealloc];
+ }
+ 
+@@ -74,12 +75,38 @@
+     return copy;
+ }
+ 
+-// Every request fails, so there are never results or work to cancel.
+ - (NSArray<__kindof VNObservation *> *)results
+ {
++    @synchronized(self) {
++        return [[_results retain] autorelease];
++    }
++}
++
++- (void)darlingSetResults:(NSArray *)results
++{
++    @synchronized(self) {
++        [_results autorelease];
++        _results = [results copy];
++    }
++}
++
++// Requests that are really carried out replace this.
++- (NSArray *)darlingResultsForPicture:(VNPicture *)picture error:(NSError **)error
++{
++    static NSMutableSet *said;
++    @synchronized([VNRequest class]) {
++        said = said ?: [NSMutableSet new];
++        if (![said containsObject: [self class]]) {
++            [said addObject: [self class]];
++            NSLog(@"Vision can't carry out this request yet: %@", [self class]);
++        }
++    }
++    if (error)
++        *error = VNErrorMake(VNErrorNotImplemented, nil);
+     return nil;
+ }
+ 
++// A request runs in one piece, so there is nothing to stop when this is called.
+ - (void)cancel
+ {
+ }
+diff --git a/src/frameworks/Vision/src/VNSequenceRequestHandler.m b/src/frameworks/Vision/src/VNSequenceRequestHandler.m
+index 65b942788..e7a172765 100644
+--- a/src/frameworks/Vision/src/VNSequenceRequestHandler.m
++++ b/src/frameworks/Vision/src/VNSequenceRequestHandler.m
+@@ -17,29 +17,33 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNSequenceRequestHandler.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
+ 
++// For the requests that exist here a sequence is one image after the other: tracking an object over several images is not written yet.
+ @implementation VNSequenceRequestHandler
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)init
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return [super init];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
+-}
+-
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++#define PERFORM(type, name, make) \
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests on##name:(type)input error:(NSError **)error \
++{ \
++    return [[[[VNImageRequestHandler alloc] make: input options: @{}] autorelease] performRequests: requests error: error]; \
++} \
++\
++- (BOOL)performRequests:(NSArray<VNRequest *> *)requests on##name:(type)input orientation:(CGImagePropertyOrientation)orientation \
++                  error:(NSError **)error \
++{ \
++    return [[[[VNImageRequestHandler alloc] make: input orientation: orientation options: @{}] autorelease] performRequests: requests error: error]; \
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
+-}
++PERFORM(CVPixelBufferRef, CVPixelBuffer, initWithCVPixelBuffer)
++PERFORM(CGImageRef, CGImage, initWithCGImage)
++PERFORM(CIImage *, CIImage, initWithCIImage)
++PERFORM(NSURL *, ImageURL, initWithURL)
++PERFORM(NSData *, ImageData, initWithData)
++PERFORM(CMSampleBufferRef, CMSampleBuffer, initWithCMSampleBuffer)
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNTextObservation.m b/src/frameworks/Vision/src/VNTextObservation.m
+index c42d0c6c9..1eb0b4689 100644
+--- a/src/frameworks/Vision/src/VNTextObservation.m
++++ b/src/frameworks/Vision/src/VNTextObservation.m
+@@ -17,29 +17,37 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <Vision/VNTextObservation.h>
+-#import <darling-stub-forwarding.h>
++#import "VNInternal.h"
+ 
+ @implementation VNTextObservation
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++@synthesize characterBoxes = _characterBoxes;
++
++- (void)darlingSetCharacterBoxes:(NSArray<VNRectangleObservation *> *)boxes
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [_characterBoxes autorelease];
++    _characterBoxes = [boxes copy];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)dealloc
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [_characterBoxes release];
++    [super dealloc];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)encodeWithCoder:(NSCoder *)coder
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [super encodeWithCoder: coder];
++    [coder encodeObject: _characterBoxes forKey: @"VNCharacterBoxes"];
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (instancetype)initWithCoder:(NSCoder *)coder
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if ((self = [super initWithCoder: coder])) {
++        NSSet *classes = [NSSet setWithObjects: [NSArray class], [VNRectangleObservation class], nil];
++        _characterBoxes = [[coder decodeObjectOfClasses: classes forKey: @"VNCharacterBoxes"] copy];
++    }
++    return self;
+ }
+ 
+ @end
+diff --git a/src/frameworks/Vision/src/VNTextReader.m b/src/frameworks/Vision/src/VNTextReader.m
+new file mode 100644
+index 000000000..c151b4510
+--- /dev/null
++++ b/src/frameworks/Vision/src/VNTextReader.m
+@@ -0,0 +1,369 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// Text in pictures, read by the host's Tesseract library (libtesseract, C interface, Apache 2.0). Its language data is looked for in
++// this framework's Resources/tessdata, in the folder that TESSDATA_PREFIX names, and where Linux distributions put it.
++
++#import "VNInternal.h"
++#include <dispatch/dispatch.h>
++#include <elfcalls.h>
++#include <limits.h>
++#include <pthread.h>
++
++extern struct elf_calls *_elfcalls;
++extern int __darling_vchroot_expand(const char *path, char *out) __attribute__((weak_import));
++
++// Darling's package tooling (elfdep) reads this section to list the library in the package's dependencies.
++__attribute__((used, section("__TEXT,__elfoptional"))) static const char hostLibrarySoname[] = "libtesseract.so.5";
++
++// From the public header tesseract/capi.h; BOOL is int there.
++#define TESSERACT_FUNCTIONS(X) \
++    X(void *, BaseAPICreate, (void)) \
++    X(void, BaseAPIDelete, (void *)) \
++    X(int, BaseAPIInit2, (void *, const char *folder, const char *language, int engine)) \
++    X(int, BaseAPISetVariable, (void *, const char *name, const char *value)) \
++    X(void, BaseAPISetPageSegMode, (void *, int mode)) \
++    X(void, BaseAPISetImage, (void *, const unsigned char *, int width, int height, int bytesPerPixel, int bytesPerLine)) \
++    X(void, BaseAPISetSourceResolution, (void *, int)) \
++    X(int, BaseAPIRecognize, (void *, void *monitor)) \
++    X(void *, BaseAPIGetIterator, (void *)) \
++    X(void, BaseAPIClear, (void *)) \
++    X(void, ResultIteratorDelete, (void *)) \
++    X(const void *, ResultIteratorGetPageIteratorConst, (const void *)) \
++    X(int, ResultIteratorNext, (void *, int level)) \
++    X(char *, ResultIteratorGetUTF8Text, (const void *, int level)) \
++    X(float, ResultIteratorConfidence, (const void *, int level)) \
++    X(int, PageIteratorIsAtBeginningOf, (const void *, int level)) \
++    X(int, PageIteratorBoundingBox, (const void *, int level, int *left, int *top, int *right, int *bottom)) \
++    X(void, DeleteText, (const char *))
++
++static struct {
++#define DECLARE(result, name, parameters) result (*name) parameters;
++    TESSERACT_FUNCTIONS(DECLARE)
++    BOOL loaded;
++} tess;
++
++enum { EngineLSTM = 1, PagesSparse = 11, LevelLine = 2, LevelWord = 3, LevelSymbol = 4 };
++
++static void load(void *context)
++{
++    void *library = _elfcalls ? _elfcalls->dlopen("libtesseract.so.5") : NULL;
++    if (!library)
++        return;
++    tess.loaded = YES;
++#define FIND(result, name, parameters) \
++    if (!(tess.name = _elfcalls->dlsym(library, "Tess" #name))) \
++        tess.loaded = NO;
++    TESSERACT_FUNCTIONS(FIND)
++    // Its worker threads only cost time with pictures of this size.
++    void (*threads)(int) = _elfcalls->dlsym(library, "omp_set_num_threads");
++    if (threads)
++        threads(1);
++}
++
++static BOOL available(void)
++{
++    static dispatch_once_t once;
++    dispatch_once_f(&once, NULL, load);
++    return tess.loaded;
++}
++
++// Tesseract's names of the languages that Vision's documentation and its public list on macOS name.
++static NSArray<NSArray<NSString *> *> *languageTable(void)
++{
++    return @[
++        @[ @"en-US", @"eng" ], @[ @"fr-FR", @"fra" ], @[ @"it-IT", @"ita" ], @[ @"de-DE", @"deu" ], @[ @"es-ES", @"spa" ], @[ @"pt-BR", @"por" ],
++        @[ @"zh-Hans", @"chi_sim" ], @[ @"zh-Hant", @"chi_tra" ], @[ @"yue-Hans", @"chi_sim" ], @[ @"yue-Hant", @"chi_tra" ],
++        @[ @"ko-KR", @"kor" ], @[ @"ja-JP", @"jpn" ], @[ @"ru-RU", @"rus" ], @[ @"uk-UA", @"ukr" ], @[ @"th-TH", @"tha" ], @[ @"vi-VT", @"vie" ],
++        @[ @"ar-SA", @"ara" ], @[ @"tr-TR", @"tur" ], @[ @"id-ID", @"ind" ], @[ @"cs-CZ", @"ces" ], @[ @"da-DK", @"dan" ], @[ @"nl-NL", @"nld" ],
++        @[ @"no-NO", @"nor" ], @[ @"ms-MY", @"msa" ], @[ @"pl-PL", @"pol" ], @[ @"ro-RO", @"ron" ], @[ @"sv-SE", @"swe" ]
++    ];
++}
++
++// The first folder with data in it, as this side sees it.
++static NSString *dataFolder(void)
++{
++    static NSString *folder;
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        NSMutableArray *places = [NSMutableArray array];
++        NSString *own = [[NSBundle bundleForClass: [VNTextLine class]].resourcePath stringByAppendingPathComponent: @"tessdata"];
++        if (own)
++            [places addObject: own];
++        const char *named = getenv("TESSDATA_PREFIX");
++        for (NSString *place in @[ named ? @(named) : @"", @"/usr/share/tessdata", @"/usr/share/tesseract-ocr/5/tessdata", @"/usr/share/tesseract/tessdata",
++                                   @"/usr/local/share/tessdata", @"/run/current-system/sw/share/tessdata" ]) {
++            if (place.length > 0)
++                [places addObject: [@"/Volumes/SystemRoot" stringByAppendingString: place]];
++        }
++        for (NSString *place in places) {
++            for (NSString *file in [[NSFileManager defaultManager] contentsOfDirectoryAtPath: place error: NULL]) {
++                if (!folder && [file.pathExtension isEqualToString: @"traineddata"])
++                    folder = [place copy];
++            }
++        }
++    });
++    return folder;
++}
++
++static BOOL hasData(NSString *name)
++{
++    NSString *file = [dataFolder() stringByAppendingPathComponent: [name stringByAppendingPathExtension: @"traineddata"]];
++    return file && [[NSFileManager defaultManager] isReadableFileAtPath: file];
++}
++
++NSArray<NSString *> *VNReadableLanguages(void)
++{
++    NSMutableArray *found = [NSMutableArray array];
++    for (NSArray *row in available() ? languageTable() : @[]) {
++        if (hasData(row[1]))
++            [found addObject: row[0]];
++    }
++    return found;
++}
++
++// "eng+deu" for en-US and de-DE. An identifier matches a row with the same start: "de" and "de_AT" are German.
++static NSString *namesFor(NSArray<NSString *> *languages)
++{
++    NSMutableArray *names = [NSMutableArray array];
++    for (NSString *language in languages) {
++        NSString *wanted = [language stringByReplacingOccurrencesOfString: @"_" withString: @"-"];
++        NSString *name = nil;
++        for (NSArray *row in languageTable()) {
++            if ([wanted caseInsensitiveCompare: row[0]] == NSOrderedSame)
++                name = row[1];
++        }
++        for (NSArray *row in name ? @[] : languageTable()) {
++            if (!name && [[wanted componentsSeparatedByString: @"-"][0] caseInsensitiveCompare: [row[0] componentsSeparatedByString: @"-"][0]] == NSOrderedSame)
++                name = row[1];
++        }
++        if (name && hasData(name) && ![names containsObject: name])
++            [names addObject: name];
++    }
++    // GUESS: a language without data isn't an error; the Latin letters are read as English.
++    if (names.count == 0 && hasData(@"eng"))
++        [names addObject: @"eng"];
++    return [names componentsJoinedByString: @"+"];
++}
++
++@implementation VNTextLine
++- (void)dealloc
++{
++    [string release];
++    [boxes release];
++    [super dealloc];
++}
++@end
++
++// Small letters are read much better when they are enlarged: twice and more by blending between the four pixels around.
++static NSData *enlarged(VNPicture *picture, int times)
++{
++    size_t w = picture->width, h = picture->height;
++    NSMutableData *data = [NSMutableData dataWithLength: w * h * times * times];
++    const uint8_t *from = picture->grey.bytes;
++    uint8_t *to = data.mutableBytes;
++    for (size_t y = 0; y < h * times; y++) {
++        float fy = MAX((y + 0.5f) / times - 0.5f, 0);
++        size_t y0 = MIN((size_t)fy, h - 1), y1 = MIN(y0 + 1, h - 1);
++        fy -= y0;
++        for (size_t x = 0; x < w * times; x++) {
++            float fx = MAX((x + 0.5f) / times - 0.5f, 0);
++            size_t x0 = MIN((size_t)fx, w - 1), x1 = MIN(x0 + 1, w - 1);
++            fx -= x0;
++            float a = from[y0 * w + x0] * (1 - fx) + from[y0 * w + x1] * fx, b = from[y1 * w + x0] * (1 - fx) + from[y1 * w + x1] * fx;
++            *to++ = (uint8_t)(a * (1 - fy) + b * fy + 0.5f);
++        }
++    }
++    return data;
++}
++
++static BOOL hasLetters(NSString *string)
++{
++    return [string rangeOfCharacterFromSet: [NSCharacterSet alphanumericCharacterSet]].location != NSNotFound;
++}
++
++// The lines that Tesseract found, without what it isn't sure of at all: in windows it takes icons for letters.
++static NSMutableArray<VNTextLine *> *linesOf(void *result, int times)
++{
++    NSMutableArray *lines = [NSMutableArray array];
++    VNTextLine *line = nil;
++    float sum = 0;
++    int words = 0;
++    do {
++        const void *place = tess.ResultIteratorGetPageIteratorConst(result);
++        if (!line || tess.PageIteratorIsAtBeginningOf(place, LevelLine)) {
++            if (line)
++                line->confidence = words ? sum / words / 100 : 0;
++            line = [[[VNTextLine alloc] init] autorelease];
++            line->string = [[NSMutableString alloc] init];
++            line->boxes = [[NSMutableData alloc] init];
++            line->bounds = CGRectNull;
++            sum = words = 0;
++            [lines addObject: line];
++        }
++        float sure = tess.ResultIteratorConfidence(result, LevelWord);
++        if (sure < 30)
++            continue;
++        char *text = tess.ResultIteratorGetUTF8Text(result, LevelSymbol);
++        NSString *symbol = text ? [NSString stringWithUTF8String: text] : nil;
++        if (text)
++            tess.DeleteText(text);
++        int left, top, right, bottom;
++        if (symbol.length == 0 || !tess.PageIteratorBoundingBox(place, LevelSymbol, &left, &top, &right, &bottom))
++            continue;
++        if (tess.PageIteratorIsAtBeginningOf(place, LevelWord) || line->string.length == 0) {
++            sum += sure;
++            words++;
++            if (line->string.length > 0) {
++                [line->string appendString: @" "];
++                CGRect none = CGRectZero;
++                [line->boxes appendBytes: &none length: sizeof none];
++            }
++        }
++        CGRect box = CGRectMake((CGFloat)left / times, (CGFloat)top / times, (CGFloat)(right - left) / times, (CGFloat)(bottom - top) / times);
++        [line->string appendString: symbol];
++        for (NSUInteger i = 0; i < symbol.length; i++)
++            [line->boxes appendBytes: &box length: sizeof box];
++        line->bounds = CGRectUnion(line->bounds, box);
++    } while (tess.ResultIteratorNext(result, LevelSymbol));
++    if (line)
++        line->confidence = words ? sum / words / 100 : 0;
++    NSMutableArray *good = [NSMutableArray array];
++    for (VNTextLine *one in lines) {
++        if (one->string.length > 0 && one->confidence >= (hasLetters(one->string) ? 0.45f : 0.85f))
++            [good addObject: one];
++    }
++    return good;
++}
++
++// Lines come out in the order of their height on the page, columns mixed. A paragraph's lines belong together: each line joins the
++// paragraph that ends closely above it, and paragraphs are given from the top down.
++static NSArray<VNTextLine *> *inReadingOrder(NSMutableArray<VNTextLine *> *lines)
++{
++    [lines sortUsingComparator: ^NSComparisonResult(VNTextLine *a, VNTextLine *b) {
++        CGFloat ya = CGRectGetMidY(a->bounds), yb = CGRectGetMidY(b->bounds);
++        if (fabs(ya - yb) < MIN(a->bounds.size.height, b->bounds.size.height) / 2)
++            return a->bounds.origin.x < b->bounds.origin.x ? NSOrderedAscending : NSOrderedDescending;
++        return ya < yb ? NSOrderedAscending : NSOrderedDescending;
++    }];
++    NSMutableArray<NSMutableArray<VNTextLine *> *> *paragraphs = [NSMutableArray array];
++    for (VNTextLine *line in lines) {
++        NSMutableArray *home = nil;
++        for (NSMutableArray<VNTextLine *> *paragraph in paragraphs) {
++            CGRect above = paragraph.lastObject->bounds, box = line->bounds;
++            CGFloat tall = MIN(above.size.height, box.size.height), gap = CGRectGetMinY(box) - CGRectGetMaxY(above);
++            CGFloat shared = MIN(CGRectGetMaxX(above), CGRectGetMaxX(box)) - MAX(above.origin.x, box.origin.x);
++            if (gap > -tall / 2 && gap < tall && MAX(above.size.height, box.size.height) < 1.7 * tall && fabs(above.origin.x - box.origin.x) < 3 * tall
++                && shared > MIN(above.size.width, box.size.width) / 2)
++                home = paragraph;
++        }
++        if (!home)
++            [paragraphs addObject: home = [NSMutableArray array]];
++        [home addObject: line];
++    }
++    NSMutableArray *ordered = [NSMutableArray array];
++    for (NSArray *paragraph in paragraphs)
++        [ordered addObjectsFromArray: paragraph];
++    return ordered;
++}
++
++struct Work {
++    VNPicture *picture;
++    NSString *names;
++    NSArray *lines;
++    int code;
++};
++
++static void *work(void *argument)
++{
++    struct Work *work = argument;
++    static void *reader;
++    static NSString *readerNames;
++    @autoreleasepool {
++        if (!reader || ![readerNames isEqualToString: work->names]) {
++            if (reader)
++                tess.BaseAPIDelete(reader);
++            [readerNames release];
++            readerNames = nil;
++            reader = tess.BaseAPICreate();
++            tess.BaseAPISetVariable(reader, "debug_file", "/dev/null");
++            NSString *folder = dataFolder();
++            char host[PATH_MAX];
++            // The library opens the files itself, so it needs their place on the Linux side.
++            if (__darling_vchroot_expand == NULL || __darling_vchroot_expand(folder.fileSystemRepresentation, host) != 0)
++                strlcpy(host, folder.fileSystemRepresentation, sizeof host);
++            if (tess.BaseAPIInit2(reader, host, work->names.UTF8String, EngineLSTM) != 0) {
++                tess.BaseAPIDelete(reader);
++                reader = NULL;
++                work->code = VNErrorDataUnavailable;
++                return NULL;
++            }
++            readerNames = [work->names copy];
++        }
++        VNPicture *picture = work->picture;
++        size_t size = MAX(picture->width, picture->height);
++        int times = size < 800 ? 3 : size < 2000 ? 2 : 1;
++        NSData *grey = times > 1 ? enlarged(picture, times) : picture->grey;
++        tess.BaseAPISetPageSegMode(reader, PagesSparse);
++        tess.BaseAPISetImage(reader, grey.bytes, (int)picture->width * times, (int)picture->height * times, 1, (int)picture->width * times);
++        tess.BaseAPISetSourceResolution(reader, 200);
++        if (tess.BaseAPIRecognize(reader, NULL) == 0) {
++            void *result = tess.BaseAPIGetIterator(reader);
++            work->lines = [(result ? inReadingOrder(linesOf(result, times)) : [NSArray array]) retain];
++            if (result)
++                tess.ResultIteratorDelete(result);
++        } else {
++            work->code = VNErrorOperationFailed;
++        }
++        tess.BaseAPIClear(reader);
++    }
++    return NULL;
++}
++
++NSArray<VNTextLine *> *VNReadText(VNPicture *picture, NSArray<NSString *> *languages, NSError **error)
++{
++    static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
++    struct Work job = {picture, available() ? namesFor(languages) : nil, nil, 0};
++    if (job.names.length == 0) {
++        static dispatch_once_t once;
++        dispatch_once(&once, ^{
++            NSLog(@"Vision can't read text: %@", tess.loaded ? @"Tesseract's language data isn't installed (tessdata)" : @"Tesseract 5 isn't installed on the Linux side");
++        });
++        if (error)
++            *error = VNErrorMake(VNErrorNotImplemented, @"Text recognition needs Tesseract 5 and its language data on the Linux side");
++        return nil;
++    }
++    if (picture->width < 3 || picture->height < 3)
++        return [NSArray array];
++    // A thread of its own: the library needs more stack than a dispatch queue's thread has.
++    pthread_mutex_lock(&one);
++    pthread_attr_t attributes;
++    pthread_attr_init(&attributes);
++    pthread_attr_setstacksize(&attributes, 16 << 20);
++    pthread_t thread;
++    if (pthread_create(&thread, &attributes, work, &job) == 0)
++        pthread_join(thread, NULL);
++    else
++        job.code = VNErrorOutOfMemory;
++    pthread_attr_destroy(&attributes);
++    pthread_mutex_unlock(&one);
++    if (job.code && error)
++        *error = VNErrorMake(job.code, @"Reading the text failed");
++    return [job.lines autorelease];
++}
+diff --git a/src/frameworks/Vision/src/VNUtils.m b/src/frameworks/Vision/src/VNUtils.m
+new file mode 100644
+index 000000000..4170c8dc8
+--- /dev/null
++++ b/src/frameworks/Vision/src/VNUtils.m
+@@ -0,0 +1,83 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <Vision/VNUtils.h>
++#include <math.h>
++
++// Apple's documentation describes what each function gives; the arithmetic follows from it. None of them rounds.
++
++const CGRect VNNormalizedIdentityRect = {{0, 0}, {1, 1}};
++
++bool VNNormalizedRectIsIdentityRect(CGRect rect)
++{
++    return CGRectEqualToRect(rect, VNNormalizedIdentityRect);
++}
++
++CGPoint VNImagePointForNormalizedPoint(CGPoint point, size_t width, size_t height)
++{
++    return CGPointMake(point.x * width, point.y * height);
++}
++
++CGPoint VNImagePointForNormalizedPointUsingRegionOfInterest(CGPoint point, size_t width, size_t height, CGRect roi)
++{
++    return CGPointMake((roi.origin.x + point.x * roi.size.width) * width, (roi.origin.y + point.y * roi.size.height) * height);
++}
++
++CGPoint VNNormalizedPointForImagePoint(CGPoint point, size_t width, size_t height)
++{
++    return CGPointMake(point.x / width, point.y / height);
++}
++
++CGPoint VNNormalizedPointForImagePointUsingRegionOfInterest(CGPoint point, size_t width, size_t height, CGRect roi)
++{
++    return CGPointMake((point.x / width - roi.origin.x) / roi.size.width, (point.y / height - roi.origin.y) / roi.size.height);
++}
++
++CGRect VNImageRectForNormalizedRect(CGRect rect, size_t width, size_t height)
++{
++    return CGRectMake(rect.origin.x * width, rect.origin.y * height, rect.size.width * width, rect.size.height * height);
++}
++
++CGRect VNImageRectForNormalizedRectUsingRegionOfInterest(CGRect rect, size_t width, size_t height, CGRect roi)
++{
++    CGPoint origin = VNImagePointForNormalizedPointUsingRegionOfInterest(rect.origin, width, height, roi);
++    return CGRectMake(origin.x, origin.y, rect.size.width * roi.size.width * width, rect.size.height * roi.size.height * height);
++}
++
++CGRect VNNormalizedRectForImageRect(CGRect rect, size_t width, size_t height)
++{
++    return CGRectMake(rect.origin.x / width, rect.origin.y / height, rect.size.width / width, rect.size.height / height);
++}
++
++CGRect VNNormalizedRectForImageRectUsingRegionOfInterest(CGRect rect, size_t width, size_t height, CGRect roi)
++{
++    CGPoint origin = VNNormalizedPointForImagePointUsingRegionOfInterest(rect.origin, width, height, roi);
++    return CGRectMake(origin.x, origin.y, rect.size.width / width / roi.size.width, rect.size.height / height / roi.size.height);
++}
++
++// A landmark's place is normalized to the face's box.
++CGPoint VNNormalizedFaceBoundingBoxPointForLandmarkPoint(vector_float2 point, CGRect box, size_t width, size_t height)
++{
++    return CGPointMake(box.origin.x + point.x * box.size.width, box.origin.y + point.y * box.size.height);
++}
++
++CGPoint VNImagePointForFaceLandmarkPoint(vector_float2 point, CGRect box, size_t width, size_t height)
++{
++    return VNImagePointForNormalizedPoint(VNNormalizedFaceBoundingBoxPointForLandmarkPoint(point, box, width, height), width, height);
++}
+diff --git a/src/frameworks/Vision/src/Vision.m b/src/frameworks/Vision/src/Vision.m
+index 00e4e78e1..8df872ac0 100644
+--- a/src/frameworks/Vision/src/Vision.m
++++ b/src/frameworks/Vision/src/Vision.m
+@@ -59,24 +59,6 @@ void* VNElementTypeSize(void)
+     return NULL;
+ }
+ 
+-void* VNImagePointForFaceLandmarkPoint(void)
+-{
+-    if (verbose) puts("STUB: VNImagePointForFaceLandmarkPoint called");
+-    return NULL;
+-}
+-
+-void* VNImagePointForNormalizedPoint(void)
+-{
+-    if (verbose) puts("STUB: VNImagePointForNormalizedPoint called");
+-    return NULL;
+-}
+-
+-void* VNImageRectForNormalizedRect(void)
+-{
+-    if (verbose) puts("STUB: VNImageRectForNormalizedRect called");
+-    return NULL;
+-}
+-
+ void* VNIntersectionOverUnion(void)
+ {
+     if (verbose) puts("STUB: VNIntersectionOverUnion called");
+@@ -95,30 +77,12 @@ void* VNLengthInBytesForScenePrintRequestRevision(void)
+     return NULL;
+ }
+ 
+-void* VNNormalizedFaceBoundingBoxPointForLandmarkPoint(void)
+-{
+-    if (verbose) puts("STUB: VNNormalizedFaceBoundingBoxPointForLandmarkPoint called");
+-    return NULL;
+-}
+-
+ void* VNNormalizedImageRectForNormalizedRegionOfInterestRect(void)
+ {
+     if (verbose) puts("STUB: VNNormalizedImageRectForNormalizedRegionOfInterestRect called");
+     return NULL;
+ }
+ 
+-void* VNNormalizedRectForImageRect(void)
+-{
+-    if (verbose) puts("STUB: VNNormalizedRectForImageRect called");
+-    return NULL;
+-}
+-
+-void* VNNormalizedRectIsIdentityRect(void)
+-{
+-    if (verbose) puts("STUB: VNNormalizedRectIsIdentityRect called");
+-    return NULL;
+-}
+-
+ void* VNScenePrintsFromPixelBuffers(void)
+ {
+     if (verbose) puts("STUB: VNScenePrintsFromPixelBuffers called");
+diff --git a/tests/src/vision_image_request_handler.m b/tests/src/vision_image_request_handler.m
+index 793e54ffb..9d32060e3 100644
+--- a/tests/src/vision_image_request_handler.m
++++ b/tests/src/vision_image_request_handler.m
+@@ -5,7 +5,7 @@
+ //
+ // Darling's own behaviour, not expected on macOS: every request failing (Darling has no models),
+ // the error codes, which of several errors is returned, an empty array succeeding, and the
+-// VNRecognizeTextRequest and stand-in subclass checks.
++// stand-in subclass checks.
+ #import <Foundation/Foundation.h>
+ #import <Vision/Vision.h>
+ #include <math.h>
+@@ -96,12 +96,13 @@ int main(void)
+     error = nil;
+     CHECK([handler performRequests: @[] error: &error] && error == nil);
+ 
+-    // A request class that is still a stub. Its initWithCompletionHandler: answers nil, so init.
++    // A request that Darling can answer (vision-reads-text-and-codes.m reads with it): what fails here is the picture, which is no data at all.
+     id stub = [[VNRecognizeTextRequest alloc] init];
+     calls = 0;
++    error = nil;
+     CHECK(stub != nil);
+     CHECK(![handler performRequests: @[ stub ] error: &error]);
+-    CHECK(isVisionError(error, VNErrorNotImplemented) && calls == 0);
++    CHECK([error.domain isEqualToString: VNErrorDomain] && error.code != VNErrorNotImplemented && calls == 0);
+ 
+     // A handler that empties the caller's array does not stop the other requests.
+     NSMutableArray *batch = [NSMutableArray array];
+diff --git a/tests/src/vision_reads_text_and_codes.m b/tests/src/vision_reads_text_and_codes.m
+new file mode 100644
+index 000000000..3e61da30b
+--- /dev/null
++++ b/tests/src/vision_reads_text_and_codes.m
+@@ -0,0 +1,167 @@
++// CFLAGS: -framework Foundation -framework AppKit -framework CoreImage -framework CoreText -framework Vision
++//
++// Vision and Core Image read text and codes in pictures. The text is drawn by Core Text and the codes by Core Image, so that what is
++// read back is known. Defaults and revisions were recorded on macOS 27.3.1 (darling-dev/factory/objc, Vision and CoreImage).
++// Reading needs Tesseract 5 with English data and ZXing on the Linux side; the checks that need one are left out when it isn't there.
++
++#import <AppKit/AppKit.h>
++#import <CoreImage/CoreImage.h>
++#import <Vision/Vision.h>
++
++static int failures, skipped;
++static void expect(BOOL ok, NSString *what) {
++    if (!ok) {
++        printf("FAIL %s\n", what.UTF8String);
++        failures++;
++    }
++}
++static BOOL near(double a, double b, double by) { return fabs(a - b) <= by; }
++
++static CGImageRef draw(int width, int height, BOOL dark, void (^body)(CGContextRef)) {
++    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++    CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, space, kCGImageAlphaPremultipliedLast);
++    CGColorSpaceRelease(space);
++    CGContextSetGrayFillColor(context, dark ? 0.12 : 1, 1);
++    CGContextFillRect(context, CGRectMake(0, 0, width, height));
++    [NSGraphicsContext saveGraphicsState];
++    [NSGraphicsContext setCurrentContext: [NSGraphicsContext graphicsContextWithCGContext: context flipped: NO]];
++    body(context);
++    [NSGraphicsContext restoreGraphicsState];
++    CGImageRef image = CGBitmapContextCreateImage(context);
++    CGContextRelease(context);
++    return (CGImageRef)[(id)image autorelease];
++}
++
++static NSArray *textIn(VNImageRequestHandler *handler, VNRecognizeTextRequest *request) {
++    NSError *error = nil;
++    if (![handler performRequests: @[ request ] error: &error]) {
++        printf("reading failed: %s\n", error.description.UTF8String);
++        return nil;
++    }
++    NSMutableArray *strings = [NSMutableArray array];
++    for (VNRecognizedTextObservation *one in request.results)
++        [strings addObject: [one topCandidates: 1].firstObject.string ?: @"-"];
++    return strings;
++}
++
++int main(void) {
++    @autoreleasepool {
++        VNRecognizeTextRequest *read = [[VNRecognizeTextRequest new] autorelease];
++        expect(read.revision == 3 && [read.recognitionLanguages isEqual: @[ @"en_US" ]] && read.usesLanguageCorrection && !read.customWords && !read.results
++               && read.minimumTextHeight == 0 && !read.automaticallyDetectsLanguage, @"a new text request");
++        VNDetectBarcodesRequest *codes = [[VNDetectBarcodesRequest new] autorelease];
++        expect(codes.revision == 4 && codes.symbologies.count == 24 && [codes.symbologies[0] isEqual: @"VNBarcodeSymbologyAztec"], @"a new barcode request");
++        expect([VNDetectBarcodesRequest supportedSymbologies].count == 17, @"the old list of symbologies");
++        codes.symbologies = nil;
++        expect(codes.symbologies.count == 24, @"no symbologies change nothing");
++        NSError *error = nil;
++        expect(![VNRecognizeTextRequest supportedRecognitionLanguagesForTextRecognitionLevel: 1 revision: 11 error: &error] && error.code == VNErrorUnsupportedRevision
++               && [error.localizedDescription isEqual: @"VNRecognizeTextRequest does not support VNRecognizeTextRequestRevision11"], @"an unknown revision");
++        VNRectangleObservation *box = [VNRectangleObservation observationWithBoundingBox: CGRectMake(3, 4, 5, 6)];
++        expect(CGPointEqualToPoint(box.topLeft, CGPointMake(3, 10)) && CGPointEqualToPoint(box.bottomRight, CGPointMake(8, 4)), @"corners of a box");
++        box = [VNRectangleObservation rectangleObservationWithRequestRevision: 3 topLeft: CGPointMake(23, 24) topRight: CGPointMake(43, 44)
++            bottomRight: CGPointMake(63, 64) bottomLeft: CGPointMake(83, 84)];
++        expect(CGRectEqualToRect(box.boundingBox, CGRectMake(23, 24, 60, 60)) && box.requestRevision == 3, @"box of corners");
++        CGRect place = VNImageRectForNormalizedRect(CGRectMake(0.25, 0.5, 0.5, 0.25), 400, 200);
++        expect(CGRectEqualToRect(place, CGRectMake(100, 100, 200, 50)) && CGRectEqualToRect(VNNormalizedRectForImageRect(place, 400, 200), CGRectMake(0.25, 0.5, 0.5, 0.25)),
++               @"places in pixels and back");
++        place = VNImageRectForNormalizedRectUsingRegionOfInterest(CGRectMake(0.5, 0, 0.5, 1), 400, 200, CGRectMake(0.5, 0.5, 0.5, 0.5));
++        expect(CGRectEqualToRect(place, CGRectMake(300, 100, 100, 100)) && VNNormalizedRectIsIdentityRect(CGRectMake(0, 0, 1, 1)), @"places in a region");
++
++        // Text
++        if ([VNRecognizeTextRequest supportedRecognitionLanguagesForTextRecognitionLevel: 0 revision: 3 error: NULL].count == 0) {
++            printf("SKIP reading text: no Tesseract\n");
++            skipped++;
++        } else {
++            for (int dark = 0; dark < 2; dark++) {
++                CGImageRef page = draw(640, 240, dark, ^(CGContextRef context) {
++                    NSDictionary *look = @{ NSFontAttributeName : [NSFont systemFontOfSize: 18], NSForegroundColorAttributeName : dark ? [NSColor whiteColor] : [NSColor blackColor] };
++                    [@"The quick brown fox jumps" drawAtPoint: NSMakePoint(40, 180) withAttributes: look];
++                    [@"Invoice 2024-117" drawAtPoint: NSMakePoint(40, 100) withAttributes: look];
++                    [@"Total: 42.50 EUR" drawAtPoint: NSMakePoint(400, 20) withAttributes: look];
++                });
++                VNImageRequestHandler *handler = [[[VNImageRequestHandler alloc] initWithCGImage: page options: @{}] autorelease];
++                __block int called = 0;
++                read = [[[VNRecognizeTextRequest alloc] initWithCompletionHandler: ^(VNRequest *request, NSError *problem) {
++                    called += problem == nil && request.results.count == 3;
++                }] autorelease];
++                NSArray *lines = textIn(handler, read);
++                expect([lines isEqual: (@[ @"The quick brown fox jumps", @"Invoice 2024-117", @"Total: 42.50 EUR" ])],
++                       [NSString stringWithFormat: @"three lines, dark %d: %@", dark, lines]);
++                expect(called == 1, @"the completion handler sees the results");
++                if (lines.count != 3)
++                    continue;
++                CGRect where = VNImageRectForNormalizedRect([read.results[1] boundingBox], 640, 240);
++                expect(near(where.origin.x, 39, 5) && near(where.origin.y, 103, 7) && where.size.width > 110 && where.size.width < 180 && where.size.height > 9 && where.size.height < 24,
++                       [NSString stringWithFormat: @"where the second line is: %@", NSStringFromRect(where)]);
++                VNRecognizedText *text = [read.results[0] topCandidates: 5].firstObject;
++                CGRect fox = [text boundingBoxForRange: [text.string rangeOfString: @"fox"] error: NULL].boundingBox, whole = read.results[0].boundingBox;
++                expect(text.confidence == 1 && fox.origin.x > whole.origin.x + whole.size.width / 2 && fox.size.width < whole.size.width / 4, @"where a word is");
++                expect([text boundingBoxForRange: NSMakeRange(20, 20) error: &error] == nil, @"a range outside of the text");
++                // Only the lower half: its places are those in the region.
++                read = [[VNRecognizeTextRequest new] autorelease];
++                read.regionOfInterest = CGRectMake(0.5, 0, 0.5, 0.5);
++                lines = textIn(handler, read);
++                expect([lines isEqual: @[ @"Total: 42.50 EUR" ]] && near([read.results[0] boundingBox].origin.x, 81 / 320.0, 0.02), [NSString stringWithFormat: @"a region: %@", lines]);
++            }
++            // Upside down, and the handler knows it.
++            CGImageRef page = draw(400, 80, NO, ^(CGContextRef context) {
++                CGContextTranslateCTM(context, 400, 80);
++                CGContextRotateCTM(context, M_PI);
++                [@"Upside down again" drawAtPoint: NSMakePoint(30, 30) withAttributes: @{ NSFontAttributeName : [NSFont systemFontOfSize: 20] }];
++            });
++            read = [[VNRecognizeTextRequest new] autorelease];
++            NSArray *lines = textIn([[[VNImageRequestHandler alloc] initWithCGImage: page orientation: kCGImagePropertyOrientationDown options: @{}] autorelease], read);
++            expect([lines isEqual: @[ @"Upside down again" ]], [NSString stringWithFormat: @"a turned picture: %@", lines]);
++            NSArray *features = [[CIDetector detectorOfType: CIDetectorTypeText context: nil options: nil]
++                featuresInImage: [[CIImage imageWithCGImage: page] imageByApplyingTransform: CGAffineTransformMake(-1, 0, 0, -1, 400, 80)]];
++            expect(features.count >= 1 && near([(CIFeature *)features[0] bounds].origin.x, 31, 4), [NSString stringWithFormat: @"a text detector: %@", features]);
++            expect(![[[[VNImageRequestHandler alloc] initWithData: [NSData dataWithBytes: "no image" length: 8] options: @{}] autorelease] performRequests: @[ read ] error: &error]
++                   && error.code == VNErrorInvalidImage, @"no image");
++        }
++
++        // Codes
++        NSArray *kinds = @[ @[ @"CIQRCodeGenerator", @"https://example.org/?a=1", VNBarcodeSymbologyQR ], @[ @"CICode128BarcodeGenerator", @"ABC-1234", VNBarcodeSymbologyCode128 ],
++                            @[ @"CIAztecCodeGenerator", @"Aztec 77", VNBarcodeSymbologyAztec ], @[ @"CIPDF417BarcodeGenerator", @"Boarding pass 12A", VNBarcodeSymbologyPDF417 ] ];
++        for (NSArray *kind in kinds) {
++            CIFilter *filter = [CIFilter filterWithName: kind[0]];
++            [filter setValue: [kind[1] dataUsingEncoding: NSISOLatin1StringEncoding] forKey: @"inputMessage"];
++            CIImage *small = filter.outputImage;
++            expect(small != nil, [kind[0] stringByAppendingString: @" draws"]);
++            if (!small)
++                continue;
++            CIImage *image = [small imageByApplyingTransform: CGAffineTransformMakeScale(4, 4)];
++            CGRect extent = image.extent;
++            CGImageRef code = [[CIContext contextWithOptions: nil] createCGImage: image fromRect: extent];
++            CGImageRef page = draw(800, 600, NO, ^(CGContextRef context) {
++                CGContextDrawImage(context, CGRectMake(100, 50, extent.size.width, extent.size.height), code);
++            });
++            CGImageRelease(code);
++            codes = [[VNDetectBarcodesRequest new] autorelease];
++            if (![[[[VNImageRequestHandler alloc] initWithCGImage: page options: @{}] autorelease] performRequests: @[ codes ] error: &error]) {
++                printf("SKIP reading codes: %s\n", error.localizedDescription.UTF8String);
++                skipped++;
++                break;
++            }
++            VNBarcodeObservation *found = codes.results.firstObject;
++            CGRect where = VNImageRectForNormalizedRect(found.boundingBox, 800, 600);
++            expect(codes.results.count == 1 && [found.payloadStringValue isEqual: kind[1]] && [found.symbology isEqual: kind[2]],
++                   [NSString stringWithFormat: @"%@ is read: %lu codes, '%@', %@", kind[0], (unsigned long) codes.results.count, found.payloadStringValue, found.symbology]);
++            printf("payloadData of %s: %s\n", [kind[0] UTF8String], found.payloadData.description.UTF8String);
++            expect(CGRectContainsRect(CGRectMake(92, 42, extent.size.width + 16, extent.size.height + 16), where) && where.size.width > extent.size.width * 0.6,
++                   [NSString stringWithFormat: @"%@ is at %@ of %@", kind[0], NSStringFromRect(where), NSStringFromRect(extent)]);
++            codes.symbologies = @[ VNBarcodeSymbologyEAN13 ];
++            [[[[VNImageRequestHandler alloc] initWithCGImage: page options: @{}] autorelease] performRequests: @[ codes ] error: NULL];
++            expect(codes.results && codes.results.count == 0, @"only the symbologies that were asked for");
++            if ([kind[2] isEqual: VNBarcodeSymbologyQR]) {
++                CIQRCodeFeature *feature = (id)[[CIDetector detectorOfType: CIDetectorTypeQRCode context: nil options: @{ CIDetectorAccuracy : CIDetectorAccuracyHigh }]
++                    featuresInImage: [CIImage imageWithCGImage: page]].firstObject;
++                expect([feature.messageString isEqual: kind[1]] && [feature.type isEqual: @"QRCode"] && feature.topLeft.y > feature.bottomLeft.y && near(feature.bounds.origin.x, where.origin.x, 1)
++                       && near(feature.bounds.origin.y, where.origin.y, 1), [NSString stringWithFormat: @"a code detector: %@", feature]);
++            }
++        }
++        if (!failures)
++            printf(skipped ? "SKIP: %d parts\n" : "PASS\n", skipped);
++    }
++    return failures ?: skipped ? 77 : 0;
++}

@@ -1,0 +1,945 @@
+Darling had no spell checker behind NSSpellChecker: NSSpellEngine looked for a *.spellEngine bundle that nobody ever made, so there was no language, no wrong word and no guess in any application.
+Now one is always there. It reads dictionaries in Hunspell's format, the one that macOS itself takes from Library/Spelling, and those that the Linux beside it has in /usr/share/hunspell. Our own code, 700 lines, no library.
+Needs 03. No new file in the build description: the dictionary is included.
+
+diff --git a/src/external/foundation/src/NSSpellDictionary.inc b/src/external/foundation/src/NSSpellDictionary.inc
+new file mode 100644
+index 000000000..b08f98af0
+--- /dev/null
++++ b/src/external/foundation/src/NSSpellDictionary.inc
+@@ -0,0 +1,704 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// One dictionary in Hunspell's format: NAME.dic with the words and NAME.aff with what may stand before and after them. macOS takes such files from Library/Spelling, and nearly every Linux has
++// them in /usr/share/hunspell. Written from the description of the format, hunspell(5); no code was taken. Part of NSSpellEngine.m.
++// Understood: SET, FLAG, TRY, REP, AF, PFX, SFX (with a second suffix), NOSUGGEST, FORBIDDENWORD, NEEDAFFIX, ONLYINCOMPOUND, COMPOUNDFLAG, -BEGIN, -MIDDLE, -END, -MIN, ICONV.
++// Not understood, and so no reason to call a word wrong or right: KEEPCASE, COMPOUNDRULE, CHECKCOMPOUND..., CIRCUMFIX, COMPLEXPREFIXES, PHONE, MAP, morphology.
++
++#include <stdlib.h>
++#include <string.h>
++
++typedef struct { const unichar *text; int length; } SpellText;                  // not closed by a zero
++typedef struct { const unsigned short *flags; int count; } SpellFlags;
++typedef struct SpellWord { SpellText text; SpellFlags flags; struct SpellWord *next; } SpellWord; // the words with the same hash
++typedef struct SpellAffix { unsigned short flag; BOOL crosses; SpellText strip, add, condition; SpellFlags flags; struct SpellAffix *next; } SpellAffix; // next: the affixes with the same hash
++
++enum { SpellNoSuggest, SpellForbidden, SpellNeedAffix, SpellOnlyInCompound, SpellCompound, SpellCompoundBegin, SpellCompoundMiddle, SpellCompoundEnd, SpellSpecialCount };
++enum { SpellBuckets = 1 << 16, SpellLongest = 100 };
++
++@interface NSSpellDictionary : NSObject {
++    NSString *_path;
++    BOOL _loaded;
++    NSString *_dic, *_aff; // the texts that everything points into
++    unichar *_dicText, *_affText;
++    unsigned short *_flagStore;
++    size_t _flagCount, _flagRoom;
++    SpellWord **_buckets, *_words;
++    size_t _wordCount;
++    SpellAffix *_affixes[2]; // prefixes, suffixes
++    SpellAffix **_byAdd[2]; // found by the letters that they add: Hungarian has more than ten thousand
++    int _affixCount[2], _affixRoom[2], _longest[2];
++    SpellFlags *_aliases;
++    int _aliasCount, _aliasRoom, _flagKind, _compoundLeast;
++    unsigned short _special[SpellSpecialCount];
++    NSMutableArray *_replacements, *_input; // pairs
++    NSString *_try;
++    BOOL _crossing[2]; // of the affixes that are being read
++    NSMutableCharacterSet *_letters; // all letters that its words are written with
++}
++- (id) initWithPath: (NSString *) path;
++- (BOOL) knowsWord: (NSString *) word;
++- (BOOL) canJudgeWord: (NSString *) word;
++- (NSArray *) guessesForWord: (NSString *) word;
++- (NSArray *) completionsForWord: (NSString *) word;
++@end
++
++static unsigned spellHash(const unichar *text, int length) {
++    unsigned hash = 2166136261u;
++
++    for (int i = 0; i < length; i++)
++        hash = (hash ^ text[i]) * 16777619u;
++    return (hash ^ hash >> 16) & (SpellBuckets - 1);
++}
++
++static BOOL spellHas(SpellFlags flags, unsigned short flag) {
++    if (flag != 0)
++        for (int i = 0; i < flags.count; i++)
++            if (flags.flags[i] == flag)
++                return YES;
++    return NO;
++}
++
++// "[^aeiou]y": each place is a letter, a dot or a set, and all of them stand at the word's end (suffixes) or beginning
++static BOOL spellFits(SpellText condition, const unichar *word, int length, BOOL atEnd) {
++    int places = 0, at;
++
++    for (int i = 0; i < condition.length; i++, places++)
++        if (condition.text[i] == '[')
++            while (i < condition.length && condition.text[i] != ']')
++                i++;
++    if (places > length)
++        return NO;
++    at = atEnd ? length - places : 0;
++    for (int i = 0; i < condition.length; i++, at++) {
++        unichar c = condition.text[i];
++
++        if (c == '[') {
++            BOOL not = i + 1 < condition.length && condition.text[i + 1] == '^', found = NO;
++
++            for (i += not ? 2 : 1; i < condition.length && condition.text[i] != ']'; i++)
++                found |= condition.text[i] == word[at];
++            if (found == not)
++                return NO;
++        } else if (c != '.' && c != word[at])
++            return NO;
++    }
++    return YES;
++}
++
++@implementation NSSpellDictionary
++
++- (id) initWithPath: (NSString *) path {
++    if ((self = [super init]) != nil)
++        _path = [path copy];
++    return self;
++}
++
++- (void) dealloc {
++    [_path release];
++    [_dic release];
++    [_aff release];
++    [_replacements release];
++    [_input release];
++    [_try release];
++    [_letters release];
++    free(_dicText);
++    free(_affText);
++    free(_flagStore);
++    free(_buckets);
++    free(_words);
++    free(_affixes[0]);
++    free(_affixes[1]);
++    free(_byAdd[0]);
++    free(_byAdd[1]);
++    free(_aliases);
++    [super dealloc];
++}
++
++// ---- reading ----
++
++static NSString *spellFile(NSString *path, NSString *encoding) {
++    NSData *data = [NSData dataWithContentsOfFile: path];
++    NSStringEncoding number = NSISOLatin1StringEncoding;
++    CFStringEncoding named;
++
++    if (data == nil)
++        return nil;
++    if (encoding != nil) {
++        // Hunspell writes "microsoft-cp1251" and "ISO8859-1"
++        encoding = [encoding stringByReplacingOccurrencesOfString: @"microsoft-cp" withString: @"windows-"];
++        if ([encoding hasPrefix: @"ISO8859"])
++            encoding = [@"ISO-" stringByAppendingString: [encoding substringFromIndex: 3]];
++        named = CFStringConvertIANACharSetNameToEncoding((CFStringRef) encoding);
++        if (named != kCFStringEncodingInvalidId)
++            number = CFStringConvertEncodingToNSStringEncoding(named);
++    }
++    return [[[NSString alloc] initWithData: data encoding: number] autorelease] ?: [[[NSString alloc] initWithData: data encoding: NSISOLatin1StringEncoding] autorelease];
++}
++
++static unichar *spellLetters(NSString *text) {
++    unichar *out = malloc(([text length] + 1) * sizeof(unichar));
++
++    [text getCharacters: out range: NSMakeRange(0, [text length])];
++    out[[text length]] = 0;
++    return out;
++}
++
++static BOOL spellIs(SpellText word, const char *name) {
++    int i = 0;
++
++    for (; i < word.length && name[i] != 0; i++)
++        if (word.text[i] != name[i])
++            return NO;
++    return i == word.length && name[i] == 0;
++}
++
++static int spellNumber(SpellText word) {
++    int number = 0;
++
++    for (int i = 0; i < word.length && word.text[i] >= '0' && word.text[i] <= '9' && number < 1000000; i++)
++        number = number * 10 + word.text[i] - '0';
++    return number;
++}
++
++static NSString *spellString(SpellText word) {
++    return [NSString stringWithCharacters: word.text length: word.length];
++}
++
++// The next line's words, at most 6; NULL after the last line
++static const unichar *spellLine(const unichar *at, SpellText out[6], int *count) {
++    *count = 0;
++    if (*at == 0)
++        return NULL;
++    while (*at != 0 && *at != '\n') {
++        const unichar *from;
++
++        while (*at == ' ' || *at == '\t' || *at == '\r' || *at == 0xfeff)
++            at++;
++        for (from = at; *at != 0 && *at != '\n' && *at != ' ' && *at != '\t' && *at != '\r';)
++            at++;
++        if (at > from && *count < 6)
++            out[(*count)++] = (SpellText) {from, (int) (at - from)};
++    }
++    return *at == '\n' ? at + 1 : at;
++}
++
++// Positions while reading: the store may move until everything is read, so a count holds where the flags begin (as an index in the pointer)
++- (SpellFlags) _flagsIn: (SpellText) text {
++    size_t start = _flagCount;
++
++    if (_aliasCount > 0 && text.length > 0 && text.text[0] >= '0' && text.text[0] <= '9') {
++        int number = spellNumber(text);
++        return number > 0 && number <= _aliasCount ? _aliases[number - 1] : (SpellFlags) {NULL, 0};
++    }
++    if (_flagCount + text.length + 1 > _flagRoom)
++        _flagStore = realloc(_flagStore, (_flagRoom = (_flagRoom + text.length + 1024) * 2) * sizeof(*_flagStore));
++    for (int i = 0; i < text.length; i++)
++        if (_flagKind == 1 && i + 1 < text.length) { // long: two letters
++            _flagStore[_flagCount++] = (unsigned short) (text.text[i] << 8 | (text.text[i + 1] & 255));
++            i++;
++        } else if (_flagKind == 2) { // num: 12,304
++            _flagStore[_flagCount++] = (unsigned short) spellNumber((SpellText) {text.text + i, text.length - i});
++            while (i < text.length && text.text[i] != ',')
++                i++;
++        } else
++            _flagStore[_flagCount++] = text.text[i];
++    return (SpellFlags) {(const unsigned short *) (uintptr_t) start, (int) (_flagCount - start)};
++}
++
++- (unsigned short) _flagIn: (SpellText) text {
++    SpellFlags flags = [self _flagsIn: text];
++
++    return flags.count > 0 ? _flagStore[(uintptr_t) flags.flags] : 0;
++}
++
++- (void) _readAffixes {
++    static const char *const special[] = {"NOSUGGEST", "FORBIDDENWORD", "NEEDAFFIX", "ONLYINCOMPOUND", "COMPOUNDFLAG", "COMPOUNDBEGIN", "COMPOUNDMIDDLE", "COMPOUNDEND"};
++    SpellText word[6];
++    int count;
++    BOOL seenAlias = NO;
++
++    for (const unichar *at = _affText; (at = spellLine(at, word, &count)) != NULL;) {
++        if (count < 2)
++            continue;
++        if (spellIs(word[0], "FLAG"))
++            _flagKind = spellIs(word[1], "long") ? 1 : spellIs(word[1], "num") ? 2 : 0;
++        else if (spellIs(word[0], "TRY")) {
++            [_try release];
++            _try = [spellString(word[1]) copy];
++        } else if (spellIs(word[0], "COMPOUNDMIN"))
++            _compoundLeast = MAX(1, spellNumber(word[1]));
++        else if (spellIs(word[0], "REP") && count >= 3)
++            [_replacements addObject: [NSArray arrayWithObjects: spellString(word[1]), [spellString(word[2]) stringByReplacingOccurrencesOfString: @"_" withString: @" "], nil]];
++        else if (spellIs(word[0], "ICONV") && count >= 3)
++            [_input addObject: [NSArray arrayWithObjects: spellString(word[1]), spellString(word[2]), nil]];
++        else if (spellIs(word[0], "AF")) {
++            if (seenAlias) { // the first line holds only their number
++                int had = _aliasCount;
++                SpellFlags flags;
++
++                _aliasCount = 0; // what stands here is no alias itself
++                flags = [self _flagsIn: word[1]];
++                _aliasCount = had;
++                if (_aliasCount == _aliasRoom)
++                    _aliases = realloc(_aliases, (_aliasRoom = _aliasRoom * 2 + 64) * sizeof(*_aliases));
++                _aliases[_aliasCount++] = flags;
++            }
++            seenAlias = YES;
++        } else if ((spellIs(word[0], "PFX") || spellIs(word[0], "SFX")) && count >= 4) {
++            int kind = word[0].text[0] == 'S';
++            unsigned short flag = [self _flagIn: word[1]];
++            SpellAffix *affix;
++
++            if (count == 4 && (word[2].length == 1 && (word[2].text[0] == 'Y' || word[2].text[0] == 'N')) && spellNumber(word[3]) > 0) { // the head: PFX A Y 1
++                _affixes[kind] = realloc(_affixes[kind], (_affixRoom[kind] = _affixCount[kind] + spellNumber(word[3]) + 8) * sizeof(SpellAffix));
++                _crossing[kind] = word[2].text[0] == 'Y';
++                continue;
++            }
++            if (_affixCount[kind] == _affixRoom[kind])
++                _affixes[kind] = realloc(_affixes[kind], (_affixRoom[kind] = _affixRoom[kind] * 2 + 64) * sizeof(SpellAffix));
++            affix = &_affixes[kind][_affixCount[kind]++];
++            *affix = (SpellAffix) {flag, _crossing[kind], word[2], word[3], count > 4 ? word[4] : (SpellText) {NULL, 0}, {NULL, 0}, NULL};
++            for (int i = 0; i < affix->add.length; i++)
++                if (affix->add.text[i] == '/') {
++                    affix->flags = [self _flagsIn: (SpellText) {affix->add.text + i + 1, affix->add.length - i - 1}];
++                    affix->add.length = i;
++                }
++            if (spellIs(affix->strip, "0"))
++                affix->strip.length = 0;
++            if (spellIs(affix->add, "0"))
++                affix->add.length = 0;
++        } else
++            for (int i = 0; i < SpellSpecialCount; i++)
++                if (spellIs(word[0], special[i]))
++                    _special[i] = [self _flagIn: word[1]];
++    }
++}
++
++- (void) _readWords {
++    SpellText word[6];
++    int count;
++    size_t room = 0;
++    BOOL first = YES;
++
++    for (const unichar *at = _dicText; (at = spellLine(at, word, &count)) != NULL;) {
++        SpellText text = word[0], flags = {NULL, 0};
++
++        if (count == 0)
++            continue;
++        if (first) {
++            first = NO;
++            room = spellNumber(text) + 16;
++            _words = malloc(room * sizeof(SpellWord));
++            if (spellNumber(text) > 0)
++                continue;
++        }
++        for (int i = 1; i < text.length; i++)
++            if (text.text[i] == '/' && text.text[i - 1] != '\\') {
++                flags = (SpellText) {text.text + i + 1, text.length - i - 1};
++                text.length = i;
++            }
++        if (text.length > SpellLongest)
++            continue;
++        if (_wordCount == room)
++            _words = realloc(_words, (room = room * 2) * sizeof(SpellWord));
++        _words[_wordCount++] = (SpellWord) {text, [self _flagsIn: flags], NULL};
++    }
++    _buckets = calloc(SpellBuckets, sizeof(*_buckets));
++}
++
++// The store lies still now: positions become pointers
++- (void) _settle: (SpellFlags *) flags {
++    if (flags->count > 0)
++        flags->flags = _flagStore + (uintptr_t) flags->flags;
++}
++
++- (BOOL) _load {
++    NSString *encoding = nil;
++    SpellText word[6];
++    int count;
++
++    if (_loaded)
++        return _wordCount > 0;
++    _loaded = YES;
++    _compoundLeast = 3;
++    _replacements = [[NSMutableArray alloc] init];
++    _input = [[NSMutableArray alloc] init];
++    _letters = [[NSMutableCharacterSet alloc] init];
++    _aff = [spellFile([_path stringByAppendingPathExtension: @"aff"], nil) retain];
++    if (_aff == nil)
++        return NO;
++    _affText = spellLetters(_aff);
++    for (const unichar *at = _affText; encoding == nil && (at = spellLine(at, word, &count)) != NULL;)
++        if (count > 1 && spellIs(word[0], "SET"))
++            encoding = spellString(word[1]);
++    if (encoding != nil) {
++        [_aff release];
++        _aff = [spellFile([_path stringByAppendingPathExtension: @"aff"], encoding) retain];
++        free(_affText);
++        _affText = spellLetters(_aff);
++    }
++    _dic = [spellFile([_path stringByAppendingPathExtension: @"dic"], encoding) retain];
++    if (_dic == nil)
++        return NO;
++    _dicText = spellLetters(_dic);
++    [self _readAffixes];
++    [self _readWords];
++    // the aliases' flags are shared: settle the copies, then nothing reads the aliases again
++    for (int kind = 0; kind < 2; kind++) {
++        _byAdd[kind] = calloc(SpellBuckets, sizeof(SpellAffix *));
++        for (int i = _affixCount[kind]; i-- > 0;) {
++            SpellAffix *affix = &_affixes[kind][i], **bucket = &_byAdd[kind][spellHash(affix->add.text, affix->add.length)];
++
++            [self _settle: &affix->flags];
++            _longest[kind] = MAX(_longest[kind], affix->add.length);
++            affix->next = *bucket;
++            *bucket = affix;
++        }
++    }
++    {
++        static unsigned char seen[8192];
++
++        memset(seen, 0, sizeof(seen));
++        for (size_t i = 0; i < _wordCount; i++) {
++            SpellWord *known = &_words[i];
++            SpellWord **bucket = &_buckets[spellHash(known->text.text, known->text.length)];
++
++            [self _settle: &known->flags];
++            known->next = *bucket;
++            *bucket = known;
++            for (int k = 0; k < known->text.length; k++)
++                seen[known->text.text[k] >> 3] |= 1 << (known->text.text[k] & 7);
++        }
++        for (int kind = 0; kind < 2; kind++)
++            for (int i = 0; i < _affixCount[kind]; i++)
++                for (int k = 0; k < _affixes[kind][i].add.length; k++)
++                    seen[_affixes[kind][i].add.text[k] >> 3] |= 1 << (_affixes[kind][i].add.text[k] & 7);
++        for (int c = 0; c < 65536; c++)
++            if (seen[c >> 3] >> (c & 7) & 1) {
++                NSString *letter = [NSString stringWithCharacters: (unichar[]) {(unichar) c} length: 1];
++
++                [_letters addCharactersInString: letter];
++                [_letters addCharactersInString: [letter uppercaseString]];
++                [_letters addCharactersInString: [letter lowercaseString]];
++            }
++        if (_try != nil)
++            [_letters addCharactersInString: _try];
++    }
++    return _wordCount > 0;
++}
++
++// ---- asking ----
++
++enum { SpellAlone, SpellFirst, SpellInside, SpellLast }; // where in a compound
++
++- (BOOL) _allows: (SpellFlags) word and: (SpellFlags) affix place: (int) place {
++#define HAS(NAME) (spellHas(word, _special[NAME]) || spellHas(affix, _special[NAME]))
++    if (spellHas(word, _special[SpellForbidden]))
++        return NO;
++    if (place == SpellAlone)
++        return !HAS(SpellOnlyInCompound);
++    return HAS(SpellCompound) || HAS(place == SpellFirst ? SpellCompoundBegin : place == SpellInside ? SpellCompoundMiddle : SpellCompoundEnd);
++#undef HAS
++}
++
++// Is TEXT a word that may bear these affixes (0: none)? Several entries can have the same letters.
++- (BOOL) _root: (const unichar *) text length: (int) length affix: (const SpellAffix *) one affix: (const SpellAffix *) two place: (int) place {
++    for (SpellWord *word = _buckets[spellHash(text, length)]; word != NULL; word = word->next) {
++        SpellFlags with = one != NULL ? one->flags : (SpellFlags) {NULL, 0};
++
++        if (word->text.length != length || memcmp(word->text.text, text, length * sizeof(unichar)) != 0)
++            continue;
++        if (one != NULL && !spellHas(word->flags, one->flag))
++            continue;
++        if (two != NULL && !spellHas(word->flags, two->flag) && !spellHas(with, two->flag))
++            continue;
++        if (one == NULL && spellHas(word->flags, _special[SpellNeedAffix]))
++            continue;
++        if ([self _allows: word->flags and: with place: place])
++            return YES;
++    }
++    return NO;
++}
++
++// Every affix that TEXT begins or ends with, and maybe a few others
++#define SPELL_EACH(AFFIX, KIND, TEXT, LENGTH) \
++    for (int long_##AFFIX = MIN(_longest[KIND], LENGTH); long_##AFFIX >= 0; long_##AFFIX--) \
++        for (const SpellAffix *AFFIX = _byAdd[KIND][spellHash(KIND ? (TEXT) + (LENGTH) -long_##AFFIX : (TEXT), long_##AFFIX)]; AFFIX != NULL; AFFIX = AFFIX->next) \
++            if (AFFIX->add.length == long_##AFFIX)
++
++// TEXT without this affix, in OUT; its length or -1 when it doesn't bear it
++static int spellWithout(const SpellAffix *affix, BOOL suffix, const unichar *text, int length, unichar *out) {
++    int rest = length - affix->add.length, whole = rest + affix->strip.length;
++
++    if (rest < 0 || whole <= 0 || whole > SpellLongest || memcmp(suffix ? text + rest : text, affix->add.text, affix->add.length * sizeof(unichar)) != 0)
++        return -1;
++    memcpy(out + (suffix ? 0 : affix->strip.length), suffix ? text : text + affix->add.length, rest * sizeof(unichar));
++    memcpy(out + (suffix ? rest : 0), affix->strip.text, affix->strip.length * sizeof(unichar));
++    return spellFits(affix->condition, out, whole, suffix) ? whole : -1;
++}
++
++- (BOOL) _isWord: (const unichar *) text length: (int) length place: (int) place {
++    unichar stem[SpellLongest + 1], inner[SpellLongest + 1];
++
++    if (length <= 0 || length > SpellLongest)
++        return NO;
++    if ([self _root: text length: length affix: NULL affix: NULL place: place])
++        return YES;
++    SPELL_EACH(suffix, 1, text, length) {
++        int left = spellWithout(suffix, YES, text, length, stem);
++
++        if (left < 0)
++            continue;
++        if (!spellHas(suffix->flags, _special[SpellNeedAffix]) && [self _root: stem length: left affix: suffix affix: NULL place: place])
++            return YES;
++        SPELL_EACH(before, 1, stem, left) { // a suffix that bears another: drink-er-s
++            int root;
++
++            if (before->flags.count > 0 && spellHas(before->flags, suffix->flag) && (root = spellWithout(before, YES, stem, left, inner)) > 0 &&
++                [self _root: inner length: root affix: before affix: NULL place: place])
++                return YES;
++        }
++    }
++    SPELL_EACH(prefix, 0, text, length) {
++        int left = spellWithout(prefix, NO, text, length, stem);
++
++        if (left < 0)
++            continue;
++        if ([self _root: stem length: left affix: prefix affix: NULL place: place])
++            return YES;
++        if (prefix->crosses)
++            SPELL_EACH(suffix, 1, stem, left) {
++                int root;
++
++                if (suffix->crosses && (root = spellWithout(suffix, YES, stem, left, inner)) > 0 && [self _root: inner length: root affix: suffix affix: prefix place: place])
++                    return YES;
++            }
++    }
++    return NO;
++}
++
++- (BOOL) _isCompound: (const unichar *) text length: (int) length parts: (int) parts {
++    if (parts > 5)
++        return NO;
++    for (int cut = _compoundLeast; cut <= length - _compoundLeast; cut++)
++        if ([self _isWord: text length: cut place: parts == 0 ? SpellFirst : SpellInside] &&
++            ([self _isWord: text + cut length: length - cut place: SpellLast] || [self _isCompound: text + cut length: length - cut parts: parts + 1]))
++            return YES;
++    return NO;
++}
++
++- (BOOL) _knows: (NSString *) word {
++    unichar text[SpellLongest + 1];
++    int length = (int) [word length];
++
++    if (length == 0 || length > SpellLongest)
++        return length > 0;
++    [word getCharacters: text range: NSMakeRange(0, length)];
++    if ([self _isWord: text length: length place: SpellAlone])
++        return YES;
++    for (SpellWord *known = _buckets[spellHash(text, length)]; known != NULL; known = known->next)
++        if (known->text.length == length && memcmp(known->text.text, text, length * sizeof(unichar)) == 0 && spellHas(known->flags, _special[SpellForbidden]))
++            return NO;
++    return (_special[SpellCompound] != 0 || _special[SpellCompoundBegin] != 0) && [self _isCompound: text length: length parts: 0];
++}
++
++- (NSString *) _plain: (NSString *) word {
++    word = [word stringByReplacingOccurrencesOfString: [NSString stringWithCharacters: (unichar[]) {0x2019} length: 1] withString: @"'"];
++    for (NSArray *pair in _input)
++        word = [word stringByReplacingOccurrencesOfString: [pair objectAtIndex: 0] withString: [pair objectAtIndex: 1]];
++    return word;
++}
++
++static BOOL spellCapitalized(NSString *word) {
++    NSString *first = [word substringToIndex: 1];
++
++    return ![first isEqualToString: [first lowercaseString]];
++}
++
++static NSString *spellCapital(NSString *word) {
++    return [[[word substringToIndex: 1] uppercaseString] stringByAppendingString: [word substringFromIndex: 1]];
++}
++
++- (BOOL) knowsWord: (NSString *) word {
++    NSString *low;
++
++    if (![self _load] || [word length] == 0)
++        return YES;
++    word = [self _plain: word];
++    low = [word lowercaseString];
++    if ([self _knows: word])
++        return YES;
++    // At the beginning of a sentence, or all in capitals
++    if ([word isEqualToString: spellCapital(low)])
++        return [self _knows: low];
++    if ([word isEqualToString: [word uppercaseString]])
++        return [self _knows: low] || [self _knows: spellCapital(low)];
++    return NO;
++}
++
++// A word in letters that no word of the dictionary has is of another script, and none of its business.
++- (BOOL) canJudgeWord: (NSString *) word {
++    return [self _load] && [[self _plain: word] rangeOfCharacterFromSet: [_letters invertedSet]].location == NSNotFound;
++}
++
++- (void) _try: (NSString *) candidate in: (NSMutableArray *) found {
++    unichar text[SpellLongest + 1];
++    int length = (int) [candidate length];
++
++    if (length == 0 || length > SpellLongest || [found containsObject: candidate])
++        return;
++    [candidate getCharacters: text range: NSMakeRange(0, length)];
++    for (SpellWord *known = _buckets[spellHash(text, length)]; known != NULL; known = known->next)
++        if (known->text.length == length && memcmp(known->text.text, text, length * sizeof(unichar)) == 0 && spellHas(known->flags, _special[SpellNoSuggest]))
++            return;
++    if ([self _knows: candidate])
++        [found addObject: candidate];
++}
++
++// How many letters have to be put in, taken out, changed or swapped with the next one; more than MOST is MOST + 1
++static int spellDistance(const unichar *a, int m, const unichar *b, int n, int most) {
++    int rows[3][SpellLongest + 1], *before = rows[0], *last = rows[1], *now = rows[2];
++
++    if (abs(m - n) > most)
++        return most + 1;
++    for (int k = 0; k <= n; k++)
++        last[k] = k;
++    for (int i = 1; i <= m; i++) {
++        int least = now[0] = i, *spare;
++
++        for (int k = 1; k <= n; k++) {
++            now[k] = MIN(MIN(last[k], now[k - 1]) + 1, last[k - 1] + (a[i - 1] != b[k - 1]));
++            if (i > 1 && k > 1 && a[i - 1] == b[k - 2] && a[i - 2] == b[k - 1])
++                now[k] = MIN(now[k], before[k - 2] + 1);
++            least = MIN(least, now[k]);
++        }
++        if (least > most)
++            return most + 1;
++        spare = before;
++        before = last;
++        last = now;
++        now = spare;
++    }
++    return last[n];
++}
++
++// The order in which macOS 27.3.1 gives its guesses, seen for "text" (test, next, tent, kext, ext, tex, texts) and for "quartz", both words themselves (Quartz, quarts, quart, quarto): the same
++// word with a capital, a letter changed, one taken out, one put in; the letters by how common they are. GUESS: what the dictionary itself names as usual mistakes, swapped letters and a
++// doubled letter too few or too many stand before those, and what is two steps away comes only when nothing else is found.
++- (NSArray *) guessesForWord: (NSString *) word {
++    enum { Most = 8 };
++    NSMutableArray *found = [NSMutableArray array], *out = [NSMutableArray array];
++    NSString *low, *letters;
++    NSUInteger length = [word length];
++    BOOL capital, all;
++
++    if (![self _load] || length == 0 || length > SpellLongest / 2)
++        return found;
++    word = [self _plain: word];
++    length = [word length];
++    low = [word lowercaseString];
++    capital = spellCapitalized(word);
++    all = length > 1 && [word isEqualToString: [word uppercaseString]] && ![word isEqualToString: low];
++    letters = [_try length] > 0 ? [_try lowercaseString] : @"esianrtolcdugmphbyfvkwzxjq'";
++
++    if (!capital) {
++        unichar text[SpellLongest + 1];
++        NSString *name = spellCapital(low);
++
++        [name getCharacters: text range: NSMakeRange(0, length)];
++        if ([self _root: text length: (int) length affix: NULL affix: NULL place: SpellAlone])
++            [found addObject: name];
++    }
++    for (NSArray *pair in _replacements) {
++        NSString *wrong = [pair objectAtIndex: 0];
++        BOOL begins = [wrong hasPrefix: @"^"], ends = [wrong length] > 1 && [wrong hasSuffix: @"$"];
++        NSRange at = NSMakeRange(0, 0);
++
++        wrong = [wrong substringWithRange: NSMakeRange(begins, [wrong length] - begins - ends)];
++        while ([wrong length] > 0 && (at = [low rangeOfString: wrong options: NSLiteralSearch range: NSMakeRange(at.location, length - at.location)]).location != NSNotFound) {
++            if ((!begins || at.location == 0) && (!ends || NSMaxRange(at) == length))
++                [self _try: [low stringByReplacingCharactersInRange: at withString: [pair objectAtIndex: 1]] in: found];
++            at.location++;
++        }
++    }
++    for (NSUInteger i = 0; i + 1 < length; i++)
++        [self _try: [low stringByReplacingCharactersInRange: NSMakeRange(i, 2) withString: [NSString stringWithFormat: @"%C%C", [low characterAtIndex: i + 1], [low characterAtIndex: i]]] in: found];
++    for (NSUInteger i = 0; i < length; i++) {
++        [self _try: [low stringByReplacingCharactersInRange: NSMakeRange(i, 0) withString: [low substringWithRange: NSMakeRange(i, 1)]] in: found];
++        if (i > 0 && [low characterAtIndex: i] == [low characterAtIndex: i - 1])
++            [self _try: [low stringByReplacingCharactersInRange: NSMakeRange(i, 1) withString: @""] in: found];
++    }
++    for (NSUInteger k = 0; k < [letters length]; k++)
++        for (NSUInteger i = 0; i < length; i++)
++            [self _try: [low stringByReplacingCharactersInRange: NSMakeRange(i, 1) withString: [letters substringWithRange: NSMakeRange(k, 1)]] in: found];
++    for (NSUInteger i = 0; i < length; i++)
++        [self _try: [low stringByReplacingCharactersInRange: NSMakeRange(i, 1) withString: @""] in: found];
++    for (NSUInteger k = 0; k < [letters length]; k++)
++        for (NSUInteger i = 0; i <= length; i++)
++            [self _try: [low stringByReplacingCharactersInRange: NSMakeRange(i, 0) withString: [letters substringWithRange: NSMakeRange(k, 1)]] in: found];
++    for (NSUInteger i = 2; i + 2 <= length && [found count] < Most; i++)
++        if ([self _knows: [low substringToIndex: i]] && [self _knows: [low substringFromIndex: i]])
++            [found addObject: [NSString stringWithFormat: @"%@ %@", [low substringToIndex: i], [low substringFromIndex: i]]];
++    if ([found count] == 0) {
++        unichar text[SpellLongest + 1];
++        int most = length > 4 ? 2 : 1;
++
++        [low getCharacters: text range: NSMakeRange(0, length)];
++        for (size_t i = 0; i < _wordCount && [found count] < Most * 4; i++) {
++            SpellWord *known = &_words[i];
++
++            if (known->text.text[0] == text[0] && spellDistance(text, (int) length, known->text.text, known->text.length, most) <= most)
++                [self _try: spellString(known->text) in: found];
++        }
++    }
++    for (NSString *guess in found) {
++        if (all)
++            guess = [guess uppercaseString];
++        else if (capital)
++            guess = spellCapital(guess);
++        if (![guess isEqualToString: word] && ![out containsObject: guess] && [out count] < Most)
++            [out addObject: guess];
++    }
++    return out;
++}
++
++- (NSArray *) completionsForWord: (NSString *) word {
++    NSMutableArray *found = [NSMutableArray array];
++    unichar text[SpellLongest + 1];
++    int length = (int) [word length];
++    NSString *low;
++
++    if (![self _load] || length == 0 || length > SpellLongest)
++        return found;
++    low = [[self _plain: word] lowercaseString];
++    length = (int) [low length];
++    [low getCharacters: text range: NSMakeRange(0, length)];
++    for (size_t i = 0; i < _wordCount; i++) {
++        SpellWord *known = &_words[i];
++
++        if (known->text.length > length && memcmp(known->text.text, text, length * sizeof(unichar)) == 0 && !spellHas(known->flags, _special[SpellNoSuggest]) && !spellHas(known->flags, _special[SpellNeedAffix]) &&
++            [self _allows: known->flags and: (SpellFlags) {NULL, 0} place: SpellAlone])
++            [found addObject: spellCapitalized(word) ? spellCapital(spellString(known->text)) : spellString(known->text)];
++    }
++    return [found sortedArrayUsingSelector: @selector(compare:)];
++}
++
++@end
+diff --git a/src/external/foundation/src/NSSpellEngine.m b/src/external/foundation/src/NSSpellEngine.m
+index 85ca70a48..45798d74b 100644
+--- a/src/external/foundation/src/NSSpellEngine.m
++++ b/src/external/foundation/src/NSSpellEngine.m
+@@ -10,6 +10,13 @@
+ #import <Foundation/NSBundle.h>
+ #import <Foundation/NSRaise.h>
+ #import <Foundation/NSSpellEngine.h>
++#import <Foundation/Foundation.h>
++
++// The engine that is always there: it reads dictionaries in Hunspell's format.
++@interface NSSpellDictionaryEngine : NSSpellEngine {
++    NSMutableDictionary *_dictionaries; // language -> NSSpellDictionary
++}
++@end
+ 
+ @implementation NSSpellEngine
+ 
+@@ -34,6 +41,7 @@ static NSMutableArray *_allSpellEngines = nil;
+ 
+             [_allSpellEngines addObjectsFromArray: [cls spellEngines]];
+         }
++        [_allSpellEngines addObjectsFromArray: [NSSpellDictionaryEngine spellEngines]];
+     }
+ }
+ 
+@@ -174,3 +182,204 @@ static NSMutableArray *_allSpellEngines = nil;
+ }
+ 
+ @end
++
++#include "NSSpellDictionary.inc"
++
++@implementation NSSpellDictionaryEngine
++
+++ (NSArray *) spellEngines {
++    NSSpellDictionaryEngine *engine = [[[self alloc] init] autorelease];
++
++    return [[engine languages] count] > 0 ? [NSArray arrayWithObject: engine] : [NSArray array];
++}
++
++// A dictionary for one country goes by its language alone where macOS has only that one: en_US is "en" and de_DE is "de", but en_GB stays.
++static NSString *spellLanguage(NSString *file) {
++    NSString *name = [[file stringByDeletingPathExtension] stringByReplacingOccurrencesOfString: @"-" withString: @"_"];
++    NSArray *parts = [name componentsSeparatedByString: @"_"];
++    NSString *language = [parts objectAtIndex: 0], *country = [parts count] > 1 ? [parts objectAtIndex: 1] : nil;
++
++    if ([parts count] != 2 || [language isEqualToString: @"pt"])
++        return name;
++    if ([country isEqualToString: [language uppercaseString]] ||
++        [[NSArray arrayWithObjects: @"en_US", @"da_DK", @"sv_SE", @"cs_CZ", @"el_GR", @"uk_UA", @"he_IL", @"vi_VN", @"sl_SI", @"nb_NO", @"nn_NO", @"ar_SA", nil] containsObject: name])
++        return language;
++    return name;
++}
++
++- (id) init {
++    if ((self = [super init]) != nil) {
++        // The user's first, as on macOS. The last three are the computer's that Darling runs on.
++        NSArray *folders = [NSArray arrayWithObjects: [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Spelling"], @"/Library/Spelling", @"/System/Library/Spelling",
++                                                      @"/Volumes/SystemRoot/usr/share/hunspell", @"/Volumes/SystemRoot/usr/share/myspell/dicts", @"/Volumes/SystemRoot/usr/share/myspell", nil];
++        NSFileManager *files = [NSFileManager defaultManager];
++
++        _dictionaries = [[NSMutableDictionary alloc] init];
++        for (NSString *folder in folders)
++            for (NSString *file in [[files contentsOfDirectoryAtPath: folder error: NULL] sortedArrayUsingSelector: @selector(compare:)]) {
++                NSString *path = [folder stringByAppendingPathComponent: [file stringByDeletingPathExtension]];
++
++                if (![[file pathExtension] isEqualToString: @"dic"] || [file hasPrefix: @"hyph_"] || ![files fileExistsAtPath: [path stringByAppendingPathExtension: @"aff"]] ||
++                    [_dictionaries objectForKey: spellLanguage(file)] != nil)
++                    continue;
++                [_dictionaries setObject: [[[NSSpellDictionary alloc] initWithPath: path] autorelease] forKey: spellLanguage(file)];
++            }
++    }
++    return self;
++}
++
++- (void) dealloc {
++    [_dictionaries release];
++    [super dealloc];
++}
++
++- (NSString *) vendor {
++    return @"Darling";
++}
++
++- (NSArray *) languages {
++    return [[_dictionaries allKeys] sortedArrayUsingSelector: @selector(compare:)];
++}
++
++// "en_US", "en-US", "en_US_POSIX", "en_DE" and "en" all find English; one of another language is never taken instead.
++- (NSSpellDictionary *) _dictionaryFor: (NSString *) language {
++    NSString *name = [language stringByReplacingOccurrencesOfString: @"-" withString: @"_"], *plain;
++
++    if ([name length] == 0)
++        return nil;
++    plain = [[name componentsSeparatedByString: @"_"] objectAtIndex: 0];
++    if ([_dictionaries objectForKey: name] != nil)
++        return [_dictionaries objectForKey: name];
++    if ([_dictionaries objectForKey: plain] != nil)
++        return [_dictionaries objectForKey: plain];
++    for (NSString *other in [self languages])
++        if ([other hasPrefix: [plain stringByAppendingString: @"_"]])
++            return [_dictionaries objectForKey: other];
++    return nil;
++}
++
++- (NSArray *) suggestGuessesForWord: (NSString *) word inLanguage: (NSString *) language {
++    return [[self _dictionaryFor: language] guessesForWord: word] ?: [NSArray array];
++}
++
++- (NSArray *) suggestCompletionsForPartialWordRange: (NSRange) range inString: (NSString *) string language: (NSString *) language {
++    return [[self _dictionaryFor: language] completionsForWord: [string substringWithRange: range]] ?: [NSArray array];
++}
++
++- (void) didLearnWord: (NSString *) word inLanguage: (NSString *) language {
++}
++
++- (void) didForgetWord: (NSString *) word inLanguage: (NSString *) language {
++}
++
++// Every word that is wrong, or only the first. What has a digit, and addresses of any kind (between two spaces, with a sign that no sentence has inside a word), are no words.
++- (NSArray *) _wrongIn: (NSString *) string from: (NSUInteger) offset dictionary: (NSSpellDictionary *) dictionary words: (NSInteger *) count first: (BOOL) first check: (BOOL) check {
++    NSMutableArray *wrong = [NSMutableArray array];
++    NSCharacterSet *letters = [NSCharacterSet letterCharacterSet], *marks = [NSCharacterSet nonBaseCharacterSet], *space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
++    NSCharacterSet *digits = [NSCharacterSet decimalDigitCharacterSet], *signs = [NSCharacterSet characterSetWithCharactersInString: @"@/\\_#~=<>|"];
++    NSMutableDictionary *asked = [NSMutableDictionary dictionary];
++    NSUInteger length = [string length], at = offset;
++
++    while (at < length) {
++        NSUInteger end = at, from;
++        BOOL address = NO;
++        NSString *piece;
++
++        if ([space characterIsMember: [string characterAtIndex: at]]) {
++            at++;
++            continue;
++        }
++        while (end < length && ![space characterIsMember: [string characterAtIndex: end]]) {
++            unichar c = [string characterAtIndex: end];
++
++            // "example.com" and "file.txt", but not "end." and not "end.The"
++            if (c == '.' && end > at && end + 1 < length && [[NSCharacterSet lowercaseLetterCharacterSet] characterIsMember: [string characterAtIndex: end + 1]])
++                address = YES;
++            if ([signs characterIsMember: c])
++                address = YES;
++            end++;
++        }
++        piece = [string substringWithRange: NSMakeRange(at, end - at)];
++        from = at;
++        at = end;
++        for (NSUInteger i = 0, n = [piece length]; i < n;) {
++            NSUInteger start = i;
++            BOOL digit = NO;
++            NSString *word;
++            NSNumber *known;
++
++            for (; i < n; i++) {
++                unichar c = [piece characterAtIndex: i];
++
++                if ([digits characterIsMember: c])
++                    digit = YES;
++                else if ((c == '\'' || c == 0x2019) && i > start && i + 1 < n && [letters characterIsMember: [piece characterAtIndex: i + 1]])
++                    ; // don't
++                else if (![letters characterIsMember: c] && ![marks characterIsMember: c] && !CFStringIsSurrogateHighCharacter(c) && !CFStringIsSurrogateLowCharacter(c))
++                    break;
++            }
++            if (i == start) {
++                i++;
++                continue;
++            }
++            (*count)++;
++            if (!check || digit || address || i - start < 2)
++                continue;
++            word = [piece substringWithRange: NSMakeRange(start, i - start)];
++            known = [asked objectForKey: word];
++            if (known == nil) {
++                NSUInteger least = [word length] - 2;
++                BOOL right = ![dictionary canJudgeWord: word] || [dictionary knowsWord: word];
++
++                if (!right && [word length] > 3 && ([word hasSuffix: @"'s"] || [word hasSuffix: [NSString stringWithFormat: @"%Cs", (unichar) 0x2019]]))
++                    right = [dictionary knowsWord: [word substringToIndex: least]];
++                [asked setObject: known = [NSNumber numberWithBool: right] forKey: word];
++            }
++            // "non-linear", where "non" alone is no word
++            if (![known boolValue] && ((start > 0 && [piece characterAtIndex: start - 1] == '-') || (i < n && [piece characterAtIndex: i] == '-')) &&
++                [dictionary knowsWord: [piece stringByTrimmingCharactersInSet: [NSCharacterSet punctuationCharacterSet]]])
++                continue;
++            if (![known boolValue]) {
++                [wrong addObject: [NSValue valueWithRange: NSMakeRange(from + start, i - start)]];
++                if (first)
++                    return wrong;
++            }
++        }
++    }
++    return wrong;
++}
++
++- (NSArray *) checkString: (NSString *) string
++                   offset: (NSUInteger) offset
++                    types: (NSTextCheckingTypes) types
++                  options: (NSDictionary *) options
++              orthography: (NSOrthography *) orthography
++                wordCount: (NSInteger *) wordCount
++{
++    NSMutableArray *results = [NSMutableArray array];
++    NSInteger count = 0;
++    NSString *language = [orthography dominantLanguage];
++    NSSpellDictionary *dictionary;
++
++    if ([language length] == 0 || [language isEqualToString: @"und"])
++        language = [[NSLocale currentLocale] localeIdentifier];
++    dictionary = [self _dictionaryFor: language];
++    if ((types & NSTextCheckingTypeSpelling) || wordCount != NULL)
++        for (NSValue *range in [self _wrongIn: string from: offset dictionary: dictionary words: &count first: NO check: dictionary != nil && (types & NSTextCheckingTypeSpelling)])
++            [results addObject: [NSTextCheckingResult spellCheckingResultWithRange: [range rangeValue]]];
++    if (wordCount != NULL)
++        *wordCount = count;
++    return results;
++}
++
++- (NSRange) findMisspelledWordInString: (NSString *) string language: (NSString *) language wordCount: (NSInteger *) wordCount countOnly: (BOOL) countOnly {
++    NSSpellDictionary *dictionary = [self _dictionaryFor: language];
++    NSInteger count = 0;
++    NSArray *wrong = [self _wrongIn: string from: 0 dictionary: dictionary words: &count first: YES check: dictionary != nil && !countOnly];
++
++    if (wordCount != NULL)
++        *wordCount = count;
++    return [wrong count] > 0 ? [[wrong objectAtIndex: 0] rangeValue] : NSMakeRange(NSNotFound, 0);
++}
++
++@end

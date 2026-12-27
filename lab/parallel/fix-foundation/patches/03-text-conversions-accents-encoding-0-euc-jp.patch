@@ -1,0 +1,316 @@
+Text conversions: accents, encoding 0, EUC-JP
+
+macOS 27.3.1 (compat/calls): dataUsingEncoding:NSASCIIStringEncoding allowLossyConversion:YES turns "äö" into "ao" (the usual way to get
+rid of accents; Darling gave "??"). 0 for an encoding is ASCII in every conversion, not nil or 0 bytes. EUC-JP can be converted at all: ICU knows
+the name windows-51932 without having its table, so CoreFoundation now takes only names that open. The longest code of the multi-byte
+encodings is counted (3 bytes for EUC-JP, was 1). stringWithContentsOfFile: of a missing file is nil, not "".
+Calls: NSString cStringUsingEncoding:, lengthOfBytesUsingEncoding:, maximumLengthOfBytesUsingEncoding:, stringByAddingPercentEscapes...,
+canBeConvertedToEncoding:, dataUsingEncoding:..., stringWithCString:encoding:, stringWithContentsOfFile:, localizedNameOfStringEncoding:
+Test: tests/nsstring-lossy-ascii.m
+
+diff --git a/src/external/corefoundation/CFICUConverters.c b/src/external/corefoundation/CFICUConverters.c
+index e8f35c4b3..fcee69b99 100644
+--- a/src/external/corefoundation/CFICUConverters.c
++++ b/src/external/corefoundation/CFICUConverters.c
+@@ -85,7 +85,16 @@ CF_PRIVATE const char *__CFStringEncodingGetICUName(CFStringEncoding encoding) {
+ 
+     if (kCFStringEncodingUnicode != (encoding & 0x0F00)) codepage = __CFStringEncodingGetWindowsCodePage(encoding); // we don't use codepage for UTF to avoid little endian weirdness of Windows
+ 
+-    if ((0 != codepage) && (snprintf(buffer, STACK_BUFFER_SIZE, "windows-%d", codepage) < STACK_BUFFER_SIZE) && (NULL != (result = ucnv_getAlias(buffer, 0, &errorCode)))) return result;
++    if ((0 != codepage) && (snprintf(buffer, STACK_BUFFER_SIZE, "windows-%d", codepage) < STACK_BUFFER_SIZE) && (NULL != (result = ucnv_getAlias(buffer, 0, &errorCode)))) {
++        // ICU knows names of converters whose table isn't in its data (windows-51932, which is EUC-JP): then the encoding goes by its ordinary name.
++        errorCode = U_ZERO_ERROR;
++        UConverter *converter = ucnv_open(result, &errorCode);
++        if (NULL != converter) {
++            ucnv_close(converter);
++            return result;
++        }
++        errorCode = U_ZERO_ERROR;
++    }
+ 
+     if (__CFStringEncodingGetCanonicalName(encoding, buffer, STACK_BUFFER_SIZE)) result = ucnv_getAlias(buffer, 0, &errorCode);
+ 
+diff --git a/src/external/corefoundation/CFString.c b/src/external/corefoundation/CFString.c
+index 73bc22884..245a57e84 100644
+--- a/src/external/corefoundation/CFString.c
++++ b/src/external/corefoundation/CFString.c
+@@ -489,6 +489,32 @@ CFIndex CFStringGetMaximumSizeForEncoding(CFIndex length, CFStringEncoding encod
+         case kCFStringEncodingASCII:
+             return length / sizeof(uint8_t);
+ 
++        // The longest code of each multi-byte encoding (its own standard); macOS 27.3.1 answers 3 for EUC-JP (compat/calls).
++        case kCFStringEncodingEUC_JP:
++            return (length > (LONG_MAX / 3)) ? kCFNotFound : (length * 3);
++        case kCFStringEncodingEUC_TW:
++        case kCFStringEncodingGB_18030_2000:
++            return (length > (LONG_MAX / 4)) ? kCFNotFound : (length * 4);
++        case kCFStringEncodingShiftJIS:
++        case kCFStringEncodingShiftJIS_X0213:
++        case kCFStringEncodingDOSJapanese:
++        case kCFStringEncodingDOSChineseSimplif:
++        case kCFStringEncodingDOSKorean:
++        case kCFStringEncodingDOSChineseTrad:
++        case kCFStringEncodingMacJapanese:
++        case kCFStringEncodingMacChineseTrad:
++        case kCFStringEncodingMacKorean:
++        case kCFStringEncodingMacChineseSimp:
++        case kCFStringEncodingEUC_CN:
++        case kCFStringEncodingEUC_KR:
++        case kCFStringEncodingBig5:
++        case kCFStringEncodingBig5_E:
++        case kCFStringEncodingBig5_HKSCS_1999:
++        case kCFStringEncodingWindowsKoreanJohab:
++        case kCFStringEncodingGB_2312_80:
++        case kCFStringEncodingGBK_95:
++            return (length > (LONG_MAX / 2)) ? kCFNotFound : (length * 2);
++
+         default:
+             return length / sizeof(uint8_t);
+     }
+diff --git a/src/external/corefoundation/NSString.m b/src/external/corefoundation/NSString.m
+index 3fe0f489a..85ea32db4 100644
+--- a/src/external/corefoundation/NSString.m
++++ b/src/external/corefoundation/NSString.m
+@@ -339,7 +339,7 @@ static inline void __NSCFStringGetBounds(__NSCFString *self, SEL _cmd, NSUIntege
+ 
+ - (const char *)cStringUsingEncoding:(NSStringEncoding)encoding
+ {
+-    CFStringEncoding cfEncoding = CFStringConvertNSStringEncodingToEncoding(encoding);
++    CFStringEncoding cfEncoding = CFStringConvertNSStringEncodingToEncoding(encoding == 0 ? NSASCIIStringEncoding : encoding); // 0 is taken for ASCII, see NSString.m of Foundation
+ 
+     if (cfEncoding == kCFStringEncodingInvalidId)
+     {
+diff --git a/src/external/foundation/src/NSString.m b/src/external/foundation/src/NSString.m
+index b70fb5416..ac1af284e 100644
+--- a/src/external/foundation/src/NSString.m
++++ b/src/external/foundation/src/NSString.m
+@@ -209,6 +209,20 @@ OBJC_PROTOCOL_IMPL_POP
+ 
+ NSString * const NSParseErrorException = @"NSParseErrorException";
+ 
++// QUIRK: 0 is no encoding; macOS takes it for ASCII, everywhere where a string is converted, and says so in its log.
++// Evidence: black-box observation, macOS 27.3.1 (compat/calls, tests/nil-arguments.m).
++static inline CFStringEncoding cfEncodingOf(NSStringEncoding encoding)
++{
++    return CFStringConvertNSStringEncodingToEncoding(encoding == 0 ? NSASCIIStringEncoding : encoding);
++}
++
++// What takes the place of characters that the encoding doesn't have. For ASCII CoreFoundation is asked (by 0xFF) for the nearest letters:
++// "\u00e4" becomes "a", as programs do to get rid of accents; with any other encoding, and with 0, they become question marks (macOS 27.3.1, compat/calls).
++static inline char lossByteFor(NSStringEncoding encoding)
++{
++    return encoding == NSASCIIStringEncoding ? (char)0xFF : '?';
++}
++
+ static NSStringEncoding __NSDefaultCStringEncoding()
+ {
+     static NSStringEncoding defaultEncoding = 0;
+@@ -461,7 +475,7 @@ static void __NSStringRequireFormat(id placeholder, NSString *format)
+ 
+ - (id)initWithBytes:(const void *)bytes length:(NSUInteger)len encoding:(NSStringEncoding)encoding
+ {
+-    return (id)CFStringCreateWithBytes(kCFAllocatorDefault, bytes, len, CFStringConvertNSStringEncodingToEncoding(encoding), true);
++    return (id)CFStringCreateWithBytes(kCFAllocatorDefault, bytes, len, cfEncodingOf(encoding), true);
+ }
+ 
+ - (id)initWithData:(NSData *)data encoding:(NSStringEncoding)encoding
+@@ -512,7 +526,7 @@ static void __NSStringRequireFormat(id placeholder, NSString *format)
+ 
+ - (id)initWithBytesNoCopy:(void *)bytes length:(NSUInteger)len encoding:(NSStringEncoding)encoding freeWhenDone:(BOOL)freeBuffer
+ {
+-    return (id)CFStringCreateWithBytesNoCopy(kCFAllocatorDefault, bytes, len, CFStringConvertNSStringEncodingToEncoding(encoding), true, freeBuffer ? kCFAllocatorMalloc : kCFAllocatorNull);
++    return (id)CFStringCreateWithBytesNoCopy(kCFAllocatorDefault, bytes, len, cfEncodingOf(encoding), true, freeBuffer ? kCFAllocatorMalloc : kCFAllocatorNull);
+ }
+ 
+ - (id)initWithCStringNoCopy:(char *)str length:(NSUInteger)length freeWhenDone:(BOOL)freeBuffer
+@@ -522,7 +536,7 @@ static void __NSStringRequireFormat(id placeholder, NSString *format)
+ 
+ - (id)initWithCString:(const char *)str encoding:(NSStringEncoding)encoding
+ {
+-    return (id)CFStringCreateWithCString(kCFAllocatorDefault, str, CFStringConvertNSStringEncodingToEncoding(encoding));
++    return (id)CFStringCreateWithCString(kCFAllocatorDefault, str, cfEncodingOf(encoding));
+ }
+ - (id)initWithCharacters:(const unichar *)characters length:(NSUInteger)length
+ {
+@@ -580,7 +594,7 @@ SINGLETON_RR()
+ - (id)initWithCString:(const char *)str encoding:(NSStringEncoding)encoding
+ {
+     CFMutableStringRef string = CFStringCreateMutable(kCFAllocatorDefault, 0);
+-    CFStringAppendCString(string, str, CFStringConvertNSStringEncodingToEncoding(encoding));
++    CFStringAppendCString(string, str, cfEncodingOf(encoding));
+     return (id)string;
+ }
+ 
+@@ -597,7 +611,7 @@ SINGLETON_RR()
+ 
+ - (id)initWithBytesNoCopy:(void *)bytes length:(NSUInteger)len encoding:(NSStringEncoding)encoding freeWhenDone:(BOOL)freeBuffer
+ {
+-    CFStringRef string = CFStringCreateWithBytes(kCFAllocatorDefault, bytes, len, CFStringConvertNSStringEncodingToEncoding(encoding), true);
++    CFStringRef string = CFStringCreateWithBytes(kCFAllocatorDefault, bytes, len, cfEncodingOf(encoding), true);
+     if (freeBuffer)
+     {
+         free(bytes);
+@@ -617,7 +631,7 @@ SINGLETON_RR()
+ 
+ - (id)initWithBytes:(const void *)bytes length:(NSUInteger)len encoding:(NSStringEncoding)encoding
+ {
+-    CFStringRef string = CFStringCreateWithBytes(kCFAllocatorDefault, bytes, len, CFStringConvertNSStringEncodingToEncoding(encoding), true);
++    CFStringRef string = CFStringCreateWithBytes(kCFAllocatorDefault, bytes, len, cfEncodingOf(encoding), true);
+     CFMutableStringRef mutableString = CFStringCreateMutableCopy(kCFAllocatorDefault, 0, string);
+     CFRelease(string);
+     return (id)mutableString;
+@@ -698,7 +712,7 @@ SINGLETON_RR()
+ // CoreFoundation's name of the encoding, or an empty string for an encoding it does not know.
+ + (NSString *)localizedNameOfStringEncoding:(NSStringEncoding)encoding
+ {
+-    CFStringRef name = CFStringGetNameOfEncoding(CFStringConvertNSStringEncodingToEncoding(encoding));
++    CFStringRef name = CFStringGetNameOfEncoding(cfEncodingOf(encoding));
+     return name ? (NSString *)name : @"";
+ }
+ 
+@@ -1498,7 +1512,7 @@ SINGLETON_RR()
+ 
+ - (NSUInteger)maximumLengthOfBytesUsingEncoding:(NSStringEncoding)enc
+ {
+-    return CFStringGetMaximumSizeForEncoding([self length], CFStringConvertNSStringEncodingToEncoding(enc));
++    return CFStringGetMaximumSizeForEncoding([self length], cfEncodingOf(enc));
+ }
+ 
+ /*!
+@@ -1888,21 +1902,17 @@ CF_INLINE Boolean isALineSeparatorTypeCharacter(UniChar ch, Boolean includeLineE
+  */
+ - (NSData *)dataUsingEncoding:(NSStringEncoding)encoding allowLossyConversion:(BOOL)lossy
+ {
+-    if (encoding == 0)
+-    {
+-        encoding = NSASCIIStringEncoding; // QUIRK: 0 is no encoding; macOS 27.3 takes it for ASCII and says so in its log (tests/nil-arguments.m)
+-    }
+     NSUInteger length = [self length];
+-    CFStringEncoding enc = CFStringConvertNSStringEncodingToEncoding(encoding);
++    CFStringEncoding enc = cfEncodingOf(encoding);
+     CFIndex byteLength = 0;
+-    CFIndex converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, false, enc, lossy ? '?' : 0, NULL, 0, &byteLength);
++    CFIndex converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, false, enc, lossy ? lossByteFor(encoding) : 0, NULL, 0, &byteLength);
+     if (converted != length)
+     {
+         return nil;
+     }
+ 
+     NSMutableData *data = [[NSMutableData alloc] initWithLength:byteLength];
+-    converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, false, enc, lossy ? '?' : 0, [data mutableBytes], byteLength, NULL);
++    converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, false, enc, lossy ? lossByteFor(encoding) : 0, [data mutableBytes], byteLength, NULL);
+     if (converted != length)
+     {
+         [NSException raise:NSInternalInconsistencyException format:@"Unable to convert all of the characters expected"];
+@@ -1924,7 +1934,7 @@ CF_INLINE Boolean isALineSeparatorTypeCharacter(UniChar ch, Boolean includeLineE
+ {
+     CFIndex len = [self length];
+     CFIndex usedLen = 0;
+-    if (__CFStringEncodeByteStream((CFStringRef)self, 0, len, false, CFStringConvertNSStringEncodingToEncoding(encoding), 0, NULL, 0, &usedLen) == len)
++    if (__CFStringEncodeByteStream((CFStringRef)self, 0, len, false, cfEncodingOf(encoding), 0, NULL, 0, &usedLen) == len)
+     {
+         return (NSUInteger)usedLen;
+     }
+@@ -2107,7 +2117,7 @@ static const char* bytesInEncoding(NSString *string, BOOL externalRep, NSStringE
+ - (BOOL)canBeConvertedToEncoding:(NSStringEncoding)encoding
+ {
+     CFIndex len = [self length];
+-    return __CFStringEncodeByteStream((CFStringRef)self, 0, len, false, CFStringConvertNSStringEncodingToEncoding(encoding), 0, NULL, 0, NULL) == len;
++    return __CFStringEncodeByteStream((CFStringRef)self, 0, len, false, cfEncodingOf(encoding), 0, NULL, 0, NULL) == len;
+ }
+ 
+ - (BOOL)getCString:(char *)buffer maxLength:(NSUInteger)maxBufferCount encoding:(NSStringEncoding)encoding
+@@ -2849,9 +2859,9 @@ static BOOL _NSScanStringValue(NSString *self, NSNumericValueType type, NSNumeri
+     }
+     
+     CFIndex used;
+-    uint8_t lossByte = (options & NSStringEncodingConversionAllowLossy) ? '?' : 0;
++    uint8_t lossByte = (options & NSStringEncodingConversionAllowLossy) ? (uint8_t)lossByteFor(encoding) : 0;
+     Boolean externalRep = (options & NSStringEncodingConversionExternalRepresentation) != 0;
+-    CFIndex numCharsProcessed = __CFStringEncodeByteStream((CFStringRef)self, range.location, range.length, externalRep, CFStringConvertNSStringEncodingToEncoding(encoding), lossByte, buffer, maxBufferCount, &used);
++    CFIndex numCharsProcessed = __CFStringEncodeByteStream((CFStringRef)self, range.location, range.length, externalRep, cfEncodingOf(encoding), lossByte, buffer, maxBufferCount, &used);
+     
+     if (usedBufferCount != NULL)
+     {
+@@ -2919,14 +2929,14 @@ static BOOL _NSScanStringValue(NSString *self, NSNumericValueType type, NSNumeri
+ 
+ - (NSString *)stringByAddingPercentEscapesUsingEncoding:(NSStringEncoding)enc
+ {
+-    CFStringEncoding cfEnc = CFStringConvertNSStringEncodingToEncoding(enc);
++    CFStringEncoding cfEnc = cfEncodingOf(enc);
+     NSString *escapedStr = (NSString *)CFURLCreateStringByAddingPercentEscapes(NULL, (CFStringRef)self, NULL, NULL, cfEnc);
+     return [escapedStr autorelease];
+ }
+ 
+ - (NSString *)stringByReplacingPercentEscapesUsingEncoding:(NSStringEncoding)enc
+ {
+-    CFStringEncoding cfEnc = CFStringConvertNSStringEncodingToEncoding(enc);
++    CFStringEncoding cfEnc = cfEncodingOf(enc);
+     NSString *escapedStr = (NSString *)CFURLCreateStringByReplacingPercentEscapesUsingEncoding(NULL, (CFStringRef)self, (CFStringRef)@"", cfEnc);
+     return [escapedStr autorelease];
+ }
+@@ -2945,6 +2955,11 @@ static BOOL _NSScanStringValue(NSString *self, NSNumericValueType type, NSNumeri
+ - (id)initWithContentsOfFile:(NSString *)path
+ {
+     NSData *data = [[NSData alloc] initWithContentsOfMappedFile:path];
++    if (data == nil)
++    {
++        [self release];
++        return nil; // no such file (macOS 27.3.1, compat/calls), not an empty one
++    }
+     self = [self _initWithDataOfUnknownEncoding:data];
+     [data release];
+     return self;
+@@ -2953,6 +2968,11 @@ static BOOL _NSScanStringValue(NSString *self, NSNumericValueType type, NSNumeri
+ - (id)initWithContentsOfURL:(NSURL *)url
+ {
+     NSData *data = [[NSData alloc] initWithContentsOfURL:url];
++    if (data == nil)
++    {
++        [self release];
++        return nil; // no such file (macOS 27.3.1, compat/calls), not an empty one
++    }
+     self = [self _initWithDataOfUnknownEncoding:data];
+     [data release];
+     return self;
+@@ -3211,7 +3231,7 @@ static CFAllocatorRef NSStringCreateBlockDeallocator(id block, NSUInteger length
+ - (instancetype)initWithBytesNoCopy:(void *)bytes length:(NSUInteger)len encoding:(NSStringEncoding)encoding deallocator:(void (^)(void *, NSUInteger))deallocator
+ {
+     CFAllocatorRef contents = deallocator ? NSStringCreateBlockDeallocator(deallocator, len, NO) : kCFAllocatorNull;
+-    CFStringRef string = CFStringCreateWithBytesNoCopy(kCFAllocatorDefault, bytes, len, CFStringConvertNSStringEncodingToEncoding(encoding), true, contents);
++    CFStringRef string = CFStringCreateWithBytesNoCopy(kCFAllocatorDefault, bytes, len, cfEncodingOf(encoding), true, contents);
+     if (deallocator)
+     {
+         CFRelease(contents);
+diff --git a/src/external/foundation/tests/nsstring-lossy-ascii.m b/src/external/foundation/tests/nsstring-lossy-ascii.m
+new file mode 100644
+index 000000000..0a01dfb10
+--- /dev/null
++++ b/src/external/foundation/tests/nsstring-lossy-ascii.m
+@@ -0,0 +1,26 @@
++// Conversions that lose something, and encoding 0 (compat/calls on macOS 27.3.1).
++#import <Foundation/Foundation.h>
++
++static int failed;
++#define CHECK(x) do { if (!(x)) { failed++; printf("FAIL line %d: %s\n", __LINE__, #x); } } while (0)
++static NSString *text(NSString *s, NSStringEncoding e) { NSData *d = [s dataUsingEncoding:e allowLossyConversion:YES]; return [[[NSString alloc] initWithData:d encoding:e] autorelease]; }
++
++int main(void)
++{
++    @autoreleasepool
++    {
++        CHECK([text(@"Crème Brûlée ñ", NSASCIIStringEncoding) isEqual:@"Creme Brulee n"]); // what programs do to get rid of accents
++        CHECK([text(@"äö 日本 👩‍👧", NSASCIIStringEncoding) isEqual:@"ao ?? ???"]);
++        CHECK([text(@"ä日", NSISOLatin1StringEncoding) isEqual:@"ä?"]);
++        CHECK([@"ä" dataUsingEncoding:NSASCIIStringEncoding] == nil);
++        CHECK([[@"ä" dataUsingEncoding:0 allowLossyConversion:YES] isEqual:[NSData dataWithBytes:"?" length:1]]);
++        CHECK(strcmp([@"Hello" cStringUsingEncoding:0] ?: "", "Hello") == 0);
++        CHECK([@"Hello" lengthOfBytesUsingEncoding:0] == 5);
++        CHECK([[NSString stringWithCString:"abc" encoding:0] isEqual:@"abc"]);
++        CHECK([[@"日本" dataUsingEncoding:NSJapaneseEUCStringEncoding] isEqual:[NSData dataWithBytes:"\xc6\xfc\xcb\xdc" length:4]]);
++        CHECK([@"日本" maximumLengthOfBytesUsingEncoding:NSJapaneseEUCStringEncoding] == 6);
++        CHECK([NSString stringWithContentsOfFile:@"/nowhere/at/all"] == nil);
++    }
++    puts(failed ? "FAILED" : "PASS");
++    return failed != 0;
++}

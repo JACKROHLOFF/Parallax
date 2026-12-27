@@ -1,0 +1,39 @@
+diff --git a/src/frameworks/Contacts/include/Contacts/CNError.h b/src/frameworks/Contacts/include/Contacts/CNError.h
+index 81d56be..965d8e0 100644
+--- a/src/frameworks/Contacts/include/Contacts/CNError.h
++++ b/src/frameworks/Contacts/include/Contacts/CNError.h
+@@ -27,7 +27,7 @@ NS_ASSUME_NONNULL_BEGIN
+ 
+ FOUNDATION_EXPORT NSString *const CNErrorDomain;
+ 
+-typedef NS_ENUM(NSInteger, CNErrorCode) {
++typedef NS_ERROR_ENUM(CNErrorDomain, CNErrorCode) {
+     CNErrorCodeCommunicationError = 1,
+     CNErrorCodeDataAccessError = 2,
+     CNErrorCodeAuthorizationDenied = 100,
+diff --git a/src/frameworks/Contacts/include/Contacts/CNKeyDescriptor.h b/src/frameworks/Contacts/include/Contacts/CNKeyDescriptor.h
+index 8a731f8..ce11cc9 100644
+--- a/src/frameworks/Contacts/include/Contacts/CNKeyDescriptor.h
++++ b/src/frameworks/Contacts/include/Contacts/CNKeyDescriptor.h
+@@ -19,6 +19,5 @@
+ 
+ #include <Foundation/Foundation.h>
+ 
+-@protocol CNKeyDescriptor
+-
+-@end
++// the protocol stands in CNContact.h, as in the reference of the framework
++#import <Contacts/CNContact.h>
+diff --git a/src/frameworks/EventKit/include/EventKit/EKError.h b/src/frameworks/EventKit/include/EventKit/EKError.h
+index c1f3b00..c816ace 100644
+--- a/src/frameworks/EventKit/include/EventKit/EKError.h
++++ b/src/frameworks/EventKit/include/EventKit/EKError.h
+@@ -27,7 +27,7 @@ NS_ASSUME_NONNULL_BEGIN
+ 
+ FOUNDATION_EXPORT NSString *const EKErrorDomain;
+ 
+-typedef NS_ENUM(NSInteger, EKErrorCode) {
++typedef NS_ERROR_ENUM(EKErrorDomain, EKErrorCode) {
+     EKErrorEventNotMutable = 0,
+     EKErrorNoCalendar = 1,
+     EKErrorNoStartDate = 2,

@@ -1,0 +1,318 @@
+From fa2a50178a8c20ece320542bb34847ae25f143b2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:33:27 +0000
+Subject: [PATCH] A colour texture read as a depth texture, specializations for
+ vectors of any length, access specifiers
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/mslc.cpp                      |  1 +
+ src/normalize.cpp                 | 70 +++++++++++++++++++++++++++++++
+ src/normalize.h                   |  5 +++
+ src/parser/core.cpp               |  5 +++
+ src/parser/expr_ops.cpp           | 15 +++++--
+ src/parser/functions.cpp          |  5 ++-
+ src/parser/structs.cpp            |  6 +++
+ src/sema/helpers_call.cpp         |  5 +++
+ src/sema/internal.h               |  2 +
+ src/sema/resources_samplers.cpp   | 21 ++++++++++
+ src/sema/textures_core.cpp        |  6 ++-
+ src/sema/textures_sample_read.cpp |  3 +-
+ 12 files changed, 136 insertions(+), 8 deletions(-)
+
+diff --git a/src/mslc.cpp b/src/mslc.cpp
+index b7b00541..b3e2e01d 100644
+--- a/src/mslc.cpp
++++ b/src/mslc.cpp
+@@ -76,6 +76,7 @@ namespace {
+ 		mslc::PreprocessedSource preprocessed = mslc::preprocess(
+ 			std::string_view(source, sourceLength), preprocessOptions);
+ 		mslc::addSimdgroupMatrixLibrary(preprocessed);
++		mslc::expandVectorSpecializations(preprocessed);
+ 		mslc::Parser parser(preprocessed.tokens);
+ 		parser.setSeeds(seeds);
+ 		// Not const: the emitter adds the closure types of lambdas to it.
+diff --git a/src/normalize.cpp b/src/normalize.cpp
+index b6cfb62e..77bcd50a 100644
+--- a/src/normalize.cpp
++++ b/src/normalize.cpp
+@@ -1625,6 +1625,76 @@ void checkPointerReferences(TranslationUnit& unit) {
+ 
+ }
+ 
++void expandVectorSpecializations(PreprocessedSource& source) {
++	const std::vector<Token>& tokens = source.tokens;
++	const auto is = [&](size_t i, std::string_view text) {
++		return i < tokens.size() && tokens[i].kind == TokenKind::Identifier && tokens[i].text == text;
++	};
++	const auto kindAt = [&](size_t i) { return i < tokens.size() ? tokens[i].kind : TokenKind::EndOfFile; };
++	std::vector<Token> written;
++	std::vector<TokenOrigin> origins;
++	size_t copied = 0;
++	for (size_t i = 0; i < tokens.size(); ++i) {
++		// template < uint N > struct S < vec < type , N > >
++		if (!is(i, "template") || kindAt(i + 1) != TokenKind::Less || !(is(i + 2, "uint") || is(i + 2, "int") || is(i + 2, "size_t"))
++				|| kindAt(i + 3) != TokenKind::Identifier || kindAt(i + 4) != TokenKind::Greater
++				|| !(is(i + 5, "struct") || is(i + 5, "class")) || kindAt(i + 6) != TokenKind::Identifier
++				|| kindAt(i + 7) != TokenKind::Less) {
++			continue;
++		}
++		const std::string_view length = tokens[i + 3].text;
++		size_t end = i + 7;
++		bool ofVector = false;
++		while (kindAt(end) != TokenKind::LBrace && kindAt(end) != TokenKind::Semicolon && kindAt(end) != TokenKind::EndOfFile) {
++			ofVector = ofVector || (is(end, "vec") && kindAt(end + 1) == TokenKind::Less && kindAt(end + 3) == TokenKind::Comma
++				&& is(end + 4, length));
++			++end;
++		}
++		if (!ofVector || kindAt(end) != TokenKind::LBrace) {
++			continue;
++		}
++		size_t depth = 0;
++		do {
++			depth += kindAt(end) == TokenKind::LBrace;
++			depth -= kindAt(end) == TokenKind::RBrace;
++			++end;
++		} while (depth > 0 && kindAt(end) != TokenKind::EndOfFile);
++		if (depth || kindAt(end) != TokenKind::Semicolon) {
++			continue;
++		}
++		++end;
++		const auto take = [&](size_t from, size_t to) {
++			for (size_t at = from; at < to; ++at) {
++				written.push_back(tokens[at]);
++				origins.push_back(source.origins[at]);
++			}
++		};
++		take(copied, i);
++		static const char* const kLengths[] = { "2", "3", "4" };
++		for (size_t n = 0; n < 3; ++n) {
++			const size_t start = written.size();
++			take(i, i + 2);
++			take(i + 4, end);
++			for (size_t at = start + 2; at < written.size(); ++at) {
++				if (written[at].kind == TokenKind::Identifier && written[at].text == length) {
++					written[at].kind = TokenKind::IntegerLiteral;
++					written[at].text = kLengths[n];
++					written[at].integerValue = n + 2;
++				}
++			}
++		}
++		copied = end;
++		i = end - 1;
++	}
++	if (!copied) {
++		return;
++	}
++	written.insert(written.end(), tokens.begin() + static_cast<std::ptrdiff_t>(copied), tokens.end());
++	origins.insert(origins.end(), source.origins.begin() + static_cast<std::ptrdiff_t>(copied), source.origins.end());
++	source.tokens = std::move(written);
++	source.origins = std::move(origins);
++}
++
+ void normalize(TranslationUnit& unit) {
+ 	BodyVisitor first;
+ 	first.list = separateStatements;
+diff --git a/src/normalize.h b/src/normalize.h
+index 81d7115b..fcec08c7 100644
+--- a/src/normalize.h
++++ b/src/normalize.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "ast.h"
++#include "preprocessor.h"
+ 
+ namespace mslc {
+ 
+@@ -16,4 +17,8 @@ namespace mslc {
+ //    is refused here.
+ void normalize(TranslationUnit& unit);
+ 
++// "template <uint N> struct S<vec<float, N>> { ... };" is one specialization for each length that Metal has a vector
++// of: "template <> struct S<vec<float, 2>> { ... };" and the same for 3 and 4. Written out before the source is parsed.
++void expandVectorSpecializations(PreprocessedSource& source);
++
+ }
+diff --git a/src/parser/core.cpp b/src/parser/core.cpp
+index 96c0e6a9..1aa29264 100644
+--- a/src/parser/core.cpp
++++ b/src/parser/core.cpp
+@@ -904,6 +904,11 @@ void rejectUnloweredReturn(const Type& returned, const std::string& quoted, bool
+ 	if (isResourcePointer(returned) || returned.widthNotDeduced() || returned.isUnloweredVector()) {
+ 		return;
+ 	}
++	// A texture is returned by value as a pointer to it is: the emitter's resourceOf reads the return statement.
++	// (SPIRV-Cross: "depth2d<T> spvDepthCast(texture2d<T> t)".)
++	if (returned.isTexture() && !returned.isPointer && !returned.arrayLength && returned.addressSpace == AddressSpace::None) {
++		return;
++	}
+ 	if (returned.isPointer || (returned.arrayLength && !(allowStdArray && returned.isStdArray))
+ 		|| returned.resource != ResourceKind::None
+ 		|| returned.addressSpace != AddressSpace::None) {
+diff --git a/src/parser/expr_ops.cpp b/src/parser/expr_ops.cpp
+index f993cc30..19545c56 100644
+--- a/src/parser/expr_ops.cpp
++++ b/src/parser/expr_ops.cpp
+@@ -636,18 +636,25 @@ ExpressionPtr Parser::parseReinterpretCast() {
+ 	const size_t atLine = line();
+ 	advance();
+ 	expect(TokenKind::Less, "after reinterpret_cast");
+-	const Type target = parseType(false, false);
+-	if (!target.isPointer) {
++	Type target = parseType(true, false);
++	// "reinterpret_cast<thread const depth2d<T> &>(t)" reads a texture as one of the other kind.
++	const bool texture = target.isTexture() && !target.isPointer && !target.arrayLength
++		&& target.addressSpace == AddressSpace::Thread && match(TokenKind::Ampersand);
++	if (!target.isPointer && !texture) {
+ 		throw CompileError(kUnsupported);
+ 	}
+-	checkPointerCastTarget(target);
++	if (texture) {
++		target.addressSpace = AddressSpace::None;
++	} else {
++		checkPointerCastTarget(target);
++	}
+ 	expect(TokenKind::Greater, "to close the type of reinterpret_cast");
+ 	expect(TokenKind::LParen, "before the operand of reinterpret_cast");
+ 	auto expression = std::make_unique<Expression>();
+ 	expression->kind = ExpressionKind::Construct;
+ 	expression->line = atLine;
+ 	expression->constructType = target;
+-	expression->isPointerCast = true;
++	expression->isPointerCast = !texture;
+ 	const NestingScope scope(*this);
+ 	expression->arguments.push_back(parseAssignment());
+ 	expect(TokenKind::RParen, "to close the operand of reinterpret_cast");
+diff --git a/src/parser/functions.cpp b/src/parser/functions.cpp
+index 588b9e15..38245560 100644
+--- a/src/parser/functions.cpp
++++ b/src/parser/functions.cpp
+@@ -118,7 +118,10 @@ Parameter Parser::parseParameter(const std::string& helperName, bool allowUnname
+ 		param.referencesPointer = !param.type.isPointerConst;
+ 	}
+ 	if (at(TokenKind::Ampersand) && param.type.resource != ResourceKind::None) {
+-		if (helperName.empty() || param.type.addressSpace != AddressSpace::Thread || param.type.isPointer) {
++		// "constant array<texture2d<float>, 4>& t" of a helper: the caller's textures, as a copy of the array is.
++		const bool arrayThere = !helperName.empty() && !param.type.isPointer && param.type.isStdArray
++			&& (param.type.addressSpace == AddressSpace::Constant || param.type.addressSpace == AddressSpace::Device);
++		if (!arrayThere && (helperName.empty() || param.type.addressSpace != AddressSpace::Thread || param.type.isPointer)) {
+ 			throw CompileError("a reference to " + typeName(param.type) + " is not valid; a texture or "
+ 				"sampler parameter is taken by value" + std::string(helperName.empty() ? "" : " or by a thread reference"));
+ 		}
+diff --git a/src/parser/structs.cpp b/src/parser/structs.cpp
+index 10b9f893..40ec4918 100644
+--- a/src/parser/structs.cpp
++++ b/src/parser/structs.cpp
+@@ -229,6 +229,12 @@ void Parser::parseStructBody(StructDecl& decl, uint32_t headAligned, bool headPa
+ 		parseUnionMembers(decl, memberScope);
+ 	}
+ 	while (!at(TokenKind::RBrace) && !at(TokenKind::EndOfFile)) {
++		// Who may name a member is not checked: a source that breaks it does not reach a Metal library either.
++		if ((atKeyword("public") || atKeyword("private") || atKeyword("protected")) && lookahead().kind == TokenKind::Colon) {
++			advance();
++			advance();
++			continue;
++		}
+ 		parseStructItem(decl, memberScope);
+ 	}
+ 
+diff --git a/src/sema/helpers_call.cpp b/src/sema/helpers_call.cpp
+index 29e843b1..37624f84 100644
+--- a/src/sema/helpers_call.cpp
++++ b/src/sema/helpers_call.cpp
+@@ -980,6 +980,11 @@ Id Emitter::resourceArgument(const Expression& argument, const Parameter& parame
+ 			+ (resolved->pointer != wanted.isPointer ? (wanted.isPointer ? " pointer" : "") : ""));
+ 	}
+ 
++	if (binding->depthCast) {
++		throw CompileError(what + " is a texture read as a depth texture, which is lowered where it is sampled and not as "
++			"an argument");
++	}
++
+ 	// The helper samples with an implicit lod, which Vulkan refuses through an
+ 	// unnormalized sampler, and the helper is one function whatever it is given.
+ 	if (binding->unnormalizedSampler) {
+diff --git a/src/sema/internal.h b/src/sema/internal.h
+index 7738ed54..2f7d0304 100644
+--- a/src/sema/internal.h
++++ b/src/sema/internal.h
+@@ -361,6 +361,8 @@ struct Binding {
+ 	// A texture or sampler named through a pointer ("thread texture2d<float>* p = &t;"): the name is the
+ 	// descriptor's address, so *p and p-> reach it.
+ 	bool resourcePointer = false;
++	// pointeeMsl says a depth texture, and the variable holds a colour one: how its image type is declared.
++	bool depthCast = false;
+ 	// An array of textures or samplers (an argument buffer's array<T, N>): the variable is the whole array, of
+ 	// this many elements, and only an index reaches one.
+ 	uint32_t resourceArrayLength = 0;
+diff --git a/src/sema/resources_samplers.cpp b/src/sema/resources_samplers.cpp
+index abd15cdb..1c73edab 100644
+--- a/src/sema/resources_samplers.cpp
++++ b/src/sema/resources_samplers.cpp
+@@ -714,6 +714,27 @@ std::optional<Emitter::ResolvedResource> Emitter::resourceOf(const Expression& e
+ 		}
+ 		case ExpressionKind::Call:
+ 			return resourceCall(expression, depth);
++		case ExpressionKind::Construct: {
++			// A colour texture read as a depth texture (parseReinterpretCast): the same descriptor, whose lookups give
++			// one value and compare.
++			if (!expression.constructType || !expression.constructType->isTexture() || expression.arguments.size() != 1) {
++				return std::nullopt;
++			}
++			std::optional<ResolvedResource> inner = resourceOf(*expression.arguments.front(), depth);
++			if (!inner) {
++				return std::nullopt;
++			}
++			Type colour = *expression.constructType;
++			const bool toDepth = colour.isDepth;
++			colour.isDepth = false;
++			if (inner->pointer || !toDepth || !sameResourceType(inner->binding.pointeeMsl, colour)) {
++				throw CompileError("a reinterpret_cast of a " + typeName(inner->binding.pointeeMsl) + " to "
++					+ typeName(*expression.constructType) + " is not lowered; a texture is read as the depth texture of its shape");
++			}
++			inner->binding.pointeeMsl.isDepth = true;
++			inner->binding.depthCast = true;
++			return inner;
++		}
+ 		case ExpressionKind::Member: {
+ 			// A member of a struct of texture and sampler pointers: the descriptor its assignment named.
+ 			const Binding* aggregate = expression.isArrow || !expression.left ? nullptr
+diff --git a/src/sema/textures_core.cpp b/src/sema/textures_core.cpp
+index ce8898f6..de6af28b 100644
+--- a/src/sema/textures_core.cpp
++++ b/src/sema/textures_core.cpp
+@@ -120,7 +120,8 @@ Id Emitter::emitTextureLod(const Expression& call, const Binding& texture, bool
+ 		_imageQueryDeclared = true;
+ 	}
+ 	const Id combined = _builder.emitTyped(spirv::OpSampledImage,
+-		_types.sampledImage(kind, textureSampledKind(texture.pointeeMsl.scalar), texture.pointeeMsl.isDepth, false),
++		_types.sampledImage(kind, textureSampledKind(texture.pointeeMsl.scalar),
++			texture.pointeeMsl.isDepth && !texture.depthCast, false),
+ 		{ loadFrom(texture.id, texture.pointeeType), loadFrom(sampler.id, sampler.pointeeType) });
+ 	const Id levels = _builder.emitTyped(spirv::OpImageQueryLod, _types.vector(ScalarKind::Float, 2), { combined, coordinate });
+ 	return _builder.emitTyped(spirv::OpCompositeExtract, _types.scalar(ScalarKind::Float), { levels, clamped ? 0u : 1u });
+@@ -637,7 +638,8 @@ Id Emitter::emitTextureGather(const Expression& call, const Binding& texture, bo
+ 	const Id image = loadFrom(texture.id, texture.pointeeType);
+ 	const Id loadedSampler = loadFrom(sampler.id, sampler.pointeeType);
+ 	const Id combined = _builder.emitTyped(spirv::OpSampledImage,
+-		_types.sampledImage(kind, textureSampledKind(texture.pointeeMsl.scalar), texture.pointeeMsl.isDepth, false),
++		_types.sampledImage(kind, textureSampledKind(texture.pointeeMsl.scalar),
++			texture.pointeeMsl.isDepth && !texture.depthCast, false),
+ 		{ image, loadedSampler });
+ 	if (_nonUniformIds.count(image) || _nonUniformIds.count(loadedSampler)) {
+ 		markNonUniform(combined);
+diff --git a/src/sema/textures_sample_read.cpp b/src/sema/textures_sample_read.cpp
+index 09706275..8d73a20a 100644
+--- a/src/sema/textures_sample_read.cpp
++++ b/src/sema/textures_sample_read.cpp
+@@ -188,7 +188,8 @@ Id Emitter::emitTextureSample(const Expression& call, const Binding& texture, bo
+ 	const Id image = loadFrom(texture.id, texture.pointeeType);
+ 	const Id loadedSampler = loadFrom(sampler.id, sampler.pointeeType);
+ 	const Id combined = _builder.emitTyped(spirv::OpSampledImage,
+-		_types.sampledImage(texture.pointeeMsl.resource, textureSampledKind(texture.pointeeMsl.scalar), texture.pointeeMsl.isDepth, false),
++		_types.sampledImage(texture.pointeeMsl.resource, textureSampledKind(texture.pointeeMsl.scalar),
++			texture.pointeeMsl.isDepth && !texture.depthCast, false),
+ 		{ image, loadedSampler });
+ 	if (_nonUniformIds.count(image) || _nonUniformIds.count(loadedSampler)) {
+ 		markNonUniform(combined);

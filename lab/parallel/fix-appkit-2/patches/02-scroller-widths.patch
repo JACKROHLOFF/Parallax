@@ -1,0 +1,274 @@
+Legacy scrollers are 17 and 13 points wide for a program built with macOS 26's SDK or newer (15 and 11 for an older one, as before): macOS 27.3.1, recorded with both (compat/calls, compat/asked/control-sizes*.macos). Every scroll view's content follows.
+Also: +scrollerWidthForControlSize: and +isCompatibleWithOverlayScrollers exist, a line border takes two points of the width as the view itself draws it, a content size is never negative, a line or page scroll of 0 is kept, unknown styles are refused.
+Calls: 60 answers more are macOS's, none lost; 22 methods of NSScrollView, NSScroller and NSTableView, -contentView, -contentSize, -documentVisibleRect and -verticalScroller among them. Tests: tests.py scroller, browser (as before; appkit-scroll-view-scroller-width takes the width from the class now).
+
+diff --git a/src/external/cocotron/AppKit/NSScrollView.m b/src/external/cocotron/AppKit/NSScrollView.m
+index 57ab46847..0cebcb20c 100644
+--- a/src/external/cocotron/AppKit/NSScrollView.m
++++ b/src/external/cocotron/AppKit/NSScrollView.m
+@@ -236,8 +236,8 @@ static Class _rulerViewClass = nil;
+         break;
+ 
+     case NSLineBorder:
+-        contentSize.height += 1;
+-        contentSize.width += 1;
++        contentSize.height += 2;
++        contentSize.width += 2;
+         break;
+ 
+     case NSBezelBorder:
+@@ -307,8 +307,8 @@ static Class _rulerViewClass = nil;
+         break;
+ 
+     case NSLineBorder:
+-        frameSize.height -= 1;
+-        frameSize.width -= 1;
++        frameSize.height -= 2;
++        frameSize.width -= 2;
+         break;
+ 
+     case NSBezelBorder:
+@@ -322,7 +322,8 @@ static Class _rulerViewClass = nil;
+         break;
+     }
+ 
+-    return frameSize;
++    // A line border takes a point on each side, and the result is never less than nothing (macOS 27.3.1, Darling's compat/calls)
++    return NSMakeSize(MAX(frameSize.width, 0), MAX(frameSize.height, 0));
+ }
+ 
+ + (NSSize) contentSizeForFrameSize: (NSSize) fSize
+@@ -680,7 +681,7 @@ static Class _rulerViewClass = nil;
+     Class scrollerClass = scroller != nil ? [scroller class] : [NSScroller class];
+ 
+     return [scrollerClass scrollerWidthForControlSize: [scroller controlSize]
+-                                        scrollerStyle: [self scrollerStyle]];
++                                        scrollerStyle: [self scrollerStyle] == NSScrollerStyleOverlay ? NSScrollerStyleOverlay : NSScrollerStyleLegacy];
+ }
+ 
+ // The space a scroller takes from the content: its thickness for a visible
+@@ -1218,6 +1219,8 @@ static Class _rulerViewClass = nil;
+ }
+ 
+ - (void) setScrollerKnobStyle: (NSScrollerKnobStyle) knobStyle {
++    if (knobStyle < NSScrollerKnobStyleDefault || knobStyle > NSScrollerKnobStyleLight)
++        [NSException raise: NSInternalInconsistencyException format: @"-[NSScrollView setScrollerKnobStyle:]: no such style: %ld", (long) knobStyle];
+     NS_EXTRA(NSScrollView, self)->_scrollerKnobStyle = knobStyle;
+     [_verticalScroller setKnobStyle: knobStyle];
+     [_horizontalScroller setKnobStyle: knobStyle];
+@@ -1348,23 +1351,19 @@ static Class _rulerViewClass = nil;
+ }
+ 
+ - (void) setVerticalLineScroll: (CGFloat) value {
+-    if (value > 0.0)
+-        NS_EXTRA(NSScrollView, self)->_verticalLineScroll = value;
++    NS_EXTRA(NSScrollView, self)->_verticalLineScroll = MAX(value, 0);
+ }
+ 
+ - (void) setHorizontalLineScroll: (CGFloat) value {
+-    if (value > 0.0)
+-        NS_EXTRA(NSScrollView, self)->_horizontalLineScroll = value;
++    NS_EXTRA(NSScrollView, self)->_horizontalLineScroll = MAX(value, 0);
+ }
+ 
+ - (void) setVerticalPageScroll: (CGFloat) value {
+-    if (value > 0.0)
+-        NS_EXTRA(NSScrollView, self)->_verticalPageScroll = value;
++    NS_EXTRA(NSScrollView, self)->_verticalPageScroll = MAX(value, 0);
+ }
+ 
+ - (void) setHorizontalPageScroll: (CGFloat) value {
+-    if (value > 0.0)
+-        NS_EXTRA(NSScrollView, self)->_horizontalPageScroll = value;
++    NS_EXTRA(NSScrollView, self)->_horizontalPageScroll = MAX(value, 0);
+ }
+ 
+ - (void) setLineScroll: (CGFloat) value {
+diff --git a/src/external/cocotron/AppKit/NSScroller.m b/src/external/cocotron/AppKit/NSScroller.m
+index 83dcd1568..df035fb3d 100644
+--- a/src/external/cocotron/AppKit/NSScroller.m
++++ b/src/external/cocotron/AppKit/NSScroller.m
+@@ -25,6 +25,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import <AppKit/NSGraphicsStyle.h>
+ #import <AppKit/NSImage.h>
+ #import <AppKit/NSRaise.h>
++#import <AppKit/NSLinkedOnOrAfter.h>
+ #import <AppKit/NSScroller.h>
+ #import <AppKit/NSWindow.h>
+ #import <Foundation/NSKeyedArchiver.h>
+@@ -369,8 +370,18 @@ NS_EXTRA_DEALLOC(NSScroller)
+     return 0;
+ }
+ 
++// The legacy style's, whatever style is preferred (macOS 27.3.1, Darling's compat/calls).
+ + (CGFloat) scrollerWidth {
+-    return [[NSDisplay currentDisplay] scrollerWidth];
++    return [self scrollerWidthForControlSize: NSControlSizeRegular scrollerStyle: NSScrollerStyleLegacy];
++}
++
+++ (CGFloat) scrollerWidthForControlSize: (NSControlSize) controlSize {
++    return [self scrollerWidthForControlSize: controlSize scrollerStyle: NSScrollerStyleLegacy];
++}
++
++// A subclass has to say that it can lie over the content.
+++ (BOOL) isCompatibleWithOverlayScrollers {
++    return self == [NSScroller class];
+ }
+ 
+ + (NSScrollerStyle) preferredScrollerStyle {
+@@ -389,13 +400,20 @@ NS_EXTRA_DEALLOC(NSScroller)
+ // overlay scrollers are 16 and 14 points.
+ // QUIRK: the widths are not documented. Evidence: black-box observation on macOS 10.14.4 (tier 2), probe
+ // mac-probes/aqua-scroller-divider.m. Test: tests/appkit-scroller-parts.m (test_quirk_scroller_widths)
++// A program built with macOS 26's SDK or newer has legacy scrollers of 17 and 13 points; the large sizes are as wide as the regular one, and
++// a style that isn't one is refused. Evidence: black-box observation on macOS 27.3.1 (Darling's compat/calls and compat/asked/control-sizes,
++// built with both). GUESS: how wide its overlay scrollers are is only known not to be 16 and 14.
+ + (CGFloat) scrollerWidthForControlSize: (NSControlSize) controlSize
+                           scrollerStyle: (NSScrollerStyle) scrollerStyle
+ {
+-    BOOL regular = controlSize == NSControlSizeRegular;
++    BOOL regular = controlSize != NSControlSizeSmall && controlSize != NSControlSizeMini;
+ 
++    if (scrollerStyle != NSScrollerStyleLegacy && scrollerStyle != NSScrollerStyleOverlay)
++        [NSException raise: NSInternalInconsistencyException format: @"+[NSScroller %@]: no such style: %ld", NSStringFromSelector(_cmd), (long) scrollerStyle];
+     if (scrollerStyle == NSScrollerStyleOverlay)
+         return regular ? 16 : 14;
++    if (NSProgramLinkedOnOrAfterSDK(NS_SDK_VERSION_MACOSX_26_0))
++        return regular ? 17 : 13;
+     return regular ? 15 : 11;
+ }
+ /* OS X has a global default "AppleScrollBarVariant" with the values: Single,
+@@ -629,11 +647,14 @@ static NSAppleScrollBarVariant appleScrollBarVariant(NSScroller *self) {
+     [self setNeedsDisplay: YES];
+ }
+ 
++// QUIRK: only the lowest bit counts. Evidence: macOS 27.3.1 answers 0 after 2 and 1 after 3 (Darling's compat/calls).
+ - (void) setScrollerStyle: (NSScrollerStyle) style {
+-    NS_EXTRA(NSScroller, self)->_scrollerStyle = style;
++    NS_EXTRA(NSScroller, self)->_scrollerStyle = style & 1;
+ }
+ 
+ - (void) setKnobStyle: (NSScrollerKnobStyle) style {
++    if (style < NSScrollerKnobStyleDefault || style > NSScrollerKnobStyleLight)
++        [NSException raise: NSInternalInconsistencyException format: @"-[NSScroller setKnobStyle:]: no such style: %ld", (long) style];
+     NS_EXTRA(NSScroller, self)->_knobStyle = style;
+     [self setNeedsDisplay: YES];
+ }
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSScroller.h b/src/external/cocotron/AppKit/include/AppKit/NSScroller.h
+index 8f2865833..a5ba3cda1 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSScroller.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSScroller.h
+@@ -90,6 +90,8 @@ typedef NS_ENUM(NSInteger, NSScrollerKnobStyle) {
+ }
+ 
+ + (CGFloat) scrollerWidth;
+++ (CGFloat) scrollerWidthForControlSize: (NSControlSize) controlSize;
+++ (BOOL) isCompatibleWithOverlayScrollers;
+ + (CGFloat) scrollerWidthForControlSize: (NSControlSize) controlSize
+                           scrollerStyle: (NSScrollerStyle) scrollerStyle;
+ 
+diff --git a/src/external/cocotron/tests/appkit-scroll-view-scroller-width.m b/src/external/cocotron/tests/appkit-scroll-view-scroller-width.m
+index 503c1bf1a..cc3bb92f4 100644
+--- a/src/external/cocotron/tests/appkit-scroll-view-scroller-width.m
++++ b/src/external/cocotron/tests/appkit-scroll-view-scroller-width.m
+@@ -4,7 +4,8 @@
+ // (+[NSScroller scrollerWidthForControlSize:scrollerStyle:]); legacy scrollers
+ // take that space from the content, overlay scrollers take none and lie over
+ // the content along its whole length. The expected frames were observed on
+-// macOS 10.14.4 (black-box; 26.7.3 uses other scroller widths).
++// macOS 10.14.4 (black-box); where today's legacy scrollers are wider (17 and 13 points for a program built with macOS 26's SDK
++// or newer) that much is moved from the content to them.
+ #import <AppKit/AppKit.h>
+ #include <stdio.h>
+ 
+@@ -40,6 +41,11 @@ static NSScrollView *makeScrollView(NSScrollerStyle style, NSControlSize size, N
+     return sv;
+ }
+ 
++// How much wider than on macOS 10.14.4 the legacy scrollers are.
++static CGFloat wider(NSControlSize size) {
++    return [NSScroller scrollerWidthForControlSize: size scrollerStyle: NSScrollerStyleLegacy] - (size == NSControlSizeRegular ? 15 : 11);
++}
++
+ static void test_tiling(void) {
+     static const struct {
+         NSScrollerStyle style;
+@@ -59,19 +65,24 @@ static void test_tiling(void) {
+     };
+     for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+         NSScrollView *sv = makeScrollView(cases[i].style, cases[i].size, cases[i].border);
++        CGFloat more = cases[i].style == NSScrollerStyleLegacy ? wider(cases[i].size) : 0;
++        NSRect v = cases[i].vertical, h = cases[i].horizontal, c = cases[i].clip;
++        v = NSMakeRect(v.origin.x - more, v.origin.y, v.size.width + more, v.size.height - more);
++        h = NSMakeRect(h.origin.x, h.origin.y - more, h.size.width - more, h.size.height + more);
++        c.size = NSMakeSize(c.size.width - more, c.size.height - more);
+         char what[96];
+         snprintf(what, sizeof what, "style %ld size %ld border %ld vertical", (long) cases[i].style,
+                  (long) cases[i].size, (long) cases[i].border);
+-        expectRect(what, [[sv verticalScroller] frame], cases[i].vertical);
++        expectRect(what, [[sv verticalScroller] frame], v);
+         snprintf(what, sizeof what, "style %ld size %ld border %ld horizontal", (long) cases[i].style,
+                  (long) cases[i].size, (long) cases[i].border);
+-        expectRect(what, [[sv horizontalScroller] frame], cases[i].horizontal);
++        expectRect(what, [[sv horizontalScroller] frame], h);
+         snprintf(what, sizeof what, "style %ld size %ld border %ld clip", (long) cases[i].style,
+                  (long) cases[i].size, (long) cases[i].border);
+-        expectRect(what, [[sv contentView] frame], cases[i].clip);
++        expectRect(what, [[sv contentView] frame], c);
+         snprintf(what, sizeof what, "style %ld size %ld border %ld contentSize", (long) cases[i].style,
+                  (long) cases[i].size, (long) cases[i].border);
+-        expectSize(what, [sv contentSize], cases[i].clip.size);
++        expectSize(what, [sv contentSize], c.size);
+     }
+ }
+ 
+@@ -81,12 +92,12 @@ static void test_class_sizes(void) {
+                [NSScrollView contentSizeForFrameSize: NSMakeSize(200, 150) horizontalScrollerClass: scroller
+                                verticalScrollerClass: scroller borderType: NSNoBorder
+                                          controlSize: NSControlSizeRegular scrollerStyle: NSScrollerStyleLegacy],
+-               NSMakeSize(185, 135));
++               NSMakeSize(185 - wider(NSControlSizeRegular), 135 - wider(NSControlSizeRegular)));
+     expectSize("contentSizeForFrameSize legacy small",
+                [NSScrollView contentSizeForFrameSize: NSMakeSize(200, 150) horizontalScrollerClass: scroller
+                                verticalScrollerClass: scroller borderType: NSNoBorder
+                                          controlSize: NSControlSizeSmall scrollerStyle: NSScrollerStyleLegacy],
+-               NSMakeSize(189, 139));
++               NSMakeSize(189 - wider(NSControlSizeSmall), 139 - wider(NSControlSizeSmall)));
+     expectSize("contentSizeForFrameSize overlay",
+                [NSScrollView contentSizeForFrameSize: NSMakeSize(200, 150) horizontalScrollerClass: scroller
+                                verticalScrollerClass: scroller borderType: NSNoBorder
+@@ -96,7 +107,7 @@ static void test_class_sizes(void) {
+                [NSScrollView frameSizeForContentSize: NSMakeSize(200, 150) horizontalScrollerClass: scroller
+                                verticalScrollerClass: scroller borderType: NSBezelBorder
+                                          controlSize: NSControlSizeMini scrollerStyle: NSScrollerStyleLegacy],
+-               NSMakeSize(213, 163));
++               NSMakeSize(213 + wider(NSControlSizeMini), 163 + wider(NSControlSizeMini)));
+     expectSize("frameSizeForContentSize overlay bezel",
+                [NSScrollView frameSizeForContentSize: NSMakeSize(200, 150) horizontalScrollerClass: scroller
+                                verticalScrollerClass: scroller borderType: NSBezelBorder
+@@ -128,14 +139,14 @@ static void test_header_width(void) {
+         NSTableView *table = tableIn(sv);
+         [sv tile];
+         expectRect(i ? "header clip, small scroller" : "header clip, regular scroller",
+-                   [[[table headerView] superview] frame], NSMakeRect(0, 0, widths[i], 17));
++                   [[[table headerView] superview] frame], NSMakeRect(0, 0, widths[i] - wider(sizes[i]), NSHeight([[table headerView] frame])));
+     }
+     NSScrollView *sv = [[[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 330, 200)] autorelease];
+     [sv setScrollerStyle: NSScrollerStyleLegacy];
+     NSTableView *table = tableIn(sv);
+     [sv tile];
+     expectRect("header clip, no vertical scroller", [[[table headerView] superview] frame],
+-               NSMakeRect(0, 0, 330, 17));
++               NSMakeRect(0, 0, 330, NSHeight([[table headerView] frame])));
+ }
+ 
+ // QUIRK: the corner view is one point wider than the vertical scroller. See
+@@ -152,7 +163,7 @@ static void test_quirk_corner_view_frame(void) {
+         [sv tile];
+         char what[64];
+         snprintf(what, sizeof what, "legacy corner view, control size %d", (int) sizes[i]);
+-        expectRect(what, [[table cornerView] frame], expected[i]);
++        expectRect(what, [[table cornerView] frame], NSMakeRect(NSMinX(expected[i]) - wider(sizes[i]), 0, NSWidth(expected[i]) + wider(sizes[i]), NSHeight([[table headerView] frame])));
+     }
+     // a corner view the application sets is kept with overlay scrollers
+     NSTableView *table = [[[NSTableView alloc] initWithFrame: NSMakeRect(0, 0, 100, 100)] autorelease];

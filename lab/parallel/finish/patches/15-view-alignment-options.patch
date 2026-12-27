@@ -1,0 +1,80 @@
+Views: backingAlignedRect:options: works in pixels of the display, and options that leave an edge of the rectangle open raise NSInvalidArgumentException (macOS 27.3.1). NSWindow and NSScreen share the check.
+Needs 14. Out of fix-appkit-2's wip/07.
+Gate, recorded calls only (light test): with 14: work +15, near +4, far +11; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -2318,9 +2332,24 @@ static void alignAxis(CGFloat *origin, CGFloat *length, NSAlignmentOptions optio
+     *length = max - min;
+ }
+ 
++// QUIRK: options that leave an edge of the rectangle open raise. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++static void checkAlignment(NSAlignmentOptions options) {
++    static const NSAlignmentOptions ways[2][3] = {{NSAlignMinXInward, NSAlignMaxXInward, NSAlignWidthInward},
++                                                  {NSAlignMinYInward, NSAlignMaxYInward, NSAlignHeightInward}};
++    for (int axis = 0; axis < 2; axis++) {
++        int told = 0;
++        for (int i = 0; i < 3; i++)
++            told += (options & (ways[axis][i] * (1 | (1 << 8) | (1 << 16)))) != 0;
++        if (told < 2)
++            [NSException raise: NSInvalidArgumentException
++                        format: @"alignment options %#llx do not settle both edges", (unsigned long long) options];
++    }
++}
++
+ // Aligns each edge of a rect, given in a space whose unit is one backing
+ // pixel, as the alignment options ask. Shared with NSWindow.
+ NSRect _NSAlignRectToPixelGrid(NSRect rect, NSAlignmentOptions options) {
++    checkAlignment(options);
+     alignAxis(&rect.origin.x, &rect.size.width, options, NSAlignMinXInward,
+               NSAlignMaxXInward, NSAlignWidthInward);
+     alignAxis(&rect.origin.y, &rect.size.height, options, NSAlignMinYInward,
+@@ -2328,18 +2357,20 @@ NSRect _NSAlignRectToPixelGrid(NSRect rect, NSAlignmentOptions options) {
+     return rect;
+ }
+ 
+-// Cocotron's backing store has one pixel per point in window coordinates. Without a window
+-// there is no backing store, so align in view coordinates.
++// Without a window there is no backing store, so align in view coordinates.
+ - (NSRect) backingAlignedRect: (NSRect) rect options: (NSAlignmentOptions) options {
+     BOOL inWindow = ([self window] != nil);
+-    NSRect base = inWindow ? [self convertRect: rect toView: nil] : rect;
++    CGFloat scale = backingScaleFactor(self);
++    NSRect base = scaleRect(inWindow ? [self convertRect: rect toView: nil] : rect, scale);
+     // A flipped view's min-Y edge is the max-Y edge in window coordinates.
+     BOOL swapY = inWindow && [self isFlipped];
++    checkAlignment(options);
+     alignAxis(&base.origin.x, &base.size.width, options, NSAlignMinXInward,
+               NSAlignMaxXInward, NSAlignWidthInward);
+     alignAxis(&base.origin.y, &base.size.height, options,
+               swapY ? NSAlignMaxYInward : NSAlignMinYInward,
+               swapY ? NSAlignMinYInward : NSAlignMaxYInward, NSAlignHeightInward);
++    base = scaleRect(base, 1 / scale);
+     return inWindow ? [self convertRect: base fromView: nil] : base;
+ }
+ 
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-view-alignment-options.m
+@@ -0,0 +1,21 @@
++// Alignment options that leave an edge open raise.
++// Taken from macOS 27.3.1 (Darling's compat/calls). Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++#define RAISES(wanted, ...) do { NSString *got = nil; @try { __VA_ARGS__; } @catch (NSException *e) { got = [e name]; } if (![got isEqual: wanted]) { fprintf(stderr, "FAIL line %d: %s raises %s\n", __LINE__, #__VA_ARGS__, [[got description] UTF8String]); failures++; } } while (0)
++#define IS(rect, x, y, w, h) CHECK(NSEqualRects(rect, NSMakeRect(x, y, w, h)))
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(10, 20, 200, 100)] autorelease];
++        RAISES(NSInvalidArgumentException, [view backingAlignedRect: NSMakeRect(0, 0, 50, 20) options: 0]);
++        IS([view backingAlignedRect: NSMakeRect(0.2, 0.2, 50, 20) options: NSAlignAllEdgesOutward], 0, 0, 51, 21);
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

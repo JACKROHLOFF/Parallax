@@ -1,0 +1,501 @@
+UNFINISHED. Colours: a colour asked for in another space is matched by the profiles, as it is when it is drawn: calibrated red is 1.00 0.15 0.00 in sRGB (macOS 27.3.1). An archive keeps a colour's own space and numbers.
+fix-appkit-1's wip/04 broke seven tests, because two makers put the device's numbers under the name of a calibrated colour: a pixel of a bitmap (NSBitmapImageRep colorAtX:y:) and a point of a gradient. Both now name
+the space they work in, and all seven answer as on the base again (checked with all patches laid). ONE CHECK OF ITS OWN TEST FAILS: "redColor comes back from an old archive" (NSArchiver, appkit-color-keeps-its-space.m),
+so it isn't finished. CHANGES A TEST, for the evaluation guard: appkit-color-cgcolor.m wanted NSCalibratedRGBColorSpace as the name of an sRGB colour; macOS 27.3.1 says
+NSCustomColorSpace (compat/calls, colours made with colorWithSRGBRed:...).
+Why that check fails (measured in bare): sRGB red is 0.986 -0.0x 0.029 in Generic RGB, clipped to green 0, and that is 1.00 0.15 0.00 back in sRGB. An archive without keys has room for generic numbers only, so the edge of sRGB can't come
+back through it by the numbers. The check says GUESS: nothing recorded shows what macOS does. It is not weakened here. ONE QUESTION FOR THE MAC: [NSUnarchiver unarchiveObjectWithData: [NSArchiver archivedDataWithRootObject: [NSColor redColor]]],
+its colorSpace and components, and the bytes of the archive. Until then this patch waits: laid as it is, an app that keeps red in an old archive would get it back as orange red.
+Gate, recorded calls only (light test): work +31, near +8, far +10; lost 0 (of the calls with values no app gives: +7 -1). Flags for a reader: 2 (the changed test, and one method that is overridden).
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+diff --git a/src/external/cocotron/AppKit/NSBitmapImageRep.m b/src/external/cocotron/AppKit/NSBitmapImageRep.m
+index 6c6c361d5..f1892d54f 100644
+--- a/src/external/cocotron/AppKit/NSBitmapImageRep.m
++++ b/src/external/cocotron/AppKit/NSBitmapImageRep.m
+@@ -965,6 +965,12 @@ static int64_t bytesForRow(int64_t bits, int64_t width) {
+             c[i] = MIN(1.0, c[i] / alpha);
+     }
+ 
++    // The numbers are of the bitmap's own space: a pixel of the screen's picture isn't a calibrated color. Test: tests/appkit-color-keeps-its-space.m
++    NSColorSpace *space = [self colorSpace];
++    if (space != nil && colorCount < 4 && [space numberOfColorComponents] == colorCount) {
++        c[colorCount] = alpha;
++        return [NSColor colorWithColorSpace: space components: c count: colorCount + 1];
++    }
+     switch (colorCount) {
+     case 1:
+         return [NSColor colorWithCalibratedWhite: c[0] alpha: alpha];
+@@ -979,7 +985,9 @@ static int64_t bytesForRow(int64_t bits, int64_t width) {
+ 
+ - (void) setColor: (NSColor *) color atX: (NSInteger) x y: (NSInteger) y {
+     // Convert the color to a compatible format
+-    color = [color colorUsingColorSpaceName: [self colorSpaceName]];
++    NSColorSpace *space = [self colorSpace];
++    NSColor *matched = space != nil ? [color colorUsingColorSpace: space] : nil;
++    color = matched != nil ? matched : [color colorUsingColorSpaceName: [self colorSpaceName]];
+ 
+     NSInteger i, numberOfComponents = [color numberOfComponents];
+     CGFloat components[numberOfComponents];
+diff --git a/src/external/cocotron/AppKit/NSColor.subproj/NSColor.m b/src/external/cocotron/AppKit/NSColor.subproj/NSColor.m
+index 2bbeb489f..7af5827a8 100644
+--- a/src/external/cocotron/AppKit/NSColor.subproj/NSColor.m
++++ b/src/external/cocotron/AppKit/NSColor.subproj/NSColor.m
+@@ -148,11 +148,14 @@ void NSColorInitializeDynamicSystemColors(void);
+     CGColorSpaceRef colorSpace = CGColorGetColorSpace(color);
+     NSColorSpaceName spaceName;
+     switch (CGColorSpaceGetModel(colorSpace)) {
++        // The old names are for the generic and the device spaces; a color of any other is a custom one (macOS 27.3.1, compat/calls: sRGB).
+         case kCGColorSpaceModelMonochrome:
+-            spaceName = NSDeviceWhiteColorSpace;
++            spaceName = CFEqual(colorSpace, [[NSColorSpace genericGrayColorSpace] CGColorSpace]) ? NSCalibratedWhiteColorSpace
++                    : CFEqual(colorSpace, [[NSColorSpace deviceGrayColorSpace] CGColorSpace]) ? NSDeviceWhiteColorSpace : NSCustomColorSpace;
+             break;
+         case kCGColorSpaceModelRGB:
+-            spaceName = NSCalibratedRGBColorSpace;
++            spaceName = CFEqual(colorSpace, [[NSColorSpace genericRGBColorSpace] CGColorSpace]) ? NSCalibratedRGBColorSpace
++                    : CFEqual(colorSpace, [[NSColorSpace deviceRGBColorSpace] CGColorSpace]) ? NSDeviceRGBColorSpace : NSCustomColorSpace;
+             break;
+         case kCGColorSpaceModelCMYK:
+             spaceName = NSDeviceCMYKColorSpace;
+@@ -193,7 +196,42 @@ void NSColorInitializeDynamicSystemColors(void);
+     return YES;
+ }
+ 
++- (NSColorSpace *) _colorSpaceToArchive {
++    return nil; // overridden where the color has numbers
++}
++
++// The numbers of a color as an archive has them: "0.2 0.4 0.6 1".
++static void encodeNumbers(NSCoder *coder, NSColor *color, NSString *key) {
++    CGFloat numbers[8] = {0};
++    NSInteger count = MIN([color numberOfComponents], 8);
++    NSMutableArray *words = [NSMutableArray array];
++
++    [color getComponents: numbers];
++    for (NSInteger i = 0; i < count; i++)
++        [words addObject: [NSString stringWithFormat: @"%.10g", numbers[i]]];
++    NSData *data = [[words componentsJoinedByString: @" "] dataUsingEncoding: NSASCIIStringEncoding];
++    [coder encodeBytes: [data bytes] length: [data length] forKey: key];
++}
++
+ - (void) encodeWithCoder: (NSCoder *) coder {
++    // A color of another space than the old kinds is archived as the generic color that looks like it, for readers that know no better, together
++    // with its own numbers and its space, by which it comes back as it was. Evidence: the keys that interface files and archives of macOS have.
++    // Test: tests/appkit-color-keeps-its-space.m
++    NSColorSpace *space = [self _colorSpaceToArchive];
++    if (space != nil) {
++        BOOL gray = [space colorSpaceModel] == NSColorSpaceModelGray;
++        NSColor *generic = [self colorUsingColorSpace: gray ? [NSColorSpace genericGrayColorSpace] : [NSColorSpace genericRGBColorSpace]];
++
++        if (![coder allowsKeyedCoding]) {
++            [generic encodeWithCoder: coder];
++            return;
++        }
++        [coder encodeInt: gray ? 3 : 1 forKey: @"NSColorSpace"];
++        encodeNumbers(coder, generic, gray ? @"NSWhite" : @"NSRGB");
++        encodeNumbers(coder, self, @"NSComponents");
++        [coder encodeObject: space forKey: @"NSCustomColorSpace"];
++        return;
++    }
+ 
+     if ([coder allowsKeyedCoding]) {
+         NSColorSpaceName spaceName = [self colorSpaceName];
+@@ -262,8 +300,8 @@ void NSColorInitializeDynamicSystemColors(void);
+             [coder encodeObject: [self colorNameComponent]
+                          forKey: @"NSColorName"];
+             // What the color stands for, for a reader that does not know the catalog
+-            NSColor *fallback = [self colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+-            if (fallback != nil && fallback != self)
++            NSColor *fallback = [self _resolvedColor];
++            if (fallback != nil && fallback != self && [fallback type] == NSColorTypeComponentBased)
+                 [coder encodeObject: fallback forKey: @"NSColor"];
+         }
+ 
+@@ -311,8 +349,7 @@ void NSColorInitializeDynamicSystemColors(void);
+             uint8_t space = 6;
+             NSColorListName catalogName = [self catalogNameComponent];
+             NSColorName colorName = [self colorNameComponent];
+-            NSColor *color =
+-                    [self colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
++            NSColor *color = [self colorUsingColorSpace: [NSColorSpace genericRGBColorSpace]];
+ 
+             [coder encodeValueOfObjCType: "c" at: &space];
+             [coder encodeValuesOfObjCTypes: "@@@", &catalogName, &colorName,
+@@ -340,6 +377,26 @@ void NSColorInitializeDynamicSystemColors(void);
+     NSKeyedUnarchiver *keyed = nil;
+     int colorSpace;
+ 
++    if ([coder allowsKeyedCoding] && [coder containsValueForKey: @"NSCustomColorSpace"] && [coder containsValueForKey: @"NSComponents"]) {
++        NSColorSpace *own = [coder decodeObjectOfClass: [NSColorSpace class] forKey: @"NSCustomColorSpace"];
++        NSUInteger length = 0;
++        const uint8_t *bytes = [coder decodeBytesForKey: @"NSComponents" returnedLength: &length];
++        while (length > 0 && bytes[length - 1] == 0)
++            length--;
++        NSString *string = [[[NSString alloc] initWithBytes: bytes length: length encoding: NSASCIIStringEncoding] autorelease];
++        NSArray *words = [string componentsSeparatedByString: @" "];
++        NSInteger count = [words count], wanted = [own CGColorSpace] != NULL ? [own numberOfColorComponents] : 0;
++        CGFloat numbers[8] = {0};
++
++        if (wanted > 0 && wanted < 8 && (count == wanted || count == wanted + 1)) {
++            numbers[wanted] = 1;
++            for (NSInteger i = 0; i < count; i++)
++                numbers[i] = [[words objectAtIndex: i] doubleValue];
++            [self release];
++            return [[NSColor colorWithColorSpace: own components: numbers count: wanted + 1] retain];
++        }
++    }
++
+     if ([coder allowsKeyedCoding]) {
+         keyed = (NSKeyedUnarchiver *) coder;
+         colorSpace = [keyed decodeIntForKey: @"NSColorSpace"];
+@@ -1216,14 +1273,20 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
+     return constantRGB(1.0, 1.0, 0.0, 1.0);
+ }
+ 
++// Calibrated and device colors have numbers from 0 to 1, whatever they are made with; what isn't a number stays that. Evidence: black-box
++// observation on macOS 27.3.1 (tier 2, compat/calls).
++static CGFloat unit(CGFloat x) {
++    return x < 0 ? 0 : x > 1 ? 1 : x;
++}
++
+ + (NSColor *) colorWithDeviceWhite: (CGFloat) white alpha: (CGFloat) alpha {
+-    return [NSColor_CGColor colorWithGray: white
+-                                    alpha: alpha
++    return [NSColor_CGColor colorWithGray: unit(white)
++                                    alpha: unit(alpha)
+                                 spaceName: NSDeviceWhiteColorSpace];
+ }
+ 
+ + (NSColor *) colorWithWhite: (CGFloat) white alpha: (CGFloat) alpha {
+-    return [self colorWithDeviceWhite: white alpha: alpha];
++    return [self colorWithGenericGamma22White: white alpha: alpha];
+ }
+ 
+ + (NSColor *) colorWithDeviceRed: (CGFloat) red
+@@ -1231,10 +1294,10 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
+                             blue: (CGFloat) blue
+                            alpha: (CGFloat) alpha
+ {
+-    return [NSColor_CGColor colorWithRed: red
+-                                   green: green
+-                                    blue: blue
+-                                   alpha: alpha
++    return [NSColor_CGColor colorWithRed: unit(red)
++                                   green: unit(green)
++                                    blue: unit(blue)
++                                   alpha: unit(alpha)
+                                spaceName: NSDeviceRGBColorSpace];
+ }
+ 
+@@ -1243,10 +1306,8 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
+                       blue: (CGFloat) blue
+                      alpha: (CGFloat) alpha
+ {
+-    return [NSColor colorWithDeviceRed: red
+-                                 green: green
+-                                  blue: blue
+-                                 alpha: alpha];
++    CGFloat components[] = {red, green, blue, alpha};
++    return [NSColor colorWithColorSpace: [NSColorSpace extendedSRGBColorSpace] components: components count: 4]; // as documented
+ }
+ 
+ + (NSColor *) colorWithSRGBRed: (CGFloat) red
+@@ -1254,11 +1315,8 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
+                           blue: (CGFloat) blue
+                          alpha: (CGFloat) alpha
+ {
+-    return [NSColor_CGColor colorWithRed: red
+-                                   green: green
+-                                    blue: blue
+-                                   alpha: alpha
+-                               spaceName: NSNamedColorSpace];
++    CGFloat components[] = {red, green, blue, alpha};
++    return [NSColor colorWithColorSpace: [NSColorSpace sRGBColorSpace] components: components count: 4];
+ }
+ 
+ + (NSColor *) colorWithDisplayP3Red: (CGFloat) red
+@@ -1277,10 +1335,10 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
+                       brightness: (CGFloat) brightness
+                            alpha: (CGFloat) alpha
+ {
+-    return [NSColor_CGColor colorWithHue: hue
+-                              saturation: saturation
+-                              brightness: brightness
+-                                   alpha: alpha
++    return [NSColor_CGColor colorWithHue: unit(hue)
++                              saturation: unit(saturation)
++                              brightness: unit(brightness)
++                                   alpha: unit(alpha)
+                                spaceName: NSDeviceRGBColorSpace];
+ }
+ 
+@@ -1290,17 +1348,17 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
+                             black: (CGFloat) black
+                             alpha: (CGFloat) alpha
+ {
+-    return [NSColor_CGColor colorWithCyan: cyan
+-                                  magenta: magenta
+-                                   yellow: yellow
+-                                    black: black
+-                                    alpha: alpha
++    return [NSColor_CGColor colorWithCyan: unit(cyan)
++                                  magenta: unit(magenta)
++                                   yellow: unit(yellow)
++                                    black: unit(black)
++                                    alpha: unit(alpha)
+                                 spaceName: NSDeviceCMYKColorSpace];
+ }
+ 
+ + (NSColor *) colorWithCalibratedWhite: (CGFloat) white alpha: (CGFloat) alpha {
+-    return [NSColor_CGColor colorWithGray: white
+-                                    alpha: alpha
++    return [NSColor_CGColor colorWithGray: unit(white)
++                                    alpha: unit(alpha)
+                                 spaceName: NSCalibratedWhiteColorSpace];
+ }
+ 
+@@ -1309,10 +1367,10 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
+                                 blue: (CGFloat) blue
+                                alpha: (CGFloat) alpha
+ {
+-    return [NSColor_CGColor colorWithRed: red
+-                                   green: green
+-                                    blue: blue
+-                                   alpha: alpha
++    return [NSColor_CGColor colorWithRed: unit(red)
++                                   green: unit(green)
++                                    blue: unit(blue)
++                                   alpha: unit(alpha)
+                                spaceName: NSCalibratedRGBColorSpace];
+ }
+ 
+@@ -1321,10 +1379,10 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
+                           brightness: (CGFloat) brightness
+                                alpha: (CGFloat) alpha
+ {
+-    return [NSColor_CGColor colorWithHue: hue
+-                              saturation: saturation
+-                              brightness: brightness
+-                                   alpha: alpha
++    return [NSColor_CGColor colorWithHue: unit(hue)
++                              saturation: unit(saturation)
++                              brightness: unit(brightness)
++                                   alpha: unit(alpha)
+                                spaceName: NSCalibratedRGBColorSpace];
+ }
+ 
+@@ -1368,9 +1426,8 @@ static NSColor *systemCatalogColor(NSColorName name, NSColor *fallback) {
+ + (NSColor *) colorWithGenericGamma22White: (CGFloat) white
+                                      alpha: (CGFloat) alpha
+ {
+-    return [NSColor_CGColor colorWithGray: white
+-                                    alpha: alpha
+-                                spaceName: NSCustomColorSpace];
++    CGFloat components[] = {white, alpha};
++    return [NSColor colorWithColorSpace: [NSColorSpace genericGamma22GrayColorSpace] components: components count: 2];
+ }
+ 
+ + (NSColor *) colorWithColorSpace: (NSColorSpace *) space
+diff --git a/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m b/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m
+index 81bf09099..1339cc413 100644
+--- a/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m
++++ b/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m
+@@ -242,6 +242,57 @@ static void releasePatternInfo(void *info);
+     return result;
+ }
+ 
++// The color in exactly this space, matched as drawing matches it: half gray of Generic Gray is 0.57 in sRGB. A space without extended range takes
++// numbers from 0 to 1. Evidence: black-box observation on macOS 27.3.1 (tier 2, compat/calls). Conversions from and to CMYK and patterns are the
++// superclass's. Test: tests/appkit-color-keeps-its-space.m
++- (NSColor *) colorUsingColorSpace: (NSColorSpace *) space {
++    CGColorSpaceRef target = [space CGColorSpace], source = CGColorGetColorSpace(_colorRef);
++    if (target == NULL || source == NULL)
++        return nil;
++    CGColorSpaceModel model = CGColorSpaceGetModel(target), own = CGColorSpaceGetModel(source);
++    if (_pattern != nil || (model != kCGColorSpaceModelRGB && model != kCGColorSpaceModelMonochrome) || (own != kCGColorSpaceModelRGB && own != kCGColorSpaceModelMonochrome))
++        return [super colorUsingColorSpace: space];
++    if (CFEqual(source, target))
++        return self;
++
++    // A constant color is of the space it stands for, not of the device's
++    NSColorSpace *named = [self _colorSpaceToArchive];
++    CGColorRef from = named != nil ? CGColorCreate([named CGColorSpace], CGColorGetComponents(_colorRef)) : CGColorRetain(_colorRef);
++    CGColorRef matched = CGColorCreateCopyByMatchingToColorSpace(target, kCGRenderingIntentDefault, from, NULL);
++    CGColorRelease(from);
++    if (matched == NULL)
++        return [super colorUsingColorSpace: space];
++    size_t count = CGColorGetNumberOfComponents(matched);
++    CGFloat components[8] = {0};
++    memcpy(components, CGColorGetComponents(matched), MIN(count, 8) * sizeof(CGFloat));
++    CGColorRelease(matched);
++    if (!CGColorSpaceUsesExtendedRange(target))
++        for (size_t i = 0; i + 1 < count; i++)
++            components[i] = components[i] < 0 ? 0 : components[i] > 1 ? 1 : components[i];
++
++    CGColorRef made = CGColorCreate(target, components);
++    NSColor *result = [NSColor colorWithCGColor: made];
++    CGColorRelease(made);
++    return result;
++}
++
++// The space that an archive has to name because the four old kinds of color (calibrated and device, RGB and white) don't say it: nil for one of
++// those. The constant colors, whose space here is the device's, are sRGB and Generic Gray Gamma 2.2 (see constantRGB).
++- (NSColorSpace *) _colorSpaceToArchive {
++    CGColorSpaceRef space = CGColorGetColorSpace(_colorRef);
++    CGColorSpaceModel model = space != NULL ? CGColorSpaceGetModel(space) : kCGColorSpaceModelUnknown;
++    if (model != kCGColorSpaceModelRGB && model != kCGColorSpaceModelMonochrome)
++        return nil;
++    BOOL gray = model == kCGColorSpaceModelMonochrome;
++    NSColorSpace *own = [self colorSpace];
++    if ([_colorSpaceName isEqualToString: gray ? NSDeviceWhiteColorSpace : NSDeviceRGBColorSpace] ||
++        [own isEqual: gray ? [NSColorSpace genericGrayColorSpace] : [NSColorSpace genericRGBColorSpace]])
++        return nil;
++    if ([own isEqual: gray ? [NSColorSpace deviceGrayColorSpace] : [NSColorSpace deviceRGBColorSpace]])
++        return gray ? [NSColorSpace genericGamma22GrayColorSpace] : [NSColorSpace sRGBColorSpace];
++    return own;
++}
++
+ #define REC601_LUMINANCE_R 0.299f
+ #define REC601_LUMINANCE_G 0.587f
+ #define REC601_LUMINANCE_B 0.114f
+@@ -418,7 +469,8 @@ static inline CGFloat calibratedWhiteFromRGB(CGFloat r, CGFloat g, CGFloat b) {
+     } else if ([_colorSpaceName isEqualToString: NSCustomColorSpace] && colorSpace != NULL &&
+                CGColorSpaceGetModel(colorSpace) == kCGColorSpaceModelRGB && CGColorGetNumberOfComponents(_colorRef) == 4 &&
+                ([otherSpaceName isEqualToString: NSCalibratedRGBColorSpace] || [otherSpaceName isEqualToString: NSDeviceRGBColorSpace] ||
+-                [otherSpaceName isEqualToString: NSCalibratedWhiteColorSpace] || [otherSpaceName isEqualToString: NSDeviceWhiteColorSpace])) {
++                [otherSpaceName isEqualToString: NSCalibratedWhiteColorSpace] || [otherSpaceName isEqualToString: NSDeviceWhiteColorSpace] ||
++                [otherSpaceName isEqualToString: NSDeviceCMYKColorSpace])) {
+         // A color of an RGB color space (for example +colorWithSRGBRed:...): the components are taken
+         // as they are, which is exact for sRGB, the space these colors are made in; like the other
+         // conversions here this does not match another RGB space.
+@@ -430,6 +482,8 @@ static inline CGFloat calibratedWhiteFromRGB(CGFloat r, CGFloat g, CGFloat b) {
+             return [NSColor colorWithDeviceRed: red green: green blue: blue alpha: alpha];
+         if ([otherSpaceName isEqualToString: NSCalibratedWhiteColorSpace])
+             return [NSColor colorWithCalibratedWhite: calibratedWhiteFromRGB(red, green, blue) alpha: alpha];
++        if ([otherSpaceName isEqualToString: NSDeviceCMYKColorSpace])
++            return [NSColor colorWithDeviceCyan: 1.0 - red magenta: 1.0 - green yellow: 1.0 - blue black: 0.0 alpha: alpha];
+         return [NSColor colorWithDeviceWhite: calibratedWhiteFromRGB(red, green, blue) alpha: alpha];
+     } else if ([_colorSpaceName isEqualToString: NSCustomColorSpace]) {
+         CGFloat white = components[0], alpha = components[1];
+diff --git a/src/external/cocotron/AppKit/NSColor.subproj/NSColor_dynamic.m b/src/external/cocotron/AppKit/NSColor.subproj/NSColor_dynamic.m
+index fddf0bc37..d2a0b8e52 100644
+--- a/src/external/cocotron/AppKit/NSColor.subproj/NSColor_dynamic.m
++++ b/src/external/cocotron/AppKit/NSColor.subproj/NSColor_dynamic.m
+@@ -107,7 +107,10 @@ static NSColor *withAlphaComponent(NSAppearance *appearance, id argument) {
+ - (void) encodeWithCoder: (NSCoder *) coder {
+     NSColorName name = _colorName ? _colorName : [[NSUUID UUID] UUIDString];
+     NSColorListName catalog = @"#$customDynamic";
+-    NSColor *resolved = [[self _resolvedColor] colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
++    // The resolved color keeps its own space where the archive can say it
++    NSColor *resolved = [self _resolvedColor];
++    if (![coder allowsKeyedCoding] || [resolved _colorSpaceToArchive] == nil)
++        resolved = [resolved colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+ 
+     if (resolved == nil)
+         [NSException raise: NSInvalidArgumentException
+diff --git a/src/external/cocotron/AppKit/NSGradient.m b/src/external/cocotron/AppKit/NSGradient.m
+index d4a541095..2a374e5f7 100644
+--- a/src/external/cocotron/AppKit/NSGradient.m
++++ b/src/external/cocotron/AppKit/NSGradient.m
+@@ -143,7 +143,8 @@ static void evaluate(void *info, CGFloat const *input, CGFloat *output) {
+     for (i = 0; i < _numberOfColors; i++) {
+         NSColor *color = [colors objectAtIndex: i];
+ 
+-        color = [color colorUsingColorSpaceName: NSDeviceRGBColorSpace];
++        NSColor *matched = [color colorUsingColorSpace: _colorSpace]; // as a fill with this color looks
++        color = matched != nil ? matched : [color colorUsingColorSpaceName: NSDeviceRGBColorSpace];
+         _components[i] =
+                 NSZoneMalloc(NULL, sizeof(CGFloat) * _numberOfComponents);
+         [color getComponents: _components[i]];
+@@ -311,10 +312,7 @@ static void evaluate(void *info, CGFloat const *input, CGFloat *output) {
+         *location = _locations[index];
+ 
+     if (color)
+-        *color = [NSColor colorWithCalibratedRed: _components[index][0]
+-                                           green: _components[index][1]
+-                                            blue: _components[index][2]
+-                                           alpha: _components[index][3]];
++        *color = [NSColor colorWithColorSpace: _colorSpace components: _components[index] count: _numberOfComponents];
+ }
+ 
+ - (NSColor *) interpolatedColorAtLocation: (CGFloat) location {
+@@ -323,10 +321,7 @@ static void evaluate(void *info, CGFloat const *input, CGFloat *output) {
+ 
+     evaluate(self, input, output);
+ 
+-    return [NSColor colorWithCalibratedRed: output[0]
+-                                     green: output[1]
+-                                      blue: output[2]
+-                                     alpha: output[3]];
++    return [NSColor colorWithColorSpace: _colorSpace components: output count: _numberOfComponents];
+ }
+ 
+ - (instancetype) copyWithZone: (NSZone *) zone {
+diff --git a/src/external/cocotron/tests/appkit-color-cgcolor.m b/src/external/cocotron/tests/appkit-color-cgcolor.m
+index d418c9031..f8b31a796 100644
+--- a/src/external/cocotron/tests/appkit-color-cgcolor.m
++++ b/src/external/cocotron/tests/appkit-color-cgcolor.m
+@@ -29,7 +29,7 @@ int main(void)
+         expect(rgb != NULL, @"RGB fixture");
+         NSColor *rgbColor = [[NSColor colorWithCGColor:rgb] retain];
+         expect(rgbColor != nil, @"RGB conversion");
+-        expect([rgbColor.colorSpaceName isEqualToString:NSCalibratedRGBColorSpace], @"RGB color-space family");
++        expect([rgbColor.colorSpaceName isEqualToString:NSCustomColorSpace], @"no old name for an sRGB space (macOS 27.3.1, compat/calls)");
+         CGColorRelease(rgb);
+         CGColorSpaceRelease(rgbSpace);
+ 
+diff --git a/src/external/cocotron/tests/appkit-color-keeps-its-space.m b/src/external/cocotron/tests/appkit-color-keeps-its-space.m
+new file mode 100644
+index 000000000..2cead569b
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-color-keeps-its-space.m
+@@ -0,0 +1,48 @@
++// A color is matched when it is asked for in another space, and an archive brings it back in the space it had, so that what an app
++// saves in its settings looks the same the next time. The matched numbers are macOS 27.3.1's (black-box observation, tier 2,
++// compat/calls); GUESS: the colors that come back are equal to the ones that were archived in every space.
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++static void expect(BOOL right, const char *what) { fprintf(stderr, "%s %s\n", right ? "PASS" : "FAIL", what); failures += !right; }
++
++static BOOL looks(NSColor *color, double red, double green, double blue) {
++    NSColor *s = [color colorUsingColorSpace: [NSColorSpace sRGBColorSpace]];
++    return s != nil && fabs([s redComponent] - red) < 0.006 && fabs([s greenComponent] - green) < 0.006 && fabs([s blueComponent] - blue) < 0.006;
++}
++
++static NSColor *back(NSColor *color, BOOL keyed) {
++    if (keyed)
++        return [NSKeyedUnarchiver unarchivedObjectOfClass: [NSColor class] fromData: [NSKeyedArchiver archivedDataWithRootObject: color requiringSecureCoding: YES error: NULL] error: NULL];
++    return [NSUnarchiver unarchiveObjectWithData: [NSArchiver archivedDataWithRootObject: color]];
++}
++
++int main(void) {
++    @autoreleasepool {
++        expect(looks([NSColor colorWithCalibratedWhite: 0.5 alpha: 0.25], 0.57, 0.57, 0.57), "half calibrated white in sRGB");
++        expect(looks([NSColor colorWithCalibratedRed: 1 green: 0 blue: 0 alpha: 1], 1, 0.15, 0), "calibrated red in sRGB");
++        expect(looks([NSColor colorWithDeviceRed: 0.2 green: 0.4 blue: 0.6 alpha: 1], 0.2, 0.4, 0.6), "a device color in sRGB");
++        expect(looks([NSColor colorWithCalibratedRed: 2.5 green: -1 blue: 0 alpha: 1], 1, 0.15, 0), "numbers of a calibrated color beyond 0 to 1");
++        expect([[[NSColor colorWithSRGBRed: 0.2 green: 0.4 blue: 0.6 alpha: 0.8] colorSpaceName] isEqualToString: NSCustomColorSpace], "an sRGB color is a custom one");
++        NSColor *p3 = [[NSColor colorWithSRGBRed: 1 green: 0 blue: 0 alpha: 1] colorUsingColorSpace: [NSColorSpace displayP3ColorSpace]];
++        expect([[p3 colorSpace] isEqual: [NSColorSpace displayP3ColorSpace]] && [p3 redComponent] < 0.95 && [p3 greenComponent] > 0.15, "sRGB red in Display P3");
++        expect([[NSColor colorWithPatternImage: [[NSImage alloc] initWithSize: NSMakeSize(2, 2)]] colorUsingColorSpace: [NSColorSpace sRGBColorSpace]] == nil, "a pattern in sRGB");
++
++        NSDictionary *colors = @{ @"sRGB": [NSColor colorWithSRGBRed: 0.2 green: 0.4 blue: 0.6 alpha: 0.8], @"Display P3": [NSColor colorWithDisplayP3Red: 0.2 green: 0.4 blue: 0.6 alpha: 1],
++            @"calibrated": [NSColor colorWithCalibratedRed: 0.2 green: 0.4 blue: 0.6 alpha: 1], @"device": [NSColor colorWithDeviceRed: 0.2 green: 0.4 blue: 0.6 alpha: 1],
++            @"colorWithRed:": [NSColor colorWithRed: 0.2 green: 0.4 blue: 0.6 alpha: 1], @"colorWithWhite:": [NSColor colorWithWhite: 0.4 alpha: 1], @"gamma 2.2": [NSColor colorWithGenericGamma22White: 0.4 alpha: 1],
++            @"calibrated white": [NSColor colorWithCalibratedWhite: 0.4 alpha: 1], @"grayColor": [NSColor grayColor], @"redColor": [NSColor redColor], @"systemBlueColor": [NSColor systemBlueColor] };
++        for (NSString *name in colors) {
++            for (int keyed = 0; keyed < 2; keyed++) {
++                NSColor *was = [colors[name] colorUsingColorSpace: [NSColorSpace sRGBColorSpace]], *is = back(colors[name], keyed);
++                expect(is != nil && fabs([is alphaComponent] - [was alphaComponent]) < 0.001 && looks(is, [was redComponent], [was greenComponent], [was blueComponent]),
++                       [[NSString stringWithFormat: @"%@ comes back from %s archive", name, keyed ? "a keyed" : "an old"] UTF8String]);
++            }
++        }
++        expect([back([NSColor colorWithSRGBRed: 0.2 green: 0.4 blue: 0.6 alpha: 0.8], YES) isEqual: [NSColor colorWithSRGBRed: 0.2 green: 0.4 blue: 0.6 alpha: 0.8]], "equal to the one that was archived");
++    }
++    fprintf(stderr, "%d failures\n", failures);
++    return failures != 0;
++}

@@ -1,0 +1,20 @@
+// vtglobal FILE.pk [global]: decodes one picture, asking for one that every process can find or not, and looks for it from another process
+#include <VideoToolbox/VideoToolbox.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static unsigned table[256]; static unsigned crc(unsigned c, const unsigned char *p, size_t n) { while (n--) c = table[(c ^ *p++) & 255] ^ c >> 8; return c; }
+#include <IOSurface/IOSurface.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+extern char **environ; static CVPixelBufferRef kept;
+static void got(void *r, void *f, OSStatus e, VTDecodeInfoFlags i, CVImageBufferRef b, CMTime pts, CMTime d) { if (b && !kept) kept = (CVPixelBufferRef) CFRetain(b); }
+static unsigned sum(IOSurfaceRef s) { IOSurfaceLock(s, kIOSurfaceLockReadOnly, 0); unsigned c = ~0u; for (size_t y = 0; y < IOSurfaceGetHeightOfPlane(s, 0); y++) c = crc(c, (unsigned char *) IOSurfaceGetBaseAddressOfPlane(s, 0) + y * IOSurfaceGetBytesPerRowOfPlane(s, 0), IOSurfaceGetWidthOfPlane(s, 0)); IOSurfaceUnlock(s, kIOSurfaceLockReadOnly, 0); return ~c; }
+int main(int argc, char **argv) { for (unsigned i = 0; i < 256; i++) { unsigned c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >> 1 : c >> 1; table[i] = c; }
+  if (argc == 3 && !strcmp(argv[1], "find")) { IOSurfaceRef s = IOSurfaceLookup(atoi(argv[2])); if (!s) { printf("other process: not found\n"); return 1; } printf("other process: found %zux%zu, sum %08x\n", IOSurfaceGetWidth(s), IOSurfaceGetHeight(s), sum(s)); return 0; }
+  int global = argc > 2; FILE *f = fopen(argv[1], "rb"); unsigned h[4]; fread(h, 4, 4, f); unsigned char *ex = malloc(h[3]); fread(ex, 1, h[3], f); unsigned n; fread(&n, 4, 1, f); CFDataRef data = CFDataCreate(0, ex, h[3]); CFStringRef key = h[0] == 1 ? CFSTR("avcC") : CFSTR("hvcC"); CFDictionaryRef atoms = CFDictionaryCreate(0, (const void **) &key, (const void **) &data, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks); CFStringRef k2 = kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms; CFDictionaryRef ext = CFDictionaryCreate(0, (const void **) &k2, (const void **) &atoms, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+  CMVideoFormatDescriptionRef fd; OSStatus e = CMVideoFormatDescriptionCreate(0, h[0] == 1 ? kCMVideoCodecType_H264 : kCMVideoCodecType_HEVC, h[1], h[2], ext, &fd); VTDecompressionOutputCallbackRecord cb = { got, 0 }; VTDecompressionSessionRef s; e = ({ CFStringRef gk = kIOSurfaceIsGlobal; const void *gv = kCFBooleanTrue; CFDictionaryRef io = CFDictionaryCreate(0, (const void **) &gk, &gv, global, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks); CFStringRef pk = kCVPixelBufferIOSurfacePropertiesKey; CFDictionaryRef pa = CFDictionaryCreate(0, (const void **) &pk, (const void **) &io, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks); VTDecompressionSessionCreate(0, fd, 0, pa, &cb, &s); }); if (e) { printf("create %d\n", (int) e); return 1; }
+  for (unsigned i = 0; i < 1; i++) { unsigned p[2]; fread(p, 4, 2, f); unsigned char *b = malloc(p[1]); fread(b, 1, p[1], f); CMBlockBufferRef bb; CMBlockBufferCreateWithMemoryBlock(0, b, p[1], kCFAllocatorNull, 0, 0, p[1], 0, &bb); CMSampleTimingInfo t = { CMTimeMake(1, 30), CMTimeMake(p[0], 30), CMTimeMake(i, 30) }; size_t z = p[1]; CMSampleBufferRef sb; CMSampleBufferCreate(0, bb, 1, 0, 0, fd, 1, 1, &t, 1, &z, &sb);
+    e = VTDecompressionSessionDecodeFrame(s, sb, 0, 0, 0); if (e) printf("decode %d\n", (int) e); CFRelease(sb); CFRelease(bb); memset(b, 0xe5, p[1]); free(b); }
+  VTDecompressionSessionFinishDelayedFrames(s); VTDecompressionSessionWaitForAsynchronousFrames(s); VTDecompressionSessionInvalidate(s); CFRelease(s); if (!kept) { printf("no picture\n"); return 1; } IOSurfaceRef sf = CVPixelBufferGetIOSurface(kept); printf("decoder: surface %u, sum %08x, asked for shareable: %s\n", IOSurfaceGetID(sf), sum(sf), global ? "yes" : "no"); fflush(stdout); char id[20]; sprintf(id, "%u", IOSurfaceGetID(sf)); char *av[] = { argv[0], "find", id, 0 }; pid_t p; int st; posix_spawn(&p, argv[0], 0, 0, av, environ); waitpid(p, &st, 0); return 0; }

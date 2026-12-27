@@ -1,0 +1,71 @@
+Text made into data or written to a file in UTF-16 or UTF-32 had no byte order mark and came back as other characters ("ab" as two Chinese ones) or not at all. NSString.h calls dataUsingEncoding: the external representation. By the header, not asked of macOS: its recordings never use these encodings.
+
+diff --git a/src/external/foundation/src/NSString.m b/src/external/foundation/src/NSString.m
+index ac1af28..092ddc4 100644
+--- a/src/external/foundation/src/NSString.m
++++ b/src/external/foundation/src/NSString.m
+@@ -1900,19 +1900,21 @@ CF_INLINE Boolean isALineSeparatorTypeCharacter(UniChar ch, Boolean includeLineE
+ /*!
+  @note     Returns mutable
+  */
++// The external representation (NSString.h): text in UTF-16 or UTF-32 begins with a byte order mark if the encoding doesn't name the order.
++// Without it every reader, ours too, takes the bytes for big-endian ones. Test: tests/nsstring-utf16-and-back.m
+ - (NSData *)dataUsingEncoding:(NSStringEncoding)encoding allowLossyConversion:(BOOL)lossy
+ {
+     NSUInteger length = [self length];
+     CFStringEncoding enc = cfEncodingOf(encoding);
+     CFIndex byteLength = 0;
+-    CFIndex converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, false, enc, lossy ? lossByteFor(encoding) : 0, NULL, 0, &byteLength);
++    CFIndex converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, true, enc, lossy ? lossByteFor(encoding) : 0, NULL, 0, &byteLength);
+     if (converted != length)
+     {
+         return nil;
+     }
+ 
+     NSMutableData *data = [[NSMutableData alloc] initWithLength:byteLength];
+-    converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, false, enc, lossy ? lossByteFor(encoding) : 0, [data mutableBytes], byteLength, NULL);
++    converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, true, enc, lossy ? lossByteFor(encoding) : 0, [data mutableBytes], byteLength, NULL);
+     if (converted != length)
+     {
+         [NSException raise:NSInternalInconsistencyException format:@"Unable to convert all of the characters expected"];
+diff --git a/src/external/foundation/tests/nsstring-utf16-and-back.m b/src/external/foundation/tests/nsstring-utf16-and-back.m
+new file mode 100644
+index 0000000..6e536f8
+--- /dev/null
++++ b/src/external/foundation/tests/nsstring-utf16-and-back.m
+@@ -0,0 +1,35 @@
++// Text that is made into data or saved to a file in UTF-16 or UTF-32 comes back the same. "External representation" (NSString.h): it begins with a byte order mark unless the encoding names the order.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++#include <unistd.h>
++
++int main(void)
++{
++    @autoreleasepool {
++        int failed = 0;
++        NSStringEncoding all[] = { NSUTF16StringEncoding, NSUTF32StringEncoding, NSUTF16LittleEndianStringEncoding, NSUTF16BigEndianStringEncoding, NSUTF32LittleEndianStringEncoding, NSUTF32BigEndianStringEncoding, NSUTF8StringEncoding };
++        NSString *file = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"utf16-%d", getpid()]];
++        for (NSString *text in @[@"plain", @"Grüße, 日本", @"\U0001F600 x"]) {
++            for (int i = 0; i < 7; i++) {
++                NSData *data = [text dataUsingEncoding:all[i]];
++                NSString *back = [[NSString alloc] initWithData:data encoding:all[i]];
++                if (![back isEqualToString:text]) { printf("FAIL data %#lx: %s came back as %s\n", (unsigned long)all[i], [text UTF8String], [back UTF8String] ?: "nil"); failed = 1; }
++                [text writeToFile:file atomically:YES encoding:all[i] error:NULL];
++                back = [NSString stringWithContentsOfFile:file encoding:all[i] error:NULL];
++                if (![back isEqualToString:text]) { printf("FAIL file %#lx: %s came back as %s\n", (unsigned long)all[i], [text UTF8String], [back UTF8String] ?: "nil"); failed = 1; }
++                const unsigned char *b = [data bytes];
++                BOOL mark = [data length] > 1 && ((b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF));
++                if (mark != (i < 2)) { printf("FAIL %#lx %s a mark\n", (unsigned long)all[i], mark ? "has" : "has not"); failed = 1; }
++                if ([text lengthOfBytesUsingEncoding:all[i]] != [data length] - (i == 0 ? 2 : i == 1 ? 4 : 0)) { printf("FAIL %#lx length\n", (unsigned long)all[i]); failed = 1; }
++            }
++            // the first thing an editor tries with a file it doesn't know
++            NSStringEncoding used = 0;
++            [text writeToFile:file atomically:YES encoding:NSUTF16StringEncoding error:NULL];
++            NSString *found = [NSString stringWithContentsOfFile:file usedEncoding:&used error:NULL];
++            if (![found isEqualToString:text]) { printf("FAIL guessing: %s\n", [found UTF8String] ?: "nil"); failed = 1; }
++        }
++        [[NSFileManager defaultManager] removeItemAtPath:file error:NULL];
++        if (!failed) puts("PASS: UTF-16 and UTF-32 there and back");
++        return failed;
++    }
++}

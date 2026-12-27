@@ -1,0 +1,801 @@
+An application becomes active by an event; the tag of a tool tip is its area; empty functions no longer hide Network's
+
+Activation: whoever asks to become active gets no notification inside of that call, it comes with an event (81 applications recorded on macOS 27.3.1: none hears it inside). Eclipse's toolkit asks before it has built what listens. Tool tips: -addToolTipRect:owner:userData: returns the address of an NSTrackingArea, which SWT asks for its owner (gama-jdk and every SWT application). With it: a block answers -invoke (block-answers-invoke), from factory/reconstruction, where the evidence is. A test for the C functions of Network.framework.
+Evidence: factory-next/intelligence/during.py; SWT's public source (Shell.sendToolTipEvent). Tests: appkit-activation-is-an-event.m, appkit-tooltip-tag-is-an-area.m, network-framework.m.
+
+diff --git a/src/external/cocotron/AppKit/NSApplication.m b/src/external/cocotron/AppKit/NSApplication.m
+index a1ce204..904c769 100644
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -1148,6 +1148,34 @@ static NSImage *iconOfApplicationBundle(NSBundle *bundle) {
+     [self _checkForAppActivation];
+ }
+ 
++// Asked for, and not told to the application yet.
++static BOOL activationPending;
++
++// Becomes the active application the way macOS does: whoever asks for it (the application itself, or the end of
++// launching) gets no notification inside of the call. The window server answers later with an event of the type
++// NSEventTypeAppKitDefined, and the notifications come from -sendEvent:. The public header says so of -activate ("You
++// shouldn't assume the app will be active immediately after sending this message").
++// Evidence: recordings on macOS 27.3.1 (tier 2): 206 applications call -activateIgnoringOtherApps:, 81 of them hear
++// applicationDidBecomeActive:, none inside of that call or of -finishLaunching, most of them inside of -sendEvent:
++// (factory-next/intelligence/during.py). Eclipse's SWT asks from applicationDidFinishLaunching: while it still builds the
++// object that hears it.
++// Test: tests/appkit-activation-is-an-event.m
++- (void) _becomeActiveSoon {
++    if (activationPending || [self isActive])
++        return;
++    activationPending = YES;
++    [self postEvent: [NSEvent otherEventWithType: NSAppKitDefined
++                                        location: NSZeroPoint
++                                   modifierFlags: 0
++                                       timestamp: NSEventCurrentTime()
++                                    windowNumber: 0
++                                         context: nil
++                                         subtype: NSApplicationActivated
++                                           data1: 0
++                                           data2: 0]
++            atStart: NO];
++}
++
+ // Private, required by Mac Catalyst frameworks and not documented. The name
+ // asks the same question as the public -isActive.
+ - (BOOL) _isActiveApp {
+@@ -2120,7 +2148,7 @@ static NSImage *signOfWindow(NSString *name) {
+ 
+     // A launched application becomes active once it has finished launching,
+     // whether or not it has a visible window.
+-    NS_DURING [self _becomeActive];
++    NS_DURING [self _becomeActiveSoon];
+     NS_HANDLER [self reportException: localException];
+     NS_ENDHANDLER
+ 
+@@ -2409,6 +2437,14 @@ static BOOL terminateAfterLastWindowClosedSetting(void) {
+         return;
+     }
+ 
++    if ([event type] == NSAppKitDefined && [event window] == nil) {
++        if ([event subtype] == NSApplicationActivated && activationPending) {
++            activationPending = NO;
++            [self _becomeActive];
++        }
++        return;
++    }
++
+     if ([event type] == NSKeyDown) {
+         unsigned modifierFlags = [event modifierFlags];
+ 
+@@ -2883,7 +2919,7 @@ static BOOL contextMenuWasNotShown;
+ static BOOL activationInProgress;
+ 
+ - (BOOL) _mayTakeInputFocus {
+-    return !launchComplete || activationInProgress || [self isActive];
++    return !launchComplete || activationInProgress || activationPending || [self isActive];
+ }
+ 
+ // Activating means making a window key again, which asks the platform for input
+@@ -2913,7 +2949,7 @@ static BOOL activationInProgress;
+     if (window != nil)
+         [window makeKeyAndOrderFront: self];
+     else
+-        [self _becomeActive];
++        [self _becomeActiveSoon];
+     activationInProgress = NO;
+ }
+ 
+@@ -2925,6 +2961,7 @@ static BOOL resignPending, resignForced; // see -_resignIfNoWindowIsActive
+ 
+ // The other way round of -activateIgnoringOtherApps:. The focus goes to nobody, until the user or another application takes it.
+ - (void) deactivate {
++    activationPending = NO;
+     if (![self isActive])
+         return;
+     [_keyWindow resignKeyWindow];
+@@ -3021,7 +3058,9 @@ static BOOL isModalWindowOrItsSheet(NSWindow *window, NSWindow *modalWindow) {
+         if ([event type] == NSKeyDown && window == [session modalWindow])
+             [self interpretKeyEvents: [NSArray arrayWithObject: event]];
+ 
+-        if (isModalWindowOrItsSheet(window, [session modalWindow]) || [window worksWhenModal])
++        // What the window server tells the application itself belongs to no window and arrives during a modal session too.
++        if (isModalWindowOrItsSheet(window, [session modalWindow]) || [window worksWhenModal] ||
++            (window == nil && [event type] == NSAppKitDefined))
+             [self sendEvent: event];
+         else if ([event type] == NSLeftMouseDown)
+             [[session modalWindow] makeKeyAndOrderFront: self];
+diff --git a/src/external/cocotron/AppKit/NSComboBoxView.m b/src/external/cocotron/AppKit/NSComboBoxView.m
+index d63f9eb..8e97bce 100644
+--- a/src/external/cocotron/AppKit/NSComboBoxView.m
++++ b/src/external/cocotron/AppKit/NSComboBoxView.m
+@@ -278,6 +278,8 @@ enum { KEYBOARD_INACTIVE, KEYBOARD_ACTIVE, KEYBOARD_OK, KEYBOARD_CANCEL };
+             _keyboardUIState = KEYBOARD_INACTIVE;
+ 
+         if ([event type] == NSAppKitDefined) {
++            if ([event subtype] == NSApplicationActivated)
++                [NSApp sendEvent: event]; // it is meant for the application, not for this loop
+             if ([event subtype] == NSApplicationDeactivated &&
+                 [event timestamp] >= [NSApp _lastActivationTime]) {
+                 cancelled = YES;
+diff --git a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuView.m b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuView.m
+index 13b9d1d..cf13632 100644
+--- a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuView.m
++++ b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenuView.m
+@@ -787,6 +787,8 @@ const NSTimeInterval kMouseMovementThreshold = .001f;
+         // the app deactivation - it *has* to be passed through the event
+         // system, unfortunately
+         if ([event type] == NSAppKitDefined) {
++            if ([event subtype] == NSApplicationActivated)
++                [NSApp sendEvent: event]; // it is meant for the application, not for this loop
+             // An event from before the focus last arrived in a window of the application is a leftover of
+             // an earlier resign, not the end of this tracking.
+             if ([event subtype] == NSApplicationDeactivated &&
+diff --git a/src/external/cocotron/AppKit/NSPopUpView.m b/src/external/cocotron/AppKit/NSPopUpView.m
+index 80c954a..915d904 100644
+--- a/src/external/cocotron/AppKit/NSPopUpView.m
++++ b/src/external/cocotron/AppKit/NSPopUpView.m
+@@ -567,6 +567,8 @@ static NSRect boundsToTitleAreaRect(NSRect rect) {
+         }
+ 
+         if ([event type] == NSAppKitDefined) {
++            if ([event subtype] == NSApplicationActivated)
++                [NSApp sendEvent: event]; // it is meant for the application, not for this loop
+             if ([event subtype] == NSApplicationDeactivated &&
+                 [event timestamp] >= [NSApp _lastActivationTime]) {
+                 cancelled = YES;
+diff --git a/src/external/cocotron/AppKit/NSToolTipWindow.m b/src/external/cocotron/AppKit/NSToolTipWindow.m
+index 19d5e70..61f595d 100644
+--- a/src/external/cocotron/AppKit/NSToolTipWindow.m
++++ b/src/external/cocotron/AppKit/NSToolTipWindow.m
+@@ -219,4 +219,12 @@ static NSToolTipWindow *singleton = nil;
+     [self orderOutToolTip];
+ }
+ 
++- (void) mouseEntered: (NSEvent *) event {
++    [[event window] _toolTipManagerSaw: event entered: YES];
++}
++
++- (void) mouseExited: (NSEvent *) event {
++    [[event window] _toolTipManagerSaw: event entered: NO];
++}
++
+ @end
+diff --git a/src/external/cocotron/AppKit/NSTrackingArea.m b/src/external/cocotron/AppKit/NSTrackingArea.m
+index 18548a5..5e5e6c1 100644
+--- a/src/external/cocotron/AppKit/NSTrackingArea.m
++++ b/src/external/cocotron/AppKit/NSTrackingArea.m
+@@ -31,6 +31,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ static NSInteger lastTag;
+ 
++@interface NSObject (NSToolTipManagerOfAreas)
+++ (id) sharedToolTipManager;
++@end
++
+ @implementation NSTrackingArea
+ 
+ - (id) initWithRect: (NSRect) rect
+@@ -94,14 +98,28 @@ static NSInteger lastTag;
+     return NS_EXTRA(NSTrackingArea, self)->_options;
+ }
+ 
++// A tool tip's area belongs to the tool tip manager, which shows the tip when it is told that the pointer entered the
++// area. Who gives the text is asked for by _givenOwner.
+ - (id) owner {
++    if ([self _isToolTip])
++        return [NSClassFromString(@"NSToolTipManager") sharedToolTipManager];
+     return NS_EXTRA(NSTrackingArea, self)->_owner;
+ }
+ 
+ - (NSDictionary *) userInfo {
++    if ([self _isToolTip])
++        return [NSDictionary dictionary];
+     return (id) NS_EXTRA(NSTrackingArea, self)->_userData;
+ }
+ 
++- (id) _givenOwner {
++    return NS_EXTRA(NSTrackingArea, self)->_owner;
++}
++
++- (void *) _givenUserData {
++    return NS_EXTRA(NSTrackingArea, self)->_userData;
++}
++
+ - (NSRect) _rectInWindow {
+     return NS_EXTRA(NSTrackingArea, self)->_rectInWindow;
+ }
+@@ -132,7 +150,11 @@ static NSInteger lastTag;
+     return NS_EXTRA(NSTrackingArea, self)->_legacy;
+ }
+ 
++// The number that -addToolTipRect:owner:userData: returns is the area's address on macOS. Eclipse's toolkit counts on it (SWT, Shell.sendToolTipEvent(), public source): it asks the
++// "number" for its owner and sends that mouseEntered: and mouseExited: for tips of controls that have no view of their own. Every program built with it ended there.
+ - (NSInteger) _tag {
++    if ([self _isToolTip] && [self _isFromTagAPI])
++        return (NSInteger) self;
+     return NS_EXTRA(NSTrackingArea, self)->_tag;
+ }
+ 
+@@ -168,7 +190,7 @@ static NSInteger lastTag;
+ - (id) copyWithZone: (NSZone *) zone {
+     return [[[self class] allocWithZone: zone] _initWithRect: [self rect]
+                                                      options: [self options]
+-                                                       owner: [self owner]
++                                                       owner: NS_EXTRA(NSTrackingArea, self)->_owner
+                                                     userData: NS_EXTRA(NSTrackingArea, self)->_userData
+                                               retainUserData: NS_EXTRA(NSTrackingArea, self)->_retainUserData
+                                                    isToolTip: [self _isToolTip]
+diff --git a/src/external/cocotron/AppKit/NSView.m b/src/external/cocotron/AppKit/NSView.m
+index 4040255..29131bb 100644
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -2125,8 +2125,8 @@ static NSView *validKeyView(NSView *start, BOOL forward) {
+         NSTrackingArea *area = [NS_EXTRA(NSView, self)->_trackingAreas objectAtIndex: i];
+ 
+         // An area may have an object that is asked for the text instead of a text (-addToolTipRect:owner:userData:).
+-        if ([area _isToolTip] == YES && [[area owner] isKindOfClass: [NSString class]]) {
+-            toolTip = [area owner];
++        if ([area _isToolTip] == YES && [[area _givenOwner] isKindOfClass: [NSString class]]) {
++            toolTip = [area _givenOwner];
+             break;
+         }
+     }
+@@ -3281,8 +3281,10 @@ static int setWindowDepth;
+             else
+                 rectOfInterest = NSIntersectionRect([area rect], [self bounds]);
+ 
+-            if (rectOfInterest.size.width > 0. &&
+-                rectOfInterest.size.height > 0.) {
++            // An empty tool tip area is never entered by the pointer, but the tool tip manager can be told that it was.
++            if ((rectOfInterest.size.width > 0. &&
++                 rectOfInterest.size.height > 0.) ||
++                [area _isToolTip]) {
+                 [area _setView: self];
+ 
+                 [area _setRectInWindow: [self convertRect: rectOfInterest
+diff --git a/src/external/cocotron/AppKit/NSWindow-Private.h b/src/external/cocotron/AppKit/NSWindow-Private.h
+index 344a85b..f1b1c68 100644
+--- a/src/external/cocotron/AppKit/NSWindow-Private.h
++++ b/src/external/cocotron/AppKit/NSWindow-Private.h
+@@ -121,6 +121,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ // Dismisses the shared tool tip window when it belongs to an area of this window that the window no longer has.
+ - (void) _dismissLostToolTip;
+ - (void) _toolTipAreaWasRemoved: (NSTrackingArea *) area;
++- (BOOL) _hasToolTipArea: (NSTrackingArea *) area;
++- (void) _toolTipManagerSaw: (NSEvent *) event entered: (BOOL) entered;
+ - (void) _setFrameAutosaveNameNoIO: (NSString *) name;
+ - (NSWindowAnimationContext *) _animationContext;
+ - (void) undo: sender;
+diff --git a/src/external/cocotron/AppKit/NSWindow.m b/src/external/cocotron/AppKit/NSWindow.m
+index f6eeffd..d48817a 100644
+--- a/src/external/cocotron/AppKit/NSWindow.m
++++ b/src/external/cocotron/AppKit/NSWindow.m
+@@ -4593,14 +4593,17 @@ static void redrawControlsWithLayers(NSView *view) {
+ }
+ 
+ - (BOOL) _canUseToolTipArea: (NSTrackingArea *) area atPoint: (NSPoint) point {
++    return [self _hasToolTipArea: area] && NSPointInRect(point, [area _rectInWindow]);
++}
++
++- (BOOL) _hasToolTipArea: (NSTrackingArea *) area {
+     if (![self isVisible] || [self _sheetContext] != nil ||
+         (![NSApp isActive] && ![self allowsToolTipsWhenApplicationIsInactive]))
+         return NO;
+ 
+     [self _resetTrackingAreas];
+     NSArray *registered = NS_EXTRA(NSWindow, self)->_trackingAreas;
+-    return registered != nil && [registered indexOfObjectIdenticalTo: area] != NSNotFound &&
+-           NSPointInRect(point, [area _rectInWindow]);
++    return registered != nil && [registered indexOfObjectIdenticalTo: area] != NSNotFound;
+ }
+ 
+ // A view with a tool tip manager of its own is asked for the text under the pointer each time the pointer comes to a new
+@@ -4642,6 +4645,57 @@ static void redrawControlsWithLayers(NSView *view) {
+     return YES;
+ }
+ 
++// Only compared, never used: the area may be gone.
++static NSTrackingArea *toolTipAreaEnteredByEvent;
++
++// Asks for the text of an area's tool tip and lets the tip show after the delay. NO if there is no text, or if the owner
++// removed the area while it was asked.
++- (BOOL) _showToolTipOfArea: (NSTrackingArea *) area atPoint: (NSPoint) point entered: (BOOL) enteredByEvent {
++    NSView *view = [area _view];
++    id owner = [area _givenOwner];
++    NSString *text;
++    if ([owner respondsToSelector: @selector(view:stringForToolTip:point:userData:)]) {
++        text = [owner view: view
++                stringForToolTip: [area _tag]
++                           point: [view convertPoint: point fromView: nil]
++                        userData: [area _givenUserData]];
++    } else {
++        text = [owner description];
++    }
++    if (text == nil || !(enteredByEvent ? [self _hasToolTipArea: area] : [self _canUseToolTipArea: area atPoint: point]))
++        return NO;
++
++    NSToolTipWindow *toolTipWindow = [NSToolTipWindow sharedToolTipWindow];
++    [toolTipWindow _dismiss];
++    [toolTipWindow setToolTip: text];
++    [toolTipWindow _setTrackingArea: area inWindow: self];
++    toolTipAreaEnteredByEvent = enteredByEvent ? area : nil;
++
++    NSTimeInterval delay = [[NSUserDefaults standardUserDefaults]
++            integerForKey: @"NSInitialToolTipDelay"] / 1000.;
++    [toolTipWindow performSelector: @selector(orderFront:)
++                        withObject: nil
++                        afterDelay: delay > 0. ? delay : 2.];
++    return YES;
++}
++
++// The tool tip manager was told that the pointer entered or left the area with this number. The area's rectangle doesn't
++// matter then: SWT registers an empty one and says itself when the pointer comes to something that has a tip.
++- (void) _toolTipManagerSaw: (NSEvent *) event entered: (BOOL) entered {
++    NSInteger tag = [event trackingNumber];
++
++    [self _resetTrackingAreas];
++    for (NSTrackingArea *area in [[NS_EXTRA(NSWindow, self)->_trackingAreas copy] autorelease]) {
++        if (![area _isToolTip] || [area _tag] != tag)
++            continue;
++        if (entered && [self _hasToolTipArea: area])
++            [self _showToolTipOfArea: area atPoint: [event locationInWindow] entered: YES];
++        else if (!entered)
++            [self _toolTipAreaWasRemoved: area];
++        return;
++    }
++}
++
+ - (void) _updateToolTipForAreas: (NSArray *) areas atPoint: (NSPoint) point {
+     NSToolTipWindow *toolTipWindow = [NSToolTipWindow _existingSharedToolTipWindow];
+ 
+@@ -4658,34 +4712,13 @@ static void redrawControlsWithLayers(NSView *view) {
+             [toolTipWindow _trackingArea] == area)
+             return;
+ 
+-        NSView *view = [area _view];
+-        id owner = [area owner];
+-        NSString *text;
+-        if ([owner respondsToSelector: @selector(view:stringForToolTip:point:userData:)]) {
+-            text = [owner view: view
+-                    stringForToolTip: [area _tag]
+-                               point: [view convertPoint: point fromView: nil]
+-                            userData: [area userInfo]];
+-        } else {
+-            text = [owner description];
+-        }
+-        if (text == nil || ![self _canUseToolTipArea: area atPoint: point])
++        if (![self _showToolTipOfArea: area atPoint: point entered: NO])
+             continue;
+-
+-        toolTipWindow = [NSToolTipWindow sharedToolTipWindow];
+-        [toolTipWindow _dismiss];
+-        [toolTipWindow setToolTip: text];
+-        [toolTipWindow _setTrackingArea: area inWindow: self];
+-
+-        NSTimeInterval delay = [[NSUserDefaults standardUserDefaults]
+-                integerForKey: @"NSInitialToolTipDelay"] / 1000.;
+-        [toolTipWindow performSelector: @selector(orderFront:)
+-                            withObject: nil
+-                            afterDelay: delay > 0. ? delay : 2.];
+         return;
+     }
+ 
+-    if ([toolTipWindow _trackingWindow] == self)
++    // A tip whose area was entered by an event (_toolTipManagerSaw:entered:) waits for the event that leaves it.
++    if ([toolTipWindow _trackingWindow] == self && [toolTipWindow _trackingArea] != toolTipAreaEnteredByEvent)
+         [toolTipWindow _dismiss];
+ }
+ 
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSEvent.h b/src/external/cocotron/AppKit/include/AppKit/NSEvent.h
+index f433924..bbdbfed 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSEvent.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSEvent.h
+@@ -292,15 +292,26 @@ enum : unsigned int {
+     NSModeSwitchFunctionKey = 0xF747
+ };
+ 
+-enum { NSApplicationActivated = 0, NSApplicationDeactivated = 1 };
+ 
+ typedef NS_ENUM(short, NSEventSubtype) {
+     NSEventSubtypeMouseEvent = 0,
+     NSEventSubtypeTabletPoint = 1,
+     NSEventSubtypeTabletProximity = 2,
+     NSEventSubtypeTouch = 3,
++
++    // of NSEventTypeAppKitDefined
++    NSEventSubtypeWindowExposed = 0,
++    NSEventSubtypeApplicationActivated = 1,
++    NSEventSubtypeApplicationDeactivated = 2,
++    NSEventSubtypeWindowMoved = 4,
++    NSEventSubtypeScreenChanged = 8,
++
++    // of NSEventTypeSystemDefined
++    NSEventSubtypePowerOff = 1,
+ };
+ 
++enum { NSApplicationActivated = NSEventSubtypeApplicationActivated, NSApplicationDeactivated = NSEventSubtypeApplicationDeactivated };
++
+ enum {
+     NSMouseEventSubtype = NSEventSubtypeMouseEvent,
+     NSTabletPointEventSubtype = NSEventSubtypeTabletPoint,
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSTrackingArea.h b/src/external/cocotron/AppKit/include/AppKit/NSTrackingArea.h
+index 9bd6b93..17e8cac 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSTrackingArea.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSTrackingArea.h
+@@ -68,7 +68,7 @@ typedef NS_OPTIONS(NSUInteger, NSTrackingAreaOptions) {
+     // Identifies the area to the tag based API (-addTrackingRect:...,
+     // -addToolTipRect:...) and in events (-[NSEvent trackingNumber]). Unique
+     // for the life of the process, so a tag that outlives its area never
+-    // names another area.
++    // names another area. (The tag of a tool tip's area is the area itself.)
+     NSInteger _tag;
+     // YES for an area created through the tag based API; events of such areas
+     // have no -trackingArea.
+@@ -104,6 +104,8 @@ typedef NS_OPTIONS(NSUInteger, NSTrackingAreaOptions) {
+ - (BOOL) _isToolTip;
+ - (BOOL) _isLegacy;
+ - (NSInteger) _tag;
++- (null_unspecified id) _givenOwner;
++- (null_unspecified void *) _givenUserData;
+ - (BOOL) _isFromTagAPI;
+ - (void) _setFromTagAPI: (BOOL) fromTagAPI;
+ - (BOOL) _mouseInside;
+diff --git a/src/external/cocotron/tests/appkit-activation-is-an-event.m b/src/external/cocotron/tests/appkit-activation-is-an-event.m
+new file mode 100644
+index 0000000..c24b533
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-activation-is-an-event.m
+@@ -0,0 +1,70 @@
++// Copyright (C) 2026 Darling Developers
++//
++// An application that asks to become active is told so later, from -[NSApplication sendEvent:] with an event of the type NSEventTypeAppKitDefined
++// and the subtype NSEventSubtypeApplicationActivated, never inside of the call that asks. Recorded on macOS 27.3.1: of 206 applications that call
++// -activateIgnoringOtherApps: 81 hear applicationDidBecomeActive:, none inside of the call, 55 inside of -sendEvent:.
++// Whoever runs a modal session right after launching is told during that session. Needs a window server.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++static int failures, asking, sending, activated, heard, modal;
++static void expect(BOOL ok, const char *what) {
++    if (!ok) { failures++; printf("FAIL: %s\n", what); }
++}
++
++@interface App : NSApplication
++@end
++@implementation App
++- (void) sendEvent: (NSEvent *) event {
++    if ([event type] == NSEventTypeAppKitDefined && [event subtype] == NSEventSubtypeApplicationActivated) activated++;
++    sending++;
++    [super sendEvent: event];
++    sending--;
++}
++- (void) finishLaunching {
++    asking++;
++    [super finishLaunching];
++    asking--;
++}
++@end
++
++@interface Delegate : NSObject <NSApplicationDelegate>
++@end
++@implementation Delegate
++- (void) applicationDidBecomeActive: (NSNotification *) notification {
++    if (heard++) return;
++    expect(asking == 0, "applicationDidBecomeActive: came inside of the call that asks for it");
++    expect(sending > 0 && activated > 0, "applicationDidBecomeActive: didn't come from sendEvent: with the event of the activation");
++    expect([NSApp isActive], "the application isn't active in applicationDidBecomeActive:");
++}
++- (void) end: (NSTimer *) timer {
++    expect(heard == 1, "applicationDidBecomeActive: didn't come once");
++    if (modal) expect([NSApp modalWindow] != nil, "the modal session is over");
++    if (!failures) printf("PASS: activation is an event%s\n", modal ? ", also during a modal session" : "");
++    exit(failures != 0);
++}
++- (void) applicationDidFinishLaunching: (NSNotification *) notification {
++    asking++;
++    [NSApp activateIgnoringOtherApps: YES];
++    asking--;
++    [[NSRunLoop mainRunLoop] addTimer: [NSTimer timerWithTimeInterval: 1.5 target: self selector: @selector(end:) userInfo: nil repeats: NO] forMode: NSRunLoopCommonModes];
++    if (!modal) return;
++    int outer = asking;
++    asking = 0;
++    NSWindow *window = [[NSPanel alloc] initWithContentRect: NSMakeRect(200, 200, 200, 100) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
++    [NSApp runModalForWindow: window];
++    asking = outer;
++}
++@end
++
++int main(int argc, char **argv) {
++    @autoreleasepool {
++        modal = argc > 1;
++        NSApplication *app = [App sharedApplication];
++        [app setActivationPolicy: NSApplicationActivationPolicyRegular];
++        [app setDelegate: [[Delegate alloc] init]];
++        [app run];
++    }
++    return 1;
++}
+diff --git a/src/external/cocotron/tests/appkit-application-stays-active-after-last-window.m b/src/external/cocotron/tests/appkit-application-stays-active-after-last-window.m
+index 1e8e195..4e384be 100644
+--- a/src/external/cocotron/tests/appkit-application-stays-active-after-last-window.m
++++ b/src/external/cocotron/tests/appkit-application-stays-active-after-last-window.m
+@@ -19,7 +19,11 @@ static int failures;
+ #define CHECK(c, ...) do { if (!(c)) { failures++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+ 
+ static void spin(NSTimeInterval seconds) {
+-    [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: seconds]];
++    // As -run does: that the application became active reaches it as an event (appkit-activation-is-an-event.m).
++    NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++    NSEvent *event;
++    while ((event = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: end inMode: NSDefaultRunLoopMode dequeue: YES]) != nil)
++        [NSApp sendEvent: event];
+ }
+ 
+ static NSWindow *makeWindow(void) {
+diff --git a/src/external/cocotron/tests/appkit-menu-bar-edge.m b/src/external/cocotron/tests/appkit-menu-bar-edge.m
+index 30567cb..9306a3f 100644
+--- a/src/external/cocotron/tests/appkit-menu-bar-edge.m
++++ b/src/external/cocotron/tests/appkit-menu-bar-edge.m
+@@ -36,7 +36,11 @@ int main(void) {
+         }
+         [NSApp setMainMenu: main];
+         [NSApp finishLaunching];
+-        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 2.0]];
++        // As -run does: that the application became active, and so has the menu bar, reaches it as an event (appkit-activation-is-an-event.m).
++        NSDate *end = [NSDate dateWithTimeIntervalSinceNow: 2.0];
++        NSEvent *event;
++        while ((event = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: end inMode: NSDefaultRunLoopMode dequeue: YES]) != nil)
++            [NSApp sendEvent: event];
+ 
+         NSWindow *bar = nil;
+         @try {
+diff --git a/src/external/cocotron/tests/appkit-table-header-tool-tip.m b/src/external/cocotron/tests/appkit-table-header-tool-tip.m
+index d310d3e..bc60418 100644
+--- a/src/external/cocotron/tests/appkit-table-header-tool-tip.m
++++ b/src/external/cocotron/tests/appkit-table-header-tool-tip.m
+@@ -31,7 +31,7 @@ static NSString *toolTips(NSWindow *window, NSView *header) {
+     }];
+     NSMutableArray *texts = [NSMutableArray array];
+     for (NSTrackingArea *area in found)
+-        [texts addObject: [NSString stringWithFormat: @"%@ %g %g", [area owner], NSMinX([area rect]), NSWidth([area rect])]];
++        [texts addObject: [NSString stringWithFormat: @"%@ %g %g", [area valueForKey: @"_givenOwner"], NSMinX([area rect]), NSWidth([area rect])]];
+     return [texts componentsJoinedByString: @", "];
+ }
+ 
+diff --git a/src/external/cocotron/tests/appkit-tooltip-tag-is-an-area.m b/src/external/cocotron/tests/appkit-tooltip-tag-is-an-area.m
+new file mode 100644
+index 0000000..9fbbe65
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-tooltip-tag-is-an-area.m
+@@ -0,0 +1,105 @@
++/*
++ Copyright (C) 2026 Darling Developers
++
++ Licensed under the MIT license, the same as the rest of this project.
++*/
++// The number that -addToolTipRect:owner:userData: returns is the address of an NSTrackingArea. Eclipse's toolkit (SWT, public source: Shell.sendToolTipEvent()) counts on it: it registers an empty
++// rectangle once for each window, asks the "number" for its owner and its user info, and sends that owner mouseEntered: and mouseExited: with events of its own when the pointer comes to a control
++// that has a tip. This test does the same. With a number that isn't an object the program ends there.
++// Build without ARC. Prints PASS and exits 0 on success.
++#import <AppKit/AppKit.h>
++#include <malloc/malloc.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++@interface NSWindow (PrivateToolTipTest)
++- (BOOL) platformWindowSetCursorEvent: (id) window;
++@end
++
++static NSWindow *sharedTip(void) {
++    return [NSClassFromString(@"NSToolTipWindow") performSelector: @selector(sharedToolTipWindow)];
++}
++
++static id areaOf(NSWindow *tip) {
++    return [tip performSelector: @selector(_trackingArea)];
++}
++
++@interface Texts : NSObject {
++@public
++    NSString *text;
++    NSToolTipTag asked;
++    NSPoint at;
++    void *data;
++    int times;
++}
++@end
++@implementation Texts
++- (NSString *) view: (NSView *) view stringForToolTip: (NSToolTipTag) tag point: (NSPoint) point userData: (void *) userData {
++    asked = tag;
++    at = point;
++    data = userData;
++    times++;
++    return text;
++}
++@end
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 300, 200) styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO];
++        [window setReleasedWhenClosed: NO];
++        [window setAllowsToolTipsWhenApplicationIsInactive: YES];
++        [window orderFront: nil];
++        NSWindow *tip = sharedTip();
++        Texts *texts = [Texts new];
++        texts->text = @"what the control says";
++        int mine = 7;
++
++        NSToolTipTag tag = [[window contentView] addToolTipRect: NSZeroRect owner: texts userData: &mine];
++        CHECK(tag != 0);
++        if (malloc_size((void *) tag) == 0) {
++            fprintf(stderr, "FAIL: the tag %ld is no object\n", (long) tag);
++            return 1;
++        }
++        NSTrackingArea *area = (NSTrackingArea *) tag;
++        CHECK([area isKindOfClass: [NSTrackingArea class]]);
++        id owner = [area owner];
++        CHECK([owner respondsToSelector: @selector(mouseEntered:)] && [owner respondsToSelector: @selector(mouseExited:)]);
++        CHECK([area userInfo] != nil);
++
++        NSEvent *entered = [NSEvent enterExitEventWithType: NSEventTypeMouseEntered location: NSMakePoint(40, 30) modifierFlags: 0 timestamp: 0 windowNumber: [window windowNumber] context: nil eventNumber: 0
++                                            trackingNumber: tag userData: [area userInfo]];
++        NSEvent *left = [NSEvent enterExitEventWithType: NSEventTypeMouseExited location: NSMakePoint(40, 30) modifierFlags: 0 timestamp: 0 windowNumber: [window windowNumber] context: nil eventNumber: 0
++                                         trackingNumber: tag userData: [area userInfo]];
++        [owner mouseEntered: entered];
++        CHECK(texts->times == 1 && texts->asked == tag && texts->data == &mine);
++        CHECK(NSEqualPoints(texts->at, NSMakePoint(40, 30)));
++        CHECK(areaOf(tip) == area);
++        // The pointer moves on inside the control: the tip waits on
++        [window platformWindowSetCursorEvent: nil];
++        CHECK(areaOf(tip) == area);
++        [tip orderFront: nil];
++        CHECK([tip isVisible]);
++        [owner mouseExited: left];
++        CHECK(![tip isVisible] && areaOf(tip) == nil);
++
++        // Nothing to say: no tip
++        texts->text = nil;
++        [owner mouseEntered: entered];
++        CHECK(texts->times == 2 && areaOf(tip) == nil);
++
++        // A view's own tip still says what it is, and a removed area is no longer known
++        [[window contentView] setToolTip: @"mine"];
++        CHECK([[[window contentView] toolTip] isEqualToString: @"mine"]);
++        texts->text = @"late";
++        [[window contentView] removeAllToolTips];
++        [owner mouseEntered: entered];
++        CHECK(texts->times == 2 && areaOf(tip) == nil);
++        [window close];
++    }
++    if (failures == 0)
++        puts("PASS");
++    return failures != 0;
++}
+diff --git a/src/external/cocotron/tests/nib-owner-identity.m b/src/external/cocotron/tests/nib-owner-identity.m
+index d4f8550..076a13d 100644
+--- a/src/external/cocotron/tests/nib-owner-identity.m
++++ b/src/external/cocotron/tests/nib-owner-identity.m
+@@ -53,6 +53,8 @@ int main(void) {
+                 @"NSObjectsValues":@[parentIsOwner ? owner : placeholder],
+                 @"NSVisibleWindows":[NSSet set]};
+             NSIBObjectData *data=[[NSIBObjectData alloc] initWithCoder:decoder];
++            // A nib's own objects are created after it was read, not inside the decoder
++            [data _instantiateCustomObjectsForNib:nil];
+             [data buildConnectionsWithNameTable:decoder->external];
+             NSArray *top=[data topLevelObjects];
+             BOOL pass=created==1 && top.count==1 &&
+diff --git a/src/external/corefoundation/NSBlock.m b/src/external/corefoundation/NSBlock.m
+index 00908b1..d2593c4 100644
+--- a/src/external/corefoundation/NSBlock.m
++++ b/src/external/corefoundation/NSBlock.m
+@@ -90,6 +90,13 @@ static void NSBlockInitialize()
+     dispatch_after(popTime, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), (dispatch_block_t)self);
+ }
+ 
++// A block without arguments can be the target of whatever sends a message: a timer, an invocation, performSelector:. The method isn't in a public header, but programs rely on it.
++// Test: ../foundation/tests/block-answers-invoke.m
++- (void) invoke
++{
++    ((dispatch_block_t) self)();
++}
++
+ - (id)copy
+ {
+     return Block_copy(self);
+diff --git a/src/external/foundation/tests/block-answers-invoke.m b/src/external/foundation/tests/block-answers-invoke.m
+new file mode 100644
+index 0000000..13aede3
+--- /dev/null
++++ b/src/external/foundation/tests/block-answers-invoke.m
+@@ -0,0 +1,24 @@
++// A block without arguments answers to -invoke: as the target of performSelector:, of a timer and of an invocation, wherever it lives (stack, heap, constant).
++#import <Foundation/Foundation.h>
++
++static int calls;
++
++int main(void) {
++    @autoreleasepool {
++        __block int here = 0;
++        void (^onHeap)(void) = [[^{ here++; } copy] autorelease];
++        void (^constant)(void) = ^{ calls++; };
++        SEL invoke = NSSelectorFromString(@"invoke");
++
++        [(id) onHeap performSelector: invoke];
++        [(id) constant performSelector: invoke];
++        [NSTimer scheduledTimerWithTimeInterval: 0.01 target: (id) onHeap selector: invoke userInfo: nil repeats: NO];
++        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.2]];
++        NSInvocation *call = [NSInvocation invocationWithMethodSignature: [(id) constant methodSignatureForSelector: invoke]];
++        [call setSelector: invoke];
++        [call invokeWithTarget: (id) constant];
++        BOOL right = here == 2 && calls == 2;
++        printf("%s: %d of 2 and %d of 2 calls\n", right ? "PASS" : "FAIL", here, calls);
++        return !right;
++    }
++}
+diff --git a/src/external/foundation/tests/nsthread-block.m b/src/external/foundation/tests/nsthread-block.m
+index 73436e8..5f3d51a 100644
+--- a/src/external/foundation/tests/nsthread-block.m
++++ b/src/external/foundation/tests/nsthread-block.m
+@@ -16,7 +16,7 @@ int main(void) {
+             runs++;
+             onMain = [[NSThread currentThread] isMainThread];
+             isMainThreadClass = [NSThread isMainThread];
+-            seen = [NSThread currentThread];
++            seen = [[NSThread currentThread] retain]; // looked at after the thread has ended: without this the object could be gone (1 of 40 runs ended there)
+             mainFlag = [seen isMainThread];
+             [lock lock];
+             [lock unlockWithCondition:1];
+diff --git a/src/external/libnetwork/tests/network-framework.m b/src/external/libnetwork/tests/network-framework.m
+new file mode 100644
+index 0000000..06bb520
+--- /dev/null
++++ b/src/external/libnetwork/tests/network-framework.m
+@@ -0,0 +1,46 @@
++// Applications link Network.framework; its functions are those of libnetwork. The framework once had empty functions of its own instead: nw_retain() gave NULL, no path monitor could be made (Qt: "Failed to
++// create a path monitor"), and no connection.
++// Build: clang -framework Network -framework Foundation
++#import <Foundation/Foundation.h>
++#import <Network/Network.h>
++#include <dlfcn.h>
++#include <stdio.h>
++#include <string.h>
++
++#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
++
++int main(void) {
++    void *framework = dlopen("/System/Library/Frameworks/Network.framework/Network", RTLD_NOW);
++    CHECK(framework != NULL);
++    void *(*retain)(void *) = (void *(*)(void *))dlsym(framework, "nw_retain");
++    void (*release)(void *) = (void (*)(void *))dlsym(framework, "nw_release");
++    nw_path_monitor_t (*create)(void) = (nw_path_monitor_t (*)(void))dlsym(framework, "nw_path_monitor_create");
++    CHECK(retain != NULL && release != NULL && create != NULL);
++
++    nw_path_monitor_t monitor = create();
++    CHECK(monitor != nil);
++    CHECK(retain((void *)monitor) == (void *)monitor);
++    release((void *)monitor);
++
++    __block nw_path_status_t status = nw_path_status_invalid;
++    dispatch_semaphore_t told = dispatch_semaphore_create(0), over = dispatch_semaphore_create(0);
++    nw_path_monitor_set_queue(monitor, dispatch_queue_create("monitor", NULL));
++    nw_path_monitor_set_update_handler(monitor, ^(nw_path_t path) { status = nw_path_get_status(path); dispatch_semaphore_signal(told); });
++    nw_path_monitor_set_cancel_handler(monitor, ^{ dispatch_semaphore_signal(over); });
++    nw_path_monitor_start(monitor);
++    CHECK(dispatch_semaphore_wait(told, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) == 0);
++    CHECK(status != nw_path_status_invalid);
++    nw_path_monitor_cancel(monitor);
++    CHECK(dispatch_semaphore_wait(over, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) == 0);
++    release((void *)monitor);
++
++    nw_endpoint_t endpoint = nw_endpoint_create_host("example.org", "443");
++    CHECK(endpoint != nil && strcmp(nw_endpoint_get_hostname(endpoint), "example.org") == 0 && nw_endpoint_get_port(endpoint) == 443);
++
++    // the constants are the library's as well: with an empty one a message would be sent without its context
++    nw_content_context_t *ours = (nw_content_context_t *)dlsym(framework, "_nw_content_context_default_message");
++    nw_content_context_t *theirs = (nw_content_context_t *)dlsym(dlopen("/usr/lib/libnetwork.dylib", RTLD_NOW), "_nw_content_context_default_message");
++    CHECK(ours != NULL && ours == theirs && *ours != nil);
++    puts("PASS");
++    return 0;
++}

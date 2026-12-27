@@ -1,0 +1,35 @@
+diff --git a/src/external/corefoundation/CFPreferences.c b/src/external/corefoundation/CFPreferences.c
+index 725857b7c..f51c27268 100644
+--- a/src/external/corefoundation/CFPreferences.c
++++ b/src/external/corefoundation/CFPreferences.c
+@@ -606,6 +606,9 @@ CFPreferencesDomainRef _CFPreferencesStandardDomain(CFStringRef  domainName, CFS
+     // The any-user domains live in /Library/Preferences whichever host is
+     // named, so both selectors must reach the same cached domain.
+     if (userName == kCFPreferencesAnyUser) hostName = kCFPreferencesAnyHost;
++    // The application's own domain has one file under two names, "the current application" and the bundle's identifier. Cached apart, what was
++    // set under one was not seen under the other (-[NSUserDefaults persistentDomainForName:]) before the next synchronize.
++    if (domainName == kCFPreferencesCurrentApplication) domainName = _CFPreferencesCurrentApplicationName();
+      domainKey = _CFPreferencesStandardDomainCacheKey(domainName, userName, hostName);
+     __CFLock(&domainCacheLock);
+     if (!domainCache) {
+diff --git a/src/external/corefoundation/tests/cfprefs-own-domain-by-name.m b/src/external/corefoundation/tests/cfprefs-own-domain-by-name.m
+new file mode 100644
+index 000000000..13587d6a0
+--- /dev/null
++++ b/src/external/corefoundation/tests/cfprefs-own-domain-by-name.m
+@@ -0,0 +1,15 @@
++// What an app stores is seen at once in its domain when that is asked for by name. macOS 27.3.1 shows it at once (settings in the recordings of 168 apps).
++//   clang -o t cfprefs-own-domain-by-name.m -framework Foundation && ./t
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++static int failed;
++static void is(const char *what, int good) { printf("%s %s\n", good ? "ok" : "FAIL", what); failed += !good; }
++int main(void) { @autoreleasepool {
++    NSUserDefaults *d = [NSUserDefaults standardUserDefaults]; NSString *n = [[NSBundle mainBundle] bundleIdentifier] ?: [[NSProcessInfo processInfo] processName], *k = @"own-domain-by-name";
++    [d persistentDomainForName: n]; // so that it is cached under its name
++    [d setObject: @1 forKey: k]; is("stored", [[[d persistentDomainForName: n] objectForKey: k] isEqual: @1]);
++    [d setObject: @2 forKey: k]; is("changed", [[[d persistentDomainForName: n] objectForKey: k] isEqual: @2]);
++    [d removeObjectForKey: k]; is("taken away", [[d persistentDomainForName: n] objectForKey: k] == nil);
++    NSMutableDictionary *all = [NSMutableDictionary dictionaryWithDictionary: [d persistentDomainForName: n]]; [all setObject: @3 forKey: k]; [d setPersistentDomain: all forName: n]; is("the other way round", [[d objectForKey: k] isEqual: @3]);
++    [d removeObjectForKey: k]; [d synchronize];
++} return failed != 0; }

@@ -1,0 +1,144 @@
+From cda3dd6b52d904e9d992946fff351011234630af Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:24:33 +0000
+Subject: [PATCH] A pointer to a place is another name for it
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/normalize.cpp | 109 ++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 109 insertions(+)
+
+diff --git a/src/normalize.cpp b/src/normalize.cpp
+index 75e9c7c2..f081492a 100644
+--- a/src/normalize.cpp
++++ b/src/normalize.cpp
+@@ -807,6 +807,9 @@ private:
+ 				pointer = elementsOf(std::move(expression.left));
+ 				return;
+ 			}
++			if (expression.kind == ExpressionKind::Construct && expression.isPointerCast && isOwn(*expression.arguments[0], Form::Whole)) {
++				return; // a pointer to the struct is the same address
++			}
+ 			if (expression.kind == ExpressionKind::Identifier) {
+ 				if (isOwn(expression, Form::WholeReference)) {
+ 					pointer = elementsOf(std::move(pointer));
+@@ -1087,6 +1090,111 @@ bool putPlace(Statement& body, const std::string& name, bool isPointer, const Ex
+ 	return true;
+ }
+ 
++// "device float4x4* const m = &(*data).world[i];" is another name for that place: "*m" is "(*data).world[i.0]", with the
++// index kept in a variable where the pointer was declared. The emitter then needs no pointer to part of a variable.
++class LocalPointers {
++public:
++	explicit LocalPointers(TranslationUnit& unit) : _unit(unit) {
++		for (const VariableDeclaration& global: unit.globals) {
++			_globals.insert(global.name);
++		}
++	}
++
++	void run() {
++		for (FunctionDecl& function: _unit.helpers) {
++			rewrite(function);
++		}
++		for (FunctionDecl& function: _unit.functions) {
++			rewrite(function);
++		}
++	}
++
++private:
++	TranslationUnit& _unit;
++	std::set<std::string> _globals;
++
++	void rewrite(FunctionDecl& function) {
++		if (!function.body) {
++			return;
++		}
++		const Names names(function, _globals);
++		std::map<std::string, Type> variables;
++		for (const Parameter& parameter: function.parameters) {
++			variables[parameter.name] = parameter.type;
++		}
++		BodyVisitor visitor;
++		visitor.declaration = [&](VariableDeclaration& declaration, bool) {
++			variables[declaration.name] = declaration.type;
++			if (declaration.isReference || !declaration.bindings.empty()) {
++				variables[declaration.name].isAuto = true;
++			}
++		};
++		visitor.visitStatement(function.body, true);
++
++		const auto placeOf = [&](VariableDeclaration& declaration) -> ExpressionPtr {
++			const Type& type = declaration.type;
++			if (!type.isPointer || type.isAuto || declaration.isReference || !declaration.initializer || type.isStatic
++					|| type.resource != ResourceKind::None || !names.once(declaration.name) || names.assigned.count(declaration.name)) {
++				return nullptr;
++			}
++			ExpressionPtr place;
++			if (isAddressOf(*declaration.initializer)) {
++				place = cloneExpression(*declaration.initializer->left);
++			} else if (isArrayPointer(type) && declaration.initializer->kind == ExpressionKind::Identifier) {
++				place = dereference(cloneExpression(*declaration.initializer));
++			} else {
++				return nullptr;
++			}
++			const std::optional<Place> found = Place::of(place);
++			if (!found || (!found->steps && !isArrayPointer(type)) || !names.once(found->root->name)) {
++				return nullptr;
++			}
++			const Type& root = variables[found->root->name];
++			const AddressSpace space = root.addressSpace == AddressSpace::None ? AddressSpace::Thread : root.addressSpace;
++			if (root.isAuto || space != type.addressSpace || (root.isPointer && names.assigned.count(found->root->name))) {
++				return nullptr;
++			}
++			return place;
++		};
++		BodyVisitor lists;
++		lists.list = [&](std::vector<StatementPtr>& statements) {
++			for (size_t i = 0; i < statements.size(); ++i) {
++				if (!statements[i]->declaration) {
++					continue;
++				}
++				VariableDeclaration& declaration = *statements[i]->declaration;
++				ExpressionPtr place = placeOf(declaration);
++				if (!place) {
++					continue;
++				}
++				std::vector<StatementPtr> indexes;
++				const Place found = *Place::of(place);
++				for (size_t n = 0; n < found.indexes.size(); ++n) {
++					auto own = std::make_unique<Statement>();
++					own->kind = StatementKind::DeclarationStatement;
++					own->line = statements[i]->line;
++					own->declaration.emplace();
++					own->declaration->type.isAuto = true;
++					own->declaration->name = declaration.name + ".index" + std::to_string(n);
++					own->declaration->initializer = std::move(*found.indexes[n]);
++					*found.indexes[n] = identifier(own->declaration->name, own->line);
++					indexes.push_back(std::move(own));
++				}
++				if (!putPlace(*function.body, declaration.name, true, *place)) {
++					continue;
++				}
++				statements.erase(statements.begin() + static_cast<std::ptrdiff_t>(i));
++				const size_t added = indexes.size();
++				for (size_t n = 0; n < added; ++n) {
++					statements.insert(statements.begin() + static_cast<std::ptrdiff_t>(i + n), std::move(indexes[n]));
++				}
++				i += added - 1; // the statement after the pointer's; wraps to -1 and back when there was none
++			}
++		};
++		lists.visitStatement(function.body, true);
++	}
++};
++
+ // Where a helper gets the address of a part of a variable, "f(&(*data).lights[i])", in the threadgroup or the thread
+ // address space, SPIR-V passes no such address. The call goes to a copy of the helper that takes the variable, with
+ // what stands between brackets, and names the part itself: "f(data, i)". (Dawn does the same for its own SPIR-V.)
+@@ -1383,6 +1491,7 @@ void addArrayBraces(TranslationUnit& unit) {
+ void normalize(TranslationUnit& unit) {
+ 	addArrayBraces(unit);
+ 	Unpacker(unit).run();
++	LocalPointers(unit).run();
+ 	Indirection(unit).run();
+ 	if (unit.templates.empty()) { // an instance is read later, and would call the helpers as they were
+ 		Parts(unit).run();

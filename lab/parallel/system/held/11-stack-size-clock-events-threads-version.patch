@@ -1,0 +1,729 @@
+diff --git a/src/external/darlingserver/duct-tape/src/task.c b/src/external/darlingserver/duct-tape/src/task.c
+index 9f7be53..06cfc19 100644
+--- a/src/external/darlingserver/duct-tape/src/task.c
++++ b/src/external/darlingserver/duct-tape/src/task.c
+@@ -933,6 +933,7 @@ kern_return_t task_info(task_t xtask, task_flavor_t flavor, task_info_t task_inf
+ 
+ 	switch (flavor) {
+ 		case TASK_BASIC_INFO_32:
++		case TASK_BASIC2_INFO_32: // the largest resident size in the place of the present one
+ 		case TASK_BASIC_INFO_64:
+ #ifdef TASK_BASIC_INFO_64_2
+ 		case TASK_BASIC_INFO_64_2:
+@@ -961,7 +962,7 @@ kern_return_t task_info(task_t xtask, task_flavor_t flavor, task_info_t task_inf
+ 				}
+ 			}
+ 
+-			if (flavor == TASK_BASIC_INFO_32) {
++			if (flavor == TASK_BASIC_INFO_32 || flavor == TASK_BASIC2_INFO_32) {
+ 				struct task_basic_info_32* info = (void*)task_info_out;
+ 
+ 				if (*task_info_count < TASK_BASIC_INFO_32_COUNT) {
+@@ -972,7 +973,7 @@ kern_return_t task_info(task_t xtask, task_flavor_t flavor, task_info_t task_inf
+ 
+ 				info->suspend_count = task->xnu_task.user_stop_count;
+ 				info->virtual_size = mem_info.virtual_size;
+-				info->resident_size = mem_info.resident_size;
++				info->resident_size = flavor == TASK_BASIC2_INFO_32 ? MAX(mem_info.resident_size_peak, mem_info.resident_size) : mem_info.resident_size;
+ 				info->user_time.seconds = utimeus / USEC_PER_SEC;
+ 				info->user_time.microseconds = utimeus % USEC_PER_SEC;
+ 				info->system_time.seconds = stimeus / USEC_PER_SEC;
+@@ -1145,6 +1146,47 @@ kern_return_t task_info(task_t xtask, task_flavor_t flavor, task_info_t task_inf
+ 			return KERN_SUCCESS;
+ 		};
+ 
++		case TASK_POWER_INFO_V2: {
++			task_power_info_v2_t info = (task_power_info_v2_t)task_info_out;
++			mach_msg_type_number_t whole = *task_info_count, first = TASK_POWER_INFO_COUNT;
++
++			// programs of before macOS 10.12 know a shorter one
++			if (whole < TASK_POWER_INFO_V2_COUNT_OLD) {
++				return KERN_INVALID_ARGUMENT;
++			}
++			if (whole > TASK_POWER_INFO_V2_COUNT) {
++				whole = TASK_POWER_INFO_V2_COUNT;
++			}
++
++			// the times are those of TASK_POWER_INFO; Linux tells nobody what a process does with the graphics processor
++			// or how much energy it takes: that is 0, as for a program on macOS that draws nothing
++			memset(info, 0, whole * sizeof(natural_t));
++			kern_return_t kr = task_info(xtask, TASK_POWER_INFO, (task_info_t)&info->cpu_energy, &first);
++			if (kr != KERN_SUCCESS) {
++				return kr;
++			}
++
++			*task_info_count = whole;
++			return KERN_SUCCESS;
++		};
++
++		case TASK_AFFINITY_TAG_INFO: {
++			task_affinity_tag_info_t info = (task_affinity_tag_info_t)task_info_out;
++
++			if (*task_info_count < TASK_AFFINITY_TAG_INFO_COUNT) {
++				return KERN_INVALID_ARGUMENT;
++			}
++
++			// no thread has a tag here (thread_policy_set takes one and Linux places the threads itself): what macOS says of a task without
++			info->set_count = 0;
++			info->min = 0;
++			info->max = 0;
++			info->task_count = 0;
++
++			*task_info_count = TASK_AFFINITY_TAG_INFO_COUNT;
++			return KERN_SUCCESS;
++		};
++
+ 		case TASK_KERNELMEMORY_INFO: {
+ 			task_kernelmemory_info_t info = (task_kernelmemory_info_t)task_info_out;
+ 
+diff --git a/src/external/libc/CMakeLists.txt b/src/external/libc/CMakeLists.txt
+index 73f9d22..a45142d 100644
+--- a/src/external/libc/CMakeLists.txt
++++ b/src/external/libc/CMakeLists.txt
+@@ -75,6 +75,7 @@ add_subdirectory(gen)
+ add_subdirectory(gmon)
+ add_subdirectory(os)
+ add_subdirectory(uuid)
++add_subdirectory(collections) # produces libc-collections
+ add_subdirectory(util)
+ add_subdirectory(string)
+ add_subdirectory(stdtime)
+@@ -213,6 +214,7 @@ add_circular(system_c FAT PPC
+ 	$<TARGET_OBJECTS:libc-gmon>
+ 	$<TARGET_OBJECTS:libc-os>
+ 	$<TARGET_OBJECTS:libc-uuid>
++	$<TARGET_OBJECTS:libc-collections>
+ 	$<TARGET_OBJECTS:libc-util>
+ 	$<TARGET_OBJECTS:libc-string>
+ 	$<TARGET_OBJECTS:libc-stdtime>
+diff --git a/src/external/libc/collections/CMakeLists.txt b/src/external/libc/collections/CMakeLists.txt
+new file mode 100644
+index 0000000..4b14ad4
+--- /dev/null
++++ b/src/external/libc/collections/CMakeLists.txt
+@@ -0,0 +1,6 @@
++# os_map_* and os_set_* (<os/collections.h>). macOS has them in /usr/lib/system/libcollections.dylib since version 15; programs take them from libSystem.
++add_library(libc-collections OBJECT Source/collections_map.c Source/collections_set.c)
++target_include_directories(libc-collections PRIVATE PublicHeader Source)
++if (DARLING_PPC)
++	darling_ppc_object_library(libc-collections)
++endif ()
+diff --git a/src/external/libc/stdlib/CMakeLists.txt b/src/external/libc/stdlib/CMakeLists.txt
+index a1ad009..4efdaa7 100644
+--- a/src/external/libc/stdlib/CMakeLists.txt
++++ b/src/external/libc/stdlib/CMakeLists.txt
+@@ -46,6 +46,7 @@ set(stdlib_sources ${stdlib_sources}
+ 	FreeBSD/merge.c
+ 	FreeBSD/psort.c
+ 	FreeBSD/putenv.c
++	FreeBSD/quick_exit.c
+ 	FreeBSD/qsort_r.c
+ 	FreeBSD/qsort.c
+ 	FreeBSD/radixsort.c
+diff --git a/src/external/libkqueue/src/common/kevent.c b/src/external/libkqueue/src/common/kevent.c
+index 3105de1..1a3215f 100644
+--- a/src/external/libkqueue/src/common/kevent.c
++++ b/src/external/libkqueue/src/common/kevent.c
+@@ -242,7 +242,11 @@ kevent_copyin_one_qos(struct kqueue *kq, const struct kevent64_s *src, int32_t q
+         if (!was_disabled)
+             rv = filt->kn_disable(filt, kn);
+         dbg_printf("kn_disable returned %d", rv);
+-    } else if (src->flags & (EV_ENABLE | EV_ADD)) {
++    } else if (src->flags & EV_ENABLE) {
++        /* Only EV_ENABLE ends a disabled state: adding a disabled event again
++         * updates it and leaves it disabled (knote_apply_touch() of XNU). A
++         * worker thread hands its delivered events back as changes, and those
++         * carry the EV_ADD they were registered with. */
+         kn->kev.flags &= ~EV_DISABLE;
+         if (was_disabled)
+             rv = filt->kn_enable(filt, kn);
+diff --git a/src/external/libkqueue/tests/add-while-disabled.c b/src/external/libkqueue/tests/add-while-disabled.c
+new file mode 100644
+index 0000000..c9b0491
+--- /dev/null
++++ b/src/external/libkqueue/tests/add-while-disabled.c
+@@ -0,0 +1,61 @@
++/*
++ * Adding a disabled event again updates it and leaves it disabled; only
++ * EV_ENABLE ends that state (kevent_register() and knote_apply_touch() of
++ * XNU). A worker thread of the workqueue hands its delivered events back as
++ * changes, EV_ADD included: were they enabled by it, an EV_DISPATCH event
++ * would be delivered again and again without having been asked for.
++ */
++#include <stdio.h>
++#include <sys/event.h>
++#include <unistd.h>
++
++static int failed;
++
++static void check(const char *what, long got, long wanted)
++{
++	printf("%s: %s", got == wanted ? "PASS" : "FAIL", what);
++	if (got != wanted) {
++		printf(" (%ld, not %ld)", got, wanted);
++		failed = 1;
++	}
++	printf("\n");
++}
++
++static int change(int kq, int fd, int filter, int flags, int fflags, long data, void *udata)
++{
++	struct kevent k;
++	EV_SET(&k, fd, filter, flags, fflags, data, udata);
++	return kevent(kq, &k, 1, NULL, 0, NULL);
++}
++
++static int take(int kq, struct kevent *k, int ms)
++{
++	struct timespec limit = { ms / 1000, (ms % 1000) * 1000000L };
++	return kevent(kq, NULL, 0, k, 1, &limit);
++}
++
++int main(void)
++{
++	int kq = kqueue(), fds[2], a, b;
++	struct kevent k;
++
++	pipe(fds);
++
++	check("adding a write event", change(kq, fds[1], EVFILT_WRITE, EV_ADD | EV_DISPATCH, 0, 0, &a), 0);
++	check("it is delivered", take(kq, &k, 1000), 1);
++	check("and is then disabled", take(kq, &k, 50), 0);
++	check("handing it back", kevent(kq, &k, 1, NULL, 0, NULL), 0);
++	check("adding it again", change(kq, fds[1], EVFILT_WRITE, EV_ADD | EV_DISPATCH, 0, 0, &b), 0);
++	check("leaves it disabled", take(kq, &k, 50), 0);
++	check("enabling it", change(kq, fds[1], EVFILT_WRITE, EV_ENABLE | EV_DISPATCH, 0, 0, &b), 0);
++	check("delivers it", take(kq, &k, 1000), 1);
++	check("with the new udata", k.udata == &b, 1);
++	change(kq, fds[1], EVFILT_WRITE, EV_DELETE, 0, 0, NULL);
++
++	check("adding a disabled timer", change(kq, 1, EVFILT_TIMER, EV_ADD | EV_DISABLE, 0, 10, NULL), 0);
++	check("adding it again", change(kq, 1, EVFILT_TIMER, EV_ADD, 0, 10, NULL), 0);
++	check("leaves it disabled", take(kq, &k, 80), 0);
++	check("adding and enabling it", change(kq, 1, EVFILT_TIMER, EV_ADD | EV_ENABLE, 0, 10, NULL), 0);
++	check("lets it fire", take(kq, &k, 1000), 1);
++	return failed;
++}
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/common/tsd.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/common/tsd.h
+index 2f9bf74..459ff34 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/common/tsd.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/common/tsd.h
+@@ -14,4 +14,8 @@
+ #define __PTK_DARLING_IOPOLICY_THREAD     __PTK_DARLING_KEY8 // this thread's I/O policies (iopolicysys)
+ #define __PTK_DARLING_PSYNCH              __PTK_DARLING_KEY9 // this thread's in-process psynch state (psynch/ksyn)
+ 
++// A thread that is still being created has no kevent delivery: until it runs, the slot is what it waits for
++// (see bsdthread_create.c).
++#define __PTK_DARLING_START_GATE          __PTK_DARLING_WORKQ_KEVENT
++
+ #endif // _DARLING_EMULATION_TSD_H_
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.h
+index f651dfd..99c8756 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.h
+@@ -4,6 +4,8 @@
+ #include <stdint.h>
+ #include <stdbool.h>
+ 
++#define PTHREAD_START_SUSPENDED 0x20000000
++
+ typedef void (*bsdthread_entry_t)(void* /* self */, int /* thread_port */, void* /* funptr */,
+ 		void* /* funarg */, unsigned long /* stacksize */, unsigned int /* flags */);
+ typedef void (*bsdwqthread_entry_t)(void* /* self */, int /* thread_port */, void* /* stackaddr */,
+@@ -24,6 +26,9 @@ bool bsdthread_registered(void);
+ // only valid once bsdthread_registered()
+ uintptr_t* bsdthread_cancel_marked_slot(void);
+ 
++// a TSD slot of any thread of libpthread's, given its pthread_t
++uintptr_t* bsdthread_tsd_slot(uintptr_t pthread_handle, int key);
++
+ long sys_bsdthread_register(void* thread_start, void* wqthread, int pthsize,
+ 		struct _pthread_registration_data* pth_regdata,
+ 		unsigned long pth_regdata_len, unsigned long long dpq_offset);
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/misc/sysctl.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/misc/sysctl.h
+index 4a28092..67dde42 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/misc/sysctl.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/misc/sysctl.h
+@@ -1,6 +1,8 @@
+ #ifndef LINUX_SYSCTL_H
+ #define LINUX_SYSCTL_H
+ 
++#include <stdbool.h>
++
+ #include <sys/sysctl.h>
+ 
+ long sys_sysctl(int* name, unsigned int nlen, void* old, unsigned long* oldlen, void* _new, unsigned long newlen);
+@@ -37,6 +39,7 @@ struct known_sysctl
+ 		sysctl_handler_t handler; // for everything else; NULL for a fixed number, which is `value`
+ 	};
+ 	long long value;
++	bool settable; // by any program
+ };
+ extern const struct known_sysctl sysctls_root;
+ 
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_kern.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_kern.c
+index 69a17db..3374d2f 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_kern.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_kern.c
+@@ -46,6 +46,7 @@ enum {
+ 	_KERN_OSRELEASETYPE,
+ 	_KERN_BOOTARGS,
+ 	_KERN_MAX_TASK_PMEM,
++	_KERN_DEVELOPMENT,
+ 	_KERN_NUM_TASKTHREADS,
+ 	_KERN_WQ_MAX_THREADS,
+ 	_KERN_WQ_MAX_CONSTRAINED_THREADS,
+@@ -53,6 +54,8 @@ enum {
+ 	_KERN_VM_PRESSURE_LEVEL,
+ 	_KERN_SLEEPTIME,
+ 	_KERN_WAKETIME,
++	_KERN_OSPRODUCTVERSIONCOMPAT,
++	_KERN_SYSTEM_VERSION_COMPAT,
+ 
+ 	_KERN_SEMMNS = 1000,
+ };
+@@ -85,6 +88,8 @@ static sysctl_handler(handle_usrstack32);
+ static sysctl_handler(handle_usrstack64);
+ static sysctl_handler(handle_sysv_semmns);
+ static sysctl_handler(handle_osproductversion);
++static sysctl_handler(handle_osproductversioncompat);
++static sysctl_handler(handle_system_version_compat);
+ static sysctl_handler(handle_osrevision);
+ static sysctl_handler(handle_hv_vmm_present);
+ static sysctl_handler(handle_osvariant_status);
+@@ -124,6 +129,7 @@ const struct known_sysctl sysctls_kern[] = {
+ 	fixed_int(KERN_HOSTID, "hostid", 0),
+ 	fixed_int(KERN_POSIX1, "posix1version", 200112),
+ 	fixed_int(KERN_NGROUPS, "ngroups", 16),
++	fixed_int(_KERN_DEVELOPMENT, "development", 0), // a kernel as it is sold
+ 	fixed_int(KERN_JOB_CONTROL, "job_control", 1),
+ 	fixed_int(KERN_SAVED_IDS, "saved_ids", 1),
+ 	fixed_int(KERN_AIOMAX, "aiomax", 90),
+@@ -161,6 +167,8 @@ const struct known_sysctl sysctls_kern[] = {
+ 	{ .oid = KERN_USRSTACK32, .type = CTLTYPE_INT, .exttype = "I", .name = "usrstack", .handler = handle_usrstack32 },
+ 	{ .oid = KERN_USRSTACK64, .type = CTLTYPE_QUAD, .exttype = "Q", .name = "usrstack64", .handler = handle_usrstack64 },
+ 	{ .oid = _KERN_OSPRODUCTVERSION, .type = CTLTYPE_STRING, .exttype = "S", .name = "osproductversion", .handler = handle_osproductversion },
++	{ .oid = _KERN_OSPRODUCTVERSIONCOMPAT, .type = CTLTYPE_STRING, .exttype = "S", .name = "osproductversioncompat", .handler = handle_osproductversioncompat },
++	{ .oid = _KERN_SYSTEM_VERSION_COMPAT, .type = CTLTYPE_INT, .exttype = "I", .name = "system_version_compat", .handler = handle_system_version_compat, .settable = true },
+ 	{ .oid = _KERN_IOSSUPPORTVERSION, .type = CTLTYPE_STRING, .exttype = "S", .name = "iossupportversion", .handler = handle_iossupportversion },
+ 	{ .oid = KERN_OSREV, .type = CTLTYPE_INT, .exttype = "I", .name = "osrevision", .handler = handle_osrevision },
+ 	{ .oid = _KERN_HV_VMM_PRESENT, .type = CTLTYPE_INT, .exttype = "I", .name = "hv_vmm_present", .handler = handle_hv_vmm_present },
+@@ -600,7 +608,37 @@ sysctl_handler(handle_usrstack64)
+ 	return 0;
+ }
+ 
++// A program built for a system before macOS 11 is told that it runs on 10.16: libSystem redirects its reads of
++// SystemVersion.plist and says so here, once per process (__libkernel_init_late()), so that kern.osproductversion
++// tells it the same. It stays set across a fork.
++#define OSPRODUCTVERSIONCOMPAT "10.16" // the ProductVersion of SystemVersionCompat.plist
++
++static int system_version_compat_enabled;
++
++static sysctl_handler(handle_osproductversioncompat) {
++	if (_new != NULL)
++		return -EPERM;
++	return copyout_string(OSPRODUCTVERSIONCOMPAT, (char*)old, oldlen);
++}
++
++static sysctl_handler(handle_system_version_compat) {
++	if (oldlen != NULL) {
++		long status = copyout_int(system_version_compat_enabled, old, oldlen, NULL);
++		if (status != 0)
++			return status;
++	}
++	if (_new != NULL) {
++		if (newlen != sizeof(int))
++			return -EINVAL;
++		system_version_compat_enabled = *(const int*)_new != 0;
++	}
++	return 0;
++}
++
+ static sysctl_handler(handle_osproductversion) {
++	if (system_version_compat_enabled)
++		return copyout_string(OSPRODUCTVERSIONCOMPAT, (char*)old, oldlen);
++
+ 	const char* s = EMULATED_OSPRODUCTVERSION;
+ 	const dserver_platform_identity_t* identity = platform_identity();
+ 	if (identity != NULL && identity->os_product_version[0] != '\0')
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_create.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_create.c
+index 3b3e3de..b681043 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_create.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_create.c
+@@ -6,7 +6,12 @@
+ #include <mach/vm_page_size.h>
+ #include <sys/errno.h>
+ 
++#include <mach/mach_init.h>
++#include <mach/thread_act.h>
++#include <pthread/tsd_private.h>
++
+ #include <darling/emulation/common/base.h>
++#include <darling/emulation/common/tsd.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.h>
+ #include <darling/emulation/linux_premigration/elfcalls_wrapper.h>
+ #include <darling/emulation/conversion/errno.h>
+@@ -19,8 +24,6 @@
+ 
+ #include <darlingserver/rpc.h>
+ 
+-extern void *memset(void *s, int c, size_t n);
+-
+ #define PTHREAD_START_CUSTOM    0x01000000
+ #define PTHREAD_START_SETSCHED  0x02000000
+ #define PTHREAD_START_DETACHED  0x04000000
+@@ -30,6 +33,20 @@ extern void *memset(void *s, int c, size_t n);
+ 
+ static bool _uses_threads = false;
+ 
++#ifndef VARIANT_DYLD
++// Suspends a thread that was created with PTHREAD_START_SUSPENDED and waits at its gate, before any code of the
++// program's has run in it, and opens the gate for when somebody resumes it.
++static void suspend_created_thread(uintptr_t pthread)
++{
++	int* gate = (int*) bsdthread_tsd_slot(pthread, __PTK_DARLING_START_GATE);
++	mach_port_t port = (mach_port_t) *bsdthread_tsd_slot(pthread, _PTHREAD_TSD_SLOT_MACH_THREAD_SELF);
++
++	thread_suspend(port);
++	__atomic_store_n(gate, 1, __ATOMIC_RELEASE);
++	LINUX_SYSCALL(__NR_futex, gate, 129 /* FUTEX_WAKE | FUTEX_PRIVATE_FLAG */, 1, NULL, NULL, 0);
++}
++#endif
++
+ // http://www.tldp.org/FAQ/Threads-FAQ/clone.c
+ 
+ static void rpc_guard(int fd) {
+@@ -79,6 +96,9 @@ long sys_bsdthread_create(void* thread_start, void* arg,
+ 	if (created == NULL)
+ 		return -EAGAIN;
+ 
++	if (flags & PTHREAD_START_SUSPENDED)
++		suspend_created_thread((uintptr_t) created);
++
+ 	return (long) created;
+ #endif
+ 
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.c
+index 4cccaf9..ddc4c32 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.c
+@@ -47,10 +47,15 @@ bool bsdthread_registered(void)
+ 	return g_registered;
+ }
+ 
+-static uintptr_t* cancel_marked_slot(uintptr_t pthread_handle)
++uintptr_t* bsdthread_tsd_slot(uintptr_t pthread_handle, int key)
+ {
+ 	uintptr_t tsd = pthread_handle + g_pth_regdata.tsd_offset;
+-	return (uintptr_t*) tsd + __PTK_DARLING_CANCEL_MARKED;
++	return (uintptr_t*) tsd + key;
++}
++
++static uintptr_t* cancel_marked_slot(uintptr_t pthread_handle)
++{
++	return bsdthread_tsd_slot(pthread_handle, __PTK_DARLING_CANCEL_MARKED);
+ }
+ 
+ uintptr_t* bsdthread_cancel_marked_slot(void)
+@@ -108,6 +113,18 @@ void pthread_entry_point_wrapper(void* self, int thread_port, void* funptr,
+ 
+ 	set_thread_handles((uintptr_t) self);
+ 
++#ifndef VARIANT_DYLD
++	if (flags & PTHREAD_START_SUSPENDED) {
++		// Our creator opens the gate once it has suspended us, so that we get past it when we are resumed.
++		int* gate = (int*) bsdthread_tsd_slot((uintptr_t) self, __PTK_DARLING_START_GATE);
++		while (__atomic_load_n(gate, __ATOMIC_ACQUIRE) == 0)
++			LINUX_SYSCALL(__NR_futex, gate, 128 /* FUTEX_WAIT | FUTEX_PRIVATE_FLAG */, 0, NULL, NULL, 0);
++		*bsdthread_tsd_slot((uintptr_t) self, __PTK_DARLING_START_GATE) = 0;
++		// libpthread takes a flag that is still there for a kernel that cannot do it
++		flags &= ~PTHREAD_START_SUSPENDED;
++	}
++#endif
++
+ 	// No additional function calls should occur beyond this point. Otherwise, we will risk our
+ 	// registers being call-clobbered. I recommend reading the following doc for more details:
+ 	// https://gcc.gnu.org/onlinedocs/gcc/Local-Register-Variables.html
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/pthread_fchdir.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/pthread_fchdir.c
+index d90a1ed..c84ae74 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/pthread_fchdir.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/pthread_fchdir.c
+@@ -16,7 +16,12 @@ long sys_pthread_fchdir(int newfd)
+ 	int fd = get_perthread_wd();
+ 
+ 	if (newfd == -1)
++	{
++		// macOS says so when the thread has no directory of its own to give up; a program asks that way whether it has one.
++		if (fd == LINUX_AT_FDCWD)
++			return -EBADF;
+ 		newfd = LINUX_AT_FDCWD; // return to per-process wd
++	}
+ 	else
+ 	{
+ 		newfd = sys_fcntl_nocancel(newfd, F_DUPFD_CLOEXEC, 0);
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/proc_info.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/proc_info.c
+index 76976bb..d10c343 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/proc_info.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/proc_info.c
+@@ -525,6 +525,11 @@ static long _proc_pidinfo_shortbsdinfo(int32_t pid, void* buffer, int32_t bufsiz
+ 	READELEM();
+ 	info->pbsi_pgid = __simple_atoi(elem, NULL);
+ 
++	READELEM();
++	const int session = __simple_atoi(elem, NULL);
++	READELEM();
++	const int terminal = __simple_atoi(elem, NULL);
++
+ 	darling_process_uidgid(pid, &uid, &gid);
+ 	info->pbsi_uid = info->pbsi_ruid = info->pbsi_svuid = uid;
+ 	info->pbsi_gid = info->pbsi_rgid = info->pbsi_svgid = gid;
+@@ -539,6 +544,11 @@ static long _proc_pidinfo_shortbsdinfo(int32_t pid, void* buffer, int32_t bufsiz
+ 	// Test: darling/tests/proc-info-lp64.c
+ 	if (is_64_bit)
+ 		info->pbsi_flags |= PROC_FLAG_LP64;
++	// the leader of a session; and one that has a terminal
++	if (session == pid)
++		info->pbsi_flags |= PROC_FLAG_SLEADER;
++	if (terminal != 0)
++		info->pbsi_flags |= PROC_FLAG_CONTROLT;
+ 
+ 	return sizeof(*info);
+ reterr:
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/sysctl.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/sysctl.c
+index 8fc811c..f6e0259 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/sysctl.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/sysctl.c
+@@ -116,7 +116,7 @@ static bool can_be_set(const struct known_sysctl* top, const struct known_sysctl
+ 	// those of "sysctl" and the unnamed node decide for themselves
+ 	if (top->oid == CTL_UNSPEC || top->oid == _CTL_SYSCTL)
+ 		return true;
+-	return top->oid == CTL_KERN && (node->oid == KERN_HOSTNAME || node->oid == KERN_DOMAINNAME);
++	return node->settable || (top->oid == CTL_KERN && (node->oid == KERN_HOSTNAME || node->oid == KERN_DOMAINNAME));
+ }
+ 
+ long sys_sysctl(int* name, unsigned int nlen, void* old,
+diff --git a/src/external/xnu/libsyscall/wrappers/mach_boottime.c b/src/external/xnu/libsyscall/wrappers/mach_boottime.c
+index 4a262e5..07ff932 100644
+--- a/src/external/xnu/libsyscall/wrappers/mach_boottime.c
++++ b/src/external/xnu/libsyscall/wrappers/mach_boottime.c
+@@ -21,9 +21,45 @@
+  * @APPLE_LICENSE_HEADER_END@
+  */
+ #include <machine/cpu_capabilities.h>
++#ifdef DARLING
++#include <mach/mach_time.h>
++#include <stdatomic.h>
++#include <sys/sysctl.h>
++#include <sys/time.h>
++
++extern int __sysctl(int *name, unsigned int count, void *old, size_t *old_size, void *new, size_t new_size);
++#endif
+ 
+ uint64_t
+ mach_boottime_usec(void)
+ {
++#ifdef DARLING
++	// macOS's kernel keeps this in the commpage and changes it there when the clock is set. Darling's commpage is written once, when a
++	// program starts. So it is asked for once (kern.boottime) and stays as long as the two clocks are as far apart as they were then, but
++	// for a millisecond: every clock_gettime(CLOCK_MONOTONIC) comes here twice.
++	static _Atomic uint64_t last;
++	struct timeval now;
++	uint64_t boot = last;
++
++	if (boot != 0 && gettimeofday(&now, NULL) == 0) {
++		mach_timebase_info_data_t base;
++		if (mach_timebase_info(&base) == KERN_SUCCESS) {
++			int64_t since = (int64_t)(mach_continuous_time() * base.numer / base.denom / 1000);
++			int64_t apart = (int64_t)now.tv_sec * 1000000 + now.tv_usec - since - (int64_t)boot;
++			if (apart >= -1000 && apart < 1001000) {
++				return boot;
++			}
++		}
++	}
++	size_t size = sizeof(now);
++	int name[] = { CTL_KERN, KERN_BOOTTIME };
++	if (__sysctl(name, 2, &now, &size, NULL, 0) != 0) {
++		return 0;
++	}
++	boot = (uint64_t)now.tv_sec * 1000000 + (uint64_t)now.tv_usec;
++	last = boot;
++	return boot;
++#else
+ 	return COMM_PAGE_READ(uint64_t, BOOTTIME_USEC);
++#endif
+ }
+diff --git a/src/startup/mldr/loader.c b/src/startup/mldr/loader.c
+index bf97cf3..7e2c889 100644
+--- a/src/startup/mldr/loader.c
++++ b/src/startup/mldr/loader.c
+@@ -636,6 +636,20 @@ void FUNCTION_NAME(int fd, bool expect_dylinker, struct load_results* lr)
+ 			exit(1);
+ 		}
+ #endif
++		// The stack is laid out before the load commands are gone through, and the program says in them how big it has to be
++		for (off_t at = fat_offset + sizeof(header), end = at + header.sizeofcmds; at < end;)
++		{
++			struct entry_point_command ee;
++			if (pread(fd, &ee, sizeof(struct load_command), at) != sizeof(struct load_command) || ee.cmdsize < sizeof(struct load_command))
++				break;
++			if (ee.cmd == LC_MAIN)
++			{
++				if (pread(fd, &ee, sizeof(ee), at) == sizeof(ee))
++					lr->stack_size = ee.stacksize;
++				break;
++			}
++			at += ee.cmdsize;
++		}
+ 		setup_space(lr, true);
+ #elif defined(GEN_32BIT)
+ #if DARLING_EMU_GUEST32
+@@ -1210,12 +1224,7 @@ no_slide:;
+ 				break;
+ 			}
+ 			case LC_MAIN:
+-			{
+-				struct entry_point_command* ee = (struct entry_point_command*) lc;
+-				if (ee->stacksize > lr->stack_size)
+-					lr->stack_size = ee->stacksize;
+-				break;
+-			}
++				break; // its stack is there already
+ 			case LC_UUID:
+ 			{
+ 				if (header.filetype == MH_EXECUTE)
+diff --git a/src/startup/mldr/loader.h b/src/startup/mldr/loader.h
+index 5be69ec..93e1302 100644
+--- a/src/startup/mldr/loader.h
++++ b/src/startup/mldr/loader.h
+@@ -330,6 +330,8 @@ struct load_results {
+ 	unsigned long stack_top;
+ 	// size of the initial mapping below stack_top
+ 	unsigned long stack_map_size;
++	// the program has a stack of the size that it was linked with, elsewhere than right below the commpage
++	bool custom_stack;
+ 	char* socket_path;
+ 	int kernfd;
+ 	int lifetime_pipe;
+diff --git a/src/startup/mldr/mldr.c b/src/startup/mldr/mldr.c
+index a542b38..d9d7a17 100644
+--- a/src/startup/mldr/mldr.c
++++ b/src/startup/mldr/mldr.c
+@@ -1205,7 +1205,14 @@ static void setup_space(struct load_results* lr, bool is_64_bit) {
+ 	if (size < default_stack)
+ 		size = default_stack;
+ 	size = PAGE_ALIGN(size);
+-	ensure_top_range_free(lr, is_64_bit, size);
++	// A program that was linked with a stack size (ld -stack_size, LC_MAIN's stacksize) gets a stack of just that size, whatever the limit
++	// says: compilers, provers and games count on hundreds of megabytes for their recursion. It lies where there is room, with a page
++	// below it that can't be touched, and libpthread learns of it by the "main_stack" of the kernel's strings (stack.c).
++	// Test: src/startup/tests/main-stack-size.c
++	lr->custom_stack = lr->stack_size != 0 && is_64_bit;
++	if (lr->custom_stack)
++		size = PAGE_ALIGN(lr->stack_size);
++	ensure_top_range_free(lr, is_64_bit, lr->custom_stack ? 0 : size);
+ 
+ #if DARLING_EMU_GUEST32
+ 	if (mldr_emulated32(lr)) {
+@@ -1241,7 +1248,15 @@ static void setup_space(struct load_results* lr, bool is_64_bit) {
+ 	mldr_apply_exec_policy(lr, false, 0);
+ 
+ 	lr->stack_map_size = size;
+-	if (compatible_mmap((void*)(lr->stack_top - size), size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_GROWSDOWN, -1, 0) == MAP_FAILED) {
++	if (lr->custom_stack) {
++		const unsigned long guard = 0x4000; // a page of either kind of Mac
++		char* area = mmap(NULL, size + guard, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
++		if (area == MAP_FAILED || mprotect(area, guard, PROT_NONE) != 0) {
++			fprintf(stderr, "Failed to allocate the program's stack of %lu bytes: %d (%s)\n", size, errno, strerror(errno));
++			exit(1);
++		}
++		lr->stack_top = (unsigned long)area + guard + size;
++	} else if (compatible_mmap((void*)(lr->stack_top - size), size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE | MAP_GROWSDOWN, -1, 0) == MAP_FAILED) {
+ 		fprintf(stderr, "Failed to allocate stack of %lu bytes: %d (%s)\n", size, errno, strerror(errno));
+ 		exit(1);
+ 	}
+diff --git a/src/startup/mldr/stack.c b/src/startup/mldr/stack.c
+index d0b54eb..fc6ba2f 100644
+--- a/src/startup/mldr/stack.c
++++ b/src/startup/mldr/stack.c
+@@ -185,9 +185,12 @@ void FUNCTION_NAME(const char* filepath, struct load_results* lr)
+ 	const bool executable_hashes = lr->executable_cdhash[0] != '\0';
+ 	const size_t cdhash_size = sizeof(EXECUTABLE_CDHASH) - 1 + sizeof(lr->executable_cdhash);
+ 	const size_t boothash_size = sizeof(EXECUTABLE_BOOTHASH) - 1 + sizeof(lr->executable_boothash);
+-	const size_t applep_count = MLDR_APPLEP_COUNT + (executable_hashes ? 2 : 0);
++	const size_t applep_count = MLDR_APPLEP_COUNT + (executable_hashes ? 2 : 0) + (lr->custom_stack ? 1 : 0);
++	// "main_stack=": where the stack of the program's own size begins and how big it is, then the same with the page below it (libpthread)
++	const size_t main_stack_size = 96;
++	const unsigned long stack_begin = lr->stack_top;
+ 	size_t applep_index = 0;
+-	char __user* applep_contents[MLDR_APPLEP_COUNT + 2] = {0};
++	char __user* applep_contents[MLDR_APPLEP_COUNT + 3] = {0};
+ 
+ #define user_long_count(_val) (((_val) + (sizeof(user_long_t) - 1)) / sizeof(user_long_t))
+ 
+@@ -268,6 +271,9 @@ void FUNCTION_NAME(const char* filepath, struct load_results* lr)
+ 		sp -= user_long_count((hash_space + 15) & ~(size_t)15);
+ 	}
+ 
++	if (lr->custom_stack)
++		sp -= user_long_count((2 * sizeof(user_long_t) + main_stack_size + 15) & ~(size_t)15);
++
+ 	exepath_user = (char __user*) lr->stack_top - exepath_len - sizeof(EXECUTABLE_PATH);
+ 	memcpy(exepath_user, EXECUTABLE_PATH, sizeof(EXECUTABLE_PATH)-1);
+ 	memcpy(exepath_user + sizeof(EXECUTABLE_PATH)-1, executable_path, exepath_len + 1);
+@@ -361,6 +367,14 @@ void FUNCTION_NAME(const char* filepath, struct load_results* lr)
+ 		applep_contents[applep_index++] = boothash_user;
+ 	}
+ 
++	if (lr->custom_stack) {
++		char* main_stack_user = elfcalls_user - optional_string_size - (executable_hashes ? cdhash_size + boothash_size : 0) - main_stack_size;
++		const unsigned long page = lr->cputype == CPU_TYPE_ARM64 ? 0x4000 : 0x1000; // of the program's Mac; libpthread counts with just one
++		snprintf(main_stack_user, main_stack_size, "main_stack=0x%lx,0x%lx,0x%lx,0x%lx", stack_begin, lr->stack_map_size,
++			stack_begin - lr->stack_map_size - page, lr->stack_map_size + page);
++		applep_contents[applep_index++] = main_stack_user;
++	}
++
+ 	if (lr->emulated_arm64)
+ 		sp = (user_long_t*)((uintptr_t)sp & ~(uintptr_t)15);
+ 	lr->stack_top = (unsigned long) sp;
+diff --git a/src/startup/tests/main-stack-size.c b/src/startup/tests/main-stack-size.c
+new file mode 100644
+index 0000000..ddec146
+--- /dev/null
++++ b/src/startup/tests/main-stack-size.c
+@@ -0,0 +1,36 @@
++// A program that was linked with a stack size has a main stack of that size (compilers, provers, games: deep recursion), with a page below it that can't be touched.
++// build: -Wl,-stack_size,0x10000000
++#include <pthread.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <sys/wait.h>
++#include <unistd.h>
++
++static int failures;
++#define CHECK(condition) do { if (!(condition)) { failures++; printf("FAIL line %d: %s\n", __LINE__, #condition); } } while (0)
++
++// Each call sees the room of the one before, so that no compiler makes a loop of it
++static __attribute__((noinline)) int deep(int n, volatile char *before) {
++    volatile char room[1024];
++    room[n % 1000] = (char) n;
++    int below = n == 0 ? 0 : deep(n - 1, room);
++    return below + (before ? before[0] * 0 : 0) + room[1] * 0;
++}
++
++int main(void) {
++    const size_t size = 0x10000000;
++    uintptr_t top = (uintptr_t) pthread_get_stackaddr_np(pthread_self()), here = (uintptr_t) &top;
++    CHECK(pthread_get_stacksize_np(pthread_self()) == size);
++    CHECK(here < top && here > top - size);
++    CHECK(deep(200000, NULL) == 0); // about 210 MB
++    pid_t child = fork();
++    if (child == 0) {
++        deep(1000000, NULL);
++        _exit(0);
++    }
++    int status = 0;
++    waitpid(child, &status, 0);
++    CHECK(WIFSIGNALED(status));
++    puts(failures == 0 ? "PASS" : "FAIL");
++    return failures;
++}

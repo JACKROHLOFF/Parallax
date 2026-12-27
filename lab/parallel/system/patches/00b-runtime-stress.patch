@@ -1,0 +1,522 @@
+diff --git a/src/external/darlingserver/duct-tape/xnu/osfmk/ipc/mach_msg.c b/src/external/darlingserver/duct-tape/xnu/osfmk/ipc/mach_msg.c
+index 4a43dd0..e88ffcd 100644
+--- a/src/external/darlingserver/duct-tape/xnu/osfmk/ipc/mach_msg.c
++++ b/src/external/darlingserver/duct-tape/xnu/osfmk/ipc/mach_msg.c
+@@ -525,7 +525,7 @@ mach_msg_receive_results_for_receiver(
+ 			if (sizep) {
+ 				*sizep = 0;
+ 			}
+-			return -DSERVER_RPC_RESTART;
++			return (option & MACH_SEND_MSG) ? -DSERVER_RPC_RESTART_RECEIVE : -DSERVER_RPC_RESTART;
+ 		}
+ 		/* any other failure is reported by the copyout, as without the reservation */
+ 		io_release(object);
+@@ -859,8 +859,8 @@ mach_msg_overwrite_trap(
+ 			.capacity = args->rcv_auxiliary_size,
+ 		};
+ 		/* only a receive-only call can be made again without repeating anything (see mach_msg_receive_results()) */
+-		rcv_dthread->receive_restart_allowed = !(option & MACH_SEND_MSG);
+-		if (rcv_dthread->pending_receive_kmsg != IKM_NULL && rcv_dthread->pending_receive_object == object) {
++		rcv_dthread->receive_restart_allowed = true;
++		if (!(option & MACH_SEND_MSG) && rcv_dthread->pending_receive_kmsg != IKM_NULL && rcv_dthread->pending_receive_object == object) {
+ 			/* the receive restarted after a signal: it gets the message it had already dequeued */
+ 			self->ith_kmsg = rcv_dthread->pending_receive_kmsg;
+ 			self->ith_seqno = rcv_dthread->pending_receive_seqno;
+diff --git a/src/external/darlingserver/include/darlingserver/rpc-supplement.h b/src/external/darlingserver/include/darlingserver/rpc-supplement.h
+index 6fdb4ae..d060891 100644
+--- a/src/external/darlingserver/include/darlingserver/rpc-supplement.h
++++ b/src/external/darlingserver/include/darlingserver/rpc-supplement.h
+@@ -37,6 +37,8 @@ DSERVER_RPC_WIRE_BEGIN
+ // interrupts work that the call needs from that thread (a server-to-client call, e.g. to map memory).
+ // Like Linux's ERESTARTSYS (the same value), it never reaches the application: the RPC wrapper retries.
+ #define DSERVER_RPC_RESTART 512
++// mach_msg with a send and a receive: the send is done, only the receive must be made again.
++#define DSERVER_RPC_RESTART_RECEIVE 513
+ 
+ // mach_msg_overwrite with out-of-line memory the sender deallocates (MIG's
+ // [dealloc] data). Removing that memory from the sender is a server-to-client
+diff --git a/src/external/darlingserver/src/thread.cpp b/src/external/darlingserver/src/thread.cpp
+index d4a9986..f753d90 100644
+--- a/src/external/darlingserver/src/thread.cpp
++++ b/src/external/darlingserver/src/thread.cpp
+@@ -1874,7 +1874,7 @@ uintptr_t DarlingServer::Thread::_mmap(uintptr_t address, size_t length, int pro
+ 	// if this call is abandoned, the mapping it makes is unmapped again, unless it replaces memory at a fixed address
+ 	// (that range belongs to whoever asked for it, and a restarted call maps it again)
+ 	// (fresh read-write anonymous memory placed by the client may be taken by a restarted call instead; see `_s2cReusableStaleMappings`)
+-	bool reusable = address == 0 && fd < 0 && protection == (PROT_READ | PROT_WRITE) && flags == (MAP_PRIVATE | MAP_ANONYMOUS);
++	bool reusable = address == 0 && fd < 0 && protection == (PROT_READ | PROT_WRITE) && (flags & ~MAP_NORESERVE) == (MAP_PRIVATE | MAP_ANONYMOUS);
+ 	auto maybeReplyMessage = _s2cPerform(std::move(callMessage), dserver_s2c_msgnum_mmap, sizeof(dserver_s2c_reply_mmap_t), outErrno, (flags & MAP_FIXED) ? 0 : length, reusable);
+ 	if (!maybeReplyMessage) {
+ 		s2cLog.debug() << "_mmap call interrupted" << s2cLog.endLog;
+diff --git a/src/external/foundation/src/NSThread.m b/src/external/foundation/src/NSThread.m
+index 43d63ef..a776f53 100644
+--- a/src/external/foundation/src/NSThread.m
++++ b/src/external/foundation/src/NSThread.m
+@@ -498,7 +498,10 @@ static void __NSThreadInfoPerformer(void *info)
+     };
+     // A single source, added to every mode: the selector is performed once, and the source the
+     // performer removes is the one that was added
+-    info->source = CFRunLoopSourceCreate(kCFAllocatorDefault, 0, &ctx);
++    // A run loop performs sources in the order of their numbers; those with the same number in none. The calls of a thread are
++    // performed in the order in which they were made (performSelectorOnMainThread:withObject:waitUntilDone:).
++    static int64_t turn;
++    info->source = CFRunLoopSourceCreate(kCFAllocatorDefault, (CFIndex)__atomic_add_fetch(&turn, 1, __ATOMIC_RELAXED), &ctx);
+     for (NSString *mode in info->modes)
+     {
+         CFRunLoopAddSource(rl, info->source, (CFStringRef)mode);
+diff --git a/src/external/libc/gen/nanosleep.c b/src/external/libc/gen/nanosleep.c
+index ae6f89c..8ea615a 100644
+--- a/src/external/libc/gen/nanosleep.c
++++ b/src/external/libc/gen/nanosleep.c
+@@ -128,6 +128,11 @@ nanosleep(const struct timespec *requested_time, struct timespec *remaining_time
+ #endif
+     if (ret != 0) {
+         errno = ret;
++#ifdef VARIANT_CANCELABLE
++        if (ret == EINTR) {
++            pthread_testcancel();
++        }
++#endif
+         if (ret == EINTR) {
+             if (remaining_time != NULL) {
+                 uint64_t elapsed = nanosleep_now_ns() - started;
+diff --git a/src/external/libkqueue/src/linux/fs.c b/src/external/libkqueue/src/linux/fs.c
+index 4d4e394..394f187 100644
+--- a/src/external/libkqueue/src/linux/fs.c
++++ b/src/external/libkqueue/src/linux/fs.c
+@@ -36,7 +36,7 @@ evfilt_fs_copyout(struct kevent64_s *dst, struct knote *src, void *ptr)
+ {
+     struct epoll_event * const ev = (struct epoll_event *) ptr;
+ 
+-    epoll_event_dump(ev);
++    dbg_printf("epoll: %s", epoll_event_dump(ev));
+     kevent_int_to_64(&src->kev, dst);
+ 
+ 	// TODO: filter out events
+diff --git a/src/external/libkqueue/src/linux/machport.c b/src/external/libkqueue/src/linux/machport.c
+index cb8cf41..d48117a 100644
+--- a/src/external/libkqueue/src/linux/machport.c
++++ b/src/external/libkqueue/src/linux/machport.c
+@@ -463,7 +463,7 @@ linux_machport_copyout_qos(struct kevent64_s *dst, struct knote *kn, void *ptr,
+     struct epoll_event * const ev = (struct epoll_event *) ptr;
+     struct linux_machport_event *pending;
+ 
+-    epoll_event_dump(ev);
++    dbg_printf("epoll: %s", epoll_event_dump(ev));
+     kevent_int_to_64(&kn->kev, dst);
+ 
+     if (!mp_has_work(kn) && kn->kdata.kn_dupfd >= 0) {
+diff --git a/src/external/libkqueue/src/linux/proc.c b/src/external/libkqueue/src/linux/proc.c
+index 4200442..65e01ff 100644
+--- a/src/external/libkqueue/src/linux/proc.c
++++ b/src/external/libkqueue/src/linux/proc.c
+@@ -70,7 +70,7 @@ evfilt_proc_copyout(struct kevent64_s *dst, struct knote *src, void *ptr)
+ 	};
+ 	struct cmsghdr* reply_cmsg;
+ 
+-	epoll_event_dump(ev);
++	dbg_printf("epoll: %s", epoll_event_dump(ev));
+ 	kevent_int_to_64(&src->kev, dst);
+ 
+ 	if (src->data.events & EPOLLOUT)
+diff --git a/src/external/libkqueue/src/linux/write.c b/src/external/libkqueue/src/linux/write.c
+index c04d30e..e992cf5 100644
+--- a/src/external/libkqueue/src/linux/write.c
++++ b/src/external/libkqueue/src/linux/write.c
+@@ -88,7 +88,7 @@ evfilt_socket_copyout(struct kevent64_s *dst, struct knote *src, void *ptr)
+ {
+     struct epoll_event * const ev = (struct epoll_event *) ptr;
+ 
+-    epoll_event_dump(ev);
++    dbg_printf("epoll: %s", epoll_event_dump(ev));
+     kevent_int_to_64(&src->kev, dst);
+ #if defined(HAVE_EPOLLRDHUP)
+     if (ev->events & EPOLLRDHUP || ev->events & EPOLLHUP)
+diff --git a/src/external/libpthread/src/pthread.c b/src/external/libpthread/src/pthread.c
+index b6cc62c..8bf3d0b 100644
+--- a/src/external/libpthread/src/pthread.c
++++ b/src/external/libpthread/src/pthread.c
+@@ -1590,6 +1590,14 @@ __pthread_workqueue_setkill(int enable)
+  * Terminate a thread.
+  */
+ 
++#ifdef DARLING
++static void
++_pthread_terminate_off_own_stack(void *t)
++{
++	_pthread_terminate_invoke((pthread_t)t, ((pthread_t)t)->tl_exit_value);
++}
++#endif
++
+ OS_NORETURN
+ static void
+ _pthread_exit(pthread_t self, void *exit_value)
+@@ -1614,8 +1622,10 @@ _pthread_exit(pthread_t self, void *exit_value)
+ #ifdef DARLING
+ 	// A joiner may free our TSD as soon as _pthread_terminate publishes
+ 	// the exit. Release libsystem_kernel's lane before that point.
+-	if (_pthread_getspecific_direct(__PTK_DARLING_RPC_RING)) {
+-		__bsdthread_ctl(BSDTHREAD_CTL_DARLING_RPC_RING_CLEANUP, 0, 0, 0);
++	__bsdthread_ctl(BSDTHREAD_CTL_DARLING_RPC_RING_CLEANUP, 0, 0, 0);
++	if (self->tl_has_custom_stack) {
++		self->tl_exit_value = exit_value;
++		__bsdthread_ctl(0x7d41 /* BSDTHREAD_CTL_DARLING_LEAVE_STACK */, (uintptr_t)_pthread_terminate_off_own_stack, (uintptr_t)self, 0);
+ 	}
+ #endif
+ 
+diff --git a/src/external/objc4/runtime/objc-config.h b/src/external/objc4/runtime/objc-config.h
+index 7c32f86..76778e8 100644
+--- a/src/external/objc4/runtime/objc-config.h
++++ b/src/external/objc4/runtime/objc-config.h
+@@ -166,7 +166,7 @@
+ 
+ // Define HAVE_TASK_RESTARTABLE_RANGES to enable usage of
+ // task_restartable_ranges_synchronize()
+-#if TARGET_OS_SIMULATOR || defined(__i386__) || defined(__arm__) || !TARGET_OS_MAC || defined(DARLING)
++#if TARGET_OS_SIMULATOR || defined(__i386__) || defined(__arm__) || !TARGET_OS_MAC
+ #   define HAVE_TASK_RESTARTABLE_RANGES 0
+ #else
+ #   define HAVE_TASK_RESTARTABLE_RANGES 1
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.h
+index dad8e52..9dec5df 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.h
+@@ -26,6 +26,7 @@ long pthread_cancelable_syscall(long a1, long a2, long a3, long a4, long a5, lon
+ // like pthread_cancelable_syscall(), for the blocking calls of the BSD syscall layer: if the syscall is
+ // interrupted but the thread is not to be cancelled and no handler of the guest has run (e.g. cancellation
+ // is disabled, or the thread has already acted on the cancel), it makes the syscall again
++bool pthread_wait_ended_for_the_program(unsigned long handlers_before);
+ long pthread_cancelable_syscall_restart(long a1, long a2, long a3, long a4, long a5, long a6, int nr);
+ 
+ // For a wait that XNU makes abort-safe, such as a Mach message wait: marking the thread for cancellation while it
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/spawn_pipes.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/spawn_pipes.h
+new file mode 100644
+index 0000000..184b246
+--- /dev/null
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/spawn_pipes.h
+@@ -0,0 +1,6 @@
++#pragma once
++#include <libsimple/lock.h>
++#define SPAWN_PIPES 256
++struct spawn_pipe { int tid; int fd; };
++extern struct spawn_pipe spawn_pipes[SPAWN_PIPES];
++extern libsimple_lock_t spawn_pipes_lock;
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
+index f282e60..52e34a0 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
+@@ -1627,13 +1627,17 @@ void sigexc_thread_setup(void)
+ 	LINUX_SYSCALL(__NR_sigaltstack, &newstack, NULL);
+ }
+ 
+-// Not called at the moment.
+ void sigexc_thread_exit(void)
+ {
+ 	struct sigexc_thread_state* state = thread_state();
+ 	if (state == NULL)
+ 		return;
+ 
++	// a thread that ends inside a handler may stand on it
++	uintptr_t here = (uintptr_t) __builtin_frame_address(0);
++	if (here >= (uintptr_t) state->darling.ss_sp && here < (uintptr_t) state->darling.ss_sp + state->darling.ss_size)
++		return;
++
+ 	const struct linux_stack off = { .ss_sp = NULL, .ss_flags = LINUX_SS_DISABLE, .ss_size = 0 };
+ 	struct linux_stack current;
+ 	if (LINUX_SYSCALL(__NR_sigaltstack, NULL, &current) == 0 && current.ss_sp == state->darling.ss_sp)
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_ctl.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_ctl.c
+index d80920c..fa0f375 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_ctl.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_ctl.c
+@@ -73,13 +73,21 @@ static long qos_max_parallelism(thread_qos_t qos, uintptr_t flags)
+ 	return physical < active ? physical : active;
+ }
+ 
++extern void sigexc_thread_exit(void);
++extern void leave_own_stack(void (*fn)(void*), void* arg);
++
+ long sys_bsdthread_ctl(long command, void* arg1, void* arg2, void* arg3)
+ {
+ 	if (command == BSDTHREAD_CTL_DARLING_RPC_RING_CLEANUP) {
+ 		dserver_ring_thread_exit();
++		sigexc_thread_exit();
+ 	} else if (command == BSDTHREAD_CTL_DARLING_RPC_RING_ENABLE) {
+ 		dserver_ring_enable();
+ 	}
++	if (command == 0x7d41 /* BSDTHREAD_CTL_DARLING_LEAVE_STACK */) {
++		leave_own_stack(arg1, arg2);
++		return 0;
++	}
+ 	if (command == BSDTHREAD_CTL_QOS_MAX_PARALLELISM) {
+ 		if (arg3 != NULL)
+ 			return -EINVAL;
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c
+index aa50480..bc0ade6 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/bsdthread_terminate.c
+@@ -21,20 +21,59 @@ int bsdthread_terminate_trap(
+ int semaphore_signal_trap_impl(int signal_name);
+ 
+ extern void _xtrace_thread_exit(void);
++extern int task_self_trap_impl(void);
++extern int _kernelrpc_mach_port_deallocate_trap_impl(int target, int name);
++
++extern void sigexc_call_on_stack(uintptr_t sp, void (*fn)(void*), void* arg);
++extern int __darling_thread_terminate(void* stackaddr, unsigned long freesize, unsigned long pthobj_size);
++extern long sys_mmap(void* addr, unsigned long len, int prot, int flags, int fd, long long pos);
++extern long sys_munmap(void* addr, unsigned long len);
++
++// A thread on a stack of the program's (pthread_attr_setstack) must not stand on it any more when it says that it has ended: the
++// program may take that memory away as soon as pthread_join() returns. In XNU the rest happens in the kernel; here libpthread asks
++// for a stack of our own first (BSDTHREAD_CTL_DARLING_LEAVE_STACK), which goes with the thread.
++#define SCRATCH_SIZE 0x10000ul
++#define SCRATCH_MARK 0x5c2a7c4857ac4b00ul
++void leave_own_stack(void (*fn)(void*), void* arg)
++{
++	char* m = (char*) sys_mmap(NULL, 2 * SCRATCH_SIZE, 3, 0x1002, -1, 0);
++	if ((intptr_t) m <= 0 && (intptr_t) m >= -4095)
++		return;
++	char* base = (char*) (((uintptr_t) m + SCRATCH_SIZE - 1) & ~(SCRATCH_SIZE - 1));
++	if (base != m)
++		sys_munmap(m, base - m);
++	if (base != m + SCRATCH_SIZE)
++		sys_munmap(base + SCRATCH_SIZE, m + SCRATCH_SIZE - base);
++	*(unsigned long*) base = SCRATCH_MARK;
++	sigexc_call_on_stack((uintptr_t) base + SCRATCH_SIZE - 64, fn, arg);
++}
+ 
+ long sys_bsdthread_terminate(void* stackaddr, unsigned long freesize, int port,
+ 		int join_sem)
+ {
+ #ifndef VARIANT_DYLD
+ #ifdef BSDTHREAD_WRAP_LINUX_PTHREAD
+-	// Implemented in libdyld
+-	extern int __darling_thread_terminate(void* stackaddr,
+-			unsigned long freesize, unsigned long pthobj_size);
+-
+ 	// the in-process psynch state of this thread can go to the next thread;
+ 	// before the joiner is woken, as it may free our TSD
+ 	psynch_inproc_thread_exit();
+ 
++	uintptr_t here = (uintptr_t) __builtin_frame_address(0);
++	if (here < (uintptr_t) stackaddr || here >= (uintptr_t) stackaddr + freesize)
++	{
++		void* scratch = (void*) (here & ~(SCRATCH_SIZE - 1));
++		if (LINUX_SYSCALL0(__NR_getpid) != LINUX_SYSCALL0(__NR_gettid) && *(unsigned long*) scratch == SCRATCH_MARK)
++		{
++			if (freesize != 0)
++				sys_munmap(stackaddr, freesize);
++			stackaddr = scratch;
++			freesize = SCRATCH_SIZE;
++		}
++	}
++
++	// the thread's own name for itself (the port argument) goes with it, as in XNU (pthread kext, _bsdthread_terminate())
++	if (port != 0)
++		_kernelrpc_mach_port_deallocate_trap_impl(task_self_trap_impl(), port);
++
+ 	semaphore_signal_trap_impl(join_sem);
+ 
+ 	// point of no return; let xtrace know
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.c
+index b062fe5..213d6b1 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.c
+@@ -300,6 +300,11 @@ bool pthread_abortable_wait_end(struct pthread_abortable_wait* wait, long ret)
+ 		&& __atomic_load_n(&slot[CANCEL_DISABLED_BYTE], __ATOMIC_ACQUIRE) == 0;
+ }
+ 
++bool pthread_wait_ended_for_the_program(unsigned long handlers_before)
++{
++	return !bsdthread_registered() || sigexc_handlers_run() != handlers_before || pthread_testcancel_presyscall();
++}
++
+ long pthread_cancelable_syscall_restart(long a1, long a2, long a3, long a4, long a5, long a6, int nr)
+ {
+ 	// without libpthread's TSD there is no way to tell what interrupted the syscall
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/fork.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/fork.c
+index 94eea33..bd5b527 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/fork.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/fork.c
+@@ -27,6 +27,8 @@
+ #include <darling/emulation/xnu_syscall/mach/impl/mach_sq.h>
+ 
+ #include <darlingserver/rpc.h>
++#include <libsimple/lock.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/process/spawn_pipes.h>
+ #include <darling/emulation/linux_premigration/resources/dserver-rpc-ring.h>
+ 
+ extern _libkernel_functions_t _libkernel_functions;
+@@ -39,6 +41,11 @@ extern int _current_pid;
+ extern void ksyn_block_signals(unsigned long long* old);
+ extern void ksyn_restore_signals(const unsigned long long* old);
+ 
++// The write ends of the exec pipes of posix_spawn() calls under way (posix_spawn.c), with the thread that spawns. A child of
++// another thread that kept one would keep that thread's posix_spawn() waiting for as long as the child lives without exec.
++libsimple_lock_t spawn_pipes_lock = LIBSIMPLE_LOCK_INITIALIZER;
++struct spawn_pipe spawn_pipes[SPAWN_PIPES];
++
+ #if defined(__x86_64__) || defined(__i386__)
+ // The ___fork stub reserves stack space of its own before it enters
+ // __darling_bsd_syscall, so this function is not entered with the stack
+@@ -68,9 +75,11 @@ long sys_fork(void)
+ 	// longer exist, and updates the thread state the host libc keeps (such as
+ 	// the cached thread ID). The child code below and the RPC socket refresh
+ 	// in the loader both use the host allocator.
++	libsimple_lock_lock(&spawn_pipes_lock);
+ 	ret = native_fork();
+ 	if (ret != 0)
+ 	{
++		libsimple_lock_unlock(&spawn_pipes_lock);
+ 		psynch_inproc_postfork_parent(&psynch_sigmask);
+ 		kqueue_postfork(false);
+ 		ksyn_restore_signals(&kqueue_sigmask);
+@@ -81,6 +90,13 @@ long sys_fork(void)
+ 	else if (ret == 0)
+ 	{
+ 		// in the child
++		libsimple_lock_init(&spawn_pipes_lock);
++		for (int i = 0; i < SPAWN_PIPES; i++)
++		{
++			if (spawn_pipes[i].tid != 0 && spawn_pipes[i].tid != forker_tid)
++				LINUX_SYSCALL1(__NR_close, spawn_pipes[i].fd);
++			spawn_pipes[i].tid = 0;
++		}
+ #if !defined(__ppc__)
+ 		// The ___fork stub does this too, but only after this function; posix_spawn() doesn't go through the
+ 		// stub, and its child runs the atfork handlers of the program's own malloc zones, which ask getpid()
+@@ -90,7 +106,6 @@ long sys_fork(void)
+ 		dserver_ring_postfork_child();
+ 		psynch_inproc_postfork_child(&psynch_sigmask);
+ 		kqueue_postfork(true);
+-		ksyn_restore_signals(&kqueue_sigmask);
+ 		mach_sq_postfork_child();
+ 
+ 		/* release the maximum-protection table lock if another, now-gone
+@@ -143,6 +158,8 @@ long sys_fork(void)
+ 		dserver_ring_postfork_checkin();
+ 		if (bsdthread_registered())
+ 			set_thread_handles(_pthread_getspecific_direct(_PTHREAD_TSD_SLOT_PTHREAD_SELF));
++		// not before: a handler asks darlingserver, which does not know this process until it has checked in
++		ksyn_restore_signals(&kqueue_sigmask);
+ 
+ 		// Darling libSystem performs kqueue cleanup in its child hook.
+ 		// When another libSystem calls fork, libkernel owns this step.
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/posix_spawn.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/posix_spawn.c
+index e53c464..113cb88 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/posix_spawn.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/posix_spawn.c
+@@ -53,6 +53,10 @@
+ #include <darling/emulation/xnu_syscall/bsd/helper/misc/binpref.h>
+ 
+ #include <darlingserver/rpc.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/process/spawn_pipes.h>
++extern void ksyn_block_signals(unsigned long long* old);
++extern void ksyn_restore_signals(const unsigned long long* old);
++#define close_internal_raw(fd) LINUX_SYSCALL1(__NR_close, fd)
+ 
+ #ifndef _POSIX_SPAWN_DISABLE_ASLR
+ #define _POSIX_SPAWN_DISABLE_ASLR 0x0100
+@@ -301,7 +305,21 @@ long sys_posix_spawn(int* pid, const char* path, const struct _posix_spawn_args_
+ 	if (replace)
+ 		goto no_fork;
+ 
++	int pipe_slot = -1;
++	unsigned long long pipe_sigmask; // a handler that forks takes the lock as well
++	ksyn_block_signals(&pipe_sigmask);
++	libsimple_lock_lock(&spawn_pipes_lock);
+ 	ret = LINUX_SYSCALL(__NR_pipe2, pipe, LINUX_O_CLOEXEC);
++	for (int i = 0; ret >= 0 && i < SPAWN_PIPES; i++)
++	{
++		if (spawn_pipes[i].tid != 0)
++			continue;
++		spawn_pipes[i] = (struct spawn_pipe) { LINUX_SYSCALL0(__NR_gettid), pipe[1] };
++		pipe_slot = i;
++		break;
++	}
++	libsimple_lock_unlock(&spawn_pipes_lock);
++	ksyn_restore_signals(&pipe_sigmask);
+ 	if (ret < 0)
+ 		goto out;
+ 
+@@ -707,7 +725,13 @@ fail:
+ 		int err;
+ 
+ 		// close the writing side
+-		close_internal(pipe[1]);
++		ksyn_block_signals(&pipe_sigmask);
++		libsimple_lock_lock(&spawn_pipes_lock);
++		if (pipe_slot >= 0)
++			spawn_pipes[pipe_slot].tid = 0;
++		close_internal_raw(pipe[1]);
++		libsimple_lock_unlock(&spawn_pipes_lock);
++		ksyn_restore_signals(&pipe_sigmask);
+ 
+ 		if (_darling_libkernel_functions && _darling_libkernel_functions->posix_spawn_parent)
+ 			_darling_libkernel_functions->posix_spawn_parent();
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/poll.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/poll.c
+index a32dc56..fb4cdbd 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/poll.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/select/poll.c
+@@ -5,7 +5,13 @@
+ #include <darling/emulation/common/base.h>
+ #include <darling/emulation/conversion/errno.h>
+ #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
++#include <stdint.h>
+ #include <darling/emulation/xnu_syscall/bsd/helper/bsdthread/cancelable.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/bsdthread/pthread_canceled.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/bsdthread/bsdthread_register.h>
++#include <darling/emulation/linux_premigration/signal/sigexc.h>
++#include <darling/emulation/conversion/duct_errno.h>
++#include <darling/emulation/xnu_syscall/mach/impl/mach_time.h>
+ 
+ struct ppoll_timespec {
+     long    tv_sec;         /* seconds */
+@@ -30,7 +36,20 @@ static long sys_poll_common(struct pollfd* fds, unsigned int nfds, int timeout,
+ 	int ret;
+ 
+ 	#if defined(__NR_poll)
+-		ret = LINUX_SYSCALL_C(cancelable, __NR_poll, fds, nfds, timeout);
++		// a suspension ends the wait too; it goes on for what is left of the time
++		const uint64_t end = timeout > 0 ? darling_monotonic_ns() + (uint64_t) timeout * 1000000 : 0;
++		for (int left = timeout;;)
++		{
++			unsigned long handlers = bsdthread_registered() ? sigexc_handlers_run() : 0;
++			ret = cancelable ? pthread_cancelable_syscall((long) fds, nfds, left, 0, 0, 0, __NR_poll) : LINUX_SYSCALL(__NR_poll, fds, nfds, left);
++			if (ret != -LINUX_EINTR || pthread_wait_ended_for_the_program(handlers))
++				break;
++			if (timeout > 0)
++			{
++				uint64_t now = darling_monotonic_ns();
++				left = now >= end ? 0 : (int) ((end - now + 999999) / 1000000);
++			}
++		}
+ 	#else
+ 		// Bug fix: tv_sec / tv_nsec were swapped. Linux uses ppoll() when
+ 		// __NR_poll is unavailable (arm64). The poll() timeout argument is in
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/mach/impl/mach_traps.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/mach/impl/mach_traps.c
+index c4c05cc..f4d880d 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/mach/impl/mach_traps.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/mach/impl/mach_traps.c
+@@ -186,7 +186,7 @@ retry:
+ #endif
+ 
+ 		// copied in (a send's restart only comes after its copyin): XNU has removed the memory by now
+-		if (nool > 0 && ((code >= 0 && (code & DSERVER_MACH_MSG_OOL_COPIED_IN)) || code == -DSERVER_RPC_RESTART))
++		if (nool > 0 && ((code >= 0 && (code & DSERVER_MACH_MSG_OOL_COPIED_IN)) || code == -DSERVER_RPC_RESTART || code == -DSERVER_RPC_RESTART_RECEIVE))
+ 		{
+ 			for (int i = 0; i < nool; i++)
+ 				sys_munmap((void*) (uintptr_t) ool[i].start, ool[i].end - ool[i].start);
+@@ -196,6 +196,12 @@ retry:
+ 	}
+ 
+ 	if (code < 0) {
++		if (code == -DSERVER_RPC_RESTART_RECEIVE) {
++			// the message was sent; the server keeps the answer until we ask for it again
++			option &= ~MACH_SEND_MSG;
++			send_size = 0;
++			goto retry;
++		}
+ 		if (code == -DSERVER_RPC_RESTART) {
+ 			// the server could not perform the call because a signal arrived while it needed this thread
+ 			// (e.g. to map memory for a kernel object). nothing was sent and the message is back in our buffer;

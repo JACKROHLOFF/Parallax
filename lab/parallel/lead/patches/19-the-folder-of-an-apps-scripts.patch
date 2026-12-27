@@ -1,0 +1,67 @@
+NSApplicationScriptsDirectory of the user is "~/Library/Application Scripts/" and the application's identifier.
+There was no answer at all, and ProgrammableTooltip ended on it. Evidence: found, proved and checked again by the machine alone with macOS 27.3.1's answer; Apple's documentation. GUESS: the bundle's identifier stands for the one it was signed with.
+Found by hand after the machine had named the place; no repair loop took part.
+
+diff --git a/src/external/foundation/src/NSPathUtilities.m b/src/external/foundation/src/NSPathUtilities.m
+index 6c376ae..808d23d 100644
+--- a/src/external/foundation/src/NSPathUtilities.m
++++ b/src/external/foundation/src/NSPathUtilities.m
+@@ -551,6 +551,12 @@ NSArray *NSSearchPathForDirectoriesInDomains(NSSearchPathDirectory directory, NS
+         if (paths == nil)
+         {
+             NSMutableArray *items = [[NSMutableArray alloc] init];
++            // The folder of the scripts that the user allows this very application to run: Apple's documentation names it "~/Library/Application Scripts/<code-signing-id>".
++            // Evidence: an application on macOS 27.3.1 got it for its bundle identifier. GUESS: that one signed with another identifier than its bundle's is rare
++            // enough to look at the bundle only. Test: tests/search-path-application-scripts.m
++            CFStringRef application = directory == NSApplicationScriptsDirectory && (domainMask & NSUserDomainMask) ? CFBundleGetIdentifier(CFBundleGetMainBundle()) : NULL;
++            if (application != NULL)
++                [items addObject:[[(expandTilde ? NSHomeDirectory() : @"~") stringByAppendingPathComponent:@"Library/Application Scripts"] stringByAppendingPathComponent:(NSString *)application]];
+             NSSearchPathEnumerationState state = NSStartSearchPathEnumeration(directory, domainMask);
+             uint8_t path[PATH_MAX];
+             while ((state = NSGetNextSearchPathEnumeration(state, (char *)path)))
+diff --git a/src/external/foundation/tests/search-path-application-scripts.m b/src/external/foundation/tests/search-path-application-scripts.m
+new file mode 100644
+index 0000000..57cf8c9
+--- /dev/null
++++ b/src/external/foundation/tests/search-path-application-scripts.m
+@@ -0,0 +1,40 @@
++// Copyright (C) 2026 Darling Developers
++//
++// NSApplicationScriptsDirectory of the user is "~/Library/Application Scripts/" and the application's own identifier (Apple's documentation; an application on macOS
++// 27.3.1 got it for its bundle identifier). The test runs itself again inside a bundle.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++#include <string.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++int main(int argc, char **argv) {
++    @autoreleasepool {
++        NSFileManager *files = [NSFileManager defaultManager];
++        if (argc > 1 && strcmp(argv[1], "inside") == 0) {
++            NSString *wanted = [NSHomeDirectory() stringByAppendingPathComponent: @"Library/Application Scripts/org.darling.scripts-test"];
++            NSError *error = nil;
++            NSURL *url = [files URLForDirectory: NSApplicationScriptsDirectory inDomain: NSUserDomainMask appropriateForURL: nil create: YES error: &error];
++            BOOL folder = NO;
++            EXPECT([[url path] isEqual: wanted]);
++            EXPECT(error == nil);
++            EXPECT([files fileExistsAtPath: wanted isDirectory: &folder] && folder);
++            EXPECT([[NSSearchPathForDirectoriesInDomains(NSApplicationScriptsDirectory, NSUserDomainMask, NO) firstObject]
++                isEqual: @"~/Library/Application Scripts/org.darling.scripts-test"]);
++            return failures != 0;
++        }
++        NSString *app = [NSTemporaryDirectory() stringByAppendingPathComponent: [NSString stringWithFormat: @"scripts-%d.app", getpid()]];
++        NSString *inside = [app stringByAppendingPathComponent: @"Contents/MacOS"], *program = [inside stringByAppendingPathComponent: @"probe"];
++        [files createDirectoryAtPath: inside withIntermediateDirectories: YES attributes: nil error: NULL];
++        EXPECT([files copyItemAtPath: [[NSProcessInfo processInfo] arguments][0] toPath: program error: NULL]);
++        NSDictionary *info = @{ @"CFBundleExecutable": @"probe", @"CFBundleIdentifier": @"org.darling.scripts-test", @"CFBundlePackageType": @"APPL" };
++        EXPECT([info writeToFile: [app stringByAppendingPathComponent: @"Contents/Info.plist"] atomically: NO]);
++        NSTask *task = [NSTask launchedTaskWithLaunchPath: program arguments: @[ @"inside" ]];
++        [task waitUntilExit];
++        EXPECT([task terminationStatus] == 0);
++        [files removeItemAtPath: app error: NULL];
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

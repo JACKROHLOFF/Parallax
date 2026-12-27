@@ -1,0 +1,144 @@
+NSStoryboard follows references to other storyboards
+
+A compiled storyboard names the scenes that lie in another one (NSViewControllerIdentifiersToExternalStoryboardReferences,
+NSReferencedStoryboardName, read off Vienna's files). Darling said that there is no such controller, and Vienna ended.
+
+NOT KNOWN: the keys for the controller's identifier and for another bundle have the names that fit the first one; no file at hand has them.
+Test: tests/appkit-storyboard-reference.m asks only what is said when the other storyboard is missing.
+
+diff --git a/src/external/cocotron/AppKit/NSStoryboard.m b/src/external/cocotron/AppKit/NSStoryboard.m
+index 5f3b88f..369733b 100644
+--- a/src/external/cocotron/AppKit/NSStoryboard.m
++++ b/src/external/cocotron/AppKit/NSStoryboard.m
+@@ -29,6 +29,13 @@
+ static NSString *const NSStoryboardInitialIdentifierKey = @"NSStoryboardDesignatedEntryPointIdentifier";
+ static NSString *const NSStoryboardNibNamesKey = @"NSViewControllerIdentifiersToNibNames";
+ static NSString *const NSStoryboardMainMenuKey = @"NSStoryboardMainMenu";
++// Scenes that stand for one of another storyboard ("storyboard references"): identifier -> name of that storyboard, and which of its
++// controllers (without: its initial one). Seen in Vienna 3.10.8, whose references have the name only; the other two keys are GUESSED
++// from the names that UIKit's compiled storyboards have.
++static NSString *const NSStoryboardReferencesKey = @"NSViewControllerIdentifiersToExternalStoryboardReferences";
++static NSString *const NSStoryboardReferencedNameKey = @"NSReferencedStoryboardName";
++static NSString *const NSStoryboardReferencedIdentifierKey = @"NSReferencedControllerIdentifier";
++static NSString *const NSStoryboardReferencedBundleKey = @"NSReferencedBundleIdentifier";
+ 
+ // The storyboard whose nib is being instantiated on this thread. Kept in the
+ // thread dictionary: thread-local variables are not available to 32-bit
+@@ -86,6 +93,7 @@ static void setCurrentInstantiatingStoryboard(NSStoryboard *storyboard) {
+                     format: @"Could not find a storyboard named '%@' in bundle %@", name, bundle];
+ 
+     NSStoryboard *storyboard = [[[self alloc] init] autorelease];
++    NS_EXTRA(NSStoryboard, storyboard)->_bundle = [bundle retain];
+     NS_EXTRA(NSStoryboard, storyboard)->_path = [path copy];
+     NS_EXTRA(NSStoryboard, storyboard)->_info = [info retain];
+     return storyboard;
+@@ -96,6 +104,7 @@ static void setCurrentInstantiatingStoryboard(NSStoryboard *storyboard) {
+ }
+ 
+ - (void) dealloc {
++    [NS_EXTRA(NSStoryboard, self)->_bundle release];
+     [NS_EXTRA(NSStoryboard, self)->_path release];
+     [NS_EXTRA(NSStoryboard, self)->_info release];
+     NS_EXTRA_FREE(NSStoryboard, self);
+@@ -182,7 +191,24 @@ static void setCurrentInstantiatingStoryboard(NSStoryboard *storyboard) {
+ }
+ #endif /* __BLOCKS__ */
+ 
++// The nib of such a scene has a placeholder and no controller, so the controller is made by the storyboard that is meant.
++- (id) _controllerReferencedAs: (NSDictionary *) reference {
++    NSString *name = [reference objectForKey: NSStoryboardReferencedNameKey];
++    NSString *identifier = [reference objectForKey: NSStoryboardReferencedIdentifierKey];
++    NSString *bundleIdentifier = [reference objectForKey: NSStoryboardReferencedBundleKey];
++    NSBundle *bundle = bundleIdentifier == nil ? nil : [NSBundle bundleWithIdentifier: bundleIdentifier];
++    NSStoryboard *storyboard = [name length] == 0 ? self
++        : [NSStoryboard storyboardWithName: name bundle: bundle ?: NS_EXTRA(NSStoryboard, self)->_bundle];
++
++    return identifier == nil ? [storyboard instantiateInitialController]
++                             : [storyboard instantiateControllerWithIdentifier: identifier];
++}
++
+ - (id) instantiateControllerWithIdentifier: (NSStoryboardSceneIdentifier) identifier {
++    NSDictionary *reference = [[NS_EXTRA(NSStoryboard, self)->_info objectForKey: NSStoryboardReferencesKey] objectForKey: identifier];
++    if (reference != nil)
++        return [self _controllerReferencedAs: reference];
++
+     NSString *nibName = [[NS_EXTRA(NSStoryboard, self)->_info objectForKey: NSStoryboardNibNamesKey] objectForKey: identifier];
+     if (nibName == nil)
+         [NSException raise: NSInvalidArgumentException
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSStoryboard.h b/src/external/cocotron/AppKit/include/AppKit/NSStoryboard.h
+index e16003d..df909c0 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSStoryboard.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSStoryboard.h
+@@ -32,6 +32,7 @@ typedef id (^NSStoryboardControllerCreator)(NSCoder *coder);
+     NS_EXTRA_IVARS_BEGIN(NSStoryboard)
+     NSString *_path;
+     NSDictionary *_info;
++    NSBundle *_bundle;
+     NS_EXTRA_IVARS_END(NSStoryboard)
+ }
+ 
+diff --git a/src/external/cocotron/tests/appkit-storyboard-reference.m b/src/external/cocotron/tests/appkit-storyboard-reference.m
+new file mode 100644
+index 0000000..93061d1
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-storyboard-reference.m
+@@ -0,0 +1,59 @@
++// A scene of a storyboard can stand for one of another storyboard (a "storyboard reference"): the compiled storyboard names the other
++// one in NSViewControllerIdentifiersToExternalStoryboardReferences, and the scene's own nib has no controller. The controller comes
++// from the other storyboard. The fixtures' scenes have no nib, so what is raised names the storyboard that was asked.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++static void check(BOOL condition, const char *what) {
++    printf("%s: %s\n", condition ? "PASS" : "FAIL", what);
++    failures += !condition;
++}
++
++static void make(NSString *directory, NSString *name, NSDictionary *info) {
++    NSString *path = [directory stringByAppendingPathComponent: [name stringByAppendingPathExtension: @"storyboardc"]];
++    [[NSFileManager defaultManager] createDirectoryAtPath: path withIntermediateDirectories: YES attributes: nil error: NULL];
++    if (![info writeToFile: [path stringByAppendingPathComponent: @"Info.plist"] atomically: YES])
++        failures++;
++}
++
++static NSString *raised(void (^block)(void)) {
++    @try {
++        block();
++    } @catch (NSException *e) {
++        return [NSString stringWithFormat: @"%@: %@", [e name], [e reason]];
++    }
++    return @"nothing";
++}
++
++int main(void) {
++    @autoreleasepool {
++        NSString *directory = [NSTemporaryDirectory() stringByAppendingPathComponent: [NSString stringWithFormat: @"storyboard-reference-%d", getpid()]];
++        make(directory, @"Main", @{
++            @"NSStoryboardDesignatedEntryPointIdentifier": @"Own",
++            @"NSViewControllerIdentifiersToNibNames": @{@"Own": @"Own", @"Settings": @"Settings", @"One": @"One", @"Lost": @"Lost"},
++            @"NSViewControllerIdentifiersToExternalStoryboardReferences": @{
++                @"Settings": @{@"NSReferencedStoryboardName": @"Preferences"},
++                @"One": @{@"NSReferencedStoryboardName": @"Preferences", @"NSReferencedControllerIdentifier": @"Second"},
++                @"Lost": @{@"NSReferencedStoryboardName": @"Nowhere"}},
++        });
++        make(directory, @"Preferences", @{
++            @"NSStoryboardDesignatedEntryPointIdentifier": @"First",
++            @"NSViewControllerIdentifiersToNibNames": @{@"First": @"FirstNib", @"Second": @"SecondNib"},
++        });
++        NSStoryboard *main_ = [NSStoryboard storyboardWithName: @"Main" bundle: [NSBundle bundleWithPath: directory]];
++
++        NSString *own = raised(^{ [main_ instantiateControllerWithIdentifier: @"Own"]; });
++        check([own containsString: @"Main.storyboardc"], "a scene of its own comes from the storyboard itself");
++        NSString *settings = raised(^{ [main_ instantiateControllerWithIdentifier: @"Settings"]; });
++        check([settings containsString: @"Preferences.storyboardc"] && [settings containsString: @"FirstNib"],
++              "a reference with a name only gives the other storyboard's initial controller");
++        NSString *one = raised(^{ [main_ instantiateControllerWithIdentifier: @"One"]; });
++        check([one containsString: @"Preferences.storyboardc"] && [one containsString: @"SecondNib"],
++              "a reference with an identifier gives that controller of the other storyboard");
++        NSString *lost = raised(^{ [main_ instantiateControllerWithIdentifier: @"Lost"]; });
++        check([lost containsString: @"Nowhere"], "a reference to a storyboard that isn't there says so");
++        [[NSFileManager defaultManager] removeItemAtPath: directory error: NULL];
++    }
++    return failures != 0;
++}

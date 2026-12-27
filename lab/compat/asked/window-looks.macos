@@ -1,0 +1,73 @@
+ordinary: frame 500 332, layout rect 0 0 500 300, key 1
+  text "Title" x 82 top 8 size 33 16 font 13 weight 0.4 alpha 1.00
+  button "" x 9 top 9 size 14 14
+  button "" x 55 top 9 size 14 14
+  button "" x 32 top 9 size 14 14
+titled only: frame 500 332, layout rect 0 0 500 300, key 1
+  text "Title" x 18 top 8 size 33 16 font 13 weight 0.4 alpha 1.00
+automatic toolbar: frame 500 398, layout rect 0 0 500 332, key 1
+  text "Title" x 106 top 16 size 35.5 19 font 15 weight 0.4 alpha 1.00
+  button "" x 366 top 8 size 36 36
+  button "" x 455.5 top 8 size 36 36
+  button "" x 410.5 top 8 size 36 36
+  button "" x 19 top 19 size 14 14
+  button "" x 65 top 19 size 14 14
+  button "" x 42 top 19 size 14 14
+expanded toolbar: frame 500 383, layout rect 0 0 500 300, key 1
+  text "Title" x 82 top 8 size 33 16 font 13 weight 0.4 alpha 1.00
+  button "" x 55 top 32 size 31.5 28
+  button "" x 10.5 top 32 size 31.5 28
+  button "" x 458 top 32 size 31.5 28
+  button "" x 9 top 9 size 14 14
+  button "" x 55 top 9 size 14 14
+  button "" x 32 top 9 size 14 14
+preference toolbar: frame 500 388, layout rect 0 0 500 300, key 1
+  text "Title" x 233 top 7 size 33 16 font 13 weight 0.4 alpha 1.00
+  button "" x 192 top 36 size 29.5 24
+  button "" x 279 top 36 size 29.5 24
+  button "" x 233 top 36 size 29.5 24
+  button "" x 9 top 9 size 14 14
+  button "" x 55 top 9 size 14 14
+  button "" x 32 top 9 size 14 14
+unified toolbar: frame 500 398, layout rect 0 0 500 332, key 1
+  text "Title" x 106 top 16 size 35.5 19 font 15 weight 0.4 alpha 1.00
+  button "" x 455.5 top 8 size 36 36
+  button "" x 410.5 top 8 size 36 36
+  button "" x 366 top 8 size 36 36
+  button "" x 19 top 19 size 14 14
+  button "" x 65 top 19 size 14 14
+  button "" x 42 top 19 size 14 14
+compact toolbar: frame 500 372, layout rect 0 0 500 332, key 1
+  text "Title" x 91 top 12 size 33 16 font 13 weight 0.4 alpha 1.00
+  button "" x 459.5 top 8 size 29.5 24
+  button "" x 377.5 top 8 size 33.5 24
+  button "" x 413 top 8 size 34.5 24
+  button "" x 12 top 13 size 14 14
+  button "" x 58 top 13 size 14 14
+  button "" x 35 top 13 size 14 14
+sidebar: sidebar's view 0 0 180 300, the other's 180 0 320 300, safe area 32 0 0 0
+sidebar: frame 500 300, layout rect 0 0 500 268, key 1
+  text "Title" x 193 top 8 size 33 16 font 13 weight 0.4 alpha 1.00
+  button "" x 9 top 9 size 14 14
+  button "" x 55 top 9 size 14 14
+  button "" x 32 top 9 size 14 14
+sidebar and unified toolbar: sidebar's view 0 0 180 300, the other's 180 0 320 300, safe area 66 0 0 0
+sidebar and unified toolbar: frame 500 300, layout rect 0 0 500 234, key 1
+  text "Title" x 198 top 16 size 35.5 19 font 15 weight 0.4 alpha 1.00
+  button "" x 366 top 8 size 36 36
+  button "" x 455.5 top 8 size 36 36
+  button "" x 410.5 top 8 size 36 36
+  button "" x 19 top 19 size 14 14
+  button "" x 65 top 19 size 14 14
+  button "" x 42 top 19 size 14 14
+utility panel: frame 500 324, layout rect 0 0 500 300, key 1
+  text "Title" x 236 top 5 size 27 14 font 11 weight 0 alpha 1.00
+  button "" x 8 top 8 size 10 10
+  button "" x 42 top 8 size 10 10
+  button "" x 25 top 8 size 10 10
+subtitle: frame 500 332, layout rect 0 0 500 300, key 1
+  text "Title – Sub" x 82 top 8 size 73 16 font 13 weight 0.4 alpha 1.00
+  button "" x 9 top 9 size 14 14
+  button "" x 55 top 9 size 14 14
+  button "" x 32 top 9 size 14 14
+done

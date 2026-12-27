@@ -1,0 +1,349 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:40:33 +0000
+Subject: [PATCH 1/2] NSCIImageRep draws its image, and NSBitmapImageRep takes
+ one
+
+---
+ AppKit/NSBitmapImageRep.m            |  11 ++-
+ AppKit/NSCIImageRep.m                | 111 ++++++++++++++++++++++++---
+ AppKit/include/AppKit/NSCIImageRep.h |  31 +++++++-
+ AppKit/include/AppKit/NSColor.h      |   2 +
+ AppKit/include/AppKit/NSImageRep.h   |   5 ++
+ tests/appkit-ciimage-drawing.m       |  70 +++++++++++++++++
+ 6 files changed, 215 insertions(+), 15 deletions(-)
+ create mode 100644 tests/appkit-ciimage-drawing.m
+
+diff --git a/AppKit/NSBitmapImageRep.m b/AppKit/NSBitmapImageRep.m
+index 33092f82..18f43541 100644
+--- a/AppKit/NSBitmapImageRep.m
++++ b/AppKit/NSBitmapImageRep.m
+@@ -25,6 +25,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import <AppKit/NSView.h>
+ #import <Onyx2D/O2BitmapContext.h>
+ #import <Onyx2D/O2ImageDestination.h>
++#import <QuartzCore/CIContext.h>
+ #import <QuartzCore/CIImage.h>
+ #include <limits.h>
+ #include <stdint.h>
+@@ -599,21 +600,23 @@ static int64_t bytesForRow(int64_t bits, int64_t width) {
+ }
+ 
+ // Raises NSInternalInconsistencyException for nil and for an image whose extent is not finite (the null extent
+-// of +emptyImage included), as macOS 10.14.4 and 26.7.3 do (black-box observation). An image with a finite
+-// extent and no CGImage gives nil (Darling's own limit).
++// of +emptyImage included), as macOS 10.14.4 and 26.7.3 do (black-box observation).
+ // Test: tests/appkit-bitmapimagerep-init-ciimage.m
+ - (instancetype) initWithCIImage: (CIImage *) ciImage {
+     NSParameterAssert(ciImage != nil);
+     CGRect extent = [ciImage extent];
+     NSParameterAssert(!CGRectIsNull(extent) && !CGRectIsInfinite(extent));
+ 
+-    CGImageRef image = [ciImage CGImage];
++    // Only an image that was made from a CGImage has one; a context draws the others.
++    CGImageRef image = CGImageRetain([ciImage CGImage]) ?: [[CIContext contextWithOptions: nil] createCGImage: ciImage fromRect: extent];
+ 
+     if (image == NULL) {
+         [self release];
+         return nil;
+     }
+-    return [self initWithCGImage: image];
++    self = [self initWithCGImage: image];
++    CGImageRelease(image);
++    return self;
+ }
+ 
+ - initWithCGImage: (CGImageRef) cgImage {
+diff --git a/AppKit/NSCIImageRep.m b/AppKit/NSCIImageRep.m
+index 67f21244..b58a504b 100644
+--- a/AppKit/NSCIImageRep.m
++++ b/AppKit/NSCIImageRep.m
+@@ -1,32 +1,123 @@
+-#import <AppKit/NSBitmapImageRep.h>
+ #import <AppKit/AppKitIvarLayout.h>
++#import <AppKit/NSBitmapImageRep.h>
+ #import <AppKit/NSCIImageRep.h>
++#import <AppKit/NSColorSpace.h>
++#import <AppKit/NSGraphicsContext.h>
+ #import <AppKit/NSImageRep.h>
+ #import <AppKit/NSRaise.h>
+ 
++CGBlendMode _NSBlendModeForCompositingOperation(NSCompositingOperation op);
++
+ @implementation CIImage (CIImageRepAdditions)
+ 
+-- initWithBitmapImageRep: (NSBitmapImageRep *) bitmapImageRep {
++- (instancetype) initWithBitmapImageRep: (NSBitmapImageRep *) bitmapImageRep {
+     return [self initWithCGImage: [bitmapImageRep CGImage]];
+ }
+ 
++- (void) drawInRect: (NSRect) rect
++           fromRect: (NSRect) fromRect
++          operation: (NSCompositingOperation) op
++           fraction: (CGFloat) delta
++{
++    NSGraphicsContext *graphics = [NSGraphicsContext currentContext];
++    CGContextRef context = [graphics graphicsPort];
++    if (context == NULL)
++        return;
++    CGContextSaveGState(context);
++    CGContextSetAlpha(context, delta);
++    CGContextSetBlendMode(context, _NSBlendModeForCompositingOperation(op));
++    [[graphics CIContext] drawImage: self inRect: NSRectToCGRect(rect) fromRect: NSRectToCGRect(fromRect)];
++    CGContextRestoreGState(context);
++}
++
++- (void) drawAtPoint: (NSPoint) point
++            fromRect: (NSRect) fromRect
++           operation: (NSCompositingOperation) op
++            fraction: (CGFloat) delta
++{
++    [self drawInRect: NSMakeRect(point.x, point.y, fromRect.size.width, fromRect.size.height) fromRect: fromRect operation: op fraction: delta];
++}
++
++@end
++
++@implementation CIColor (NSAppKitAdditions)
++
++- (instancetype) initWithColor: (NSColor *) color {
++    NSColor *rgb = [color colorUsingColorSpace: [NSColorSpace sRGBColorSpace]];
++    if (rgb == nil) {
++        [self release];
++        return nil;
++    }
++    return [self initWithRed: [rgb redComponent] green: [rgb greenComponent] blue: [rgb blueComponent] alpha: [rgb alphaComponent]];
++}
++
+ @end
+ 
+-@interface NSCIImageRep : NSImageRep {
+-    NS_LEGACY_IVAR_PAD(_NSCIImageRepReserved, 4)
++@implementation NSColor (CIColorAdditions)
++
+++ (NSColor *) colorWithCIColor: (CIColor *) color {
++    // The components are in the colour's own space, and the CGColor made of them keeps it.
++    CGColorRef cgColor = CGColorCreate([color colorSpace], [color components]);
++    NSColor *result = [self colorWithCGColor: cgColor];
++    CGColorRelease(cgColor);
++    return result;
+ }
++
+ @end
+ 
++// Sources: https://developer.apple.com/documentation/appkit/nsciimagerep and the classes above it.
++// Test: tests/appkit-ciimage-drawing.m
+ @implementation NSCIImageRep
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [NSMethodSignature signatureWithObjCTypes: "v@:"];
+++ (instancetype) imageRepWithCIImage: (CIImage *) image {
++    return [[[self alloc] initWithCIImage: image] autorelease];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    NSLog(@"Stub called: %@ in %@", NSStringFromSelector([anInvocation selector]), [self class]);
++- (instancetype) initWithCIImage: (CIImage *) image {
++    if (image == nil) {
++        [self release];
++        return nil;
++    }
++    if ((self = [super init])) {
++        CGRect extent = [image extent];
++        BOOL endless = CGRectIsInfinite(extent) || CGRectIsNull(extent);
++        _ciImage = [image retain];
++        // GUESS: an image without an end has no size of its own.
++        [self setSize: endless ? NSZeroSize : NSSizeFromCGSize(extent.size)];
++        [self setPixelsWide: endless ? NSImageRepMatchesDevice : (NSInteger) extent.size.width];
++        [self setPixelsHigh: endless ? NSImageRepMatchesDevice : (NSInteger) extent.size.height];
++        [self setAlpha: ![image isOpaque]];
++        [self setOpaque: [image isOpaque]];
++        [self setBitsPerSample: 8];
++        [self setColorSpaceName: NSCalibratedRGBColorSpace];
++    }
++    return self;
++}
++
++- (id) copyWithZone: (NSZone *) zone {
++    NSCIImageRep *copy = [super copyWithZone: zone];
++    // -dealloc releases the image; NSCopyObject did not retain it for the copy.
++    copy->_ciImage = [_ciImage retain];
++    return copy;
++}
++
++- (void) dealloc {
++    [_ciImage release];
++    [super dealloc];
++}
++
++- (CIImage *) CIImage {
++    return _ciImage;
++}
++
++- (BOOL) draw {
++    NSSize size = [self size];
++    CGRect extent = [_ciImage extent];
++    NSGraphicsContext *graphics = [NSGraphicsContext currentContext];
++    if (graphics == nil || CGRectIsNull(extent))
++        return NO;
++    [[graphics CIContext] drawImage: _ciImage inRect: CGRectMake(0, 0, size.width, size.height) fromRect: CGRectIsInfinite(extent) ? CGRectMake(0, 0, size.width, size.height) : extent];
++    return YES;
+ }
+ 
+ @end
+diff --git a/AppKit/include/AppKit/NSCIImageRep.h b/AppKit/include/AppKit/NSCIImageRep.h
+index 95455f85..dd31346a 100644
+--- a/AppKit/include/AppKit/NSCIImageRep.h
++++ b/AppKit/include/AppKit/NSCIImageRep.h
+@@ -1,8 +1,37 @@
++#import <AppKit/AppKitIvarLayout.h>
++#import <AppKit/NSColor.h>
++#import <AppKit/NSGraphics.h>
+ #import <AppKit/NSImageRep.h>
+ #import <QuartzCore/CoreImage.h>
+ 
+ @class NSBitmapImageRep;
+ 
++// An image representation that a CIImage draws. Its size is the extent's.
++@interface NSCIImageRep : NSImageRep {
++    CIImage *_ciImage;
++    NS_LEGACY_IVAR_PAD(_NSCIImageRepReserved, 3)
++}
++
+++ (instancetype) imageRepWithCIImage: (CIImage *) image;
++- (instancetype) initWithCIImage: (CIImage *) image;
++
++@property (readonly, retain) CIImage *CIImage;
++
++@end
++
+ @interface CIImage (CIImageRepAdditions)
+-- initWithBitmapImageRep: (NSBitmapImageRep *) bitmapImageRep;
++- (instancetype) initWithBitmapImageRep: (NSBitmapImageRep *) bitmapImageRep;
++- (void) drawInRect: (NSRect) rect
++           fromRect: (NSRect) fromRect
++          operation: (NSCompositingOperation) op
++           fraction: (CGFloat) delta;
++- (void) drawAtPoint: (NSPoint) point
++            fromRect: (NSRect) fromRect
++           operation: (NSCompositingOperation) op
++            fraction: (CGFloat) delta;
++@end
++
++@interface CIColor (NSAppKitAdditions)
++// Nil for a colour that has no red, green and blue, such as a pattern.
++- (instancetype) initWithColor: (NSColor *) color;
+ @end
+diff --git a/AppKit/include/AppKit/NSColor.h b/AppKit/include/AppKit/NSColor.h
+index fe09bc04..45d146e2 100644
+--- a/AppKit/include/AppKit/NSColor.h
++++ b/AppKit/include/AppKit/NSColor.h
+@@ -40,6 +40,7 @@ typedef NS_ENUM(NSInteger, NSColorType) {
+ @class NSPasteboard;
+ @class NSColorSpace;
+ @class NSAppearance;
++@class CIColor;
+ 
+ typedef NSUInteger NSControlTint;
+ enum {
+@@ -71,6 +72,7 @@ typedef NS_ENUM(NSInteger, NSColorSystemEffect) {
+ }
+ 
+ + (NSColor *) colorWithCGColor: (CGColorRef) color;
+++ (NSColor *) colorWithCIColor: (CIColor *) color;
+ + (NSColor *) colorWithColorSpace: (NSColorSpace *) space
+                        components: (const CGFloat *) components
+                             count: (NSInteger) count;
+diff --git a/AppKit/include/AppKit/NSImageRep.h b/AppKit/include/AppKit/NSImageRep.h
+index 2cab2566..f4adf562 100644
+--- a/AppKit/include/AppKit/NSImageRep.h
++++ b/AppKit/include/AppKit/NSImageRep.h
+@@ -25,6 +25,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ NS_ASSUME_NONNULL_BEGIN
+ 
++// The pixel size of an image that is drawn in the resolution of its destination.
++enum {
++    NSImageRepMatchesDevice = 0
++};
++
+ typedef NS_ENUM(NSInteger, NSImageLayoutDirection) {
+     NSImageLayoutDirectionUnspecified = -1,
+     NSImageLayoutDirectionLeftToRight = 2,
+diff --git a/tests/appkit-ciimage-drawing.m b/tests/appkit-ciimage-drawing.m
+new file mode 100644
+index 00000000..8a92c205
+--- /dev/null
++++ b/tests/appkit-ciimage-drawing.m
+@@ -0,0 +1,70 @@
++// CFLAGS: -framework Foundation -framework AppKit -framework CoreGraphics -framework CoreImage -framework QuartzCore
++// Core Image pictures in AppKit: NSCIImageRep, -[CIImage drawInRect:fromRect:operation:fraction:], -[NSBitmapImageRep initWithCIImage:]
++// for an image that a filter made, and -[CIColor initWithColor:].
++#import <AppKit/AppKit.h>
++#import <CoreImage/CoreImage.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(c, what) do { if (c) printf("ok: %s\n", what); else { printf("FAIL %d: %s\n", __LINE__, what); failures++; } } while (0)
++
++static unsigned char bits[40 * 40 * 4];
++
++static BOOL isAt(int x, int y, int r, int g, int b, int a) { // from the bottom left
++    unsigned char *p = bits + (39 - y) * 160 + x * 4;
++    BOOL same = abs(p[0] - r) < 3 && abs(p[1] - g) < 3 && abs(p[2] - b) < 3 && abs(p[3] - a) < 3;
++    if (!same)
++        printf("   %d,%d is %d %d %d %d\n", x, y, p[0], p[1], p[2], p[3]);
++    return same;
++}
++
++int main(void) {
++    NSAutoreleasePool *pool = [NSAutoreleasePool new];
++    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
++    CGContextRef context = CGBitmapContextCreate(bits, 40, 40, 8, 160, space, kCGImageAlphaPremultipliedLast);
++    NSGraphicsContext *graphics = [NSGraphicsContext graphicsContextWithGraphicsPort: context flipped: NO];
++    [NSGraphicsContext saveGraphicsState];
++    [NSGraphicsContext setCurrentContext: graphics];
++
++    CIColor *red = [[[CIColor alloc] initWithColor: [NSColor colorWithSRGBRed: 1 green: 0 blue: 0 alpha: 1]] autorelease];
++    CHECK(fabs([red red] - 1) < 0.01 && fabs([red green]) < 0.01 && fabs([red blue]) < 0.01 && [red alpha] == 1, "a colour from AppKit");
++    // Red on the left, its opposite on the right.
++    CIImage *left = [[CIImage imageWithColor: red] imageByCroppingToRect: CGRectMake(0, 0, 10, 20)];
++    CIImage *right = [[[CIImage imageWithColor: red] imageByCroppingToRect: CGRectMake(10, 0, 10, 20)] imageByApplyingFilter: @"CIColorInvert" withInputParameters: nil];
++    CIImage *both = [left imageByCompositingOverImage: right];
++    CHECK(CGRectEqualToRect([both extent], CGRectMake(0, 0, 20, 20)), "two halves");
++
++    [both drawInRect: NSMakeRect(0, 0, 40, 40) fromRect: NSMakeRect(0, 0, 20, 20) operation: NSCompositingOperationSourceOver fraction: 1];
++    CHECK(isAt(5, 20, 255, 0, 0, 255) && isAt(35, 20, 0, 255, 255, 255), "drawn at twice the size");
++    CGContextClearRect(context, CGRectMake(0, 0, 40, 40));
++    [both drawAtPoint: NSMakePoint(10, 10) fromRect: NSMakeRect(0, 0, 20, 20) operation: NSCompositingOperationSourceOver fraction: 0.5];
++    CHECK(isAt(15, 20, 128, 0, 0, 128) && isAt(25, 20, 0, 128, 128, 128) && isAt(5, 5, 0, 0, 0, 0), "drawn half seen, at a point");
++    CGContextClearRect(context, CGRectMake(0, 0, 40, 40));
++
++    NSCIImageRep *rep = [NSCIImageRep imageRepWithCIImage: both];
++    CHECK(rep && [rep CIImage] == both && NSEqualSizes([rep size], NSMakeSize(20, 20)) && [rep pixelsWide] == 20 && [rep pixelsHigh] == 20, "a representation with the image's size");
++    NSImage *image = [[[NSImage alloc] initWithSize: NSMakeSize(20, 20)] autorelease];
++    [image addRepresentation: rep];
++    [image drawInRect: NSMakeRect(0, 0, 20, 40) fromRect: NSZeroRect operation: NSCompositingOperationSourceOver fraction: 1];
++    CHECK(isAt(5, 35, 255, 0, 0, 255) && isAt(15, 5, 0, 255, 255, 255) && isAt(30, 20, 0, 0, 0, 0), "an NSImage draws it");
++    NSCIImageRep *copy = [[rep copy] autorelease];
++    CHECK([copy CIImage] == both, "a copy has the same image");
++    CGContextClearRect(context, CGRectMake(0, 0, 40, 40));
++    CGImageRef drawn = [image CGImageForProposedRect: NULL context: nil hints: nil];
++    CHECK(drawn && CGImageGetWidth(drawn) >= 20, "and it becomes a CGImage");
++    CGContextDrawImage(context, CGRectMake(0, 0, 40, 40), drawn);
++    CHECK(isAt(5, 20, 255, 0, 0, 255) && isAt(35, 20, 0, 255, 255, 255), "with the same picture");
++
++    NSBitmapImageRep *bitmap = [[[NSBitmapImageRep alloc] initWithCIImage: both] autorelease];
++    NSColor *there = [[bitmap colorAtX: 15 y: 10] colorUsingColorSpace: [NSColorSpace sRGBColorSpace]];
++    CHECK([bitmap pixelsWide] == 20 && [bitmap pixelsHigh] == 20 && fabs([there greenComponent] - 1) < 0.02 && fabs([there redComponent]) < 0.02, "a bitmap of a filter's result");
++    CIImage *back = [[[CIImage alloc] initWithBitmapImageRep: bitmap] autorelease];
++    CHECK(CGRectEqualToRect([back extent], CGRectMake(0, 0, 20, 20)), "and back");
++    CHECK([[NSColor colorWithCIColor: red] isKindOfClass: [NSColor class]], "a colour for AppKit");
++
++    [NSGraphicsContext restoreGraphicsState];
++    printf(failures ? "%d FAILED\n" : "PASS\n", failures);
++    [pool release];
++    return failures != 0;
++}

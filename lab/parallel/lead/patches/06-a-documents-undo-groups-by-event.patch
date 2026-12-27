@@ -1,0 +1,44 @@
+diff --git a/src/external/cocotron/AppKit/NSDocument.m b/src/external/cocotron/AppKit/NSDocument.m
+index c045a8d54..0572f0543 100644
+--- a/src/external/cocotron/AppKit/NSDocument.m
++++ b/src/external/cocotron/AppKit/NSDocument.m
+@@ -261,8 +261,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ - (NSUndoManager *) undoManager {
+     if (NS_EXTRA(NSDocument, self)->_undoManager == nil && NS_EXTRA(NSDocument, self)->_hasUndoManager == YES) {
+-        [self setUndoManager: [NSUndoManager new]];
+-        [NS_EXTRA(NSDocument, self)->_undoManager beginUndoGrouping];
++        // It groups by event. A group opened here would never be closed, and with one open -undo raises.
++        // Test: tests/appkit-document-undo-after-typing.m
++        [self setUndoManager: [[NSUndoManager new] autorelease]];
+     }
+ 
+     return NS_EXTRA(NSDocument, self)->_undoManager;
+diff --git a/src/external/cocotron/AppKit/NSKeyValueBinding/NSTextFieldBinder.m b/src/external/cocotron/AppKit/NSKeyValueBinding/NSTextFieldBinder.m
+index cfd93618f..350184ae0 100644
+--- a/src/external/cocotron/AppKit/NSKeyValueBinding/NSTextFieldBinder.m
++++ b/src/external/cocotron/AppKit/NSKeyValueBinding/NSTextFieldBinder.m
+@@ -113,8 +113,9 @@
+ - (BOOL) commitEditing {
+     BOOL returnValue = [[_source window] makeFirstResponder: nil];
+     NSUndoManager *undoManager = [[_source window] undoManager];
+-    [undoManager endUndoGrouping];
+-    [undoManager beginUndoGrouping];
++    // The action is complete: what follows in the same event is another one. The next one opens its own group.
++    if ([undoManager groupsByEvent] && [undoManager groupingLevel] == 1)
++        [undoManager endUndoGrouping];
+     return returnValue;
+ }
+ 
+@@ -125,8 +126,9 @@
+     if (_originalValue && [self continuouslyUpdatesValue])
+         [self applyDisplayedValue];
+     NSUndoManager *undoManager = [[_source window] undoManager];
+-    [undoManager endUndoGrouping];
+-    [undoManager beginUndoGrouping];
++    // The action is complete: what follows in the same event is another one. The next one opens its own group.
++    if ([undoManager groupsByEvent] && [undoManager groupingLevel] == 1)
++        [undoManager endUndoGrouping];
+ }
+ 
+ @end

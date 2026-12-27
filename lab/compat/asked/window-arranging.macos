@@ -1,0 +1,273 @@
+== resizable
+before launching: Arrange 1 View 1 Window 4
+launched: Arrange 1 View 1 Window 4
+active: Arrange 1 View 1 Window 4
+window ordered front: Arrange 1 View 1 Window 5
+a moment later: Arrange 1 View 1 Window 5
+menus updated: Arrange 1 View 1 Window 5
+and later: Arrange 1 View 1 Window 5
+Window menu: Minimize | Zoom | Own | Bring All to Front | - | A
+View menu: Bigger
+opened: Window menu: Minimize (off) | Minimize All | Zoom (off) | Zoom All | Fill (off) | Center (off) | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile (off) | - | Own (off) | Bring All to Front | Arrange in Front | Remove Window from Set (off) | - | Show Previous Tab (off) | Show Next Tab (off) | Move Tab to New Window (off) | Merge All Windows (off) | - | - | A
+View menu: Bigger
+  "Minimize" performMiniaturize: key "m" 100000 off id performMiniaturize: target none picture 1 tag 0
+  "Minimize All" miniaturizeAll: key "m" 180000 alternate id miniaturizeAll: target NSApplication picture 1 tag 0
+  "Zoom" performZoom: key "" 0 off id performZoom: target none picture 1 tag 0
+  "Zoom All" zoomAll: key "" 80000 alternate id zoomAll: target NSApplication picture 1 tag 0
+  "Fill" _zoomFill: key "f" 840000 off id _zoomFill: target none picture 1 tag 0
+  "Center" _zoomCenter: key "c" 840000 off id _zoomCenter: target none picture 1 tag 0
+  -
+  "Move & Resize" submenuAction: key "" 100000 id none target NSMenu picture 1 tag 101
+    "Halves" none key "" 100000 id none target none picture 0 tag 0
+    "Left" _zoomLeft: key "" 840000 id _zoomLeft: target none picture 1 tag 0
+    "Right" _zoomRight: key "" 840000 id _zoomRight: target none picture 1 tag 0
+    "Top" _zoomTop: key "" 840000 id _zoomTop: target none picture 1 tag 0
+    "Bottom" _zoomBottom: key "" 840000 id _zoomBottom: target none picture 1 tag 0
+    -
+    "Quarters" none key "" 100000 id none target none picture 0 tag 0
+    "Top Left" _zoomTopLeft: key "" 100000 id _zoomTopLeft: target none picture 1 tag 0
+    "Top Right" _zoomTopRight: key "" 100000 id _zoomTopRight: target none picture 1 tag 0
+    "Bottom Left" _zoomBottomLeft: key "" 100000 id _zoomBottomLeft: target none picture 1 tag 0
+    "Bottom Right" _zoomBottomRight: key "" 100000 id _zoomBottomRight: target none picture 1 tag 0
+    -
+    "Arrange" none key "" 100000 id none target none picture 0 tag 0
+    "Left & Right" _zoomLeftAndRight: key "" 860000 id _zoomLeftAndRight: target none picture 1 tag 0
+    "Left & Quarters" _zoomLeftThreeUp: key "" 8e0000 alternate id _zoomLeftThreeUp: target none picture 1 tag 0
+    "Right & Left" _zoomRightAndLeft: key "" 860000 id _zoomRightAndLeft: target none picture 1 tag 0
+    "Right & Quarters" _zoomRightThreeUp: key "" 8e0000 alternate id _zoomRightThreeUp: target none picture 1 tag 0
+    "Top & Bottom" _zoomTopAndBottom: key "" 860000 id _zoomTopAndBottom: target none picture 1 tag 0
+    "Top & Quarters" _zoomTopThreeUp: key "" 8e0000 alternate id _zoomTopThreeUp: target none picture 1 tag 0
+    "Bottom & Top" _zoomBottomAndTop: key "" 860000 id _zoomBottomAndTop: target none picture 1 tag 0
+    "Bottom & Quarters" _zoomBottomThreeUp: key "" 8e0000 alternate id _zoomBottomThreeUp: target none picture 1 tag 0
+    "Quarters" _zoomQuarters: key "" 100000 id _zoomQuarters: target none picture 1 tag 0
+    -
+    "Return to Previous Size" _zoomUntile: key "r" 840000 id _zoomUntile: target none picture 0 tag 0
+  "Full Screen Tile" none key "" 100000 off id none target none picture 1 tag 103
+  -
+  "Own" own: key "" 100000 off id own: target none picture 0 tag 0
+  "Bring All to Front" arrangeInFront: key "" 100000 id arrangeInFront: target none picture 1 tag 0
+  "Arrange in Front" alternateArrangeInFront: key "" 80000 alternate id alternateArrangeInFront: target NSApplication picture 1 tag 0
+  "Remove Window from Set" _removeWindowFromStageManagerSet: key "" 100000 off id _removeWindowFromStageManagerSet: target none picture 1 tag 0
+  -
+  "Show Previous Tab" selectPreviousTab: key "%09" 60000 off id selectPreviousTab: target none picture 1 tag 0
+  "Show Next Tab" selectNextTab: key "%09" 40000 off id selectNextTab: target none picture 1 tag 0
+  "Move Tab to New Window" moveTabToNewWindow: key "" 100000 off id moveTabToNewWindow: target none picture 1 tag 0
+  "Merge All Windows" mergeAllWindows: key "" 100000 off id mergeAllWindows: target none picture 1 tag 0
+  -
+  -
+  "A" makeKeyAndOrderFront: key "" 100000 id makeKeyAndOrderFront: target NSKVONotifying_NSWindow picture 1 tag 0
+== fixed size
+before launching: Arrange 1 View 1 Window 4
+launched: Arrange 1 View 1 Window 4
+active: Arrange 1 View 1 Window 4
+window ordered front: Arrange 1 View 1 Window 5
+a moment later: Arrange 1 View 1 Window 5
+menus updated: Arrange 1 View 1 Window 5
+and later: Arrange 1 View 1 Window 5
+Window menu: Minimize | Zoom | Own | Bring All to Front | - | A
+View menu: Bigger
+opened: Window menu: Minimize | Minimize All | Zoom (off) | Zoom All (off) | Fill (off) | Center | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile (off) | - | Own (off) | Bring All to Front | Arrange in Front | Remove Window from Set (off) | - | A
+View menu: Bigger
+== panel
+before launching: Arrange 1 View 1 Window 4
+launched: Arrange 1 View 1 Window 4
+active: Arrange 1 View 1 Window 4
+window ordered front: Arrange 1 View 1 Window 4
+a moment later: Arrange 1 View 1 Window 4
+menus updated: Arrange 1 View 1 Window 4
+and later: Arrange 1 View 1 Window 4
+Window menu: Minimize | Zoom | Own | Bring All to Front
+View menu: Bigger
+opened: Window menu: Minimize (off) | Minimize All (off) | Zoom | Zoom All (off) | Fill | Center | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile (off) | - | Own (off) | Bring All to Front | Arrange in Front | Remove Window from Set (off)
+View menu: Bigger
+== no window
+before launching: Arrange 1 View 1 Window 4
+launched: Arrange 1 View 1 Window 4
+active: Arrange 1 View 1 Window 4
+menus updated: Arrange 1 View 1 Window 4
+and later: Arrange 1 View 1 Window 4
+Window menu: Minimize | Zoom | Own | Bring All to Front
+View menu: Bigger
+opened: Window menu: Minimize (off) | Minimize All (off) | Zoom (off) | Zoom All (off) | Fill (off) | Center (off) | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile (off) | - | Own (off) | Bring All to Front (off) | Arrange in Front (off) | Remove Window from Set (off)
+View menu: Bigger
+== menu not named
+before launching: Arrange 1 View 1 Window 4
+launched: Arrange 1 View 1 Window 4
+active: Arrange 1 View 1 Window 4
+window ordered front: Arrange 1 View 1 Window 4
+a moment later: Arrange 1 View 1 Window 4
+menus updated: Arrange 1 View 1 Window 4
+and later: Arrange 1 View 1 Window 4
+Window menu: Minimize | Zoom | Own | Bring All to Front
+View menu: Bigger
+opened: Window menu: Minimize | Zoom | Own (off) | Bring All to Front
+View menu: Bigger
+== no menu for windows
+before launching: Arrange 1 View 1
+launched: Arrange 1 View 1
+active: Arrange 1 View 1
+window ordered front: Arrange 1 View 1
+a moment later: Arrange 1 View 1
+menus updated: Arrange 1 View 1
+and later: Arrange 1 View 1
+Window menu: 
+View menu: Bigger
+== no tabs
+before launching: Arrange 1 View 1 Window 4
+launched: Arrange 1 View 1 Window 4
+active: Arrange 1 View 1 Window 4
+window ordered front: Arrange 1 View 1 Window 5
+a moment later: Arrange 1 View 1 Window 5
+menus updated: Arrange 1 View 1 Window 5
+and later: Arrange 1 View 1 Window 5
+Window menu: Minimize | Zoom | Own | Bring All to Front | - | A
+View menu: Bigger
+opened: Window menu: Minimize | Minimize All | Zoom | Zoom All | Fill | Center | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile | < | Left of Screen | Right of Screen | > | - | Own (off) | Bring All to Front | Arrange in Front | Remove Window from Set (off) | - | A
+View menu: Bigger
+== only front
+before launching: Arrange 1 View 1 Window 1
+launched: Arrange 1 View 1 Window 1
+active: Arrange 1 View 1 Window 1
+window ordered front: Arrange 1 View 1 Window 2
+a moment later: Arrange 1 View 1 Window 2
+menus updated: Arrange 1 View 1 Window 2
+and later: Arrange 1 View 1 Window 2
+Window menu: Bring All to Front | - | A
+View menu: Bigger
+opened: Window menu: Fill | Center | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile | < | Left of Screen | Right of Screen | > | - | Bring All to Front | Arrange in Front | Remove Window from Set (off) | - | Show Previous Tab (off) | Show Next Tab (off) | Move Tab to New Window (off) | Merge All Windows (off) | - | - | A
+View menu: Bigger
+== only zoom
+before launching: Arrange 1 View 1 Window 2
+launched: Arrange 1 View 1 Window 2
+active: Arrange 1 View 1 Window 2
+window ordered front: Arrange 1 View 1 Window 3
+a moment later: Arrange 1 View 1 Window 3
+menus updated: Arrange 1 View 1 Window 3
+and later: Arrange 1 View 1 Window 3
+Window menu: Own | Zoom | - | A
+View menu: Bigger
+opened: Window menu: Own (off) | Zoom | Zoom All | Fill | Center | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile | < | Left of Screen | Right of Screen | > | - | Remove Window from Set (off) | - | Show Previous Tab (off) | Show Next Tab (off) | Move Tab to New Window (off) | Merge All Windows (off) | - | - | A
+View menu: Bigger
+== other items
+before launching: Arrange 1 View 1 Window 1
+launched: Arrange 1 View 1 Window 1
+active: Arrange 1 View 1 Window 1
+window ordered front: Arrange 1 View 1 Window 2
+a moment later: Arrange 1 View 1 Window 2
+menus updated: Arrange 1 View 1 Window 2
+and later: Arrange 1 View 1 Window 2
+Window menu: Own | - | A
+View menu: Bigger
+opened: Window menu: Fill | Center | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile | < | Left of Screen | Right of Screen | > | - | Remove Window from Set (off) | Own (off) | - | Show Previous Tab (off) | Show Next Tab (off) | Move Tab to New Window (off) | Merge All Windows (off) | - | - | A
+View menu: Bigger
+== when
+before launching: Arrange 1 View 1 Window 4
+launched: Arrange 1 View 1 Window 4
+active: Arrange 1 View 1 Window 4
+window ordered front: Arrange 1 View 1 Window 5
+a moment later: Arrange 1 View 1 Window 5
+menus updated: Arrange 1 View 1 Window 5
+and later: Arrange 1 View 1 Window 5
+Window menu: Minimize | Zoom | Own | Bring All to Front | - | A
+View menu: Bigger
+after 1 s more: Arrange 1 View 1 Window 5
+after 2 s more: Arrange 1 View 1 Window 5
+after 3 s more: Arrange 1 View 1 Window 5
+after 4 s more: Arrange 1 View 1 Window 5
+Window menu updated: Arrange 1 View 1 Window 5
+  and later: Arrange 1 View 1 Window 5
+said that a menu is being used: Arrange 1 View 1 Window 5
+a key that nobody has: Arrange 1 View 1 Window 5
+the same as an event: Arrange 1 View 1 Window 5
+a second window: Arrange 1 View 1 Window 6
+closed again: Arrange 1 View 1 Window 5
+the menu is open: Arrange 1 View 1 Window 40
+Window menu: Minimize | Minimize All | Zoom | Zoom All | Fill | Center | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile | < | Left of Screen | Right of Screen | > | - | Own (off) | Bring All to Front | Arrange in Front | Remove Window from Set (off) | - | Show Previous Tab (off) | Show Next Tab (off) | Move Tab to New Window (off) | Merge All Windows (off) | - | - | A
+opened as a menu of its own: Arrange 1 View 1 Window 40
+while the menu is open: Arrange 1 View 1 Window 40
+  and later: Arrange 1 View 1 Window 40
+Window menu: Minimize | Minimize All | Zoom | Zoom All | Fill | Center | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile | < | Left of Screen | Right of Screen | > | - | Own (off) | Bring All to Front | Arrange in Front | Remove Window from Set (off) | - | Show Previous Tab (off) | Show Next Tab (off) | Move Tab to New Window (off) | Merge All Windows (off) | - | - | A
+View menu: Bigger (off)
+== arrange
+before launching: Arrange 1 View 1 Window 4
+launched: Arrange 1 View 1 Window 4
+active: Arrange 1 View 1 Window 4
+window ordered front: Arrange 1 View 1 Window 5
+a moment later: Arrange 1 View 1 Window 5
+menus updated: Arrange 1 View 1 Window 5
+and later: Arrange 1 View 1 Window 5
+Window menu: Minimize | Zoom | Own | Bring All to Front | - | A
+View menu: Bigger
+the Window menu has been open: Arrange 1 View 1 Window 40
+screen 1728 1117, visible 0 0 1728 1087
+  at first               A [left 200 bottom 200 right 1028 top 487] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomFill:             A [left 0 bottom 0 right 0 top 0] zoomed key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomCenter:           A [left 614 bottom 343 right 614 top 344] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomLeft:             A [left 0 bottom 0 right 864 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomRight:            A [left 864 bottom 0 right 0 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomTop:              A [left 0 bottom 544 right 0 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomBottom:           A [left 0 bottom 0 right 0 top 543] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomTopLeft:          A [left 0 bottom 544 right 864 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomTopRight:         A [left 864 bottom 544 right 0 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomBottomLeft:       A [left 0 bottom 0 right 864 top 543] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomBottomRight:      A [left 864 bottom 0 right 0 top 543] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomLeftAndRight:     A [left 0 bottom 0 right 864 top 0] key B [left 864 bottom 0 right 0 top 0] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomLeftThreeUp:      A [left 0 bottom 0 right 864 top 0] key B [left 864 bottom 0 right 0 top 543] C [left 864 bottom 544 right 0 top 0]
+  _zoomUntile:: off
+  _zoomRightAndLeft:     A [left 864 bottom 0 right 0 top 0] key B [left 0 bottom 0 right 864 top 0] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomRightThreeUp:     A [left 864 bottom 0 right 0 top 0] key B [left 0 bottom 0 right 864 top 543] C [left 0 bottom 544 right 864 top 0]
+  _zoomUntile:: off
+  _zoomTopAndBottom:     A [left 0 bottom 544 right 0 top 0] key B [left 0 bottom 0 right 0 top 543] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomTopThreeUp:       A [left 0 bottom 544 right 0 top 0] key B [left 864 bottom 0 right 0 top 543] C [left 0 bottom 0 right 864 top 543]
+  _zoomUntile:: off
+  _zoomBottomAndTop:     A [left 0 bottom 0 right 0 top 543] key B [left 0 bottom 544 right 0 top 0] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  _zoomBottomThreeUp:    A [left 0 bottom 0 right 0 top 543] key B [left 864 bottom 544 right 0 top 0] C [left 0 bottom 544 right 864 top 0]
+  _zoomUntile:: off
+  _zoomQuarters:         A [left 0 bottom 0 right 864 top 543] key B [left 864 bottom 0 right 0 top 543] C [left 0 bottom 544 right 864 top 0]
+  _zoomUntile:: off
+  performZoom:           A [left 0 bottom 0 right 0 top 0] zoomed key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  zoomAll:               A [left 0 bottom 0 right 0 top 0] zoomed key B [left 0 bottom 0 right 0 top 0] zoomed C [left 0 bottom 0 right 0 top 0] zoomed
+  arrangeInFront:        A [left 200 bottom 200 right 1028 top 487] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  left, then top         A [left 0 bottom 544 right 0 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+    back                 A [left 0 bottom 544 right 0 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+    back again           A [left 0 bottom 544 right 0 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  fill twice             A [left 0 bottom 0 right 0 top 0] zoomed key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+    back                 A [left 0 bottom 0 right 0 top 0] zoomed key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  left, then moved       A [left 100 bottom 0 right 764 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+    back                 A [left 100 bottom 0 right 764 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  left, at least 900 wide A [left 0 bottom 0 right 828 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  right, at least 900 wide A [left 828 bottom 0 right 0 top 0] key B [left 300 bottom 260 right 908 top 447] C [left 340 bottom 320 right 968 top 467]
+  left & right, alone    A [left 0 bottom 0 right 864 top 0] key B [left 864 bottom 0 right 0 top 0] C [left 340 bottom 320 right 968 top 467]
+  _zoomUntile:: off
+  quarters, alone        A [left 0 bottom 0 right 864 top 543] key B [left 864 bottom 0 right 0 top 0] C [left 340 bottom 320 right 968 top 467]
+Window menu: Minimize | Minimize All | Zoom | Zoom All | Fill | Center | - | Move & Resize | < | Halves (off) | Left | Right | Top | Bottom | - | Quarters (off) | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange (off) | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size (off) | > | Full Screen Tile | < | Left of Screen | Right of Screen | > | - | Own (off) | Bring All to Front | Arrange in Front | Remove Window from Set (off) | - | Show Previous Tab (off) | Show Next Tab (off) | Move Tab to New Window (off) | Merge All Windows | - | - | A
+== usual
+before launching: Arrange 1 View 1 Window 3
+launched: Arrange 1 View 1 Window 3
+active: Arrange 1 View 1 Window 3
+window ordered front: Arrange 1 View 1 Window 4
+a moment later: Arrange 1 View 1 Window 4
+menus updated: Arrange 1 View 1 Window 4
+and later: Arrange 1 View 1 Window 4
+Window menu: Minimize | Zoom | - | Bring All to Front | - | A
+View menu: Bigger
+opened: Window menu: Minimize | Minimize All | Zoom | Zoom All | Fill | Center | - | Move & Resize | < | Halves | Left | Right | Top | Bottom | - | Quarters | Top Left | Top Right | Bottom Left | Bottom Right | - | Arrange | Left & Right | Left & Quarters | Right & Left | Right & Quarters | Top & Bottom | Top & Quarters | Bottom & Top | Bottom & Quarters | Quarters | - | Return to Previous Size | > | Full Screen Tile | < | Left of Screen | Right of Screen | > | - | Bring All to Front | Arrange in Front | Remove Window from Set (off) | - | Show Previous Tab (off) | Show Next Tab (off) | Move Tab to New Window (off) | Merge All Windows (off) | - | - | A
+View menu: Bigger

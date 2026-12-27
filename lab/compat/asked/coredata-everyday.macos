@@ -1,0 +1,70 @@
+# macOS 27.3, arm64
+temporary: existing 1 same 1
+ids of tags 1 1
+ids of a title raises NSUnknownKeyException: [<NSManagedObject 0x79e18601e0> valueForUndefinedKey:]: the entity Note is not key value coding-compliant for the key "title".
+existing a fault 0 error nil again same 1
+existing, not yet read: fault 0
+deleted here, not saved: 1 deleted 1 error nil 0
+deleted and saved: 0 NSCocoaErrorDomain 133000
+existing nil raises NSInvalidArgumentException: nil is not a valid object ID
+after refresh all: a a2 fault 0 changed 1, c fault 1, registered 4
+rolled back a a
+b in the first context: existing 0 error 133000 deleted 0
+coordinator block on main 0
+coordinator order 123
+name nil then mine; author nil then me; userInfo 0 then 1
+no sorting raises NSInvalidArgumentException: An instance of NSFetchedResultsController requires a fetch request with sort descriptors
+before: objects nil sections nil titles (
+) same request 1
+fetch 1: a c
+  sections 1: [nil nil 2: a c] titles 
+at 0.1 c path same
+at 0.9 raises NSInvalidArgumentException: no object at index 9 in section at index 0
+insert
+  will change, has a c
+  object b type 1 from nil to 0.1
+  did change, has a b c
+rename to z
+  will change, has a z c
+  object z type 3 from 0.1 to 0.2
+  did change, has a c z
+change in place
+  will change, has a c z
+  object z type 4 from 0.2 to 0.2
+  did change, has a c z
+save
+several at once
+  will change, has a zz z
+  object m type 1 from nil to 0.2
+  object 0 type 1 from nil to 0.0
+  object zz type 3 from 0.1 to 0.4
+  did change, has 0 a m z zz
+delete
+  will change, has 0 a m z zz
+  object z type 2 from 0.3 to nil
+  did change, has 0 a m zz
+something else
+merged by ids
+  will change, has 0 a9 m zz
+  object k type 1 from nil to 0.2
+  object a9 type 4 from 0.1 to 0.1
+  did change, has 0 a9 k m zz
+now 0 a9 k m zz
+with a predicate 1: 0 a9 m zz
+leaves the predicate
+  will change, has 0 a9 m zz
+  object 0 type 2 from 0.0 to nil
+  did change, has a9 m zz
+  sections 3: [w W 1: k] [x X 3: a9 m zz] [y Y 1: 0] titles W,X,Y
+section goes and comes
+  will change, has k a9 m zz 0
+  section new at 0 type 1 with 1
+  section w at 0 type 2 with 0
+  object k type 3 from 0.0 to 0.0
+  did change, has k a9 m zz 0
+  sections 3: [new N 1: k] [x X 3: a9 m zz] [y Y 1: 0] titles N,X,Y
+index of title X raises NSInternalInconsistencyException: Index title at 0 is not equal to 'X'
+index of the last 2
+title for H É nil
+reset
+objects 5

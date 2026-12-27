@@ -1,0 +1,24 @@
+diff --git a/src/external/cocotron/AppKit/NSWindow.m b/src/external/cocotron/AppKit/NSWindow.m
+--- a/src/external/cocotron/AppKit/NSWindow.m
++++ b/src/external/cocotron/AppKit/NSWindow.m
+@@ -6466,6 +6466,7 @@
+ 
+ - (void) _detachSheetContextAnimateAndOrderOut {
+     NSWindow *sheet = [NS_EXTRA(NSWindow, self)->_sheetContext sheet];
++    BOOL wasKey = [sheet isKeyWindow];
+     NSRect sheetFrame = [sheet frame];
+     sheetFrame.origin.y = NSMaxY(sheetFrame);
+     sheetFrame.size.height = 0;
+@@ -6486,6 +6487,12 @@
+ 
+     [NS_EXTRA(NSWindow, self)->_sheetContext release];
+     NS_EXTRA(NSWindow, self)->_sheetContext = nil;
++
++    // A key sheet leaves the keyboard with its parent when it closes.
++    NSWindow *key = [NSApp keyWindow];
++    if (wasKey && (key == sheet || key == nil) && [NSApp isActive] &&
++        [self isVisible] && ![self isMiniaturized] && [self canBecomeKeyWindow])
++        [self makeKeyWindow];
+ 
+     [self postNotificationName: NSWindowDidEndSheetNotification];
+ }

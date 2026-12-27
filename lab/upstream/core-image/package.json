@@ -1,0 +1,51 @@
+{
+ "title": "Core Image: a working engine and the documented filters",
+ "repositories": [
+  {
+   "repo": "darling",
+   "folders": [
+    "src/frameworks/CoreImage",
+    "tests/src",
+    "tests/CMakeLists.txt"
+   ],
+   "commits": [
+    {
+     "message": "CoreImage: images are recipes that a context works out, and the documented filters compute",
+     "from": [
+      {
+       "patch": "picture-filters-darling"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "repo": "darling-cocotron",
+   "folders": [
+    "AppKit",
+    "CoreText",
+    "tests"
+   ],
+   "commits": [
+    {
+     "message": "NSCIImageRep draws its image, and NSBitmapImageRep takes one",
+     "from": [
+      {
+       "patch": "picture-filters-cocotron"
+      }
+     ]
+    },
+    {
+     "message": "CoreText: text without a font is set in Helvetica 12",
+     "from": []
+    }
+   ]
+  }
+ ],
+ "tests": [
+  "coreimage_filters",
+  "coreimage_recipes",
+  "coreimage_cpu_pipeline",
+  "appkit-ciimage-drawing"
+ ]
+}

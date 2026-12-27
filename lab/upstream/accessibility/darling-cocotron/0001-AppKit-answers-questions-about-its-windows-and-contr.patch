@@ -1,0 +1,1517 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:42:36 +0000
+Subject: [PATCH] AppKit: answers questions about its windows and controls from
+ other programs
+
+---
+ AppKit/CMakeLists.txt               |   1 +
+ AppKit/NSAccessibility.m            |  51 +-
+ AppKit/NSAccessibilityProtocols.m   |  66 ++
+ AppKit/NSAccessibilityServer.m      | 965 ++++++++++++++++++++++++++++
+ AppKit/NSAccessibilityStorage.h     |   8 +
+ AppKit/NSApplication.m              |   3 +
+ tests/appkit-accessibility-server.m | 263 ++++++++
+ 7 files changed, 1320 insertions(+), 37 deletions(-)
+ create mode 100644 AppKit/NSAccessibilityServer.m
+ create mode 100644 tests/appkit-accessibility-server.m
+
+diff --git a/AppKit/CMakeLists.txt b/AppKit/CMakeLists.txt
+index aa321fd9..5e9e34a0 100644
+--- a/AppKit/CMakeLists.txt
++++ b/AppKit/CMakeLists.txt
+@@ -472,6 +472,7 @@ set(AppKit_sources
+ 	NSAccessibilityCustomRotor.m
+ 	NSAccessibilityElement.m
+ 	NSAccessibilityRemoteUIElement.m
++	NSAccessibilityServer.m
+ 	NSKeyValueBinding.m
+ 	NSCandidateListTouchBarItem.m
+ 	NSTouchBarItem.m
+diff --git a/AppKit/NSAccessibility.m b/AppKit/NSAccessibility.m
+index 71e12ed4..2de9d6a7 100644
+--- a/AppKit/NSAccessibility.m
++++ b/AppKit/NSAccessibility.m
+@@ -622,9 +622,6 @@ NSPoint NSAccessibilityPointInView(NSView *parentView, NSPoint point) {
+     return NSAccessibilityFrameInView(parentView, NSMakeRect(point.x, point.y, 0, 0)).origin;
+ }
+ 
+-void NSAccessibilityPostNotification(id element, NSAccessibilityNotificationName notification) {
+-}
+-
+ static NSDictionary *roleDescriptionTable;
+ static pthread_once_t roleDescriptionsOnce = PTHREAD_ONCE_INIT;
+ 
+@@ -825,7 +822,8 @@ static BOOL accessibilitySelectorAllowed(id element, SEL selector) {
+     return YES;
+ }
+ 
+-static SEL modernActionSelectorForName(NSAccessibilityActionName action) {
++// The actions that have a method of their own in the NSAccessibility protocol.
++SEL _NSAccessibilityActionMethodAtIndex(size_t index, NSAccessibilityActionName *name) {
+     struct {
+         NSString *const *name;
+         SEL selector;
+@@ -842,9 +840,18 @@ static SEL modernActionSelectorForName(NSAccessibilityActionName action) {
+         {&NSAccessibilityShowDefaultUIAction, @selector(accessibilityPerformShowDefaultUI)},
+         {&NSAccessibilityShowMenuAction, @selector(accessibilityPerformShowMenu)},
+     };
+-    for (size_t i = 0; i < sizeof(actions) / sizeof(actions[0]); i++) {
+-        if ([action isEqualToString: *actions[i].name])
+-            return actions[i].selector;
++    if (index >= sizeof(actions) / sizeof(actions[0]))
++        return NULL;
++    *name = *actions[index].name;
++    return actions[index].selector;
++}
++
++static SEL modernActionSelectorForName(NSAccessibilityActionName action) {
++    NSAccessibilityActionName name;
++    SEL selector;
++    for (size_t i = 0; (selector = _NSAccessibilityActionMethodAtIndex(i, &name)) != NULL; i++) {
++        if ([action isEqualToString: name])
++            return selector;
+     }
+     return NULL;
+ }
+@@ -972,36 +979,6 @@ NSArray *NSAccessibilityUnignoredChildrenForOnlyChild(id originalChild) {
+ 
+ @end
+ 
+-void NSAccessibilityPostNotificationWithUserInfo(id element,
+-                                                 NSAccessibilityNotificationName notification,
+-                                                 NSDictionary<NSAccessibilityNotificationUserInfoKey, id> *userInfo)
+-{
+-    // Like NSAccessibilityPostNotification: there is no assistive client to tell.
+-}
+-
+-// Private: tells the accessibility server that the focused element changed, so
+-// it asks the application for it again. Darling has no accessibility server
+-// (see NSAccessibilityPostNotification), so there is nobody to tell.
+-void NSAccessibilityHandleFocusChanged(void) {
+-}
+-
+-// Private: the AXUIElementRef (a Create rule reference) that stands for an
+-// accessibility element of this process, for embedding the element in
+-// attributed strings handed to assistive clients. Darling's HIServices has no
+-// AXUIElement type to make one of, so there is no such reference: NULL, as
+-// for an element that cannot be represented.
+-CFTypeRef NSAccessibilityCreateAXUIElementRef(id element) {
+-    return NULL;
+-}
+-
+-// Private: an element going away tells AppKit to forget the unique id it
+-// handed to the accessibility server for that element. Darling has no
+-// accessibility server (see NSAccessibilityPostNotification) and hands out no
+-// ids, so there is nothing to forget. As on macOS 26.7.3, observed through
+-// the call, any object, nil, or one already unregistered is fine.
+-void NSAccessibilityUnregisterUniqueIdForUIElement(id element) {
+-}
+-
+ NSString *NSAccessibilityActionDescription(NSAccessibilityActionName action) {
+     if (action == nil)
+         return @"";
+diff --git a/AppKit/NSAccessibilityProtocols.m b/AppKit/NSAccessibilityProtocols.m
+index bbac45d7..a0dfbc47 100644
+--- a/AppKit/NSAccessibilityProtocols.m
++++ b/AppKit/NSAccessibilityProtocols.m
+@@ -43,6 +43,7 @@
+ #import <AppKit/NSPopUpButtonCell.h>
+ #import <AppKit/NSSliderCell.h>
+ #import <AppKit/NSTextFieldCell.h>
++#import <AppKit/NSTextView.h>
+ #import <AppKit/NSView.h>
+ #import <AppKit/NSWindow.h>
+ #import <objc/runtime.h>
+@@ -145,6 +146,18 @@ id _NSAccessibilityLegacyAttributeValue(id element, NSString *attribute) {
+     return nil;
+ }
+ 
++// The deepest element at a point of the screen, which the receiver is taken to contain (documented). Of children that
++// overlap the last one is in front, as with subviews.
++// https://developer.apple.com/documentation/objectivec/nsobject-swift.class/accessibilityhittest(_:)
++id _NSAccessibilityHitTest(id element, NSPoint point) {
++    for (id child in [[element accessibilityChildren] reverseObjectEnumerator]) {
++        if (![child respondsToSelector: @selector(accessibilityFrame)] || !NSPointInRect(point, [child accessibilityFrame]))
++            continue;
++        return [child respondsToSelector: @selector(accessibilityHitTest:)] ? [child accessibilityHitTest: point] : child;
++    }
++    return NSAccessibilityUnignoredAncestor(element);
++}
++
+ SEL _NSAccessibilityModernSetterForAttribute(NSString *attribute) {
+     if ([attribute isEqualToString: NSAccessibilityFocusedAttribute])
+         return @selector(setAccessibilityFocused:);
+@@ -189,6 +202,10 @@ static NSArray *viewChildren(NSView *view) {
+ 
+ ACCESSIBILITY_COMMON_METHODS
+ 
++- (id) accessibilityFocusedUIElement {
++    return NSAccessibilityUnignoredAncestor(self);
++}
++
+ - (BOOL) isAccessibilityElement {
+     return _NSAccessibilityStoredBool(self, _NSAccessibilityElementKey, NO);
+ }
+@@ -256,9 +273,38 @@ ACCESSIBILITY_COMMON_METHODS
+ 
+ @end
+ 
++// The documentation has NSTextView conform to NSAccessibilityElement and NSAccessibilityNavigableStaticText, and names the text area role for a text of
++// several lines. A window's shared field editor only stands in for the field that it edits.
++// Test: tests/appkit-accessibility-server.m
++@implementation NSTextView (NSAccessibility)
++
++- (BOOL) isAccessibilityElement {
++    return _NSAccessibilityStoredBool(self, _NSAccessibilityElementKey, ![self isFieldEditor]);
++}
++
++- (id) accessibilityFocusedUIElement {
++    id field = [self isFieldEditor] ? [self delegate] : nil;
++    return [field isKindOfClass: [NSControl class]] ? [field accessibilityFocusedUIElement] : [super accessibilityFocusedUIElement];
++}
++
++- (NSAccessibilityRole) accessibilityRole {
++    return _NSAccessibilityStoredObject(self, NSAccessibilityRoleAttribute, NSAccessibilityTextAreaRole);
++}
++
++- (id) accessibilityValue {
++    return _NSAccessibilityStoredObject(self, NSAccessibilityValueAttribute, [self string]);
++}
++
++@end
++
+ @implementation NSControl (NSAccessibility)
+ 
+ // A control stands for its cell, which is the element.
++- (id) accessibilityFocusedUIElement {
++    id cell = [self cell];
++    return ![self isAccessibilityElement] && [cell isAccessibilityElement] ? cell : [super accessibilityFocusedUIElement];
++}
++
+ - (NSArray *) accessibilityChildren {
+     id value;
+     if (_NSAccessibilityStoredValue(self, NSAccessibilityChildrenAttribute, &value))
+@@ -292,6 +338,10 @@ ACCESSIBILITY_COMMON_METHODS
+ 
+ ACCESSIBILITY_COMMON_METHODS
+ 
++- (id) accessibilityFocusedUIElement {
++    return NSAccessibilityUnignoredAncestor(self);
++}
++
+ - (BOOL) isAccessibilityElement {
+     return _NSAccessibilityStoredBool(self, _NSAccessibilityElementKey, YES);
+ }
+@@ -389,6 +439,14 @@ static BOOL imageIsNamed(NSImage *image, NSString *name, NSString *highlightedNa
+     return nil;
+ }
+ 
++// Pressing a button is documented as the same as clicking it.
++- (BOOL) accessibilityPerformPress {
++    if (![self isEnabled])
++        return NO;
++    [self performClick: nil];
++    return YES;
++}
++
+ @end
+ 
+ @implementation NSPopUpButtonCell (NSAccessibility)
+@@ -585,6 +643,14 @@ ACCESSIBILITY_COMMON_METHODS
+ 
+ ACCESSIBILITY_COMMON_METHODS
+ 
++- (id) accessibilityFocusedUIElement {
++    NSResponder *first = [self firstResponder];
++
++    if (first == nil || first == self || ![first respondsToSelector: _cmd])
++        return self;
++    return [first accessibilityFocusedUIElement];
++}
++
+ - (BOOL) isAccessibilityElement {
+     return _NSAccessibilityStoredBool(self, _NSAccessibilityElementKey, YES);
+ }
+diff --git a/AppKit/NSAccessibilityServer.m b/AppKit/NSAccessibilityServer.m
+new file mode 100644
+index 00000000..880d8db4
+--- /dev/null
++++ b/AppKit/NSAccessibilityServer.m
+@@ -0,0 +1,965 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// How other applications see and steer this one's windows, menus and controls: the answers to what HIServices' AXUIElement functions ask
++// (AXUIElement.c), and the news for its observers. Window managers, launchers, text expanders and screen readers work through these.
++//
++// An element is known outside by a number, given out when it is first mentioned; the application itself is 0. The attributes are those that the
++// element's own accessibility methods answer to; for windows, the application and text views the ones below come on top, as macOS has them.
++// Positions are counted downwards from the top left corner of the main screen outside, and upwards from the bottom left one in AppKit.
++//
++// Test: tests/appkit-accessibility-server.m
++
++#import <AppKit/AppKit.h>
++#import <ApplicationServices/ApplicationServices.h>
++#import <HIServices/AXServer.h>
++#import <objc/runtime.h>
++#import "NSAccessibilityStorage.h"
++
++APPKIT_EXPORT id NSAccessibilityEntryPointValueForAttribute(id element, NSString *attribute);
++
++@interface NSObject (NSAccessibilityParameters)
++- (id) accessibilityAttributeValue: (NSString *) attribute forParameter: (id) parameter;
++@end
++
++#pragma mark Numbers
++
++extern id objc_loadWeakRetained(id *location);
++extern id objc_storeWeakOrNil(id *location, id object);
++
++@interface _NSAccessibilityNumbered : NSObject {
++  @public
++    id weak;
++    id kept; // for the few that cannot be referred to weakly
++}
++@end
++
++@implementation _NSAccessibilityNumbered
++
++- (id) copyElement {
++    return kept != nil ? [kept retain] : objc_loadWeakRetained(&weak);
++}
++
++@end
++
++static char numberKey;
++static NSMutableDictionary *numbered;
++static uint64_t lastNumber;
++
++static uint64_t numberOf(id element) {
++    if (element == NSApp)
++        return 0;
++    NSNumber *number = objc_getAssociatedObject(element, &numberKey);
++    if (number == nil) {
++        _NSAccessibilityNumbered *entry = [_NSAccessibilityNumbered new];
++        number = [NSNumber numberWithUnsignedLongLong: ++lastNumber];
++        if (objc_storeWeakOrNil(&entry->weak, element) == nil)
++            entry->kept = [element retain];
++        if (numbered == nil)
++            numbered = [NSMutableDictionary new];
++        [numbered setObject: entry forKey: number];
++        [entry release];
++        objc_setAssociatedObject(element, &numberKey, number, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++    }
++    return [number unsignedLongLongValue];
++}
++
++static id elementNumbered(uint64_t number) {
++    if (number == 0)
++        return NSApp;
++    NSNumber *key = [NSNumber numberWithUnsignedLongLong: number];
++    id element = [[[numbered objectForKey: key] copyElement] autorelease];
++    if (element == nil)
++        [numbered removeObjectForKey: key];
++    return element;
++}
++
++CFTypeRef NSAccessibilityCreateAXUIElementRef(id element) {
++    return element != nil ? _DarlingAXElementCreate(numberOf(element)) : NULL;
++}
++
++void NSAccessibilityUnregisterUniqueIdForUIElement(id element) {
++    NSNumber *number = element != nil ? objc_getAssociatedObject(element, &numberKey) : nil;
++    if (number == nil)
++        return;
++    [numbered removeObjectForKey: number];
++    objc_setAssociatedObject(element, &numberKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++#pragma mark Values
++
++static CGFloat mainScreenHeight(void) {
++    NSArray *screens = [NSScreen screens];
++    return [screens count] > 0 ? NSMaxY([[screens objectAtIndex: 0] frame]) : 0;
++}
++
++static id axValue(AXValueType type, const void *value) {
++    return [(id) AXValueCreate(type, value) autorelease];
++}
++
++static id outside(id value);
++
++static NSArray *allOutside(NSArray *values) {
++    NSMutableArray *all = [NSMutableArray array];
++    for (id value in values)
++        [all addObject: outside(value)];
++    return all;
++}
++
++// What stands for a value outside of this application.
++static id outside(id value) {
++    if (value == nil)
++        return [NSNull null];
++    if ([value isKindOfClass: [NSArray class]])
++        return allOutside(value);
++    if ([value isKindOfClass: [NSDictionary class]]) {
++        NSMutableDictionary *all = [NSMutableDictionary dictionary];
++        for (id key in value)
++            [all setObject: outside([value objectForKey: key]) forKey: key];
++        return all;
++    }
++    if ([value isKindOfClass: [NSString class]] || [value isKindOfClass: [NSNumber class]] || [value isKindOfClass: [NSDate class]] ||
++        [value isKindOfClass: [NSData class]] || [value isKindOfClass: [NSURL class]] || [value isKindOfClass: [NSAttributedString class]] ||
++        [value isKindOfClass: [NSNull class]])
++        return value;
++    if (CFGetTypeID((CFTypeRef) value) == AXUIElementGetTypeID() || CFGetTypeID((CFTypeRef) value) == AXValueGetTypeID())
++        return value;
++    if ([value isKindOfClass: [NSValue class]]) {
++        const char *type = [value objCType];
++        if (strcmp(type, @encode(NSPoint)) == 0) {
++            NSPoint point = [value pointValue];
++            return axValue(kAXValueTypeCGPoint, &point);
++        }
++        if (strcmp(type, @encode(NSSize)) == 0) {
++            NSSize size = [value sizeValue];
++            return axValue(kAXValueTypeCGSize, &size);
++        }
++        if (strcmp(type, @encode(NSRect)) == 0) {
++            NSRect rect = [value rectValue];
++            return axValue(kAXValueTypeCGRect, &rect);
++        }
++        if (strcmp(type, @encode(NSRange)) == 0) {
++            NSRange range = [value rangeValue];
++            CFRange cfRange = CFRangeMake(range.location, range.length);
++            return axValue(kAXValueTypeCFRange, &cfRange);
++        }
++        return [value description];
++    }
++    if ([value respondsToSelector: @selector(accessibilityRole)] || [value respondsToSelector: @selector(accessibilityAttributeNames)])
++        return [(id) NSAccessibilityCreateAXUIElementRef(value) autorelease];
++    return [value description];
++}
++
++// The other way: what a method of an element here wants to be given.
++static id inside(id value) {
++    if (value == nil || value == [NSNull null])
++        return nil;
++    if ([value isKindOfClass: [NSArray class]]) {
++        NSMutableArray *all = [NSMutableArray array];
++        for (id one in value) {
++            id mine = inside(one);
++            if (mine != nil)
++                [all addObject: mine];
++        }
++        return all;
++    }
++    if (CFGetTypeID((CFTypeRef) value) == AXUIElementGetTypeID()) {
++        uint64_t number;
++        return _DarlingAXElementGetNumber((AXUIElementRef) value, &number) ? elementNumbered(number) : nil;
++    }
++    if (CFGetTypeID((CFTypeRef) value) == AXValueGetTypeID()) {
++        CGRect rect;
++        CFRange range;
++        AXValueRef held = (AXValueRef) value;
++        if (AXValueGetValue(held, kAXValueTypeCGPoint, &rect.origin))
++            return [NSValue valueWithPoint: rect.origin];
++        if (AXValueGetValue(held, kAXValueTypeCGSize, &rect.size))
++            return [NSValue valueWithSize: rect.size];
++        if (AXValueGetValue(held, kAXValueTypeCGRect, &rect))
++            return [NSValue valueWithRect: rect];
++        if (AXValueGetValue(held, kAXValueTypeCFRange, &range))
++            return [NSValue valueWithRange: NSMakeRange(range.location, range.length)];
++        return nil;
++    }
++    return value;
++}
++
++#pragma mark Attributes that AppKit's own classes have besides those of the protocol
++
++static NSRect frameOutside(NSRect frame) {
++    frame.origin.y = mainScreenHeight() - NSMaxY(frame);
++    return frame;
++}
++
++// The attributes with a method of their own in the NSAccessibility protocol, for elements that only have those.
++static id protocolValue(id element, NSString *attribute, BOOL *known) {
++    static const struct {
++        NSString *const *name;
++        const char *method;
++        char kind; // object, bool, integer or range
++    } table[] = {
++        {&NSAccessibilityMinValueAttribute, "accessibilityMinValue", 'o'},
++        {&NSAccessibilityMaxValueAttribute, "accessibilityMaxValue", 'o'},
++        {&NSAccessibilityPlaceholderValueAttribute, "accessibilityPlaceholderValue", 'o'},
++        {&NSAccessibilitySelectedAttribute, "isAccessibilitySelected", 'b'},
++        {&NSAccessibilityExpandedAttribute, "isAccessibilityExpanded", 'b'},
++        {&NSAccessibilitySelectedTextAttribute, "accessibilitySelectedText", 'o'},
++        {&NSAccessibilitySelectedTextRangeAttribute, "accessibilitySelectedTextRange", 'r'},
++        {&NSAccessibilityVisibleCharacterRangeAttribute, "accessibilityVisibleCharacterRange", 'r'},
++        {&NSAccessibilityNumberOfCharactersAttribute, "accessibilityNumberOfCharacters", 'i'},
++        {&NSAccessibilityInsertionPointLineNumberAttribute, "accessibilityInsertionPointLineNumber", 'i'},
++        {&NSAccessibilityRowsAttribute, "accessibilityRows", 'o'},
++        {&NSAccessibilityVisibleRowsAttribute, "accessibilityVisibleRows", 'o'},
++        {&NSAccessibilitySelectedRowsAttribute, "accessibilitySelectedRows", 'o'},
++        {&NSAccessibilityColumnsAttribute, "accessibilityColumns", 'o'},
++        {&NSAccessibilityVisibleColumnsAttribute, "accessibilityVisibleColumns", 'o'},
++        {&NSAccessibilitySelectedColumnsAttribute, "accessibilitySelectedColumns", 'o'},
++        {&NSAccessibilitySelectedChildrenAttribute, "accessibilitySelectedChildren", 'o'},
++        {&NSAccessibilityVisibleChildrenAttribute, "accessibilityVisibleChildren", 'o'},
++        {&NSAccessibilityTabsAttribute, "accessibilityTabs", 'o'},
++        {&NSAccessibilityContentsAttribute, "accessibilityContents", 'o'},
++        {&NSAccessibilityHeaderAttribute, "accessibilityHeader", 'o'},
++        {&NSAccessibilityURLAttribute, "accessibilityURL", 'o'},
++        {&NSAccessibilityTitleUIElementAttribute, "accessibilityTitleUIElement", 'o'},
++        {&NSAccessibilityValueDescriptionAttribute, "accessibilityValueDescription", 'o'},
++    };
++    for (size_t i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
++        if (![attribute isEqualToString: *table[i].name])
++            continue;
++        SEL selector = sel_getUid(table[i].method);
++        if (![element respondsToSelector: selector])
++            return nil;
++        IMP method = [element methodForSelector: selector];
++        id value;
++        switch (table[i].kind) {
++            case 'b': value = [NSNumber numberWithBool: ((BOOL (*)(id, SEL)) method)(element, selector)]; break;
++            case 'i': value = [NSNumber numberWithInteger: ((NSInteger (*)(id, SEL)) method)(element, selector)]; break;
++            case 'r': value = [NSValue valueWithRange: ((NSRange (*)(id, SEL)) method)(element, selector)]; break;
++            default: value = ((id (*)(id, SEL)) method)(element, selector); break;
++        }
++        *known = value != nil;
++        return value;
++    }
++    return nil;
++}
++
++// GUESS: macOS documents the names of the subroles, not which window has which. A titled window that can be zoomed or minimized is a
++// standard one and any other titled one a dialog; a floating panel is a floating window; without a title bar it is unknown.
++static NSString *windowSubrole(NSWindow *window) {
++    NSUInteger mask = [window styleMask];
++    if (!(mask & NSWindowStyleMaskTitled))
++        return NSAccessibilityUnknownSubrole;
++    if ([window isKindOfClass: [NSPanel class]] && [(NSPanel *) window isFloatingPanel])
++        return NSAccessibilityFloatingWindowSubrole;
++    if (mask & (NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable))
++        return NSAccessibilityStandardWindowSubrole;
++    return NSAccessibilityDialogSubrole;
++}
++
++// The windows that a user can get at: on the screen or in the Dock, from front to back. -orderedWindows also has those that were closed.
++static NSArray *applicationWindows(void) {
++    NSMutableArray *windows = [NSMutableArray array];
++    for (NSWindow *window in [[NSApp orderedWindows] arrayByAddingObjectsFromArray: [NSApp windows]]) {
++        if (([window isVisible] || [window isMiniaturized]) && ![windows containsObject: window])
++            [windows addObject: window];
++    }
++    return NSAccessibilityUnignoredChildren(windows);
++}
++
++static NSArray *applicationNames(void) {
++    return [NSArray arrayWithObjects: NSAccessibilityWindowsAttribute, NSAccessibilityMainWindowAttribute, NSAccessibilityFocusedWindowAttribute,
++                                      NSAccessibilityFocusedUIElementAttribute, NSAccessibilityMenuBarAttribute, NSAccessibilityFrontmostAttribute,
++                                      NSAccessibilityHiddenAttribute, nil];
++}
++
++static NSArray *windowNames(void) {
++    return [NSArray arrayWithObjects: NSAccessibilityMainAttribute, NSAccessibilityMinimizedAttribute, @"AXFullScreen", NSAccessibilityModalAttribute,
++                                      NSAccessibilityCloseButtonAttribute, NSAccessibilityZoomButtonAttribute, NSAccessibilityMinimizeButtonAttribute,
++                                      NSAccessibilityToolbarButtonAttribute, NSAccessibilityDefaultButtonAttribute, NSAccessibilityDocumentAttribute, nil];
++}
++
++static NSArray *textNames(void) {
++    return [NSArray arrayWithObjects: NSAccessibilitySelectedTextAttribute, NSAccessibilitySelectedTextRangeAttribute,
++                                      NSAccessibilityNumberOfCharactersAttribute, nil];
++}
++
++// The text that an element shows: a text view its own, a field that is being edited that of its editor.
++static NSText *textOf(id element) {
++    if ([element isKindOfClass: [NSText class]])
++        return element;
++    if ([element isKindOfClass: [NSTextFieldCell class]] && [[element controlView] isKindOfClass: [NSControl class]])
++        return [(NSControl *) [element controlView] currentEditor];
++    return nil;
++}
++
++static NSNumber *yes(BOOL value) { return [NSNumber numberWithBool: value]; }
++
++// What a helper has set the application's attribute "AXEnhancedUserInterface" to: it wants everything that can be told.
++static BOOL enhancedUserInterface;
++
++static id ownValue(id element, NSString *attribute, BOOL *known) {
++    *known = YES;
++    if ([attribute isEqualToString: NSAccessibilityPositionAttribute] && element != NSApp)
++        return [NSValue valueWithPoint: frameOutside([element accessibilityFrame]).origin];
++    if ([attribute isEqualToString: NSAccessibilitySizeAttribute] && element != NSApp)
++        return [NSValue valueWithSize: [element accessibilityFrame].size];
++    if ([attribute isEqualToString: @"AXFrame"] && element != NSApp)
++        return [NSValue valueWithRect: frameOutside([element accessibilityFrame])];
++    if (element == NSApp) {
++        if ([attribute isEqualToString: NSAccessibilityWindowsAttribute])
++            return applicationWindows();
++        if ([attribute isEqualToString: NSAccessibilityMainWindowAttribute])
++            return [NSApp mainWindow];
++        if ([attribute isEqualToString: NSAccessibilityFocusedWindowAttribute])
++            return [NSApp keyWindow] != nil ? [NSApp keyWindow] : [NSApp mainWindow];
++        if ([attribute isEqualToString: NSAccessibilityFocusedUIElementAttribute]) {
++            NSWindow *window = [NSApp keyWindow];
++            return NSAccessibilityUnignoredAncestor(window != nil ? [window accessibilityFocusedUIElement] : nil);
++        }
++        if ([attribute isEqualToString: NSAccessibilityMenuBarAttribute])
++            return [NSApp mainMenu];
++        if ([attribute isEqualToString: @"AXEnhancedUserInterface"])
++            return yes(enhancedUserInterface);
++        if ([attribute isEqualToString: NSAccessibilityFrontmostAttribute])
++            return yes([NSApp isActive]);
++        if ([attribute isEqualToString: NSAccessibilityHiddenAttribute])
++            return yes([NSApp isHidden]);
++        if ([attribute isEqualToString: NSAccessibilityTitleAttribute]) {
++            NSString *title = [NSApp accessibilityTitle];
++            return title != nil ? title : [[NSProcessInfo processInfo] processName];
++        }
++    }
++    if ([element isKindOfClass: [NSWindow class]]) {
++        NSWindow *window = element;
++        if ([attribute isEqualToString: NSAccessibilitySubroleAttribute]) {
++            NSString *subrole = [window accessibilitySubrole];
++            return subrole != nil ? subrole : windowSubrole(window);
++        }
++        if ([attribute isEqualToString: NSAccessibilityRoleDescriptionAttribute])
++            return NSAccessibilityRoleDescription([window accessibilityRole], ownValue(window, NSAccessibilitySubroleAttribute, known));
++        if ([attribute isEqualToString: NSAccessibilityMainAttribute])
++            return yes([window isMainWindow]);
++        if ([attribute isEqualToString: NSAccessibilityFocusedAttribute])
++            return yes([window isKeyWindow]);
++        if ([attribute isEqualToString: NSAccessibilityMinimizedAttribute])
++            return yes([window isMiniaturized]);
++        if ([attribute isEqualToString: @"AXFullScreen"])
++            return yes(([window styleMask] & NSWindowStyleMaskFullScreen) != 0);
++        if ([attribute isEqualToString: NSAccessibilityModalAttribute])
++            return yes([NSApp modalWindow] == window);
++        if ([attribute isEqualToString: NSAccessibilityCloseButtonAttribute])
++            return [[window standardWindowButton: NSWindowCloseButton] cell];
++        if ([attribute isEqualToString: NSAccessibilityZoomButtonAttribute])
++            return [[window standardWindowButton: NSWindowZoomButton] cell];
++        if ([attribute isEqualToString: NSAccessibilityMinimizeButtonAttribute])
++            return [[window standardWindowButton: NSWindowMiniaturizeButton] cell];
++        if ([attribute isEqualToString: NSAccessibilityToolbarButtonAttribute])
++            return [[window standardWindowButton: NSWindowToolbarButton] cell];
++        if ([attribute isEqualToString: NSAccessibilityDefaultButtonAttribute])
++            return [window defaultButtonCell];
++        if ([attribute isEqualToString: NSAccessibilityDocumentAttribute])
++            return [window accessibilityDocument];
++    }
++    if ([element isKindOfClass: [NSView class]] || [element isKindOfClass: [NSCell class]]) {
++        NSView *view = [element isKindOfClass: [NSCell class]] ? [element controlView] : element;
++        if ([attribute isEqualToString: NSAccessibilityWindowAttribute] || [attribute isEqualToString: NSAccessibilityTopLevelUIElementAttribute]) {
++            id window = [attribute isEqualToString: NSAccessibilityWindowAttribute] ? [element accessibilityWindow]
++                                                                                   : [element accessibilityTopLevelUIElement];
++            return window != nil ? window : [view window];
++        }
++        if ([attribute isEqualToString: NSAccessibilityFocusedAttribute] && ![element isAccessibilityFocused])
++            return yes([view window] != nil && [[view window] firstResponder] == view);
++    }
++    if ([element isKindOfClass: [NSMenu class]]) {
++        // What a menu says to other programs on macOS 26.7.3, as noted at NSMenu in NSAccessibilityProtocols.m; the menu's own methods follow 10.14.4.
++        NSMenu *menu = element;
++        if ([attribute isEqualToString: NSAccessibilityRoleAttribute] && [menu accessibilityRole] == nil)
++            return menu == [NSApp mainMenu] ? NSAccessibilityMenuBarRole : NSAccessibilityMenuRole;
++        if ([attribute isEqualToString: NSAccessibilityRoleDescriptionAttribute])
++            return NSAccessibilityRoleDescription(ownValue(menu, NSAccessibilityRoleAttribute, known), nil);
++        if ([attribute isEqualToString: NSAccessibilityChildrenAttribute] && [[menu accessibilityChildren] count] == 0) {
++            NSMutableArray *items = [NSMutableArray array];
++            for (NSMenuItem *item in [menu itemArray]) {
++                if (![item isHidden])
++                    [items addObject: item];
++            }
++            return items;
++        }
++        if ([attribute isEqualToString: NSAccessibilityParentAttribute] && [menu accessibilityParent] == nil) {
++            for (NSMenuItem *item in [[menu supermenu] itemArray]) {
++                if ([item submenu] == menu)
++                    return item;
++            }
++            return NSApp;
++        }
++        if ([attribute isEqualToString: NSAccessibilityEnabledAttribute])
++            return yes(YES);
++    }
++    NSText *text = textOf(element);
++    if (text != nil) {
++        if ([attribute isEqualToString: NSAccessibilityValueAttribute])
++            return text == element && [text accessibilityValue] != nil ? [text accessibilityValue] : [text string];
++        if ([attribute isEqualToString: NSAccessibilitySelectedTextAttribute])
++            return [[text string] substringWithRange: [text selectedRange]];
++        if ([attribute isEqualToString: NSAccessibilitySelectedTextRangeAttribute])
++            return [NSValue valueWithRange: [text selectedRange]];
++        if ([attribute isEqualToString: NSAccessibilityNumberOfCharactersAttribute])
++            return [NSNumber numberWithUnsignedInteger: [[text string] length]];
++    }
++    *known = NO;
++    return protocolValue(element, attribute, known);
++}
++
++static NSArray *attributeNames(id element) {
++    NSMutableArray *names = [NSMutableArray array];
++    if ([element respondsToSelector: @selector(accessibilityAttributeNames)])
++        [names addObjectsFromArray: [element accessibilityAttributeNames]];
++    NSMutableArray *more = [NSMutableArray array];
++    if (element == NSApp)
++        [more addObjectsFromArray: applicationNames()];
++    else if ([element respondsToSelector: @selector(accessibilityFrame)])
++        [more addObjectsFromArray: [NSArray arrayWithObjects: NSAccessibilityPositionAttribute, NSAccessibilitySizeAttribute, @"AXFrame", nil]];
++    if ([element isKindOfClass: [NSWindow class]])
++        [more addObjectsFromArray: windowNames()];
++    if (textOf(element) != nil)
++        [more addObjectsFromArray: textNames()];
++    for (NSString *name in more) {
++        if (![names containsObject: name])
++            [names addObject: name];
++    }
++    return names;
++}
++
++// The element's own word counts first where a program has taken the older methods into its own hands; those speak of positions from the
++// bottom left corner of the element and the screen.
++static BOOL answersItself(id element, NSString *attribute) {
++    static Class const *bases;
++    SEL selector = @selector(accessibilityAttributeValue:);
++    if (![element respondsToSelector: selector])
++        return NO;
++    if (bases == NULL) {
++        static Class known[8];
++        Class all[] = {[NSView class], [NSControl class], [NSCell class], [NSMenuItem class], [NSMenu class], [NSWindow class], [NSApplication class],
++                       [NSAccessibilityElement class]};
++        memcpy(known, all, sizeof(all));
++        bases = known;
++    }
++    IMP method = [element methodForSelector: selector];
++    for (size_t i = 0; i < 8; i++) {
++        if (method == [bases[i] instanceMethodForSelector: selector])
++            return NO;
++    }
++    return ![element respondsToSelector: @selector(accessibilityAttributeNames)] || [[element accessibilityAttributeNames] containsObject: attribute];
++}
++
++static id valueOf(id element, NSString *attribute, BOOL *known) {
++    *known = YES;
++    if (answersItself(element, attribute)) {
++        id value = [element accessibilityAttributeValue: attribute];
++        if ([attribute isEqualToString: NSAccessibilityPositionAttribute] && [value isKindOfClass: [NSValue class]]) {
++            NSPoint point = [value pointValue];
++            NSSize size = [[element accessibilityAttributeValue: NSAccessibilitySizeAttribute] sizeValue];
++            point.y = mainScreenHeight() - point.y - size.height;
++            return [NSValue valueWithPoint: point];
++        }
++        if (value != nil)
++            return value;
++    }
++    id value = ownValue(element, attribute, known);
++    if (*known)
++        return value;
++    value = NSAccessibilityEntryPointValueForAttribute(element, attribute);
++    *known = value != nil || [attributeNames(element) containsObject: attribute];
++    return value;
++}
++
++#pragma mark Changes
++
++static BOOL settable(id element, NSString *attribute) {
++    if (element == NSApp)
++        return [attribute isEqualToString: NSAccessibilityFrontmostAttribute] || [attribute isEqualToString: NSAccessibilityHiddenAttribute] ||
++               [attribute isEqualToString: @"AXEnhancedUserInterface"] ||
++               NSAccessibilityEntryPointIsAttributeSettable(element, attribute);
++    if ([element isKindOfClass: [NSWindow class]]) {
++        NSUInteger mask = [element styleMask];
++        if ([attribute isEqualToString: NSAccessibilityPositionAttribute])
++            return [element isMovable];
++        if ([attribute isEqualToString: NSAccessibilitySizeAttribute] || [attribute isEqualToString: @"AXFullScreen"])
++            return (mask & NSWindowStyleMaskResizable) != 0;
++        if ([attribute isEqualToString: NSAccessibilityMinimizedAttribute])
++            return (mask & NSWindowStyleMaskMiniaturizable) != 0;
++        if ([attribute isEqualToString: NSAccessibilityMainAttribute])
++            return [element canBecomeMainWindow];
++        if ([attribute isEqualToString: NSAccessibilityFocusedAttribute])
++            return [element canBecomeKeyWindow];
++        if ([attribute isEqualToString: @"AXFrame"])
++            return NO;
++    }
++    NSText *text = textOf(element);
++    if (text != nil && ([attribute isEqualToString: NSAccessibilitySelectedTextAttribute] || [attribute isEqualToString: NSAccessibilityValueAttribute]))
++        return [text isEditable];
++    if (text != nil && [attribute isEqualToString: NSAccessibilitySelectedTextRangeAttribute])
++        return [text isSelectable];
++    if ([attribute isEqualToString: NSAccessibilityFocusedAttribute] && [element isKindOfClass: [NSView class]])
++        return [element acceptsFirstResponder];
++    if ([attribute isEqualToString: NSAccessibilityFocusedAttribute] && [element isKindOfClass: [NSCell class]])
++        return [[element controlView] acceptsFirstResponder];
++    if ([attribute isEqualToString: NSAccessibilityValueAttribute] && [element isKindOfClass: [NSTextFieldCell class]])
++        return [element isEditable];
++    return NSAccessibilityEntryPointIsAttributeSettable(element, attribute);
++}
++
++static void setText(NSText *text, NSString *string, NSRange range) {
++    if ([text isKindOfClass: [NSTextView class]])
++        [(NSTextView *) text insertText: string replacementRange: range];
++    else
++        [text replaceCharactersInRange: range withString: string];
++}
++
++static AXError setValue(id element, NSString *attribute, id value) {
++    if (!settable(element, attribute)) {
++        BOOL known;
++        valueOf(element, attribute, &known);
++        return known ? kAXErrorIllegalArgument : kAXErrorAttributeUnsupported; // GUESS: the first of them
++    }
++    BOOL isNumber = [value isKindOfClass: [NSNumber class]], isString = [value isKindOfClass: [NSString class]];
++    BOOL isValue = [value isKindOfClass: [NSValue class]] && !isNumber;
++    if (element == NSApp && [attribute isEqualToString: NSAccessibilityFrontmostAttribute]) {
++        if (!isNumber)
++            return kAXErrorIllegalArgument;
++        [value boolValue] ? [NSApp activateIgnoringOtherApps: YES] : [NSApp deactivate];
++        return kAXErrorSuccess;
++    }
++    if (element == NSApp && [attribute isEqualToString: @"AXEnhancedUserInterface"]) {
++        if (!isNumber)
++            return kAXErrorIllegalArgument;
++        enhancedUserInterface = [value boolValue];
++        return kAXErrorSuccess;
++    }
++    if (element == NSApp && [attribute isEqualToString: NSAccessibilityHiddenAttribute]) {
++        if (!isNumber)
++            return kAXErrorIllegalArgument;
++        [value boolValue] ? [NSApp hide: nil] : [NSApp unhide: nil];
++        return kAXErrorSuccess;
++    }
++    if ([element isKindOfClass: [NSWindow class]]) {
++        NSWindow *window = element;
++        if ([attribute isEqualToString: NSAccessibilityPositionAttribute]) {
++            if (!isValue || strcmp([value objCType], @encode(NSPoint)) != 0)
++                return kAXErrorIllegalArgument;
++            NSPoint point = [value pointValue];
++            [window setFrameTopLeftPoint: NSMakePoint(point.x, mainScreenHeight() - point.y)];
++            return kAXErrorSuccess;
++        }
++        if ([attribute isEqualToString: NSAccessibilitySizeAttribute]) {
++            if (!isValue || strcmp([value objCType], @encode(NSSize)) != 0)
++                return kAXErrorIllegalArgument;
++            NSRect frame = [window frame];
++            NSSize size = [value sizeValue], least = [window minSize], most = [window maxSize];
++            size.width = MAX(least.width, MIN(size.width, most.width));
++            size.height = MAX(least.height, MIN(size.height, most.height));
++            [window setFrame: NSMakeRect(frame.origin.x, NSMaxY(frame) - size.height, size.width, size.height) display: YES];
++            return kAXErrorSuccess;
++        }
++        if (!isNumber && ([windowNames() containsObject: attribute] || [attribute isEqualToString: NSAccessibilityFocusedAttribute]))
++            return kAXErrorIllegalArgument;
++        if ([attribute isEqualToString: NSAccessibilityMinimizedAttribute]) {
++            [value boolValue] ? [window miniaturize: nil] : [window deminiaturize: nil];
++            return kAXErrorSuccess;
++        }
++        if ([attribute isEqualToString: NSAccessibilityMainAttribute]) {
++            if ([value boolValue])
++                [window makeMainWindow];
++            return kAXErrorSuccess;
++        }
++        if ([attribute isEqualToString: NSAccessibilityFocusedAttribute]) {
++            if ([value boolValue])
++                [window makeKeyWindow];
++            return kAXErrorSuccess;
++        }
++        if ([attribute isEqualToString: @"AXFullScreen"]) {
++            if ([value boolValue] != (([window styleMask] & NSWindowStyleMaskFullScreen) != 0))
++                [window toggleFullScreen: nil];
++            return kAXErrorSuccess;
++        }
++    }
++    NSText *text = textOf(element);
++    if (text != nil) {
++        NSUInteger length = [[text string] length];
++        if ([attribute isEqualToString: NSAccessibilitySelectedTextRangeAttribute]) {
++            if (!isValue || strcmp([value objCType], @encode(NSRange)) != 0)
++                return kAXErrorIllegalArgument;
++            NSRange range = [value rangeValue];
++            if (range.location > length || range.length > length - range.location)
++                return kAXErrorIllegalArgument;
++            [text setSelectedRange: range];
++            return kAXErrorSuccess;
++        }
++        if ([attribute isEqualToString: NSAccessibilitySelectedTextAttribute] || [attribute isEqualToString: NSAccessibilityValueAttribute]) {
++            if (!isString)
++                return kAXErrorIllegalArgument;
++            setText(text, value, [attribute isEqualToString: NSAccessibilityValueAttribute] ? NSMakeRange(0, length) : [text selectedRange]);
++            return kAXErrorSuccess;
++        }
++    }
++    if ([attribute isEqualToString: NSAccessibilityFocusedAttribute] &&
++        ([element isKindOfClass: [NSView class]] || [element isKindOfClass: [NSCell class]])) {
++        NSView *view = [element isKindOfClass: [NSCell class]] ? [element controlView] : element;
++        if ([value respondsToSelector: @selector(boolValue)] && [value boolValue])
++            [[view window] makeFirstResponder: view];
++        return kAXErrorSuccess;
++    }
++    if ([attribute isEqualToString: NSAccessibilityValueAttribute] && [element isKindOfClass: [NSTextFieldCell class]]) {
++        if (!isString)
++            return kAXErrorIllegalArgument;
++        [(NSControl *) [element controlView] setStringValue: value];
++        return kAXErrorSuccess;
++    }
++    if ([element respondsToSelector: @selector(accessibilitySetValue:forAttribute:)]) {
++        [element accessibilitySetValue: value forAttribute: attribute];
++        return kAXErrorSuccess;
++    }
++    _NSAccessibilityLegacySetAttributeValue(element, attribute, value);
++    return kAXErrorSuccess;
++}
++
++#pragma mark Actions
++
++static BOOL allowed(id element, SEL selector) {
++    return ![element respondsToSelector: @selector(isAccessibilitySelectorAllowed:)] || [element isAccessibilitySelectorAllowed: selector];
++}
++
++// Whether the class of the element brings the method itself: AppKit's own classes answer to every action of the protocol, and do nothing.
++static BOOL implementsAction(id element, SEL selector) {
++    if (![element respondsToSelector: selector])
++        return NO;
++    IMP method = [element methodForSelector: selector];
++    Class const bases[] = {[NSView class], [NSCell class], [NSMenuItem class], [NSMenu class], [NSWindow class], [NSApplication class],
++                           [NSAccessibilityElement class]};
++    for (size_t i = 0; i < sizeof(bases) / sizeof(bases[0]); i++) {
++        if (method == [bases[i] instanceMethodForSelector: selector])
++            return NO;
++    }
++    return YES;
++}
++
++// The actions of an element: those it names itself, and those whose method of the newer protocol its class brings. That the latter are named
++// without being asked for is a GUESS.
++static NSArray *ownActionNames(id element) {
++    if (element == nil)
++        return nil;
++    NSMutableArray *names = [NSMutableArray array];
++    if ([element respondsToSelector: @selector(accessibilityActionNames)] &&
++        allowed(element, @selector(accessibilityActionNames)))
++        [names addObjectsFromArray: [element accessibilityActionNames]];
++    NSAccessibilityActionName name;
++    SEL selector;
++    for (size_t i = 0; (selector = _NSAccessibilityActionMethodAtIndex(i, &name)) != NULL; i++) {
++        if (![names containsObject: name] && implementsAction(element, selector) && allowed(element, selector))
++            [names addObject: name];
++    }
++    return names;
++}
++
++static NSString *actionDescription(id element, NSString *action) {
++    if (element == nil || action == nil)
++        return nil;
++    NSString *description = nil;
++    if ([element respondsToSelector: @selector(accessibilityActionDescription:)])
++        description = [element accessibilityActionDescription: action];
++    return description != nil ? description : NSAccessibilityActionDescription(action);
++}
++
++// Whether the element took the action.
++static BOOL performAction(id element, NSString *action) {
++    NSAccessibilityActionName name;
++    SEL selector;
++    for (size_t i = 0; (selector = _NSAccessibilityActionMethodAtIndex(i, &name)) != NULL; i++) {
++        if ([action isEqualToString: name] && implementsAction(element, selector))
++            return allowed(element, selector) && ((BOOL (*)(id, SEL)) [element methodForSelector: selector])(element, selector);
++    }
++    if (![element respondsToSelector: @selector(accessibilityPerformAction:)] || !allowed(element, @selector(accessibilityPerformAction:)))
++        return NO;
++    [element accessibilityPerformAction: action];
++    return YES;
++}
++
++static NSArray *actionNames(id element) {
++    NSMutableArray *names = [NSMutableArray arrayWithArray: ownActionNames(element)];
++    NSString *own = [element isKindOfClass: [NSWindow class]]     ? NSAccessibilityRaiseAction
++                    : [element isKindOfClass: [NSMenuItem class]] ? NSAccessibilityPressAction
++                                                                  : nil;
++    if (own != nil && ![names containsObject: own])
++        [names addObject: own];
++    return names;
++}
++
++static AXError perform(id element, NSString *action) {
++    if (![actionNames(element) containsObject: action])
++        return kAXErrorActionUnsupported;
++    if ([element isKindOfClass: [NSWindow class]] && [action isEqualToString: NSAccessibilityRaiseAction]) {
++        [element orderFrontRegardless];
++        return kAXErrorSuccess;
++    }
++    if ([element isKindOfClass: [NSMenuItem class]] && [action isEqualToString: NSAccessibilityPressAction] && [element submenu] == nil) {
++        NSMenu *menu = [element menu];
++        [menu update];
++        if (![element isEnabled])
++            return kAXErrorCannotComplete; // GUESS
++        [menu performActionForItemAtIndex: [menu indexOfItem: element]];
++        return kAXErrorSuccess;
++    }
++    return performAction(element, action) ? kAXErrorSuccess : kAXErrorActionUnsupported;
++}
++
++static id elementAt(NSPoint outsidePoint) {
++    NSPoint point = NSMakePoint(outsidePoint.x, mainScreenHeight() - outsidePoint.y);
++    for (NSWindow *window in [NSApp orderedWindows]) {
++        if (![window isVisible] || !NSPointInRect(point, [window frame]))
++            continue;
++        id found = [window respondsToSelector: @selector(accessibilityHitTest:)] ? [window accessibilityHitTest: point] : nil;
++        return found != nil ? found : window;
++    }
++    return NSApp;
++}
++
++#pragma mark Observers
++
++@interface _NSAccessibilityWatch : NSObject {
++  @public
++    NSString *port;
++    NSNumber *ticket;
++    NSString *notification;
++    uint64_t number;
++}
++@end
++
++@implementation _NSAccessibilityWatch
++
++- (void) dealloc {
++    [port release];
++    [ticket release];
++    [notification release];
++    [super dealloc];
++}
++
++@end
++
++static NSMutableArray *watches;
++
++// Whoever watches the application hears of every element in it.
++static void tell(id element, NSString *notification, NSDictionary *info) {
++    if ([watches count] == 0 || element == nil || notification == nil)
++        return;
++    if (![NSThread isMainThread]) {
++        dispatch_async(dispatch_get_main_queue(), ^{ tell(element, notification, info); });
++        return;
++    }
++    uint64_t number = numberOf(element);
++    for (_NSAccessibilityWatch *watch in [NSArray arrayWithArray: watches]) {
++        if (![watch->notification isEqualToString: notification] || (watch->number != 0 && watch->number != number))
++            continue;
++        if (!_DarlingAXNotify((CFStringRef) watch->port, (CFNumberRef) watch->ticket, number, (CFStringRef) notification,
++                              info != nil ? (CFDictionaryRef) outside(info) : NULL))
++            [watches removeObject: watch]; // nobody is there any more
++    }
++}
++
++void NSAccessibilityPostNotificationWithUserInfo(id element, NSAccessibilityNotificationName notification,
++                                                 NSDictionary<NSAccessibilityNotificationUserInfoKey, id> *userInfo) {
++    tell(element, notification, userInfo);
++}
++
++void NSAccessibilityPostNotification(id element, NSAccessibilityNotificationName notification) {
++    tell(element, notification, nil);
++}
++
++void NSAccessibilityHandleFocusChanged(void) {
++    BOOL known;
++    if ([watches count] > 0)
++        tell(ownValue(NSApp, NSAccessibilityFocusedUIElementAttribute, &known), NSAccessibilityFocusedUIElementChangedNotification, nil);
++}
++
++// What AppKit's own classes do is told from their ordinary notifications; they are only listened to once somebody watches.
++@interface _NSAccessibilityNews : NSObject
++@end
++
++@implementation _NSAccessibilityNews
++
++- (void) window: (NSNotification *) note {
++    NSString *name = [note name];
++    NSWindow *window = [note object];
++    if ([name isEqualToString: NSWindowDidMoveNotification]) {
++        tell(window, NSAccessibilityWindowMovedNotification, nil);
++        tell(window, NSAccessibilityMovedNotification, nil);
++    } else if ([name isEqualToString: NSWindowDidResizeNotification]) {
++        tell(window, NSAccessibilityWindowResizedNotification, nil);
++        tell(window, NSAccessibilityResizedNotification, nil);
++    } else if ([name isEqualToString: NSWindowDidMiniaturizeNotification]) {
++        tell(window, NSAccessibilityWindowMiniaturizedNotification, nil);
++    } else if ([name isEqualToString: NSWindowDidDeminiaturizeNotification]) {
++        tell(window, NSAccessibilityWindowDeminiaturizedNotification, nil);
++    } else if ([name isEqualToString: NSWindowDidBecomeMainNotification]) {
++        tell(window, NSAccessibilityMainWindowChangedNotification, nil);
++    } else if ([name isEqualToString: NSWindowDidBecomeKeyNotification]) {
++        tell(window, NSAccessibilityFocusedWindowChangedNotification, nil);
++        NSAccessibilityHandleFocusChanged();
++    } else if ([name isEqualToString: NSWindowWillCloseNotification]) {
++        tell(window, NSAccessibilityUIElementDestroyedNotification, nil);
++    }
++}
++
++- (void) application: (NSNotification *) note {
++    NSString *name = [note name];
++    tell(NSApp, [name isEqualToString: NSApplicationDidBecomeActiveNotification]   ? NSAccessibilityApplicationActivatedNotification
++                : [name isEqualToString: NSApplicationDidResignActiveNotification] ? NSAccessibilityApplicationDeactivatedNotification
++                : [name isEqualToString: NSApplicationDidHideNotification]         ? NSAccessibilityApplicationHiddenNotification
++                                                                                   : NSAccessibilityApplicationShownNotification,
++         nil);
++}
++
++- (void) text: (NSNotification *) note {
++    BOOL selection = [[note name] isEqualToString: NSTextViewDidChangeSelectionNotification];
++    tell([note object], selection ? NSAccessibilitySelectedTextChangedNotification : NSAccessibilityValueChangedNotification, nil);
++}
++
++@end
++
++static void listen(void) {
++    static _NSAccessibilityNews *news;
++    if (news != nil)
++        return;
++    news = [_NSAccessibilityNews new];
++    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
++    NSString *const windows[] = {NSWindowDidMoveNotification, NSWindowDidResizeNotification, NSWindowDidMiniaturizeNotification,
++                                 NSWindowDidDeminiaturizeNotification, NSWindowDidBecomeMainNotification, NSWindowDidBecomeKeyNotification,
++                                 NSWindowWillCloseNotification};
++    for (size_t i = 0; i < sizeof(windows) / sizeof(windows[0]); i++)
++        [center addObserver: news selector: @selector(window:) name: windows[i] object: nil];
++    NSString *const application[] = {NSApplicationDidBecomeActiveNotification, NSApplicationDidResignActiveNotification,
++                                     NSApplicationDidHideNotification, NSApplicationDidUnhideNotification};
++    for (size_t i = 0; i < sizeof(application) / sizeof(application[0]); i++)
++        [center addObserver: news selector: @selector(application:) name: application[i] object: nil];
++    [center addObserver: news selector: @selector(text:) name: NSTextDidChangeNotification object: nil];
++    [center addObserver: news selector: @selector(text:) name: NSTextViewDidChangeSelectionNotification object: nil];
++}
++
++static AXError watch(uint64_t number, NSString *notification, NSArray *where, BOOL begin) {
++    if (notification == nil || ![where isKindOfClass: [NSArray class]] || [where count] != 2)
++        return kAXErrorIllegalArgument;
++    if (!begin) {
++        for (_NSAccessibilityWatch *watch in [NSArray arrayWithArray: watches]) {
++            if ([watch->port isEqual: [where objectAtIndex: 0]] && [watch->ticket isEqual: [where objectAtIndex: 1]])
++                [watches removeObject: watch];
++        }
++        return kAXErrorSuccess;
++    }
++    _NSAccessibilityWatch *watch = [_NSAccessibilityWatch new];
++    watch->port = [[where objectAtIndex: 0] copy];
++    watch->ticket = [[where objectAtIndex: 1] copy];
++    watch->notification = [notification copy];
++    watch->number = number;
++    if (watches == nil)
++        watches = [NSMutableArray new];
++    [watches addObject: watch];
++    [watch release];
++    listen();
++    return kAXErrorSuccess;
++}
++
++#pragma mark The answers
++
++static AXError answerAbout(id element, uint64_t number, NSString *operation, NSString *name, id value, id *result) {
++    BOOL known = NO;
++    if ([operation isEqualToString: @"names"]) {
++        *result = attributeNames(element);
++    } else if ([operation isEqualToString: @"value"]) {
++        id found = valueOf(element, name, &known);
++        if (found == nil)
++            return known ? kAXErrorNoValue : kAXErrorAttributeUnsupported;
++        *result = outside(found);
++    } else if ([operation isEqualToString: @"settable"]) {
++        *result = yes(settable(element, name));
++    } else if ([operation isEqualToString: @"set"]) {
++        return setValue(element, name, inside(value));
++    } else if ([operation isEqualToString: @"parameter names"]) {
++        NSArray *names = [element respondsToSelector: @selector(accessibilityParameterizedAttributeNames)]
++                             ? [element accessibilityParameterizedAttributeNames] : nil;
++        *result = names != nil ? names : [NSArray array];
++    } else if ([operation isEqualToString: @"parameter value"]) {
++        if (![element respondsToSelector: @selector(accessibilityParameterizedAttributeNames)] ||
++            ![[element accessibilityParameterizedAttributeNames] containsObject: name] ||
++            ![element respondsToSelector: @selector(accessibilityAttributeValue:forParameter:)])
++            return kAXErrorParameterizedAttributeUnsupported;
++        id found = [element accessibilityAttributeValue: name forParameter: inside(value)];
++        if (found == nil)
++            return kAXErrorNoValue;
++        *result = outside(found);
++    } else if ([operation isEqualToString: @"actions"]) {
++        *result = actionNames(element);
++    } else if ([operation isEqualToString: @"action description"]) {
++        if (![actionNames(element) containsObject: name])
++            return kAXErrorActionUnsupported;
++        *result = actionDescription(element, name);
++    } else if ([operation isEqualToString: @"perform"]) {
++        return perform(element, name);
++    } else if ([operation isEqualToString: @"hit"]) {
++        id point = inside(value);
++        if (![point isKindOfClass: [NSValue class]])
++            return kAXErrorIllegalArgument;
++        *result = outside(elementAt([point pointValue]));
++    } else if ([operation isEqualToString: @"window"]) {
++        BOOL ownWindow = [element respondsToSelector: @selector(window)];
++        NSWindow *window = [element isKindOfClass: [NSWindow class]] ? element
++                           : [element isKindOfClass: [NSCell class]] ? [[element controlView] window]
++                           : ownWindow                               ? [element window]
++                                                                     : nil;
++        if (window == nil || [window windowNumber] <= 0)
++            return kAXErrorIllegalArgument;
++        *result = [NSNumber numberWithInteger: [window windowNumber]];
++    } else if ([operation isEqualToString: @"observe"] || [operation isEqualToString: @"forget"]) {
++        return watch(number, name, value, [operation isEqualToString: @"observe"]);
++    } else {
++        return kAXErrorNotImplemented;
++    }
++    return kAXErrorSuccess;
++}
++
++static AXError answer(CFStringRef operation, uint64_t number, CFStringRef name, CFTypeRef value, CFTypeRef *result) {
++    AXError error = kAXErrorFailure;
++    id found = nil;
++    NSAutoreleasePool *pool = [NSAutoreleasePool new];
++    @try {
++        id element = elementNumbered(number);
++        error = element == nil ? kAXErrorInvalidUIElement
++                               : answerAbout(element, number, (NSString *) operation, (NSString *) name, (id) value, &found);
++        [found retain];
++    } @catch (NSException *exception) {
++        NSLog(@"Accessibility: %@ of %@: %@", operation, name, exception);
++        error = kAXErrorFailure;
++        found = nil;
++    }
++    [pool release];
++    *result = (CFTypeRef) found;
++    return error;
++}
++
++void _NSAccessibilityStartServer(void) {
++    _DarlingAXServe(answer);
++}
+diff --git a/AppKit/NSAccessibilityStorage.h b/AppKit/NSAccessibilityStorage.h
+index 5bcbaeaf..20299d97 100644
+--- a/AppKit/NSAccessibilityStorage.h
++++ b/AppKit/NSAccessibilityStorage.h
+@@ -186,8 +186,16 @@ __attribute__((visibility("hidden"))) void _NSAccessibilityLegacySetAttributeVal
+     - (NSArray *) accessibilityActionNames {                                                        \
+         return [NSArray array];                                                                     \
+     }                                                                                               \
++    - (id) accessibilityHitTest: (NSPoint) point {                                                  \
++        return _NSAccessibilityHitTest(self, point);                                                \
++    }                                                                                               \
+     - (NSString *) accessibilityActionDescription: (NSString *) action {                            \
+         return NSAccessibilityActionDescription(action);                                            \
+     }                                                                                               \
+     - (void) accessibilityPerformAction: (NSString *) action {                                      \
+     }
++
++// Lets other applications ask about this one's elements (NSAccessibilityServer.m).
++__attribute__((visibility("hidden"))) void _NSAccessibilityStartServer(void);
++// The method that the NSAccessibility protocol has for an action, and the action's name; NULL past the last one.
++__attribute__((visibility("hidden"))) SEL _NSAccessibilityActionMethodAtIndex(size_t index, NSString **name);
+diff --git a/AppKit/NSApplication.m b/AppKit/NSApplication.m
+index f2fb45bd..db5ad021 100644
+--- a/AppKit/NSApplication.m
++++ b/AppKit/NSApplication.m
+@@ -69,6 +69,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #include <LaunchServices/LaunchServices.h>
+ #include <sys/event.h>
+ #import "NSNotifyRunLoop.h"
++#import "NSAccessibilityStorage.h"
+ #include <mach-o/dyld_priv.h>
+ #import <AppKit/NSPrivateConstants.h>
+ 
+@@ -1921,6 +1922,8 @@ static void applicationDelegateNotifications(NSDelegateNotification notes[16]) {
+     NS_HANDLER [self reportException: localException];
+     NS_ENDHANDLER
+ 
++    _NSAccessibilityStartServer();
++
+     // Saved windows are recreated here: after the delegate's applicationWillFinishLaunching:
+     // and before applicationDidFinishLaunching:.
+     NS_DURING [self _restoreWindowsFromSavedState];
+diff --git a/tests/appkit-accessibility-server.m b/tests/appkit-accessibility-server.m
+new file mode 100644
+index 00000000..2a5664a7
+--- /dev/null
++++ b/tests/appkit-accessibility-server.m
+@@ -0,0 +1,263 @@
++// guest test: one application sees and steers another through the accessibility API (AXUIElement.h): window managers, launchers and text
++// expanders do exactly this. The program starts itself a second time as the application that is looked at.
++//  - the application's windows, title, role and frontmost state; a window's title, role, subrole, position and size
++//  - moving and resizing the window by AXPosition and AXSize, counted from the top left corner of the main screen
++//  - a button found among the window's children and pressed; the menu bar's items; the text of a text view read and replaced
++//  - several attributes at once, with an error in the place of the one that there is none of
++//  - an observer hears that the window moved and that it closed
++//  - the same element is equal however it was come by; the errors for what is not there; a process that is gone
++// Sources: Apple's documentation of AXUIElement.h, AXObserver.h and AXAttributeConstants.h; the subrole is marked GUESS in the code.
++// Build: clang -framework AppKit -framework ApplicationServices appkit-accessibility-server.m
++#import <AppKit/AppKit.h>
++#import <ApplicationServices/ApplicationServices.h>
++#include <mach-o/dyld.h>
++#include <signal.h>
++#include <spawn.h>
++#include <sys/wait.h>
++
++extern char **environ;
++static int failures;
++#define CHECK(condition, ...) do { if (!(condition)) { failures++; printf("FAIL line %d: %s ", __LINE__, #condition); printf("" __VA_ARGS__); printf("\n"); } } while (0)
++
++@interface Shown : NSObject <NSApplicationDelegate>
++@property (assign) NSWindow *window;
++@end
++
++@implementation Shown
++- (void) pressed: (id) sender { [_window setTitle: @"Pressed"]; }
++- (void) chosen: (id) sender { [_window setTitle: @"Chosen"]; }
++- (void) applicationDidFinishLaunching: (NSNotification *) note {
++    _window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 300, 200)
++                                          styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
++                                            backing: NSBackingStoreBuffered
++                                              defer: NO];
++    [_window setReleasedWhenClosed: NO];
++    [_window setTitle: @"Looked at"];
++    NSButton *button = [[NSButton alloc] initWithFrame: NSMakeRect(10, 10, 100, 30)];
++    [button setTitle: @"Press me"];
++    [button setTarget: self];
++    [button setAction: @selector(pressed:)];
++    [[_window contentView] addSubview: button];
++    NSTextView *text = [[NSTextView alloc] initWithFrame: NSMakeRect(10, 60, 200, 100)];
++    [text setString: @"hello world"];
++    [[_window contentView] addSubview: text];
++    NSTextField *field = [[NSTextField alloc] initWithFrame: NSMakeRect(10, 170, 200, 22)];
++    [field setStringValue: @"a name"];
++    [[_window contentView] addSubview: field];
++    [_window makeKeyAndOrderFront: nil];
++    [_window makeFirstResponder: text];
++    [text setSelectedRange: NSMakeRange(6, 5)];
++    printf("ready\n");
++    fflush(stdout);
++}
++@end
++
++static int shown(void) {
++    [NSAutoreleasePool new];
++    alarm(60);
++    [NSApplication sharedApplication];
++    Shown *delegate = [Shown new];
++    NSMenu *bar = [[NSMenu alloc] initWithTitle: @""], *menu = [[NSMenu alloc] initWithTitle: @"Things"];
++    NSMenuItem *item = [bar addItemWithTitle: @"Things" action: NULL keyEquivalent: @""];
++    [[menu addItemWithTitle: @"Choose me" action: @selector(chosen:) keyEquivalent: @""] setTarget: delegate];
++    [bar setSubmenu: menu forItem: item];
++    [NSApp setMainMenu: bar];
++    [NSApp setDelegate: delegate];
++    [NSApp run];
++    return 0;
++}
++
++static id value(AXUIElementRef element, NSString *name) {
++    CFTypeRef found = NULL;
++    AXError error = AXUIElementCopyAttributeValue(element, (CFStringRef) name, &found);
++    if (error != kAXErrorSuccess)
++        printf("(%s: error %d)\n", [name UTF8String], (int) error);
++    return [(id) found autorelease];
++}
++
++static AXUIElementRef childWithRole(AXUIElementRef element, NSString *role, int depth) {
++    for (id child in value(element, @"AXChildren")) {
++        if ([value((AXUIElementRef) child, @"AXRole") isEqual: role])
++            return (AXUIElementRef) child;
++        AXUIElementRef found = depth > 0 ? childWithRole((AXUIElementRef) child, role, depth - 1) : NULL;
++        if (found != NULL)
++            return found;
++    }
++    return NULL;
++}
++
++static CGPoint positionOf(AXUIElementRef element) {
++    CGPoint point = {-1, -1};
++    AXValueGetValue((AXValueRef) value(element, @"AXPosition"), kAXValueTypeCGPoint, &point);
++    return point;
++}
++
++static CGSize sizeOf(AXUIElementRef element) {
++    CGSize size = {-1, -1};
++    AXValueGetValue((AXValueRef) value(element, @"AXSize"), kAXValueTypeCGSize, &size);
++    return size;
++}
++
++static NSMutableArray *heard;
++static void hear(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void *refcon) {
++    [heard addObject: (NSString *) notification];
++    if (refcon != &failures)
++        [heard addObject: @"wrong refcon"];
++}
++
++static void settle(double seconds) { CFRunLoopRunInMode(kCFRunLoopDefaultMode, seconds, false); }
++
++static void look(pid_t pid) {
++    AXUIElementRef application = AXUIElementCreateApplication(pid), again = AXUIElementCreateApplication(pid);
++    pid_t told = 0;
++    CHECK(CFGetTypeID(application) == AXUIElementGetTypeID());
++    CHECK(CFEqual(application, again) && CFHash(application) == CFHash(again));
++    CHECK(AXUIElementGetPid(application, &told) == kAXErrorSuccess && told == pid);
++    CHECK([value(application, @"AXRole") isEqual: @"AXApplication"]);
++
++    NSArray *windows = value(application, @"AXWindows");
++    CHECK([windows count] == 1, "%lu windows", (unsigned long) [windows count]);
++    if ([windows count] == 0)
++        return;
++    AXUIElementRef window = (AXUIElementRef) [windows objectAtIndex: 0];
++    CHECK([value(window, @"AXTitle") isEqual: @"Looked at"]);
++    CHECK([value(window, @"AXRole") isEqual: @"AXWindow"]);
++    CHECK([value(window, @"AXSubrole") isEqual: @"AXStandardWindow"]);
++    CHECK([value(window, @"AXMinimized") isEqual: @NO]);
++    CHECK([value(window, @"AXParent") isEqual: (id) application]);
++    CHECK([value(application, @"AXMainWindow") isEqual: (id) window]);
++    CFIndex count = -1;
++    CHECK(AXUIElementGetAttributeValueCount(application, CFSTR("AXWindows"), &count) == kAXErrorSuccess && count == 1);
++
++    // Observed while it is moved and resized
++    AXObserverRef observer = NULL;
++    heard = [NSMutableArray new];
++    CHECK(AXObserverCreate(pid, hear, &observer) == kAXErrorSuccess && observer != NULL);
++    CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer), kCFRunLoopDefaultMode);
++    CHECK(AXObserverAddNotification(observer, window, CFSTR("AXWindowMoved"), &failures) == kAXErrorSuccess);
++    CHECK(AXObserverAddNotification(observer, window, CFSTR("AXWindowMoved"), &failures) == kAXErrorNotificationAlreadyRegistered);
++    CHECK(AXObserverAddNotification(observer, application, CFSTR("AXWindowResized"), &failures) == kAXErrorSuccess);
++    CHECK(AXObserverRemoveNotification(observer, window, CFSTR("AXTitleChanged")) == kAXErrorNotificationNotRegistered);
++
++    Boolean settable = false;
++    CHECK(AXUIElementIsAttributeSettable(window, CFSTR("AXPosition"), &settable) == kAXErrorSuccess && settable);
++    CGPoint point = {60, 70};
++    CGSize size = {360, 260};
++    AXValueRef to = AXValueCreate(kAXValueTypeCGPoint, &point), of = AXValueCreate(kAXValueTypeCGSize, &size);
++    CHECK(AXUIElementSetAttributeValue(window, CFSTR("AXPosition"), to) == kAXErrorSuccess);
++    CHECK(AXUIElementSetAttributeValue(window, CFSTR("AXSize"), of) == kAXErrorSuccess);
++    settle(0.5);
++    CHECK(CGPointEqualToPoint(positionOf(window), point), "at %g %g", positionOf(window).x, positionOf(window).y);
++    CHECK(CGSizeEqualToSize(sizeOf(window), size), "%g by %g", sizeOf(window).width, sizeOf(window).height);
++    CHECK([heard containsObject: @"AXWindowMoved"] && [heard containsObject: @"AXWindowResized"] && ![heard containsObject: @"wrong refcon"], "%s",
++          [[heard description] UTF8String]);
++    CHECK(AXUIElementSetAttributeValue(window, CFSTR("AXPosition"), CFSTR("there")) == kAXErrorIllegalArgument);
++
++    AXUIElementRef button = childWithRole(window, @"AXButton", 4);
++    CHECK(button != NULL);
++    if (button != NULL) {
++        CFArrayRef actions = NULL;
++        CHECK([value(button, @"AXTitle") isEqual: @"Press me"]);
++        CHECK(AXUIElementCopyActionNames(button, &actions) == kAXErrorSuccess && [(NSArray *) actions containsObject: @"AXPress"]);
++        CHECK(AXUIElementPerformAction(button, CFSTR("AXPress")) == kAXErrorSuccess);
++        CHECK([value(window, @"AXTitle") isEqual: @"Pressed"]);
++        CHECK(AXUIElementPerformAction(button, CFSTR("AXNothing")) == kAXErrorActionUnsupported);
++        // the button at the middle of where it says it is
++        CGPoint corner = positionOf(button);
++        CGSize extent = sizeOf(button);
++        AXUIElementRef hit = NULL;
++        CHECK(AXUIElementCopyElementAtPosition(application, corner.x + extent.width / 2, corner.y + extent.height / 2, &hit) == kAXErrorSuccess);
++        CHECK(hit != NULL && CFEqual(hit, button));
++    }
++
++    AXUIElementRef focused = (AXUIElementRef) value(application, @"AXFocusedUIElement");
++    CHECK(focused != NULL && [value(focused, @"AXValue") isEqual: @"hello world"]);
++    if (focused != NULL) {
++        CHECK([value(focused, @"AXSelectedText") isEqual: @"world"]);
++        CHECK(AXUIElementSetAttributeValue(focused, CFSTR("AXSelectedText"), CFSTR("there")) == kAXErrorSuccess);
++        CHECK([value(focused, @"AXValue") isEqual: @"hello there"]);
++        CFRange range = CFRangeMake(0, 5), selected = {0, 0};
++        AXValueRef first = AXValueCreate(kAXValueTypeCFRange, &range);
++        CHECK(AXUIElementSetAttributeValue(focused, CFSTR("AXSelectedTextRange"), first) == kAXErrorSuccess);
++        CHECK(AXValueGetValue((AXValueRef) value(focused, @"AXSelectedTextRange"), kAXValueTypeCFRange, &selected) && selected.location == 0 && selected.length == 5);
++        CHECK([value(focused, @"AXSelectedText") isEqual: @"hello"]);
++    }
++
++    // A field: focused, it is still the field and not the text view that edits it
++    AXUIElementRef field = childWithRole(window, @"AXTextField", 4);
++    CHECK(field != NULL && [value(field, @"AXValue") isEqual: @"a name"]);
++    if (field != NULL) {
++        CHECK(AXUIElementSetAttributeValue(field, CFSTR("AXFocused"), kCFBooleanTrue) == kAXErrorSuccess);
++        CHECK([value(application, @"AXFocusedUIElement") isEqual: (id) field]);
++        CHECK([value(field, @"AXSelectedText") isEqual: @"a name"]);
++        CHECK(AXUIElementSetAttributeValue(field, CFSTR("AXSelectedText"), CFSTR("another")) == kAXErrorSuccess);
++        CHECK([value(field, @"AXValue") isEqual: @"another"]);
++    }
++
++    NSArray *titles = value((AXUIElementRef) value(application, @"AXMenuBar"), @"AXChildren");
++    CHECK([titles count] == 1, "%lu menus", (unsigned long) [titles count]);
++    AXUIElementRef item = [titles count] > 0 ? childWithRole((AXUIElementRef) [titles objectAtIndex: 0], @"AXMenuItem", 2) : NULL;
++    CHECK(item != NULL && [value(item, @"AXTitle") isEqual: @"Choose me"]);
++    if (item != NULL) {
++        CHECK(AXUIElementPerformAction(item, CFSTR("AXPress")) == kAXErrorSuccess);
++        CHECK([value(window, @"AXTitle") isEqual: @"Chosen"]);
++    }
++
++    NSArray *several = nil;
++    CHECK(AXUIElementCopyMultipleAttributeValues(window, (CFArrayRef) @[@"AXRole", @"AXNothing", @"AXTitle"], 0, (CFArrayRef *) &several) == kAXErrorSuccess);
++    AXError inside = kAXErrorSuccess;
++    CHECK([several count] == 3 && [[several objectAtIndex: 0] isEqual: @"AXWindow"] && [[several objectAtIndex: 2] isEqual: @"Chosen"]);
++    CHECK([several count] == 3 && AXValueGetValue((AXValueRef) [several objectAtIndex: 1], kAXValueTypeAXError, &inside) && inside == kAXErrorAttributeUnsupported);
++
++    CFTypeRef nothing = (CFTypeRef) 1;
++    CHECK(AXUIElementCopyAttributeValue(window, CFSTR("AXNothing"), &nothing) == kAXErrorAttributeUnsupported && nothing == NULL);
++
++    [heard removeAllObjects];
++    CHECK(AXObserverAddNotification(observer, application, CFSTR("AXUIElementDestroyed"), &failures) == kAXErrorSuccess);
++    AXUIElementRef close = (AXUIElementRef) value(window, @"AXCloseButton");
++    CHECK(close != NULL && AXUIElementPerformAction(close, CFSTR("AXPress")) == kAXErrorSuccess);
++    settle(0.5);
++    CHECK([heard containsObject: @"AXUIElementDestroyed"], "%s", [[heard description] UTF8String]);
++    CHECK([value(application, @"AXWindows") count] == 0);
++
++    kill(pid, SIGKILL);
++    waitpid(pid, NULL, 0);
++    AXUIElementSetMessagingTimeout(application, 1);
++    CHECK(AXUIElementCopyAttributeValue(application, CFSTR("AXRole"), &nothing) != kAXErrorSuccess && nothing == NULL);
++    CFRelease(observer);
++}
++
++int main(int argc, char **argv) {
++    if (argc > 1)
++        return shown();
++    [NSAutoreleasePool new];
++    alarm(90);
++    char path[4096], line[16] = "";
++    uint32_t length = sizeof(path);
++    int out[2];
++    pid_t pid = 0;
++    CHECK(AXIsProcessTrusted());
++    CHECK(_NSGetExecutablePath(path, &length) == 0 && pipe(out) == 0);
++    posix_spawn_file_actions_t actions;
++    posix_spawn_file_actions_init(&actions);
++    posix_spawn_file_actions_adddup2(&actions, out[1], 1);
++    posix_spawn_file_actions_addclose(&actions, out[0]);
++    char *arguments[] = {path, "shown", NULL};
++    CHECK(posix_spawn(&pid, path, &actions, NULL, arguments, environ) == 0 && pid > 0);
++    close(out[1]);
++    CHECK(read(out[0], line, 5) == 5 && strncmp(line, "ready", 5) == 0, "the other application did not start");
++    if (failures == 0)
++        look(pid);
++    if (pid > 0)
++        kill(pid, SIGKILL);
++
++    // what needs no other application
++    CGRect rect = {{1, 2}, {3, 4}}, back = {{0, 0}, {0, 0}};
++    AXValueRef held = AXValueCreate(kAXValueTypeCGRect, &rect), same = AXValueCreate(kAXValueTypeCGRect, &rect);
++    CHECK(AXValueGetType(held) == kAXValueTypeCGRect && CFEqual(held, same));
++    CHECK(!AXValueGetValue(held, kAXValueTypeCGPoint, &back) && AXValueGetValue(held, kAXValueTypeCGRect, &back) && CGRectEqualToRect(rect, back));
++    AXUIElementRef system = AXUIElementCreateSystemWide();
++    CHECK([value(system, @"AXRole") isEqual: @"AXSystemWide"]);
++    puts(failures == 0 ? "PASS" : "FAIL");
++    return failures;
++}

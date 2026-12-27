@@ -1,0 +1,172 @@
+# macOS 27.3.1, arm64, screen of scale 2
+plain	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.95 0.39 0.34
+mask gradient	drawn 32,40 38x20 cover 394 colour 0.95 0.39 0.34	shown 32,40 38x20 cover 399 colour 0.95 0.39 0.34
+mask text	drawn 40,46 21x9 cover 116 colour 0.95 0.39 0.34	shown 39,45 22x10 cover 119 colour 0.95 0.39 0.34
+mask circle	drawn 40,40 20x20 cover 314 colour 0.95 0.39 0.34	shown 40,40 20x20 cover 314 colour 0.95 0.39 0.34
+mask image	drawn 43,43 15x14 cover 84 colour 0.95 0.39 0.34	shown 43,43 15x14 cover 83 colour 0.95 0.39 0.34
+clipShape circle	drawn 40,40 20x20 cover 314 colour 0.95 0.39 0.34	shown 40,40 20x20 cover 314 colour 0.95 0.39 0.34
+clipShape rounded	drawn 30,40 40x20 cover 742 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 742 colour 0.95 0.39 0.34
+cornerRadius	drawn 30,40 40x20 cover 742 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 742 colour 0.95 0.39 0.34
+clipped	drawn 35,35 30x30 cover 900 colour 0.95 0.39 0.34	shown 35,35 30x30 cover 900 colour 0.95 0.39 0.34
+opacity	drawn 30,40 40x20 cover 402 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 402 colour 0.95 0.39 0.34
+opacity group	drawn 30,40 40x20 cover 402 colour 0.62 0.50 0.66	shown 30,40 40x20 cover 402 colour 0.62 0.50 0.66
+shadow	drawn 24,24 52x36 cover 1215 colour 0.72 0.46 0.56	shown 23,40 54x37 cover 1224 colour 0.72 0.47 0.56
+blur	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 24,34 52x32 cover 789 colour 0.94 0.39 0.34
+blur opaque	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.94 0.39 0.34
+brightness	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 1.00 0.84 0.81
+contrast	drawn 30,40 40x20 cover 800 colour 0.64 0.49 0.48	shown 30,40 40x20 cover 800 colour 0.71 0.40 0.38
+saturation	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.50 0.50 0.50
+grayscale	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.50 0.50 0.50
+hueRotation	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.00 0.63 0.10
+colorInvert	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.00 0.75 0.77
+colorMultiply	drawn 30,40 40x20 cover 800 colour 1.00 1.00 1.00	shown 30,40 40x20 cover 800 colour 0.46 0.80 0.47
+luminanceToAlpha	drawn 30,40 40x20 cover 800 colour 1.00 1.00 1.00	shown 30,40 40x20 cover 800 colour 0.00 0.00 0.00
+blendMode multiply	drawn 30,40 40x20 cover 800 colour 0.92 0.33 0.08	shown 30,40 40x20 cover 800 colour 0.92 0.33 0.08
+blendMode difference	drawn 30,40 40x20 cover 800 colour 0.00 0.75 0.77	shown 30,40 40x20 cover 800 colour 0.00 0.75 0.77
+blendMode destinationOut	drawn 30,40 40x20 cover 400 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 400 colour 0.95 0.39 0.34
+compositingGroup	drawn 30,40 40x20 cover 800 colour 0.62 0.50 0.66	shown 30,40 40x20 cover 800 colour 0.62 0.50 0.66
+compositingGroup opacity	drawn 30,40 40x20 cover 402 colour 0.62 0.50 0.66	shown 30,40 40x20 cover 402 colour 0.62 0.50 0.66
+drawingGroup	drawn 30,40 40x20 cover 800 colour 0.62 0.50 0.66	shown 30,40 40x20 cover 800 colour 0.62 0.50 0.66
+rotationEffect	drawn 40,30 20x40 cover 800 colour 0.95 0.39 0.34	shown 40,30 20x40 cover 800 colour 0.95 0.39 0.34
+rotationEffect anchor	drawn 10,40 20x40 cover 800 colour 0.95 0.39 0.34	shown 10,40 20x40 cover 800 colour 0.95 0.39 0.34
+scaleEffect	drawn 10,30 80x40 cover 3200 colour 0.95 0.39 0.34	shown 10,30 80x40 cover 3200 colour 0.95 0.39 0.34
+scaleEffect xy	drawn 30,30 20x40 cover 800 colour 0.95 0.39 0.34	shown 30,30 20x40 cover 800 colour 0.95 0.39 0.34
+scaleEffect mirrored	drawn 30,40 40x20 cover 800 colour 0.62 0.50 0.66	shown 30,40 40x20 cover 800 colour 0.62 0.50 0.66
+offset	drawn 40,60 40x20 cover 800 colour 0.95 0.39 0.34	shown 40,60 40x20 cover 800 colour 0.95 0.39 0.34
+position	drawn 10,20 40x20 cover 800 colour 0.95 0.39 0.34	shown 10,20 40x20 cover 800 colour 0.95 0.39 0.34
+rotation3DEffect	drawn 0,0 40x20 cover 800 colour 0.95 0.39 0.34	shown 32,32 25x36 cover 606 colour 0.95 0.39 0.34
+projectionEffect	drawn 35,45 40x20 cover 800 colour 0.95 0.39 0.34	shown 35,45 40x20 cover 800 colour 0.95 0.39 0.34
+transformEffect	drawn 35,35 40x20 cover 800 colour 0.95 0.39 0.34	shown 35,35 40x20 cover 800 colour 0.95 0.39 0.34
+hidden	drawn nothing	shown nothing
+redacted	drawn 35,46 31x9 cover 38 colour 0.00 0.00 0.00	shown 34,45 32x10 cover 40 colour 0.00 0.00 0.00
+overlay	drawn 30,40 40x20 cover 800 colour 0.86 0.42 0.42	shown 30,40 40x20 cover 800 colour 0.86 0.42 0.42
+overlay alignment	drawn 30,40 40x20 cover 800 colour 0.86 0.42 0.42	shown 30,40 40x20 cover 800 colour 0.86 0.42 0.42
+background	drawn 20,30 60x40 cover 2400 colour 0.51 0.54 0.77	shown 20,30 60x40 cover 2400 colour 0.51 0.54 0.77
+background shape	drawn 30,30 40x40 cover 1290 colour 0.70 0.47 0.58	shown 30,30 40x40 cover 1291 colour 0.70 0.47 0.58
+border	drawn 30,40 40x20 cover 800 colour 0.60 0.51 0.67	shown 30,40 40x20 cover 800 colour 0.60 0.51 0.67
+padding	drawn 20,20 60x60 cover 3600 colour 0.95 0.39 0.34	shown 20,20 60x60 cover 3600 colour 0.95 0.39 0.34
+inset	drawn 0,0 100x100 cover 10000 colour 0.81 0.44 0.47	shown 0,0 100x100 cover 10000 colour 0.81 0.44 0.47
+fixedSize	drawn 0,45 98x13 cover 237 colour 0.00 0.00 0.00	shown 0,45 98x13 cover 232 colour 0.00 0.00 0.00
+visualEffect	drawn 40,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 40,40 40x20 cover 800 colour 0.95 0.39 0.34
+geometryGroup	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.95 0.39 0.34
+containerRelativeFrame	drawn 0,0 100x100 cover 10000 colour 0.95 0.39 0.34	shown 0,0 100x100 cover 10000 colour 0.95 0.39 0.34
+aspectRatio fit	drawn 0,25 100x50 cover 5000 colour 0.95 0.39 0.34	shown 0,25 100x50 cover 5000 colour 0.95 0.39 0.34
+aspectRatio fill	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.95 0.39 0.34
+layoutPriority	drawn 0,0 100x100 cover 10000 colour 0.88 0.41 0.41	shown 0,0 100x100 cover 10000 colour 0.88 0.41 0.41
+zIndex	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.95 0.39 0.34
+tint	drawn 10,46 80x8 cover 322 colour 0.67 0.67 0.67	shown 10,46 80x8 cover 321 colour 0.68 0.68 0.68
+disabled	drawn 34,46 33x10 cover 33 colour 0.00 0.00 0.00	shown 34,45 33x11 cover 33 colour 0.00 0.00 0.00
+allowsHitTesting	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.95 0.39 0.34
+id transition	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.95 0.39 0.34
+ignoresSafeArea	drawn 0,0 100x100 cover 10000 colour 0.95 0.39 0.34	shown 0,0 100x100 cover 10000 colour 0.95 0.39 0.34
+materials	drawn 0,0 100x100 cover 10000 colour 0.95 0.54 0.50	shown 0,0 100x100 cover 10000 colour 0.95 0.52 0.49
+Rectangle	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.95 0.39 0.34
+Circle	drawn 40,40 20x20 cover 314 colour 0.95 0.39 0.34	shown 40,40 20x20 cover 314 colour 0.95 0.39 0.34
+Ellipse	drawn 30,40 40x20 cover 627 colour 0.95 0.39 0.34	shown 29,40 42x20 cover 628 colour 0.95 0.39 0.34
+Capsule	drawn 30,40 40x20 cover 710 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 710 colour 0.95 0.39 0.34
+RoundedRectangle	drawn 30,40 40x20 cover 742 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 742 colour 0.95 0.39 0.34
+UnevenRoundedRectangle	drawn 30,40 40x20 cover 774 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 777 colour 0.95 0.39 0.34
+ContainerRelativeShape	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.95 0.39 0.34
+stroke	drawn 28,38 44x24 cover 480 colour 0.95 0.39 0.34	shown 28,38 44x24 cover 480 colour 0.95 0.39 0.34
+strokeBorder	drawn 30,40 40x20 cover 416 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 416 colour 0.95 0.39 0.34
+stroke dashed	drawn 28,38 44x24 cover 240 colour 0.95 0.39 0.34	shown 28,38 44x24 cover 240 colour 0.95 0.39 0.34
+trim	drawn 28,50 44x22 cover 253 colour 0.95 0.39 0.34	shown 28,50 44x22 cover 251 colour 0.95 0.39 0.34
+inset shape	drawn 35,35 30x30 cover 706 colour 0.95 0.39 0.34	shown 35,35 30x30 cover 707 colour 0.95 0.39 0.34
+rotated shape	drawn 29,29 43x43 cover 802 colour 0.95 0.39 0.34	shown 29,29 42x42 cover 798 colour 0.95 0.39 0.34
+scaled shape	drawn 40,45 20x10 cover 200 colour 0.95 0.39 0.34	shown 40,45 20x10 cover 200 colour 0.95 0.39 0.34
+offset shape	drawn 40,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 40,40 40x20 cover 800 colour 0.95 0.39 0.34
+even odd	drawn 0,0 40x40 cover 1200 colour 0.95 0.39 0.34	shown 0,0 40x40 cover 1200 colour 0.95 0.39 0.34
+union	drawn 30,30 60x40 cover 2218 colour 0.95 0.39 0.34	shown 30,30 60x40 cover 2227 colour 0.95 0.39 0.34
+subtracting	drawn 30,30 40x40 cover 345 colour 0.95 0.39 0.34	shown 30,30 40x40 cover 345 colour 0.95 0.39 0.34
+intersection	drawn 50,30 20x40 cover 637 colour 0.95 0.39 0.34	shown 50,30 20x40 cover 627 colour 0.95 0.39 0.34
+LinearGradient	drawn 30,40 40x20 cover 800 colour 0.66 0.52 0.69	shown 30,40 40x20 cover 800 colour 0.68 0.54 0.70
+RadialGradient	drawn 30,30 40x40 cover 1600 colour 0.49 0.57 0.83	shown 30,30 40x40 cover 1600 colour 0.52 0.58 0.84
+AngularGradient	drawn 30,30 40x40 cover 1594 colour 0.66 0.53 0.69	shown 30,30 40x40 cover 1600 colour 0.68 0.54 0.70
+EllipticalGradient	drawn 30,40 40x20 cover 800 colour 0.49 0.57 0.83	shown 30,40 40x20 cover 800 colour 0.52 0.58 0.84
+MeshGradient	drawn 30,30 40x40 cover 1600 colour 0.74 0.63 0.43	shown 30,30 40x40 cover 1600 colour 0.63 0.65 0.51
+ImagePaint	drawn 30,31 40x39 cover 598 colour 0.00 0.00 0.00	shown 30,30 40x40 cover 596 colour 0.00 0.00 0.00
+style opacity	drawn 30,40 40x20 cover 402 colour 0.94 0.39 0.34	shown 30,40 40x20 cover 402 colour 0.94 0.39 0.34
+style gradient	drawn 30,40 40x20 cover 800 colour 0.95 0.43 0.40	shown 30,40 40x20 cover 800 colour 0.97 0.44 0.40
+style shadow	drawn 26,36 49x29 cover 846 colour 0.90 0.37 0.32	shown 25,35 50x30 cover 846 colour 0.89 0.37 0.32
+style inner shadow	drawn 30,40 40x20 cover 800 colour 0.88 0.36 0.32	shown 30,40 40x20 cover 800 colour 0.85 0.35 0.31
+style hierarchical	drawn 30,40 40x20 cover 201 colour 0.95 0.39 0.33	shown 30,40 40x20 cover 201 colour 0.95 0.39 0.33
+Canvas	drawn 10,10 72x72 cover 1089 colour 0.83 0.43 0.45	shown 10,10 72x72 cover 1089 colour 0.83 0.43 0.45
+Canvas filter	drawn 23,23 44x44 cover 890 colour 0.95 0.39 0.34	shown 24,24 42x42 cover 899 colour 0.95 0.39 0.34
+Canvas clip layer	drawn 20,20 30x60 cover 1399 colour 0.95 0.39 0.34	shown 20,20 30x60 cover 1414 colour 0.95 0.39 0.34
+Canvas text image	drawn 38,26 24x51 cover 148 colour 0.50 0.21 0.18	shown 37,25 25x52 cover 152 colour 0.51 0.21 0.18
+Canvas symbols	drawn 40,40 20x20 cover 400 colour 0.95 0.39 0.34	shown 40,40 20x20 cover 400 colour 0.95 0.39 0.34
+TimelineView	drawn 30,40 40x20 cover 800 colour 0.95 0.39 0.34	shown 30,40 40x20 cover 800 colour 0.95 0.39 0.34
+Text	drawn 36,45 29x11 cover 97 colour 0.95 0.39 0.34	shown 35,45 30x11 cover 106 colour 0.95 0.39 0.34
+Text bold	drawn 35,45 32x11 cover 123 colour 0.00 0.00 0.00	shown 34,45 33x11 cover 127 colour 0.00 0.00 0.00
+Text gradient	drawn 36,45 29x11 cover 93 colour 0.67 0.53 0.69	shown 35,45 30x11 cover 100 colour 0.70 0.54 0.69
+Text underline	drawn 35,45 31x13 cover 109 colour 0.27 0.11 0.10	shown 34,45 32x13 cover 116 colour 0.25 0.10 0.09
+Text strikethrough	drawn 35,45 31x11 cover 99 colour 0.30 0.12 0.11	shown 34,45 32x11 cover 105 colour 0.28 0.12 0.10
+Text joined	drawn 26,45 49x11 cover 188 colour 0.62 0.50 0.66	shown 26,45 49x11 cover 188 colour 0.60 0.50 0.67
+Text two lines	drawn 14,37 73x27 cover 297 colour 0.00 0.00 0.00	shown 14,37 73x27 cover 306 colour 0.00 0.00 0.00
+Text truncated	drawn 4,45 93x11 cover 200 colour 0.00 0.00 0.00	shown 3,45 94x11 cover 206 colour 0.00 0.00 0.00
+Text scaled	drawn 1,47 98x8 cover 133 colour 0.00 0.00 0.00	shown 0,46 99x9 cover 141 colour 0.00 0.00 0.00
+Text image	drawn 30,43 40x14 cover 125 colour 0.00 0.00 0.00	shown 0,45 19x12 cover 55 colour 0.00 0.00 0.00
+Text kerning	drawn 23,45 50x11 cover 87 colour 0.00 0.00 0.00	shown 23,45 50x11 cover 85 colour 0.00 0.00 0.00
+Text baselineOffset	drawn 36,40 29x11 cover 78 colour 0.00 0.00 0.00	shown 35,40 30x11 cover 85 colour 0.00 0.00 0.00
+Image	drawn 43,43 15x14 cover 84 colour 0.95 0.39 0.34	shown 43,43 15x14 cover 83 colour 0.95 0.39 0.34
+Image resizable	drawn 20,21 59x57 cover 1428 colour 0.95 0.39 0.34	shown 20,21 59x57 cover 1428 colour 0.95 0.39 0.34
+Image palette	drawn 23,25 56x47 cover 1185 colour 0.49 0.54 0.78	shown 23,24 56x48 cover 1183 colour 0.49 0.54 0.78
+Image scale	drawn 35,36 31x29 cover 325 colour 0.00 0.00 0.00	shown 34,35 31x30 cover 320 colour 0.00 0.00 0.00
+Label	drawn 21,43 59x14 cover 168 colour 0.00 0.00 0.00	shown 21,43 58x14 cover 168 colour 0.00 0.00 0.00
+Divider	drawn 0,50 100x1 cover 10 colour 0.00 0.00 0.00	shown 0,49 100x2 cover 9 colour 0.00 0.00 0.00
+Button	drawn 21,38 58x24 cover 190 colour 0.00 0.00 0.00	shown 21,38 58x24 cover 182 colour 0.00 0.00 0.00
+Button prominent	drawn 21,38 58x24 cover 190 colour 0.00 0.00 0.00	shown 21,38 58x24 cover 182 colour 0.00 0.00 0.00
+Button plain	drawn 34,46 32x10 cover 89 colour 0.00 0.00 0.00	shown 34,45 32x11 cover 87 colour 0.00 0.00 0.00
+Button borderless	drawn 34,46 33x10 cover 53 colour 0.00 0.00 0.00	shown 34,45 33x10 cover 51 colour 0.00 0.00 0.00
+Button link	drawn 34,46 33x10 cover 114 colour 0.21 0.49 0.86	shown 34,45 33x11 cover 109 colour 0.22 0.49 0.86
+Toggle checkbox	drawn 31,42 38x16 cover 100 colour 0.00 0.00 0.00	shown 31,42 38x16 cover 100 colour 0.00 0.00 0.00
+Toggle switch	drawn 11,38 79x24 cover 688 colour 0.80 0.80 0.80	shown 11,38 79x26 cover 699 colour 0.79 0.79 0.79
+Toggle button	drawn 30,38 41x24 cover 160 colour 0.00 0.00 0.00	shown 29,38 42x24 cover 161 colour 0.00 0.00 0.00
+Slider	drawn 0,41 100x17 cover 342 colour 0.77 0.77 0.77	shown 0,42 100x19 cover 347 colour 0.76 0.76 0.76
+Stepper	drawn 33,38 36x24 cover 78 colour 0.00 0.00 0.00	shown 32,38 36x24 cover 75 colour 0.00 0.00 0.00
+Picker menu	drawn 14,38 73x24 cover 215 colour 0.00 0.00 0.00	shown 14,38 72x24 cover 209 colour 0.00 0.00 0.00
+Picker segmented	drawn 17,38 66x24 cover 253 colour 0.00 0.00 0.00	shown 17,38 66x24 cover 248 colour 0.00 0.00 0.00
+Picker radio	drawn 35,31 30x39 cover 115 colour 0.00 0.00 0.00	shown 35,31 30x39 cover 115 colour 0.00 0.00 0.00
+TextField	drawn 0,37 100x26 cover 2346 colour 0.96 0.96 0.96	shown 0,37 100x26 cover 2039 colour 0.96 0.96 0.96
+TextField rounded	drawn 0,37 100x26 cover 2346 colour 0.96 0.96 0.96	shown 0,37 100x26 cover 2039 colour 0.96 0.96 0.96
+SecureField	drawn 0,37 100x26 cover 2347 colour 0.95 0.95 0.95	shown 0,37 100x26 cover 2042 colour 0.95 0.95 0.95
+TextEditor	drawn 0,0 83x100 cover 8300 colour 0.99 0.99 0.99	shown 0,0 97x100 cover 8346 colour 0.99 0.99 0.99
+ProgressView	drawn 0,46 100x8 cover 407 colour 0.67 0.67 0.67	shown 0,46 100x8 cover 406 colour 0.68 0.68 0.68
+ProgressView circular	drawn 34,34 32x32 cover 242 colour 0.73 0.73 0.73	shown 34,34 32x32 cover 241 colour 0.73 0.73 0.73
+ProgressView spinning	drawn 34,34 32x32 cover 42 colour 0.00 0.00 0.00	shown 34,34 31x32 cover 42 colour 0.00 0.00 0.00
+Gauge	drawn 0,34 100x36 cover 886 colour 0.41 0.71 0.42	shown 0,33 100x37 cover 887 colour 0.41 0.71 0.42
+Gauge circular	drawn 21,21 58x58 cover 690 colour 0.00 0.00 0.00	shown 21,21 58x58 cover 692 colour 0.00 0.00 0.00
+Link	drawn 36,46 29x12 cover 113 colour 0.21 0.49 0.86	shown 36,45 29x13 cover 113 colour 0.22 0.49 0.86
+Menu	drawn 10,38 81x24 cover 241 colour 0.00 0.00 0.00	shown 10,38 81x24 cover 238 colour 0.00 0.00 0.00
+DisclosureGroup	drawn 0,36 100x36 cover 2097 colour 0.91 0.38 0.33	shown 0,35 100x37 cover 2099 colour 0.91 0.38 0.33
+GroupBox	drawn 5,3 90x92 cover 6616 colour 0.94 0.39 0.34	shown 5,2 90x93 cover 6619 colour 0.94 0.39 0.34
+LabeledContent	drawn 25,46 51x10 cover 116 colour 0.00 0.00 0.00	shown 25,45 51x11 cover 117 colour 0.00 0.00 0.00
+ColorPicker	drawn 18,38 65x24 cover 746 colour 0.86 0.35 0.30	shown 18,38 65x24 cover 745 colour 0.86 0.35 0.30
+DatePicker	drawn 0,37 100x26 cover 1637 colour 0.89 0.89 0.89	shown 0,37 100x26 cover 1634 colour 0.89 0.89 0.89
+ContentUnavailableView	drawn 41,37 19x6 cover 24 colour 0.00 0.00 0.00	shown 41,37 19x6 cover 25 colour 0.00 0.00 0.00
+HStack	drawn 0,0 100x100 cover 9000 colour 0.62 0.50 0.66	shown 0,0 100x100 cover 9000 colour 0.62 0.50 0.66
+VStack	drawn 0,0 100x100 cover 9000 colour 0.62 0.50 0.66	shown 0,0 100x100 cover 9000 colour 0.62 0.50 0.66
+LazyVStack	drawn 0,25 100x50 cover 3000 colour 0.95 0.39 0.34	shown 0,25 100x50 cover 3000 colour 0.95 0.39 0.34
+LazyHStack	drawn 25,0 50x100 cover 3000 colour 0.95 0.39 0.34	shown 25,0 50x100 cover 3000 colour 0.95 0.39 0.34
+LazyVGrid	drawn 0,26 100x48 cover 3680 colour 0.95 0.39 0.34	shown 0,26 100x48 cover 3680 colour 0.95 0.39 0.34
+LazyHGrid	drawn 26,0 48x100 cover 3680 colour 0.95 0.39 0.34	shown 26,0 48x100 cover 3680 colour 0.95 0.39 0.34
+Grid	drawn 0,0 100x100 cover 8832 colour 0.53 0.66 0.56	shown 0,0 100x100 cover 8832 colour 0.53 0.66 0.56
+ScrollView	drawn 0,0 83x100 cover 8300 colour 0.95 0.39 0.34	shown 0,0 97x100 cover 8496 colour 0.92 0.38 0.33
+ScrollView horizontal	drawn 0,0 100x83 cover 8300 colour 0.81 0.44 0.47	shown 0,0 100x97 cover 8640 colour 0.78 0.42 0.45
+ScrollView anchor bottom	drawn 0,0 83x100 cover 8300 colour 0.29 0.61 0.98	shown 0,0 97x100 cover 8496 colour 0.28 0.60 0.95
+ScrollView lazy	drawn 0,0 83x100 cover 8300 colour 0.62 0.50 0.66	shown 0,0 97x100 cover 8439 colour 0.61 0.49 0.65
+List	drawn 0,0 100x100 cover 10000 colour 0.97 0.97 0.97	shown 0,0 100x100 cover 10000 colour 0.97 0.97 0.97
+List plain	drawn 0,0 100x100 cover 10000 colour 0.97 0.97 0.97	shown 0,0 100x100 cover 10000 colour 0.97 0.97 0.97
+List sidebar	drawn 0,0 100x100 cover 10000 colour 0.94 0.94 0.94	shown 0,0 100x100 cover 10000 colour 0.91 0.91 0.91
+Form	drawn 31,42 38x16 cover 100 colour 0.00 0.00 0.00	shown 31,42 38x16 cover 100 colour 0.00 0.00 0.00
+Form grouped	drawn 0,0 100x100 cover 10000 colour 0.98 0.98 0.98	shown 0,0 100x100 cover 10000 colour 0.98 0.98 0.98
+TabView	drawn 0,0 100x100 cover 6709 colour 0.93 0.38 0.34	shown 0,0 100x100 cover 7366 colour 0.90 0.40 0.36
+GeometryReader	drawn 0,0 50x25 cover 1250 colour 0.95 0.39 0.34	shown 0,0 50x25 cover 1250 colour 0.95 0.39 0.34
+ViewThatFits	drawn 25,40 50x20 cover 1000 colour 0.29 0.61 0.98	shown 25,40 50x20 cover 1000 colour 0.29 0.61 0.98
+Spacer	drawn 0,0 100x100 cover 2000 colour 0.62 0.50 0.66	shown 0,0 100x100 cover 2000 colour 0.62 0.50 0.66
+HSplitView	drawn 0,0 100x100 cover 9910 colour 0.62 0.50 0.66	shown 0,0 100x100 cover 9858 colour 0.61 0.50 0.66
+Table	drawn 0,0 100x100 cover 10000 colour 0.98 0.98 0.98	shown 0,0 100x100 cover 10000 colour 0.95 0.95 0.95
+NSViewRepresentable	drawn 0,0 100x100 cover 10000 colour 0.94 0.29 0.18	shown 0,0 100x100 cover 10000 colour 0.94 0.29 0.18
+alignmentGuide	drawn 30,30 40x40 cover 800 colour 0.62 0.50 0.66	shown 30,30 40x40 cover 800 colour 0.62 0.50 0.66
+AnyLayout	drawn 0,0 100x100 cover 10000 colour 0.62 0.50 0.66	shown 0,0 100x100 cover 10000 colour 0.62 0.50 0.66
+done

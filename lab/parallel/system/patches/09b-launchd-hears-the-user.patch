@@ -1,0 +1,21 @@
+diff --git a/src/launchd/src/ipc.c b/src/launchd/src/ipc.c
+index 76589e6..ee0dc61 100644
+--- a/src/launchd/src/ipc.c
++++ b/src/launchd/src/ipc.c
+@@ -215,11 +215,16 @@ ipc_listen_callback(void *obj __attribute__((unused)), struct kevent *kev)
+ 			return;
+ 		}
+ 
++#ifndef DARLING
++		// On macOS a user talks to a launchd of their own. Darling has this one for the whole session, whose socket
++		// lies in the user's own folder: the user is let in as well. (Until getpeereid() told the truth, everybody
++		// was root here.)
+ 		if (euid != geteuid()) {
+ 			launchd_syslog(LOG_NOTICE | LOG_CONSOLE, "*** launchd[%d] failed to euid check on incoming caller (%d != %d)", getpid(), euid, geteuid());
+ 			(void)runtime_close(cfd);
+ 			return;
+ 		}
++#endif
+ 	}
+ 
+ 	ipc_open(cfd, NULL);

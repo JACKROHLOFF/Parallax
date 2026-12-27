@@ -1,0 +1,138 @@
+QLPreviewMenuItem: the version that shows a preview comes back; clashes.patch had taken one that never does.
+
+diff --git a/src/frameworks/Quartz/QuickLookUI/src/QLPreviewMenuItem.m b/src/frameworks/Quartz/QuickLookUI/src/QLPreviewMenuItem.m
+index d08bfc8..d45589c 100644
+--- a/src/frameworks/Quartz/QuickLookUI/src/QLPreviewMenuItem.m
++++ b/src/frameworks/Quartz/QuickLookUI/src/QLPreviewMenuItem.m
+@@ -1,45 +1,104 @@
+ /*
+-This file is part of Darling.
++ This file is part of Darling.
+ 
+-Copyright (C) 2026 Darling Developers
++ Copyright (C) 2026 Darling Developers
+ 
+-Darling is free software: you can redistribute it and/or modify
+-it under the terms of the GNU General Public License as published by
+-the Free Software Foundation, either version 3 of the License, or
+-(at your option) any later version.
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
+ 
+-Darling is distributed in the hope that it will be useful,
+-but WITHOUT ANY WARRANTY; without even the implied warranty of
+-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-GNU General Public License for more details.
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
+ 
+-You should have received a copy of the GNU General Public License
+-along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <AppKit/NSMenuItem.h>
++#import <QuickLookUI/QLPreviewMenuItem.h>
++#import <QuickLookUI/QLPreviewView.h>
+ 
+-// The menu item that shows a Quick Look preview of what a view offers (immediate actions). Not in the public
+-// headers; WebKit's views look the class up and talk to it. Observed on macOS 10.14.4: an NSMenuItem subclass of
+-// QuickLookUI with a delegate, a preview style (0 when made) and -close. This one never shows a preview, so there is
+-// nothing to close. Test: tests/quicklookui-preview-menu-item.m
+-@interface QLPreviewMenuItem : NSMenuItem
++@implementation QLPreviewMenuItem {
++	NSPopover *_popover;
++}
++
++@synthesize delegate = _previewDelegate;
++@synthesize previewStyle = _previewStyle;
++
++- (void)dealloc
+ {
+-	id _delegate;
+-	NSInteger _previewStyle;
++	[_popover setDelegate:nil];
++	[_popover close];
++	[_popover release];
++	[super dealloc];
+ }
+-@property (assign) id delegate;
+-@property NSInteger previewStyle;
+-- (void)close;
+-@end
+ 
+-@implementation QLPreviewMenuItem
++// Shows the preview where the pointer is. GUESS: a popover for both styles, with the size the delegate allows.
++- (void)showPreview
++{
++	NSPoint point = [NSEvent mouseLocation];
++	id<QLPreviewMenuItemDelegate> delegate = _previewDelegate;
++	if (_popover != nil || ![delegate respondsToSelector:@selector(menuItem:previewItemAtPoint:)] || ![delegate respondsToSelector:@selector(menuItem:viewAtScreenPoint:)])
++		return;
++	id<QLPreviewItem> item = [delegate menuItem:self previewItemAtPoint:point];
++	NSView *view = [delegate menuItem:self viewAtScreenPoint:point];
++	if (item == nil || [view window] == nil)
++		return;
++	NSSize size = NSMakeSize(480, 360);
++	if ([delegate respondsToSelector:@selector(menuItem:maxSizeForPoint:)]) {
++		NSSize most = [delegate menuItem:self maxSizeForPoint:point];
++		if (most.width > 0 && most.height > 0)
++			size = NSMakeSize(MIN(size.width, most.width), MIN(size.height, most.height));
++	}
++	NSRect frame = NSMakeRect(point.x, point.y, 1, 1);
++	if ([delegate respondsToSelector:@selector(menuItem:itemFrameForPoint:)])
++		frame = [delegate menuItem:self itemFrameForPoint:point];
++	NSRectEdge edge = [delegate respondsToSelector:@selector(menuItem:preferredEdgeForPoint:)] ? [delegate menuItem:self preferredEdgeForPoint:point] : NSMaxYEdge;
+ 
+-@synthesize delegate = _delegate;
+-@synthesize previewStyle = _previewStyle;
++	QLPreviewView *preview = [[[QLPreviewView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)] autorelease];
++	[preview setPreviewItem:item];
++	NSViewController *controller = [[[NSViewController alloc] init] autorelease];
++	[controller setView:preview];
++	_popover = [NSPopover new];
++	[_popover setContentViewController:controller];
++	[_popover setContentSize:size];
++	[_popover setBehavior:NSPopoverBehaviorTransient];
++	[_popover setDelegate:self];
++	NSRect inWindow = [[view window] convertRectFromScreen:frame];
++	[_popover showRelativeToRect:[view convertRect:inWindow fromView:nil] ofView:view preferredEdge:edge];
++}
+ 
+ - (void)close
+ {
++	[_popover close];
++}
++
++- (void)popoverDidClose:(NSNotification *)notification
++{
++	[_popover autorelease];
++	_popover = nil;
++	if ([_previewDelegate respondsToSelector:@selector(menuItemDidClose:)])
++		[_previewDelegate menuItemDidClose:self];
++}
++
++// What a deep click tells the thing that it shows.
++- (void)recognizerWillBeginAnimation:(id)recognizer
++{
++}
++
++- (void)recognizerDidUpdateAnimation:(id)recognizer
++{
++}
++
++- (void)recognizerDidCancelAnimation:(id)recognizer
++{
++}
++
++- (void)recognizerDidCompleteAnimation:(id)recognizer
++{
++	[self showPreview];
+ }
+ 
+ @end

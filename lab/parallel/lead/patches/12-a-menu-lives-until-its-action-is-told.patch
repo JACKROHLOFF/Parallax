@@ -1,0 +1,75 @@
+A menu that its own item's action throws away lives until the notification about that action is sent.
+An app that fills its menu in menuNeedsUpdate: frees the submenus while an item of one of them is being chosen; NSMenuDidSendActionNotification then named a freed menu and the app ended.
+Evidence: Tendedero (an app nobody here knew), found by the machine alone: with freed objects kept as gravestones it goes on, 3 of 3 runs, and the gravestone says who freed NSMenu (removeAllItems in the app) and who spoke to it. Not compared with a Mac.
+Found by hand after the machine had named the place; no repair loop took part.
+
+diff --git a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m
+index f93d250..554a554 100644
+--- a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m
++++ b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m
+@@ -1084,6 +1084,9 @@ static BOOL validateItem(NSMenu *menu, NSMenuItem *item) {
+ - (void) performActionForItemAtIndex: (NSInteger) index {
+     NSMenuItem *item = [self itemAtIndex: index];
+ 
++    // The action may build the menu above anew and so give up this one, which is named in the notification after it. Test: tests/appkit-menu-freed-by-its-action.m
++    [[self retain] autorelease];
++
+     if (![item isEnabled])
+         return;
+ 
+diff --git a/src/external/cocotron/tests/appkit-menu-freed-by-its-action.m b/src/external/cocotron/tests/appkit-menu-freed-by-its-action.m
+new file mode 100644
+index 0000000..e2c87e1
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-menu-freed-by-its-action.m
+@@ -0,0 +1,50 @@
++// Copyright (C) 2026 Darling Developers
++//
++// The action of an item may build the menu above anew and so give up the menu that the item stands in. That menu is still named in NSMenuDidSendActionNotification,
++// so it has to live until then. Seen in Tendedero, a menu bar application that fills its menu in menuNeedsUpdate:.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures, alive;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++@interface CountedMenu : NSMenu
++@end
++@implementation CountedMenu
++- (id) initWithTitle: (NSString *) title { if ((self = [super initWithTitle: title]) != nil) alive++; return self; }
++- (void) dealloc { alive--; [super dealloc]; }
++@end
++
++@interface Target : NSObject { @public NSMenu *top; int acted, told, aliveThen; }
++@end
++@implementation Target
++- (void) act: (id) sender { acted++; [top removeAllItems]; }
++- (void) sent: (NSNotification *) note { told++; aliveThen = alive; EXPECT([[(NSMenu *) [note object] title] isEqual: @"below"]); }
++@end
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        Target *target = [[Target alloc] init];
++        NSMenu *below;
++
++        target->top = [[NSMenu alloc] initWithTitle: @"top"];
++        @autoreleasepool {
++            NSMenuItem *over = [target->top addItemWithTitle: @"over" action: NULL keyEquivalent: @""];
++            below = [[CountedMenu alloc] initWithTitle: @"below"];
++            NSMenuItem *item = [below addItemWithTitle: @"item" action: @selector(act:) keyEquivalent: @""];
++            [item setTarget: target];
++            [over setSubmenu: below];
++            [below release];
++        }
++        [[NSNotificationCenter defaultCenter] addObserver: target selector: @selector(sent:) name: NSMenuDidSendActionNotification object: nil];
++        EXPECT(alive == 1);
++        @autoreleasepool { [below performActionForItemAtIndex: 0]; }
++        EXPECT(target->acted == 1);
++        EXPECT(target->told == 1);
++        EXPECT(target->aliveThen == 1);
++        EXPECT(alive == 0); // and no longer than that
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

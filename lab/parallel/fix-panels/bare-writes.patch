@@ -1,0 +1,24 @@
+diff --git a/aurora-mac-config/darling-dev/parallel/bare/shim.c b/aurora-mac-config/darling-dev/parallel/bare/shim.c
+index 332ef6b..22e9674 100644
+--- a/aurora-mac-config/darling-dev/parallel/bare/shim.c
++++ b/aurora-mac-config/darling-dev/parallel/bare/shim.c
+@@ -215,6 +215,19 @@ F(int, fcntl, int fd, int c, ...) { va_list a; va_start(a, c); void *x = va_arg(
+     if (c == 50) { char l[64]; snprintf(l, 64, "/proc/self/fd/%d", fd); ssize_t n = readlink(l, x, 1023); if (n < 0) return -1; ((char *)x)[n] = 0; return 0; } if (c == 67) c = F_DUPFD_CLOEXEC; else if (c == F_SETFL) x = (void *)(long)openFlags((long)x); else if (c == F_GETFL) { int f = fcntl(fd, c), r = f & 3; if (f < 0) return f; return r | (f & O_NONBLOCK ? 4 : 0) | (f & O_APPEND ? 8 : 0); } else if (c > 4) return 0; return fcntl(fd, c, x); }
+ F(char *, fsrealpath, const char *p, char *b) { WAY(p); char *r = realpath(p, b); size_t n = root ? strlen(root) : 0; if (r && n && !strncmp(r, root, n)) memmove(r, r + n, strlen(r + n) + 1); return r; }
+ ENTRY("_realpath$DARWIN_EXTSN", g_fsrealpath); ENTRY("_realpath", g_fsrealpath);
++F(int, mkdir, const char *p, unsigned m) { WAY(p); return mkdir(p, m & 07777); }
++F(int, rmdir, const char *p) { WAY(p); return rmdir(p); }
++F(int, unlink, const char *p) { WAY(p); return unlink(p); }
++F(int, remove, const char *p) { WAY(p); return remove(p); }
++F(int, chmod, const char *p, unsigned m) { WAY(p); return chmod(p, m & 07777); }
++F(int, chown, const char *p, uint32_t u, uint32_t g) { WAY(p); return chown(p, u, g); }
++F(int, lchown, const char *p, uint32_t u, uint32_t g) { WAY(p); return lchown(p, u, g); }
++F(int, truncate, const char *p, int64_t n) { WAY(p); return truncate(p, n); }
++F(int, utimes, const char *p, const void *t) { WAY(p); return utimes(p, t); }
++F(int, symlink, const char *a, const char *p) { WAY(p); return symlink(a, p); }
++F(int, rename, const char *a, const char *p) { char o[4096]; a = way(a, o); WAY(p); return rename(a, p); }
++F(int, link, const char *a, const char *p) { char o[4096]; a = way(a, o); WAY(p); return link(a, p); }
++F(int, mkstemp, char *p) { char b[4096]; const char *w = way(p, b); if (w == p) return mkstemp(p); int f = mkstemp(b); memcpy(p, b + strlen(b) - strlen(p), strlen(p)); return f; }
+ F(int, access, const char *p, int m) { WAY(p); return access(p, m); }
+ F(char *, getcwd, char *b, size_t n) { char *r = getcwd(b, n); size_t l = root ? strlen(root) : 0; if (r && l && under(r, root)) { memmove(r, r + l, strlen(r + l) + 1); if (!*r) strcpy(r, "/"); } return r; }
+ F(ssize_t, readlink, const char *p, char *b, size_t n) { WAY(p); return readlink(p, b, n); }

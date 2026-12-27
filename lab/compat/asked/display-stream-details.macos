@@ -1,0 +1,31 @@
+macOS Version 27.3 (Build 26C62)
+may record the screen: 1
+made ordinary: a stream, run loop source yes
+made no queue: a stream, run loop source yes
+made no handler: NULL, run loop source NULL
+made no width: NULL, run loop source NULL
+made no height: NULL, run loop source NULL
+made huge: NULL, run loop source NULL
+made format l10r: a stream, run loop source yes
+made format 420v: a stream, run loop source yes
+made format 420f: a stream, run loop source yes
+made format RGBA: NULL, run loop source NULL
+made format 0: NULL, run loop source NULL
+made display 0: a stream, run loop source yes
+made display 12345: NULL, run loop source NULL
+for a run loop: a stream, source yes
+== frames, none held
+start: 0
+start again: 0
+stop: 0
+stop again: 0
+  stopped: surface NULL, update NULL
+  frames in 2.5 s: none, surfaces: 0; told of the stop 1 times; a frame after the stop 0
+== frames, each held by its use count
+start: 0
+start again: 0
+stop: 0
+stop again: 0
+  stopped: surface NULL, update NULL
+  frames in 2.5 s: none, surfaces: 0; told of the stop 1 times; a frame after the stop 0
+start nothing 1001, stop nothing 1001

@@ -1,0 +1,54 @@
+From 610858cdbe15cb78cedf2453752b98428beb3346 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:34:03 +0000
+Subject: [PATCH] Matrices are compared with == and !=
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/parser/functions.cpp |  8 ++++++++
+ src/sema/operators.cpp   | 13 +++++++++++++
+ 2 files changed, 21 insertions(+)
+
+diff --git a/src/parser/functions.cpp b/src/parser/functions.cpp
+index 38245560..ab639184 100644
+--- a/src/parser/functions.cpp
++++ b/src/parser/functions.cpp
+@@ -68,6 +68,14 @@ void Parser::requireOperatorSignature(const FunctionDecl& decl, const std::strin
+ 		[](const Parameter& parameter) { return parameter.hasDefault; })) {
+ 		throw CompileError("parameter of overloaded 'operator=' cannot have a default argument (in " + quoted + ")");
+ 	}
++	// Skia writes its own == and != of two matrices, which is what the built-in ones are: those are used.
++	const bool matrixComparison = !member && (unqualified == "operator==" || unqualified == "operator!=")
++		&& std::all_of(decl.parameters.begin(), decl.parameters.end(), [](const Parameter& parameter) {
++			return !parameter.type.isPointer && !parameter.type.arrayLength && parameter.type.isMatrix();
++		});
++	if (matrixComparison) {
++		return;
++	}
+ 	if (!member && std::none_of(decl.parameters.begin(), decl.parameters.end(), [](const Parameter& parameter) {
+ 		return !parameter.type.isPointer && !parameter.type.namedType.empty();
+ 	})) {
+diff --git a/src/sema/operators.cpp b/src/sema/operators.cpp
+index e583f54b..be51c9bd 100644
+--- a/src/sema/operators.cpp
++++ b/src/sema/operators.cpp
+@@ -782,6 +782,19 @@ Id Emitter::emitMatrixProduct(BinaryOperator op, Id left, Id right) {
+ 	const auto* leftMatrix = _types.matrixInfo(leftType);
+ 	const auto* rightMatrix = _types.matrixInfo(rightType);
+ 
++	// Two matrices of one type are equal when every column is.
++	if ((op == BinaryOperator::Equal || op == BinaryOperator::NotEqual) && leftMatrix && leftType == rightType) {
++		const Id lanes = _types.vector(ScalarKind::Bool, _types.vectorWidth(leftMatrix->column));
++		Id every = InvalidId;
++		for (uint32_t i = 0; i < leftMatrix->columns; ++i) {
++			const Id columns[] = { _builder.emitTyped(spirv::OpCompositeExtract, leftMatrix->column, { left, i }),
++				_builder.emitTyped(spirv::OpCompositeExtract, leftMatrix->column, { right, i }) };
++			const Id same = _builder.emitTyped(spirv::OpAll, _boolType,
++				{ _builder.emitTyped(spirv::OpFOrdEqual, lanes, { columns[0], columns[1] }) });
++			every = every == InvalidId ? same : _builder.emitTyped(spirv::OpLogicalAnd, _boolType, { every, same });
++		}
++		return op == BinaryOperator::Equal ? every : _builder.emitTyped(spirv::OpLogicalNot, _boolType, { every });
++	}
+ 	if (op != BinaryOperator::Multiply) {
+ 		return emitMatrixElementwise(op, left, right);
+ 	}

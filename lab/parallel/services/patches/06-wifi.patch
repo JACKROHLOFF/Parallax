@@ -1,0 +1,2142 @@
+--- a/src/frameworks/CoreWLAN/CMakeLists.txt
++++ b/src/frameworks/CoreWLAN/CMakeLists.txt
+@@ -69,4 +69,6 @@
+         system
+         objc
+         Foundation
++        darling_services
++        darling_dbus_loader
+ )
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CWChannel.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CWChannel.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,28 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _COREWLAN_CWCHANNEL_H_
++#define _COREWLAN_CWCHANNEL_H_
+ 
+-@interface CWChannel : NSObject
++#import <Foundation/Foundation.h>
++#import <CoreWLAN/CoreWLANTypes.h>
+ 
++@class CWChannel;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface CWChannel : NSObject <NSCopying, NSSecureCoding> {
++@private
++    NSInteger _number;
++    CWChannelWidth _width;
++    CWChannelBand _band;
++}
++@property (readonly) NSInteger channelNumber;
++@property (readonly) CWChannelWidth channelWidth;
++@property (readonly) CWChannelBand channelBand;
++- (BOOL)isEqualToChannel:(CWChannel *)channel;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _COREWLAN_CWCHANNEL_H_ */
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CWConfiguration.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CWConfiguration.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,42 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _COREWLAN_CWCONFIGURATION_H_
++#define _COREWLAN_CWCONFIGURATION_H_
+ 
+-@interface CWConfiguration : NSObject
++#import <Foundation/Foundation.h>
+ 
++@class CWConfiguration, CWNetworkProfile;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface CWConfiguration : NSObject <NSCopying, NSMutableCopying, NSSecureCoding> {
++    NSOrderedSet *_networkProfiles;
++    BOOL _requireAdministratorForAssociation;
++    BOOL _requireAdministratorForPower;
++    BOOL _requireAdministratorForIBSSMode;
++    BOOL _rememberJoinedNetworks;
++}
++@property (readonly, copy) NSOrderedSet<CWNetworkProfile *> *networkProfiles;
++@property (readonly) BOOL requireAdministratorForAssociation;
++@property (readonly) BOOL requireAdministratorForPower;
++@property (readonly) BOOL requireAdministratorForIBSSMode;
++@property (readonly) BOOL rememberJoinedNetworks;
+++ (instancetype)configuration;
++- (instancetype)init;
++- (instancetype)initWithConfiguration:(CWConfiguration *)configuration;
+++ (instancetype)configurationWithConfiguration:(CWConfiguration *)configuration;
++- (BOOL)isEqualToConfiguration:(CWConfiguration *)configuration;
++@end
++
++@interface CWMutableConfiguration : CWConfiguration
++@property (copy) NSOrderedSet<CWNetworkProfile *> *networkProfiles;
++@property BOOL requireAdministratorForAssociation;
++@property BOOL requireAdministratorForPower;
++@property BOOL requireAdministratorForIBSSMode;
++@property BOOL rememberJoinedNetworks;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _COREWLAN_CWCONFIGURATION_H_ */
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CWEventDelegate.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CWEventDelegate.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,4 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
+-
+-@protocol CWEventDelegate
+-
+-@end
++#import <CoreWLAN/CWWiFiClient.h>
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CWInterface.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CWInterface.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,59 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
+-
+-@interface CWInterface : NSObject
++#ifndef _COREWLAN_CWINTERFACE_H_
++#define _COREWLAN_CWINTERFACE_H_
+ 
++#import <Foundation/Foundation.h>
++#import <CoreWLAN/CoreWLANTypes.h>
++#import <Security/Security.h>
++
++@class CWChannel, CWConfiguration, CWNetwork, SFAuthorization;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface CWInterface : NSObject {
++@private
++    NSString *_interfaceName;
++}
++@property (readonly) NSString *interfaceName;
++- (BOOL)powerOn;
++- (NSSet<CWChannel *> * _Nullable)supportedWLANChannels;
++- (nullable CWChannel *)wlanChannel;
++- (CWPHYMode)activePHYMode;
++- (nullable NSString *)ssid;
++- (nullable NSData *)ssidData;
++- (nullable NSString *)bssid;
++- (NSInteger)rssiValue;
++- (NSInteger)noiseMeasurement;
++- (CWSecurity)security;
++- (double)transmitRate;
++- (nullable NSString *)countryCode;
++- (CWInterfaceMode)interfaceMode;
++- (NSInteger)transmitPower;
++- (nullable NSString *)hardwareAddress;
++- (BOOL)serviceActive;
++- (NSSet<CWNetwork *> * _Nullable)cachedScanResults;
++- (nullable CWConfiguration *)configuration;
+++ (NSSet<NSString *> * _Nullable)interfaceNames;
+++ (instancetype)interface;
+++ (instancetype)interfaceWithName:(nullable NSString *)name;
++- (instancetype)initWithInterfaceName:(nullable NSString *)name;
++- (BOOL)setPower:(BOOL)power error:(NSError **)error;
++- (BOOL)setWLANChannel:(CWChannel *)channel error:(NSError **)error;
++- (BOOL)setPairwiseMasterKey:(nullable NSData *)key error:(NSError **)error;
++- (BOOL)setWEPKey:(nullable NSData *)key flags:(CWCipherKeyFlags)flags index:(NSInteger)index error:(NSError **)error;
++- (NSSet<CWNetwork *> * _Nullable)scanForNetworksWithSSID:(nullable NSData *)ssid error:(NSError **)error;
++- (NSSet<CWNetwork *> * _Nullable)scanForNetworksWithSSID:(nullable NSData *)ssid includeHidden:(BOOL)includeHidden error:(NSError **)error;
++- (NSSet<CWNetwork *> * _Nullable)scanForNetworksWithName:(nullable NSString *)networkName error:(NSError **)error;
++- (NSSet<CWNetwork *> * _Nullable)scanForNetworksWithName:(nullable NSString *)networkName includeHidden:(BOOL)includeHidden error:(NSError **)error;
++- (BOOL)associateToNetwork:(CWNetwork *)network password:(nullable NSString *)password error:(NSError **)error;
++- (void)disassociate;
++- (BOOL)associateToEnterpriseNetwork:(CWNetwork *)network identity:(nullable SecIdentityRef)identity username:(nullable NSString *)username password:(nullable NSString *)password error:(NSError **)error;
++- (BOOL)startIBSSModeWithSSID:(NSData *)ssidData security:(CWIBSSModeSecurity)security channel:(NSUInteger)channel password:(nullable NSString *)password error:(NSError **)error;
++- (BOOL)commitConfiguration:(CWConfiguration *)configuration authorization:(nullable SFAuthorization *)authorization error:(NSError **)error;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _COREWLAN_CWINTERFACE_H_ */
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CWMutableConfiguration.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CWMutableConfiguration.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,4 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
+ #import <CoreWLAN/CWConfiguration.h>
+-
+-@interface CWMutableConfiguration : CWConfiguration
+-
+-@end
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CWMutableNetworkProfile.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CWMutableNetworkProfile.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,4 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
+ #import <CoreWLAN/CWNetworkProfile.h>
+-
+-@interface CWMutableNetworkProfile : CWNetworkProfile
+-
+-@end
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CWNetwork.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CWNetwork.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,40 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _COREWLAN_CWNETWORK_H_
++#define _COREWLAN_CWNETWORK_H_
+ 
+-@interface CWNetwork : NSObject
++#import <Foundation/Foundation.h>
++#import <CoreWLAN/CoreWLANTypes.h>
+ 
++@class CWChannel, CWNetwork;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface CWNetwork : NSObject <NSCopying, NSSecureCoding> {
++@private
++    NSData *_ssidData;
++    NSString *_bssid;
++    CWChannel *_channel;
++    NSInteger _rssi;
++    CWSecurity _security;
++    BOOL _ibss;
++}
++@property (readonly) NSString *ssid;
++@property (readonly) NSData *ssidData;
++@property (readonly) NSString *bssid;
++@property (readonly) CWChannel *wlanChannel;
++@property (readonly) NSInteger rssiValue;
++@property (readonly) NSInteger noiseMeasurement;
++@property (readonly) NSData *informationElementData;
++@property (readonly) NSString *countryCode;
++@property (readonly) NSInteger beaconInterval;
++@property (readonly) BOOL ibss;
++- (BOOL)isEqualToNetwork:(CWNetwork *)network;
++- (BOOL)supportsSecurity:(CWSecurity)security;
++- (BOOL)supportsPHYMode:(CWPHYMode)phyMode;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _COREWLAN_CWNETWORK_H_ */
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CWNetworkProfile.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CWNetworkProfile.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,35 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _COREWLAN_CWNETWORKPROFILE_H_
++#define _COREWLAN_CWNETWORKPROFILE_H_
+ 
+-@interface CWNetworkProfile : NSObject
++#import <Foundation/Foundation.h>
++#import <CoreWLAN/CoreWLANTypes.h>
+ 
++@class CWNetworkProfile;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface CWNetworkProfile : NSObject <NSCopying, NSMutableCopying, NSSecureCoding> {
++    NSData *_ssidData;
++    CWSecurity _security;
++}
++@property (readonly, copy) NSString *ssid;
++@property (readonly, copy) NSData *ssidData;
++@property (readonly) CWSecurity security;
+++ (instancetype)networkProfile;
++- (instancetype)init;
++- (instancetype)initWithNetworkProfile:(CWNetworkProfile *)networkProfile;
+++ (instancetype)networkProfileWithNetworkProfile:(CWNetworkProfile *)networkProfile;
++- (BOOL)isEqualToNetworkProfile:(CWNetworkProfile *)networkProfile;
++@end
++
++@interface CWMutableNetworkProfile : CWNetworkProfile
++@property (copy) NSData *ssidData;
++@property CWSecurity security;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _COREWLAN_CWNETWORKPROFILE_H_ */
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CWWiFiClient.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CWWiFiClient.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,49 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _COREWLAN_CWWIFICLIENT_H_
++#define _COREWLAN_CWWIFICLIENT_H_
+ 
+-@interface CWWiFiClient : NSObject
++#import <Foundation/Foundation.h>
++#import <CoreWLAN/CoreWLANTypes.h>
+ 
++@class CWInterface, CWWiFiClient;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@protocol CWEventDelegate
++@optional
++- (void)clientConnectionInterrupted;
++- (void)clientConnectionInvalidated;
++- (void)powerStateDidChangeForWiFiInterfaceWithName:(NSString *)interfaceName;
++- (void)ssidDidChangeForWiFiInterfaceWithName:(NSString *)interfaceName;
++- (void)bssidDidChangeForWiFiInterfaceWithName:(NSString *)interfaceName;
++- (void)countryCodeDidChangeForWiFiInterfaceWithName:(NSString *)interfaceName;
++- (void)linkDidChangeForWiFiInterfaceWithName:(NSString *)interfaceName;
++- (void)linkQualityDidChangeForWiFiInterfaceWithName:(NSString *)interfaceName rssi:(NSInteger)rssi transmitRate:(double)transmitRate;
++- (void)modeDidChangeForWiFiInterfaceWithName:(NSString *)interfaceName;
++- (void)scanCacheUpdatedForWiFiInterfaceWithName:(NSString *)interfaceName;
++@end
++
++@interface CWWiFiClient : NSObject {
++@private
++    id _delegate;     // weak
++    unsigned _events; // those that are listened to, a bit for each CWEventType
++    void *_place;     // among the listeners, NULL while there are none
++}
++
++@property (nonatomic, weak) id delegate;
+++ (CWWiFiClient *)sharedWiFiClient;
++- (nullable CWInterface *)interface;
++- (NSArray<NSString *> * _Nullable)interfaceNames;
+++ (NSArray<NSString *> * _Nullable)interfaceNames;
++- (nullable CWInterface *)interfaceWithName:(nullable NSString *)interfaceName;
++- (NSArray<CWInterface *> * _Nullable)interfaces;
++- (BOOL)startMonitoringEventWithType:(CWEventType)type error:(NSError **)error;
++- (BOOL)stopMonitoringEventWithType:(CWEventType)type error:(NSError **)error;
++- (BOOL)stopMonitoringAllEventsAndReturnError:(NSError **)error;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _COREWLAN_CWWIFICLIENT_H_ */
+--- a/src/frameworks/CoreWLAN/include/CoreWLAN/CoreWLAN.h
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CoreWLAN.h
+@@ -24,6 +24,7 @@
+ #import <Foundation/Foundation.h>
+ 
+ #import <CoreWLAN/CoreWLANConstants.h>
++#import <CoreWLAN/CoreWLANTypes.h>
+ #import <CoreWLAN/CWEventDelegate.h>
+ #import <CoreWLAN/CWInternalEventDelegate.h>
+ #import <CoreWLAN/CWKeychainProxy.h>
+--- /dev/null
++++ b/src/frameworks/CoreWLAN/include/CoreWLAN/CoreWLANTypes.h
+@@ -0,0 +1,153 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _COREWLAN_COREWLANTYPES_H_
++#define _COREWLAN_COREWLANTYPES_H_
++
++#import <Foundation/Foundation.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++typedef NS_ENUM(NSInteger, CWErr) {
++    kCWNoErr = 0,
++    kCWEAPOLErr = 1,
++    kCWInvalidParameterErr = -3900,
++    kCWNoMemoryErr = -3901,
++    kCWUnknownErr = -3902,
++    kCWNotSupportedErr = -3903,
++    kCWInvalidFormatErr = -3904,
++    kCWTimeoutErr = -3905,
++    kCWUnspecifiedFailureErr = -3906,
++    kCWUnsupportedCapabilitiesErr = -3907,
++    kCWReassociationDeniedErr = -3908,
++    kCWAssociationDeniedErr = -3909,
++    kCWAuthenticationAlgorithmUnsupportedErr = -3910,
++    kCWInvalidAuthenticationSequenceNumberErr = -3911,
++    kCWChallengeFailureErr = -3912,
++    kCWAPFullErr = -3913,
++    kCWUnsupportedRateSetErr = -3914,
++    kCWShortSlotUnsupportedErr = -3915,
++    kCWDSSSOFDMUnsupportedErr = -3916,
++    kCWInvalidInformationElementErr = -3917,
++    kCWInvalidGroupCipherErr = -3918,
++    kCWInvalidPairwiseCipherErr = -3919,
++    kCWInvalidAKMPErr = -3920,
++    kCWUnsupportedRSNVersionErr = -3921,
++    kCWInvalidRSNCapabilitiesErr = -3922,
++    kCWCipherSuiteRejectedErr = -3923,
++    kCWInvalidPMKErr = -3924,
++    kCWSupplicantTimeoutErr = -3925,
++    kCWHTFeaturesNotSupportedErr = -3926,
++    kCWPCOTransitionTimeNotSupportedErr = -3927,
++    kCWReferenceNotBoundErr = -3928,
++    kCWIPCFailureErr = -3929,
++    kCWOperationNotPermittedErr = -3930,
++    kCWErr = -3931,
++};
++
++typedef NS_ENUM(NSInteger, CWPHYMode) {
++    kCWPHYModeNone = 0,
++    kCWPHYMode11a = 1,
++    kCWPHYMode11b = 2,
++    kCWPHYMode11g = 3,
++    kCWPHYMode11n = 4,
++    kCWPHYMode11ac = 5,
++    kCWPHYMode11ax = 6,
++    kCWPHYMode11be = 7,
++};
++
++typedef NS_ENUM(NSInteger, CWInterfaceMode) {
++    kCWInterfaceModeNone = 0,
++    kCWInterfaceModeStation = 1,
++    kCWInterfaceModeIBSS = 2,
++    kCWInterfaceModeHostAP = 3,
++};
++
++typedef NS_ENUM(NSInteger, CWSecurity) {
++    kCWSecurityNone = 0,
++    kCWSecurityWEP = 1,
++    kCWSecurityWPAPersonal = 2,
++    kCWSecurityWPAPersonalMixed = 3,
++    kCWSecurityWPA2Personal = 4,
++    kCWSecurityPersonal = 5,
++    kCWSecurityDynamicWEP = 6,
++    kCWSecurityWPAEnterprise = 7,
++    kCWSecurityWPAEnterpriseMixed = 8,
++    kCWSecurityWPA2Enterprise = 9,
++    kCWSecurityEnterprise = 10,
++    kCWSecurityWPA3Personal = 11,
++    kCWSecurityWPA3Enterprise = 12,
++    kCWSecurityWPA3Transition = 13,
++    kCWSecurityOWE = 14,
++    kCWSecurityOWETransition = 15,
++    kCWSecurityUnknown = 9223372036854775807,
++};
++
++typedef NS_ENUM(NSInteger, CWIBSSModeSecurity) {
++    kCWIBSSModeSecurityNone = 0,
++    kCWIBSSModeSecurityWEP40 = 1,
++    kCWIBSSModeSecurityWEP104 = 2,
++};
++
++typedef NS_ENUM(NSInteger, CWChannelWidth) {
++    kCWChannelWidthUnknown = 0,
++    kCWChannelWidth20MHz = 1,
++    kCWChannelWidth40MHz = 2,
++    kCWChannelWidth80MHz = 3,
++    kCWChannelWidth160MHz = 4,
++};
++
++typedef NS_ENUM(NSInteger, CWChannelBand) {
++    kCWChannelBandUnknown = 0,
++    kCWChannelBand2GHz = 1,
++    kCWChannelBand5GHz = 2,
++    kCWChannelBand6GHz = 3,
++};
++
++typedef NS_OPTIONS(NSUInteger, CWCipherKeyFlags) {
++    kCWCipherKeyFlagsNone = 0,
++    kCWCipherKeyFlagsUnicast = 1 << 1,
++    kCWCipherKeyFlagsMulticast = 1 << 2,
++    kCWCipherKeyFlagsTx = 1 << 3,
++    kCWCipherKeyFlagsRx = 1 << 4,
++};
++
++typedef NS_ENUM(NSInteger, CWKeychainDomain) {
++    kCWKeychainDomainNone = 0,
++    kCWKeychainDomainUser = 1,
++    kCWKeychainDomainSystem = 2,
++};
++
++typedef NS_ENUM(NSInteger, CWEventType) {
++    CWEventTypeNone = 0,
++    CWEventTypePowerDidChange = 1,
++    CWEventTypeSSIDDidChange = 2,
++    CWEventTypeBSSIDDidChange = 3,
++    CWEventTypeCountryCodeDidChange = 4,
++    CWEventTypeLinkDidChange = 5,
++    CWEventTypeLinkQualityDidChange = 6,
++    CWEventTypeModeDidChange = 7,
++    CWEventTypeScanCacheUpdated = 8,
++    CWEventTypeBtCoexStats = 9,
++    CWEventTypeUnknown = 9223372036854775807,
++};
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _COREWLAN_COREWLANTYPES_H_ */
+--- a/src/frameworks/CoreWLAN/src/CWChannel.m
++++ b/src/frameworks/CoreWLAN/src/CWChannel.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,88 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <CoreWLAN/CWChannel.h>
+-#import <darling-stub-forwarding.h>
++#import "CoreWLANService.h"
+ 
+ @implementation CWChannel
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+++ (CWChannel *)_channelWithNumber:(NSInteger)number band:(CWChannelBand)band width:(CWChannelWidth)width
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    CWChannel *channel = [[[self alloc] init] autorelease];
++
++    channel->_number = number;
++    channel->_band = band;
++    channel->_width = width;
++    return channel;
++}
++
++- (NSInteger)channelNumber
++{
++    return _number;
++}
++
++- (CWChannelWidth)channelWidth
++{
++    return _width;
++}
++
++- (CWChannelBand)channelBand
++{
++    return _band;
++}
++
++- (BOOL)isEqualToChannel:(CWChannel *)channel
++{
++    return _number == [channel channelNumber] && _band == [channel channelBand] && _width == [channel channelWidth]; // an empty one is equal to nil, as on macOS
++}
++
++- (BOOL)isEqual:(id)object
++{
++    return object == self || ([object isKindOfClass:[CWChannel class]] && [self isEqualToChannel:object]);
++}
++
++- (NSUInteger)hash
++{
++    return _number * 16 + _band * 5 + _width;
++}
++
++- (NSString *)description
++{
++    static NSString *const bands[] = {@"unknown", @"2GHz", @"5GHz", @"6GHz"}, *const widths[] = {@"unknown", @"20MHz", @"40MHz", @"80MHz", @"160MHz"};
++
++    return [NSString stringWithFormat:@"<%@: %p> [channelNumber=%ld(%@), channelWidth={%@}]", [self class], self, (long)_number,
++                                      bands[_band >= 0 && _band < 4 ? _band : 0], widths[_width >= 0 && _width < 5 ? _width : 0]];
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    CWChannel *copy = [[[self class] allocWithZone:zone] init];
++
++    copy->_number = _number;
++    copy->_band = _band;
++    copy->_width = _width;
++    return copy;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+++ (BOOL)supportsSecureCoding
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return YES;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)encodeWithCoder:(NSCoder *)coder
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [coder encodeInteger:_number forKey:@"channelNumber"];
++    [coder encodeInteger:_band forKey:@"channelBand"];
++    [coder encodeInteger:_width forKey:@"channelWidth"];
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (instancetype)initWithCoder:(NSCoder *)coder
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if ((self = [super init]) != nil) {
++        _number = [coder decodeIntegerForKey:@"channelNumber"];
++        _band = [coder decodeIntegerForKey:@"channelBand"];
++        _width = [coder decodeIntegerForKey:@"channelWidth"];
++    }
++    return self;
+ }
+ 
+ @end
+--- a/src/frameworks/CoreWLAN/src/CWConfiguration.m
++++ b/src/frameworks/CoreWLAN/src/CWConfiguration.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,105 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <CoreWLAN/CWConfiguration.h>
+-#import <darling-stub-forwarding.h>
++#import <CoreWLAN/CoreWLAN.h>
+ 
+ @implementation CWConfiguration
++@synthesize networkProfiles = _networkProfiles;
++@synthesize requireAdministratorForAssociation = _requireAdministratorForAssociation;
++@synthesize requireAdministratorForPower = _requireAdministratorForPower;
++@synthesize requireAdministratorForIBSSMode = _requireAdministratorForIBSSMode;
++@synthesize rememberJoinedNetworks = _rememberJoinedNetworks;
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++// Of this class even where the mutable one is asked, as on macOS
+++ (instancetype)configuration
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return [[[CWConfiguration alloc] init] autorelease];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (instancetype)init
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [super init];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)initWithConfiguration:(CWConfiguration *)configuration
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    self = [self init];
++    if (self != nil && configuration != nil) {
++        _networkProfiles = [configuration->_networkProfiles copy];
++        _requireAdministratorForAssociation = configuration->_requireAdministratorForAssociation;
++        _requireAdministratorForPower = configuration->_requireAdministratorForPower;
++        _requireAdministratorForIBSSMode = configuration->_requireAdministratorForIBSSMode;
++        _rememberJoinedNetworks = configuration->_rememberJoinedNetworks;
++    }
++    return self;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
+++ (instancetype)configurationWithConfiguration:(CWConfiguration *)configuration
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [[[self alloc] initWithConfiguration: configuration] autorelease];
++}
++
++// An empty one is equal to nil, as on macOS
++- (BOOL)isEqualToConfiguration:(CWConfiguration *)configuration
++{
++    return (_networkProfiles == [configuration networkProfiles] || [_networkProfiles isEqual: [configuration networkProfiles]])
++        && _requireAdministratorForAssociation == [configuration requireAdministratorForAssociation]
++        && _requireAdministratorForPower == [configuration requireAdministratorForPower]
++        && _requireAdministratorForIBSSMode == [configuration requireAdministratorForIBSSMode]
++        && _rememberJoinedNetworks == [configuration rememberJoinedNetworks];
++}
++
++- (BOOL)isEqual:(id)object
++{
++    return [object isKindOfClass: [CWConfiguration class]] && [self isEqualToConfiguration: object];
++}
++
++- (NSUInteger)hash
++{
++    return [_networkProfiles hash];
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    return [[CWConfiguration allocWithZone: zone] initWithConfiguration: self];
++}
++
++- (id)mutableCopyWithZone:(NSZone *)zone
++{
++    return [[CWMutableConfiguration allocWithZone: zone] initWithConfiguration: self];
++}
++
+++ (BOOL)supportsSecureCoding
++{
++    return YES;
++}
++
++- (void)encodeWithCoder:(NSCoder *)coder
++{
++    [coder encodeObject: _networkProfiles forKey: @"networkProfiles"];
++    [coder encodeBool: _requireAdministratorForAssociation forKey: @"requireAdministratorForAssociation"];
++    [coder encodeBool: _requireAdministratorForPower forKey: @"requireAdministratorForPower"];
++    [coder encodeBool: _requireAdministratorForIBSSMode forKey: @"requireAdministratorForIBSSMode"];
++    [coder encodeBool: _rememberJoinedNetworks forKey: @"rememberJoinedNetworks"];
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++    self = [super init];
++    if (self != nil) {
++        _networkProfiles = [[coder decodeObjectOfClasses: [NSSet setWithObjects: [NSOrderedSet class], [CWNetworkProfile class], nil] forKey: @"networkProfiles"] copy];
++        _requireAdministratorForAssociation = [coder decodeBoolForKey: @"requireAdministratorForAssociation"];
++        _requireAdministratorForPower = [coder decodeBoolForKey: @"requireAdministratorForPower"];
++        _requireAdministratorForIBSSMode = [coder decodeBoolForKey: @"requireAdministratorForIBSSMode"];
++        _rememberJoinedNetworks = [coder decodeBoolForKey: @"rememberJoinedNetworks"];
++    }
++    return self;
++}
++
++- (void)dealloc
++{
++    [_networkProfiles release];
++    [super dealloc];
+ }
+ 
+ @end
+--- a/src/frameworks/CoreWLAN/src/CWInterface.m
++++ b/src/frameworks/CoreWLAN/src/CWInterface.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,392 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <CoreWLAN/CWInterface.h>
+-#import <darling-stub-forwarding.h>
++#import "CoreWLANService.h"
++#include <stdlib.h>
++#include <string.h>
++#include <svc_bus.h>
++
++// Core WLAN on NetworkManager, see libdarlingservices/svc_wifi.c. An interface keeps only its name: every property asks
++// the service, as the documentation says that they do on macOS, where they ask the driver.
++// Test: tests/src/corewlan_interface.m
++
++@interface NSObject (CoreLocationWithoutLinkingIt)
+++ (int)authorizationStatus;
++@end
++
++BOOL _CWMayTellPlace(void)
++{
++    // CLLocationManager keeps the answer that the person gave. The program that has asked for it has the framework already.
++    Class manager = NSClassFromString(@"CLLocationManager");
++    int status;
++
++    if (![manager respondsToSelector:@selector(authorizationStatus)])
++        return NO;
++    status = [manager authorizationStatus];
++    return status == 3 || status == 4; // kCLAuthorizationStatusAuthorizedAlways, ...WhenInUse
++}
++
++static BOOL tell(NSError **error, enum svc_wifi_result result)
++{
++    NSInteger code = kCWErr;
++
++    if (error != NULL)
++        *error = nil;
++    switch (result) {
++    case SVC_WIFI_OK:
++        return YES;
++    case SVC_WIFI_NO_SERVICE:
++        code = kCWIPCFailureErr;
++        break;
++    case SVC_WIFI_NO_INTERFACE:
++    case SVC_WIFI_POWER_OFF:
++        code = kCWReferenceNotBoundErr;
++        break;
++    case SVC_WIFI_REFUSED:
++        code = kCWOperationNotPermittedErr;
++        break;
++    case SVC_WIFI_WRONG_PASSWORD:
++        code = kCWInvalidPMKErr;
++        break;
++    case SVC_WIFI_TIMEOUT:
++        code = kCWTimeoutErr;
++        break;
++    case SVC_WIFI_NOT_FOUND:
++        code = kCWAssociationDeniedErr;
++        break;
++    case SVC_WIFI_FAILED:
++        code = kCWUnspecifiedFailureErr;
++        break;
++    }
++    if (error != NULL)
++        *error = [NSError errorWithDomain:CWErrorDomain code:code userInfo:nil];
++    return NO;
++}
++
++static BOOL unsupported(NSError **error)
++{
++    if (error != NULL)
++        *error = [NSError errorWithDomain:CWErrorDomain code:kCWNotSupportedErr userInfo:nil];
++    return NO;
++}
+ 
+ @implementation CWInterface
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+++ (NSSet *)interfaceNames
++{
++    int count = 0;
++    char **names = svc_wifi_interfaces(&count);
++    NSMutableSet *all = [NSMutableSet set];
++
++    for (int i = 0; i < count; i++)
++        [all addObject:[NSString stringWithUTF8String:names[i]]];
++    svc_free_strings(names, count);
++    return all;
++}
++
+++ (instancetype)interface
++{
++    return [self interfaceWithName:nil];
++}
++
+++ (instancetype)interfaceWithName:(NSString *)name
++{
++    return [[[self alloc] initWithInterfaceName:name] autorelease];
++}
++
++// Documented: nil asks for the usual one. There is none for a name that the computer hasn't got (macOS 26).
++- (instancetype)initWithInterfaceName:(NSString *)name
++{
++    int count = 0;
++    char **names = svc_wifi_interfaces(&count);
++    NSString *found = nil;
++
++    for (int i = 0; i < count && found == nil; i++) {
++        if (name == nil || strcmp(names[i], [name UTF8String]) == 0)
++            found = [NSString stringWithUTF8String:names[i]];
++    }
++    svc_free_strings(names, count);
++    if (found == nil) {
++        [self release];
++        return nil;
++    }
++    if ((self = [super init]) != nil)
++        _interfaceName = [found copy];
++    return self;
++}
++
++- (void)dealloc
++{
++    [_interfaceName release];
++    [super dealloc];
++}
++
++- (NSString *)interfaceName
++{
++    return [[_interfaceName retain] autorelease];
++}
++
++- (BOOL)isEqualToInterface:(CWInterface *)interface
++{
++    return interface != nil && [_interfaceName isEqual:interface->_interfaceName];
++}
++
++- (BOOL)isEqual:(id)object
++{
++    return object == self || ([object isKindOfClass:[CWInterface class]] && [self isEqualToInterface:object]);
++}
++
++- (NSUInteger)hash
++{
++    return [_interfaceName hash];
++}
++
++// All 0 when there is no interface, no service or no network.
++- (struct svc_wifi_state)_state
++{
++    struct svc_wifi_state state;
++
++    if (_interfaceName == nil || svc_wifi_get_state([_interfaceName UTF8String], &state) != SVC_WIFI_OK)
++        memset(&state, 0, sizeof state);
++    return state;
++}
++
++- (BOOL)powerOn
++{
++    return [self _state].power != 0;
++}
++
++// Those of the networks around: NetworkManager doesn't list what the card could do.
++- (NSSet *)supportedWLANChannels
++{
++    NSMutableSet *channels = [NSMutableSet set];
++
++    for (CWNetwork *network in [self cachedScanResults])
++        [channels addObject:[network wlanChannel]];
++    return channels;
++}
++
++- (CWChannel *)wlanChannel
++{
++    struct svc_wifi_state state = [self _state];
++
++    return state.connected ? [CWChannel _channelWithNumber:state.network.channel band:state.network.band width:state.network.width] : nil;
++}
++
++- (CWPHYMode)activePHYMode
++{
++    struct svc_wifi_state state = [self _state];
++
++    return state.connected ? _CWModeOfChannel(state.network.band, state.network.width) : kCWPHYModeNone;
++}
++
++- (NSString *)ssid
++{
++    return _CWStringOfName([self ssidData]);
++}
++
++- (NSData *)ssidData
++{
++    struct svc_wifi_state state;
++
++    if (_interfaceName == nil || !_CWMayTellPlace())
++        return nil;
++    state = [self _state];
++    return state.connected ? _CWNameOfNetwork(&state.network) : nil;
++}
++
++- (NSString *)bssid
++{
++    struct svc_wifi_state state;
++
++    if (_interfaceName == nil || !_CWMayTellPlace())
++        return nil;
++    state = [self _state];
++    return state.connected && state.network.bssid[0] != 0 ? [NSString stringWithUTF8String:state.network.bssid] : nil;
++}
++
++- (NSInteger)rssiValue
++{
++    struct svc_wifi_state state = [self _state];
++
++    return state.connected ? state.network.rssi : 0;
++}
++
++// Not told by the service; documented: 0 when there is no value.
++- (NSInteger)noiseMeasurement
++{
++    return 0;
++}
++
++- (NSInteger)transmitPower
++{
++    return 0;
++}
++
++- (NSString *)countryCode
++{
++    return nil;
++}
++
++// Documented: kCWSecurityUnknown when there is none to tell of.
++- (CWSecurity)security
++{
++    struct svc_wifi_state state = [self _state];
++
++    return state.connected ? state.network.security : kCWSecurityUnknown;
++}
++
++- (double)transmitRate
++{
++    struct svc_wifi_state state = [self _state];
++
++    return state.connected ? state.rate : 0;
++}
++
++- (CWInterfaceMode)interfaceMode
++{
++    return [self _state].mode;
++}
++
++- (NSString *)hardwareAddress
++{
++    struct svc_wifi_state state = [self _state];
++
++    return state.address[0] != 0 ? [[NSString stringWithUTF8String:state.address] lowercaseString] : nil;
++}
++
++- (BOOL)serviceActive
++{
++    return [self _state].connected != 0;
++}
++
++- (NSSet *)_look:(BOOL)again name:(NSData *)name hidden:(BOOL)hidden error:(NSError **)error
++{
++    struct svc_wifi_network *networks = NULL;
++    int count = 0;
++    enum svc_wifi_result result = _interfaceName != nil ? svc_wifi_scan([_interfaceName UTF8String], again, &networks, &count) : SVC_WIFI_NO_INTERFACE;
++    NSMutableSet *found = [NSMutableSet set];
++
++    if (!tell(error, result))
++        return nil;
++    for (int i = 0; i < count; i++) {
++        CWNetwork *network;
++
++        if (networks[i].ssid_length == 0 && !hidden)
++            continue;
++        if (name != nil && ![name isEqual:_CWNameOfNetwork(&networks[i])])
++            continue;
++        network = [[CWNetwork alloc] _initWithNetwork:&networks[i]];
++        [found addObject:network];
++        [network release];
++    }
++    free(networks);
++    return found;
++}
++
++- (NSSet *)cachedScanResults
++{
++    return _interfaceName != nil ? [self _look:NO name:nil hidden:NO error:NULL] : nil;
++}
++
++- (NSSet *)scanForNetworksWithSSID:(NSData *)ssid error:(NSError **)error
++{
++    return [self _look:YES name:ssid hidden:NO error:error];
++}
++
++- (NSSet *)scanForNetworksWithSSID:(NSData *)ssid includeHidden:(BOOL)includeHidden error:(NSError **)error
++{
++    return [self _look:YES name:ssid hidden:includeHidden error:error];
++}
++
++- (NSSet *)scanForNetworksWithName:(NSString *)networkName error:(NSError **)error
++{
++    return [self _look:YES name:[networkName dataUsingEncoding:NSUTF8StringEncoding] hidden:NO error:error];
++}
++
++- (NSSet *)scanForNetworksWithName:(NSString *)networkName includeHidden:(BOOL)includeHidden error:(NSError **)error
++{
++    return [self _look:YES name:[networkName dataUsingEncoding:NSUTF8StringEncoding] hidden:includeHidden error:error];
++}
++
++- (BOOL)setPower:(BOOL)power error:(NSError **)error
++{
++    return tell(error, _interfaceName != nil ? svc_wifi_set_power(power) : SVC_WIFI_NO_INTERFACE);
++}
++
++- (BOOL)associateToNetwork:(CWNetwork *)network password:(NSString *)password error:(NSError **)error
++{
++    struct svc_wifi_network wanted;
++
++    if (network == nil) {
++        if (error != NULL)
++            *error = [NSError errorWithDomain:CWErrorDomain code:kCWInvalidParameterErr userInfo:nil];
++        return NO;
++    }
++    [network _getNetwork:&wanted];
++    return tell(error, _interfaceName != nil ? svc_wifi_join([_interfaceName UTF8String], &wanted, [password UTF8String]) : SVC_WIFI_NO_INTERFACE);
++}
++
++- (void)disassociate
++{
++    if (_interfaceName != nil)
++        svc_wifi_disconnect([_interfaceName UTF8String]);
++}
++
++// The networks that the computer has joined before. NetworkManager's own settings say who may change them.
++- (CWConfiguration *)configuration
++{
++    int count = 0;
++    char **names;
++    NSMutableOrderedSet *profiles;
++    CWMutableConfiguration *configuration;
++
++    names = _interfaceName != nil ? svc_wifi_known(&count) : NULL;
++    profiles = [NSMutableOrderedSet orderedSet];
++    for (int i = 0; i < count; i++) {
++        CWMutableNetworkProfile *profile = [CWMutableNetworkProfile networkProfile];
++
++        [profile setSsidData:[NSData dataWithBytes:names[i] length:strlen(names[i])]];
++        [profile setSecurity:kCWSecurityUnknown];
++        [profiles addObject:profile];
++    }
++    svc_free_strings(names, count);
++    configuration = [[[CWMutableConfiguration alloc] init] autorelease];
++    [configuration setNetworkProfiles:profiles];
++    [configuration setRememberJoinedNetworks:_interfaceName != nil];
++    return [CWConfiguration configurationWithConfiguration:configuration];
++}
++
++// The rest is what only a driver does, or what the desktop's own settings are for.
++
++- (BOOL)commitConfiguration:(CWConfiguration *)configuration authorization:(SFAuthorization *)authorization error:(NSError **)error
++{
++    return unsupported(error);
++}
++
++- (BOOL)associateToEnterpriseNetwork:(CWNetwork *)network identity:(SecIdentityRef)identity username:(NSString *)username password:(NSString *)password error:(NSError **)error
++{
++    return unsupported(error);
++}
++
++- (BOOL)startIBSSModeWithSSID:(NSData *)ssidData security:(CWIBSSModeSecurity)security channel:(NSUInteger)channel password:(NSString *)password error:(NSError **)error
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return unsupported(error);
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (BOOL)setWLANChannel:(CWChannel *)channel error:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return unsupported(error);
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (BOOL)setPairwiseMasterKey:(NSData *)key error:(NSError **)error
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return unsupported(error);
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (BOOL)setWEPKey:(NSData *)key flags:(CWCipherKeyFlags)flags index:(NSInteger)index error:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return unsupported(error);
+ }
+ 
+ @end
+--- a/src/frameworks/CoreWLAN/src/CWMutableConfiguration.m
++++ b/src/frameworks/CoreWLAN/src/CWMutableConfiguration.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,41 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <CoreWLAN/CWMutableConfiguration.h>
+-#import <darling-stub-forwarding.h>
++#import <CoreWLAN/CoreWLAN.h>
+ 
+ @implementation CWMutableConfiguration
++@dynamic networkProfiles;
++@dynamic requireAdministratorForAssociation;
++@dynamic requireAdministratorForPower;
++@dynamic requireAdministratorForIBSSMode;
++@dynamic rememberJoinedNetworks;
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)setNetworkProfiles:(NSOrderedSet *)networkProfiles
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if (_networkProfiles != networkProfiles) {
++        [_networkProfiles release];
++        _networkProfiles = [networkProfiles copy];
++    }
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)setRequireAdministratorForAssociation:(BOOL)requireAdministratorForAssociation
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    _requireAdministratorForAssociation = requireAdministratorForAssociation;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)setRequireAdministratorForPower:(BOOL)requireAdministratorForPower
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    _requireAdministratorForPower = requireAdministratorForPower;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)setRequireAdministratorForIBSSMode:(BOOL)requireAdministratorForIBSSMode
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    _requireAdministratorForIBSSMode = requireAdministratorForIBSSMode;
++}
++
++- (void)setRememberJoinedNetworks:(BOOL)rememberJoinedNetworks
++{
++    _rememberJoinedNetworks = rememberJoinedNetworks;
+ }
+ 
+ @end
+--- a/src/frameworks/CoreWLAN/src/CWMutableNetworkProfile.m
++++ b/src/frameworks/CoreWLAN/src/CWMutableNetworkProfile.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,38 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <CoreWLAN/CWMutableNetworkProfile.h>
+-#import <darling-stub-forwarding.h>
++#import <CoreWLAN/CoreWLAN.h>
+ 
+ @implementation CWMutableNetworkProfile
++@dynamic ssidData;
++@dynamic security;
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)setSsidData:(NSData *)ssidData
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if (_ssidData != ssidData) {
++        [_ssidData release];
++        _ssidData = [ssidData copy];
++    }
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++// What macOS keeps is the mode in which older and newer devices both get on
++- (void)setSecurity:(CWSecurity)security
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
+-}
+-
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
+-}
+-
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
++    switch (security) {
++    case kCWSecurityWPAPersonal:
++    case kCWSecurityPersonal:
++        _security = kCWSecurityWPAPersonalMixed;
++        break;
++    case kCWSecurityWPA2Personal:
++        _security = kCWSecurityWPA3Transition;
++        break;
++    case kCWSecurityWPAEnterprise:
++    case kCWSecurityEnterprise:
++        _security = kCWSecurityWPAEnterpriseMixed;
++        break;
++    default:
++        _security = security >= 0 && security <= kCWSecurityOWETransition ? security : kCWSecurityUnknown;
++    }
+ }
+ 
+ @end
+--- a/src/frameworks/CoreWLAN/src/CWNetwork.m
++++ b/src/frameworks/CoreWLAN/src/CWNetwork.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,222 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <CoreWLAN/CWNetwork.h>
+-#import <darling-stub-forwarding.h>
++#import "CoreWLANService.h"
++#include <string.h>
++
++NSData *_CWNameOfNetwork(const struct svc_wifi_network *network)
++{
++    return network->ssid_length > 0 ? [NSData dataWithBytes:network->ssid length:network->ssid_length] : nil;
++}
++
++NSString *_CWStringOfName(NSData *name)
++{
++    NSString *text = [name length] != 0 ? [[NSString alloc] initWithData:name encoding:NSUTF8StringEncoding] : nil;
++
++    if (text == nil && [name length] != 0)
++        text = [[NSString alloc] initWithData:name encoding:NSISOLatin1StringEncoding];
++    return [text autorelease];
++}
++
++CWPHYMode _CWModeOfChannel(int band, int width)
++{
++    if (band == 0)
++        return kCWPHYModeNone;
++    return band == kCWChannelBand6GHz ? kCWPHYMode11ax : width >= kCWChannelWidth80MHz ? kCWPHYMode11ac : kCWPHYMode11n;
++}
+ 
+ @implementation CWNetwork
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)_initWithNetwork:(const struct svc_wifi_network *)network
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if ((self = [super init]) != nil) {
++        _ssidData = [_CWNameOfNetwork(network) retain];
++        _bssid = [[NSString alloc] initWithUTF8String:network->bssid];
++        _channel = [[CWChannel _channelWithNumber:network->channel band:network->band width:network->width] retain];
++        _rssi = network->rssi;
++        _security = network->security;
++        _ibss = network->ad_hoc != 0;
++    }
++    return self;
++}
++
++// The network with its name and address, also where the program isn't told them: it may join what it has seen.
++- (void)_getNetwork:(struct svc_wifi_network *)network
++{
++    memset(network, 0, sizeof *network);
++    network->ssid_length = (int)MIN([_ssidData length], (NSUInteger)32);
++    memcpy(network->ssid, [_ssidData bytes], network->ssid_length);
++    if (_bssid != nil)
++        strlcpy(network->bssid, [_bssid UTF8String], sizeof network->bssid);
++    network->channel = (int)[_channel channelNumber];
++    network->band = (int)[_channel channelBand];
++    network->width = (int)[_channel channelWidth];
++    network->rssi = (int)_rssi;
++    network->security = (int)_security;
++    network->ad_hoc = _ibss;
++}
++
++- (void)dealloc
++{
++    [_ssidData release];
++    [_bssid release];
++    [_channel release];
++    [super dealloc];
++}
++
++- (NSString *)ssid
++{
++    return _CWStringOfName([self ssidData]);
++}
++
++- (NSData *)ssidData
++{
++    return _ssidData != nil && _CWMayTellPlace() ? [[_ssidData retain] autorelease] : nil;
++}
++
++- (NSString *)bssid
++{
++    return _bssid != nil && _CWMayTellPlace() ? [[_bssid retain] autorelease] : nil;
++}
++
++- (CWChannel *)wlanChannel
++{
++    return [[_channel retain] autorelease];
++}
++
++- (NSInteger)rssiValue
++{
++    return _rssi;
++}
++
++// NetworkManager doesn't tell the noise, what the beacons hold, or how often they come.
++- (NSInteger)noiseMeasurement
++{
++    return 0;
++}
++
++- (NSData *)informationElementData
++{
++    return nil;
++}
++
++- (NSString *)countryCode
++{
++    return nil;
++}
++
++- (NSInteger)beaconInterval
++{
++    return 0;
++}
++
++- (BOOL)ibss
++{
++    return _ibss;
++}
++
++- (BOOL)isEqualToNetwork:(CWNetwork *)network
++{
++    // Documented: two networks are equal if name, security and BSSID are. One that nobody knows anything of equals none (macOS 26).
++    return network != nil && _bssid != nil && [_bssid isEqual:network->_bssid] && _security == network->_security
++        && (_ssidData == network->_ssidData || [_ssidData isEqual:network->_ssidData]);
++}
++
++- (BOOL)isEqual:(id)object
++{
++    return object == self || ([object isKindOfClass:[CWNetwork class]] && [self isEqualToNetwork:object]);
++}
++
++- (NSUInteger)hash
++{
++    return [_ssidData hash] ^ [_bssid hash];
++}
++
++- (BOOL)supportsSecurity:(CWSecurity)security
++{
++    if (_channel == nil)
++        return NO;
++    switch (_security) {
++    case kCWSecurityWPAPersonalMixed:
++        return security == _security || security == kCWSecurityWPAPersonal || security == kCWSecurityWPA2Personal || security == kCWSecurityPersonal;
++    case kCWSecurityWPAEnterpriseMixed:
++        return security == _security || security == kCWSecurityWPAEnterprise || security == kCWSecurityWPA2Enterprise || security == kCWSecurityEnterprise;
++    case kCWSecurityWPA3Transition:
++        return security == _security || security == kCWSecurityWPA2Personal || security == kCWSecurityWPA3Personal || security == kCWSecurityPersonal;
++    case kCWSecurityWPAPersonal:
++    case kCWSecurityWPA2Personal:
++    case kCWSecurityWPA3Personal:
++        return security == _security || security == kCWSecurityPersonal;
++    case kCWSecurityWPAEnterprise:
++    case kCWSecurityWPA2Enterprise:
++    case kCWSecurityWPA3Enterprise:
++        return security == _security || security == kCWSecurityEnterprise;
++    default:
++        return security == _security;
++    }
++}
++
++- (BOOL)supportsPHYMode:(CWPHYMode)phyMode
++{
++    CWPHYMode most = _CWModeOfChannel((int)[_channel channelBand], (int)[_channel channelWidth]);
++
++    if (_channel == nil || phyMode == kCWPHYModeNone || phyMode > most)
++        return NO;
++    switch ([_channel channelBand]) {
++    case kCWChannelBand2GHz:
++        return phyMode != kCWPHYMode11a && phyMode != kCWPHYMode11ac;
++    case kCWChannelBand5GHz:
++        return phyMode != kCWPHYMode11b && phyMode != kCWPHYMode11g;
++    default:
++        return phyMode == kCWPHYMode11ax;
++    }
++}
++
++- (NSString *)description
++{
++    return [NSString stringWithFormat:@"<%@: %p> [ssid=%@, bssid=%@, security=%ld, rssi=%ld, channel=%@, ibss=%d]", [self class], self, [self ssid], [self bssid],
++                                      (long)_security, (long)_rssi, _channel, _ibss];
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    CWNetwork *copy = [[[self class] allocWithZone:zone] init];
++
++    copy->_ssidData = [_ssidData copy];
++    copy->_bssid = [_bssid copy];
++    copy->_channel = [_channel copy];
++    copy->_rssi = _rssi;
++    copy->_security = _security;
++    copy->_ibss = _ibss;
++    return copy;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+++ (BOOL)supportsSecureCoding
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return YES;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)encodeWithCoder:(NSCoder *)coder
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [coder encodeObject:_ssidData forKey:@"ssidData"];
++    [coder encodeObject:_bssid forKey:@"bssid"];
++    [coder encodeObject:_channel forKey:@"channel"];
++    [coder encodeInteger:_rssi forKey:@"rssi"];
++    [coder encodeInteger:_security forKey:@"security"];
++    [coder encodeBool:_ibss forKey:@"ibss"];
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (instancetype)initWithCoder:(NSCoder *)coder
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if ((self = [super init]) != nil) {
++        _ssidData = [[coder decodeObjectOfClass:[NSData class] forKey:@"ssidData"] copy];
++        _bssid = [[coder decodeObjectOfClass:[NSString class] forKey:@"bssid"] copy];
++        _channel = [[coder decodeObjectOfClass:[CWChannel class] forKey:@"channel"] retain];
++        _rssi = [coder decodeIntegerForKey:@"rssi"];
++        _security = [coder decodeIntegerForKey:@"security"];
++        _ibss = [coder decodeBoolForKey:@"ibss"];
++    }
++    return self;
+ }
+ 
+ @end
+--- a/src/frameworks/CoreWLAN/src/CWNetworkProfile.m
++++ b/src/frameworks/CoreWLAN/src/CWNetworkProfile.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,97 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <CoreWLAN/CWNetworkProfile.h>
+-#import <darling-stub-forwarding.h>
++#import <CoreWLAN/CoreWLAN.h>
+ 
+ @implementation CWNetworkProfile
++@synthesize ssidData = _ssidData;
++@synthesize security = _security;
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+++ (instancetype)networkProfile
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return [[[self alloc] init] autorelease];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (instancetype)init
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    self = [super init];
++    if (self != nil) {
++        _security = kCWSecurityUnknown;
++    }
++    return self;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)initWithNetworkProfile:(CWNetworkProfile *)networkProfile
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    self = [self init];
++    if (self != nil && networkProfile != nil) {
++        _ssidData = [networkProfile->_ssidData copy];
++        _security = networkProfile->_security;
++    }
++    return self;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
+++ (instancetype)networkProfileWithNetworkProfile:(CWNetworkProfile *)networkProfile
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [[[self alloc] initWithNetworkProfile: networkProfile] autorelease];
++}
++
++- (NSString *)ssid
++{
++    return _ssidData != nil ? [[[NSString alloc] initWithData: _ssidData encoding: NSUTF8StringEncoding] autorelease] : nil;
++}
++
++// The network counts, not how it is protected; and profiles without a network are never the same
++- (BOOL)isEqualToNetworkProfile:(CWNetworkProfile *)networkProfile
++{
++    return networkProfile != nil && _ssidData != nil && [_ssidData isEqual: networkProfile->_ssidData];
++}
++
++- (BOOL)isEqual:(id)object
++{
++    return [object isKindOfClass: [CWNetworkProfile class]] && [self isEqualToNetworkProfile: object];
++}
++
++- (NSUInteger)hash
++{
++    return [_ssidData hash];
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    return [[CWNetworkProfile allocWithZone: zone] initWithNetworkProfile: self];
++}
++
++- (id)mutableCopyWithZone:(NSZone *)zone
++{
++    return [[CWMutableNetworkProfile allocWithZone: zone] initWithNetworkProfile: self];
++}
++
+++ (BOOL)supportsSecureCoding
++{
++    return YES;
++}
++
++- (void)encodeWithCoder:(NSCoder *)coder
++{
++    [coder encodeObject: _ssidData forKey: @"ssidData"];
++    [coder encodeInt64: _security forKey: @"security"];
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++    self = [super init];
++    if (self != nil) {
++        _ssidData = [[coder decodeObjectOfClass: [NSData class] forKey: @"ssidData"] copy];
++        _security = (CWSecurity)[coder decodeInt64ForKey: @"security"];
++    }
++    return self;
++}
++
++- (void)dealloc
++{
++    [_ssidData release];
++    [super dealloc];
+ }
+ 
+ @end
+--- a/src/frameworks/CoreWLAN/src/CWWiFiClient.m
++++ b/src/frameworks/CoreWLAN/src/CWWiFiClient.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,240 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <CoreWLAN/CWWiFiClient.h>
+-#import <darling-stub-forwarding.h>
++#import "CoreWLANService.h"
++#import <objc/runtime.h>
++#include <stdlib.h>
++
++extern id objc_loadWeak(id *location);
++extern id objc_loadWeakRetained(id *location);
++extern id objc_storeWeak(id *location, id object);
++
++// The service tells the whole program once; every client that listens to that kind of event hears of it, on a queue of the
++// framework's own (documented: not the main one).
++static NSMutableArray *clients; // NSValue of objects that take themselves out in -dealloc
++
++@interface CWWiFiClient (Service)
++- (void)_heard:(CWEventType)type of:(NSString *)interface;
++@end
++
++static NSObject *gate(void)
++{
++    static NSObject *one;
++    static dispatch_once_t once;
++
++    dispatch_once(&once, ^{
++        one = [[NSObject alloc] init];
++    });
++    return one;
++}
++
++static void happened(void *context, enum svc_wifi_event event, const char *interface)
++{
++    static dispatch_queue_t queue;
++    static dispatch_once_t once;
++
++    @autoreleasepool {
++        NSString *name = [NSString stringWithUTF8String:interface != NULL ? interface : ""];
++
++        dispatch_once(&once, ^{
++            queue = dispatch_queue_create("org.darlinghq.CoreWLAN.events", NULL);
++        });
++        dispatch_async(queue, ^{
++            NSMutableArray *listeners = [NSMutableArray array];
++
++            @synchronized(gate()) {
++                for (NSValue *client in clients) {
++                    id one = objc_loadWeakRetained((id *)[client pointerValue]);
++
++                    if (one != nil)
++                        [listeners addObject:one];
++                    [one release];
++                }
++            }
++            for (CWWiFiClient *client in listeners) {
++                switch (event) {
++                case SVC_WIFI_POWER_CHANGED:
++                    [client _heard:CWEventTypePowerDidChange of:name];
++                    break;
++                case SVC_WIFI_LINK_CHANGED:
++                    [client _heard:CWEventTypeLinkDidChange of:name];
++                    break;
++                case SVC_WIFI_NETWORK_CHANGED:
++                    [client _heard:CWEventTypeSSIDDidChange of:name];
++                    [client _heard:CWEventTypeBSSIDDidChange of:name];
++                    break;
++                case SVC_WIFI_SCANNED:
++                    [client _heard:CWEventTypeScanCacheUpdated of:name];
++                    break;
++                }
++            }
++        });
++    }
++}
+ 
+ @implementation CWWiFiClient
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+++ (CWWiFiClient *)sharedWiFiClient
++{
++    static CWWiFiClient *shared;
++    static dispatch_once_t once;
++
++    dispatch_once(&once, ^{
++        shared = [[CWWiFiClient alloc] init];
++    });
++    return shared;
++}
++
++- (void)dealloc
++{
++    [self stopMonitoringAllEventsAndReturnError:NULL];
++    objc_storeWeak(&_delegate, nil);
++    [super dealloc];
++}
++
++- (id)delegate
++{
++    return objc_loadWeak(&_delegate);
++}
++
++- (void)setDelegate:(id)delegate
++{
++    objc_storeWeak(&_delegate, delegate);
++}
++
++- (CWInterface *)interface
++{
++    return [CWInterface interface];
++}
++
++- (CWInterface *)interfaceWithName:(NSString *)interfaceName
++{
++    return [CWInterface interfaceWithName:interfaceName];
++}
++
+++ (NSArray *)interfaceNames
++{
++    return [[[CWInterface interfaceNames] allObjects] sortedArrayUsingSelector:@selector(compare:)];
++}
++
++- (NSArray *)interfaceNames
++{
++    return [CWWiFiClient interfaceNames];
++}
++
++- (NSArray *)interfaces
++{
++    NSMutableArray *interfaces = [NSMutableArray array];
++
++    for (NSString *name in [CWWiFiClient interfaceNames]) {
++        CWInterface *interface = [CWInterface interfaceWithName:name];
++
++        if (interface != nil)
++            [interfaces addObject:interface];
++    }
++    return interfaces;
++}
++
++- (void)_heard:(CWEventType)type of:(NSString *)interface
++{
++    id delegate;
++
++    @synchronized(gate()) {
++        if ((_events & (1u << type)) == 0)
++            return;
++    }
++    delegate = [self delegate];
++    switch (type) {
++    case CWEventTypePowerDidChange:
++        if ([delegate respondsToSelector:@selector(powerStateDidChangeForWiFiInterfaceWithName:)])
++            [delegate powerStateDidChangeForWiFiInterfaceWithName:interface];
++        break;
++    case CWEventTypeSSIDDidChange:
++        if ([delegate respondsToSelector:@selector(ssidDidChangeForWiFiInterfaceWithName:)])
++            [delegate ssidDidChangeForWiFiInterfaceWithName:interface];
++        break;
++    case CWEventTypeBSSIDDidChange:
++        if ([delegate respondsToSelector:@selector(bssidDidChangeForWiFiInterfaceWithName:)])
++            [delegate bssidDidChangeForWiFiInterfaceWithName:interface];
++        break;
++    case CWEventTypeLinkDidChange:
++        if ([delegate respondsToSelector:@selector(linkDidChangeForWiFiInterfaceWithName:)])
++            [delegate linkDidChangeForWiFiInterfaceWithName:interface];
++        break;
++    case CWEventTypeScanCacheUpdated:
++        if ([delegate respondsToSelector:@selector(scanCacheUpdatedForWiFiInterfaceWithName:)])
++            [delegate scanCacheUpdatedForWiFiInterfaceWithName:interface];
++        break;
++    default:
++        break;
++    }
++}
++
++// Called with the gate held.
++- (void)_listen:(BOOL)listen
++{
++    if (listen == (_place != NULL))
++        return;
++    if (listen) {
++        _place = calloc(1, sizeof(id));
++        objc_storeWeak((id *)_place, self);
++        if (clients == nil)
++            clients = [[NSMutableArray alloc] init];
++        [clients addObject:[NSValue valueWithPointer:_place]];
++        if ([clients count] == 1)
++            svc_wifi_listen(happened, NULL);
++    } else {
++        [clients removeObject:[NSValue valueWithPointer:_place]];
++        objc_storeWeak((id *)_place, nil);
++        free(_place);
++        _place = NULL;
++        if ([clients count] == 0)
++            svc_wifi_listen(NULL, NULL);
++    }
++}
++
++static BOOL badType(NSError **error)
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if (error != NULL)
++        *error = [NSError errorWithDomain:@"com.apple.wifi.request.error" code:4 userInfo:nil]; // macOS 26
++    return NO;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (BOOL)startMonitoringEventWithType:(CWEventType)type error:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if (type < CWEventTypeNone || type > CWEventTypeBtCoexStats)
++        return badType(error);
++    if (error != NULL)
++        *error = nil;
++    @synchronized(gate()) {
++        _events |= 1u << type;
++        [self _listen:(_events & ~1u) != 0];
++    }
++    return YES;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (BOOL)stopMonitoringEventWithType:(CWEventType)type error:(NSError **)error
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if (type < CWEventTypeNone || type > CWEventTypeBtCoexStats)
++        return badType(error);
++    if (error != NULL)
++        *error = nil;
++    @synchronized(gate()) {
++        _events &= ~(1u << type);
++        [self _listen:(_events & ~1u) != 0];
++    }
++    return YES;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (BOOL)stopMonitoringAllEventsAndReturnError:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if (error != NULL)
++        *error = nil;
++    @synchronized(gate()) {
++        _events = 0;
++        [self _listen:NO];
++    }
++    return YES;
+ }
+ 
+ @end
+--- /dev/null
++++ b/src/frameworks/CoreWLAN/src/CoreWLANService.h
+@@ -0,0 +1,39 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// What the classes tell each other about the service behind them (libdarlingservices/svc_wifi.c: NetworkManager).
++
++#import <CoreWLAN/CoreWLAN.h>
++#include <svc_wifi.h>
++
++@interface CWChannel (Service)
+++ (CWChannel *)_channelWithNumber:(NSInteger)number band:(CWChannelBand)band width:(CWChannelWidth)width;
++@end
++
++@interface CWNetwork (Service)
++- (instancetype)_initWithNetwork:(const struct svc_wifi_network *)network;
++- (void)_getNetwork:(struct svc_wifi_network *)network;
++@end
++
++// Since macOS 14 the names and addresses of networks are only told to a program that may know where the computer is.
++BOOL _CWMayTellPlace(void);
++NSData *_CWNameOfNetwork(const struct svc_wifi_network *network);
++NSString *_CWStringOfName(NSData *name);
++// The newest thing that can have made a network of that channel; NetworkManager doesn't tell which it is.
++CWPHYMode _CWModeOfChannel(int band, int width);
+--- /dev/null
++++ b/tests/src/corewlan_interface.m
+@@ -0,0 +1,116 @@
++// CWWiFiClient, CWInterface and CWNetwork on the computer's own Wi-Fi (NetworkManager).
++// What there is without a card, that an interface of an unknown name is none, what an interface made with -init says, and the
++// errors of a wrong event type were observed on macOS 26 (black box, public API, a machine without Wi-Fi). That names and
++// addresses of networks are only told to a program with the location permission is the public documentation of macOS 14.
++// It only reads and scans; nothing is joined, left or switched, unless JOIN_NETWORK and JOIN_PASSWORD say so.
++// Build: clang -framework Foundation -framework CoreWLAN corewlan_interface.m (no ARC)
++#import <CoreWLAN/CoreWLAN.h>
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { printf("FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++#ifdef SVC_NATIVE
++// Stands in for Core Location: what the person has allowed.
++static int allowed;
++@interface CLLocationManager : NSObject
++@end
++@implementation CLLocationManager
+++ (int)authorizationStatus { return allowed; }
++@end
++#endif
++
++@interface Listener : NSObject <CWEventDelegate>
++{
++@public
++	int links, names, scans;
++}
++@end
++@implementation Listener
++- (void)linkDidChangeForWiFiInterfaceWithName:(NSString *)name { CHECK([name length] != 0); links++; }
++- (void)ssidDidChangeForWiFiInterfaceWithName:(NSString *)name { names++; }
++- (void)scanCacheUpdatedForWiFiInterfaceWithName:(NSString *)name { scans++; }
++@end
++
++int main(void)
++{
++	@autoreleasepool
++	{
++		CWWiFiClient *client = [CWWiFiClient sharedWiFiClient];
++		NSArray *names = [client interfaceNames];
++		NSError *error = nil;
++
++		CHECK(client != nil && client == [CWWiFiClient sharedWiFiClient] && [client delegate] == nil);
++		CHECK(names != nil && [[NSSet setWithArray:names] isEqual:[CWInterface interfaceNames]] && [[client interfaces] count] == [names count]);
++		CHECK([client interfaceWithName:@"no such card"] == nil && [CWInterface interfaceWithName:@"no such card"] == nil);
++		CHECK(([client interface] != nil) == ([names count] != 0));
++
++		CWInterface *none = [[CWInterface alloc] init];
++		CHECK([none interfaceName] == nil && ![none powerOn] && [none ssid] == nil && [none wlanChannel] == nil && [none security] == kCWSecurityUnknown && [none rssiValue] == 0);
++		CHECK([[none supportedWLANChannels] isEqual:[NSSet set]] && [none hardwareAddress] == nil);
++		CHECK([none scanForNetworksWithName:nil error:&error] == nil && [[error domain] isEqual:CWErrorDomain]);
++		[none release];
++
++		CWNetwork *empty = [[CWNetwork alloc] init];
++		CHECK([empty ssid] == nil && [empty bssid] == nil && [empty wlanChannel] == nil && [empty rssiValue] == 0 && ![empty ibss] && ![empty supportsSecurity:kCWSecurityWPA2Personal] && ![empty supportsPHYMode:kCWPHYMode11n]);
++		CHECK(![empty isEqualToNetwork:[[[CWNetwork alloc] init] autorelease]] && ![empty isEqualToNetwork:nil]);
++		[empty release];
++
++		CHECK(![client startMonitoringEventWithType:CWEventTypeUnknown error:&error] && [error code] == 4 && [[error domain] isEqual:@"com.apple.wifi.request.error"]);
++		CHECK([client startMonitoringEventWithType:CWEventTypeLinkDidChange error:&error] && error == nil);
++		CHECK([client startMonitoringEventWithType:CWEventTypeSSIDDidChange error:NULL] && [client startMonitoringEventWithType:CWEventTypeScanCacheUpdated error:NULL]);
++		CHECK([client stopMonitoringEventWithType:CWEventTypeModeDidChange error:NULL]);
++		Listener *listener = [[Listener alloc] init];
++		[client setDelegate:listener];
++
++		CWInterface *card = [client interface];
++		printf("%lu interfaces\n", (unsigned long)[names count]);
++		if (card != nil)
++		{
++			CHECK([names containsObject:[card interfaceName]] && [card isEqual:[CWInterface interfaceWithName:[card interfaceName]]]);
++			CHECK([[card hardwareAddress] length] == 17);
++			CHECK([card powerOn] ? [card interfaceMode] != kCWInterfaceModeNone || [card wlanChannel] == nil : [card wlanChannel] == nil);
++			if ([card wlanChannel] != nil)
++				CHECK([card rssiValue] < 0 && [card transmitRate] > 0 && [[card wlanChannel] channelNumber] > 0 && [card activePHYMode] != kCWPHYModeNone && [card security] != kCWSecurityUnknown);
++#ifdef SVC_NATIVE
++			CHECK([card ssid] == nil && [card ssidData] == nil && [card bssid] == nil && [card wlanChannel] != nil);
++			for (CWNetwork *network in [card cachedScanResults])
++				CHECK([network ssid] == nil && [network bssid] == nil && [network wlanChannel] != nil);
++			allowed = 3;
++			CHECK([[card ssid] isEqual:@"Home"] && [[card bssid] isEqual:@"00:00:00:00:00:01"] && [card security] == kCWSecurityWPA3Transition);
++#endif
++			NSSet *found = [card scanForNetworksWithName:nil error:&error];
++			CHECK(found != nil ? error == nil : error != nil);
++			for (CWNetwork *network in found)
++			{
++				CHECK([network rssiValue] < 0 && [[network wlanChannel] channelNumber] > 0 && [network isEqual:[[network copy] autorelease]]);
++				NSData *kept = [NSKeyedArchiver archivedDataWithRootObject:network];
++				CHECK([[NSKeyedUnarchiver unarchiveObjectWithData:kept] isEqual:network]);
++			}
++			CHECK([[card supportedWLANChannels] count] <= [found count]);
++			CHECK([[card configuration] networkProfiles] != nil);
++
++			const char *join = getenv("JOIN_NETWORK"), *password = getenv("JOIN_PASSWORD");
++			if (join != NULL)
++			{
++				CWNetwork *wanted = [[card scanForNetworksWithName:[NSString stringWithUTF8String:join] error:NULL] anyObject];
++				CHECK([[wanted ssid] isEqual:[NSString stringWithUTF8String:join]]);
++				CHECK(![card associateToNetwork:nil password:nil error:&error] && [error code] == kCWInvalidParameterErr);
++				if (![wanted supportsSecurity:kCWSecurityNone])
++					CHECK(![card associateToNetwork:wanted password:@"not the password" error:&error] && [error code] == kCWInvalidPMKErr);
++				CHECK([card associateToNetwork:wanted password:password != NULL ? [NSString stringWithUTF8String:password] : nil error:&error] && error == nil);
++				CHECK([[card ssid] isEqual:[wanted ssid]] && [[card wlanChannel] isEqual:[wanted wlanChannel]]);
++				[NSThread sleepForTimeInterval:0.2];
++				CHECK(listener->links > 0 && listener->names > 0 && listener->scans > 0);
++			}
++		}
++		CHECK([client stopMonitoringAllEventsAndReturnError:&error] && error == nil);
++		[client setDelegate:nil];
++		[listener release];
++	}
++	if (failures == 0)
++		printf("PASS\n");
++	return failures != 0;
++}

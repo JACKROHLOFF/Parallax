@@ -1,0 +1,221 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:40:35 +0000
+Subject: [PATCH 3/3] Add screencapture
+
+---
+ src/tools/CMakeLists.txt  |   4 +
+ src/tools/screencapture.m | 191 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 195 insertions(+)
+ create mode 100644 src/tools/screencapture.m
+
+diff --git a/src/tools/CMakeLists.txt b/src/tools/CMakeLists.txt
+index c131dd581..ad5d348b1 100644
+--- a/src/tools/CMakeLists.txt
++++ b/src/tools/CMakeLists.txt
+@@ -38,4 +38,8 @@ if (COMPONENT_gui)
+ 	add_darling_executable(open open.m)
+ 	target_link_libraries(open CoreServices Foundation AppKit)
+ 	install(TARGETS open DESTINATION libexec/darling/usr/bin)
++
++	add_darling_executable(screencapture screencapture.m)
++	target_link_libraries(screencapture CoreFoundation Foundation AppKit CoreGraphics ApplicationServices ImageIO)
++	install(TARGETS screencapture DESTINATION libexec/darling/usr/sbin)
+ endif()
+diff --git a/src/tools/screencapture.m b/src/tools/screencapture.m
+new file mode 100644
+index 000000000..196dbc3a9
+--- /dev/null
++++ b/src/tools/screencapture.m
+@@ -0,0 +1,191 @@
++/*
++ * This file is part of Darling.
++ *
++ * Copyright (C) 2026 Darling developers
++ *
++ * Darling is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ */
++
++/*
++ * screencapture: a picture of the screen into files or the clipboard. Its options are those of screencapture(1) on macOS; screenshot
++ * programs start it by its path. What needs a person's choice or a recording says so and fails, so that nobody waits for a file.
++ */
++
++#import <AppKit/AppKit.h>
++#import <ApplicationServices/ApplicationServices.h>
++#import <ImageIO/ImageIO.h>
++#include <getopt.h>
++#include <stdio.h>
++#include <unistd.h>
++
++extern CGImageRef _CGDisplayCopyPicture(CGDirectDisplayID display, CGRect rect, bool pointer);
++
++static int usage(void)
++{
++    fprintf(stderr, "usage: screencapture [-acCdikmoprSuUvwWx] [-B bundleid] [-D display] [-f] [-G audiosource] [-J style] [-l windowid]\n"
++                    "                     [-R x,y,w,h] [-t format] [-T seconds] [-V seconds] [files]\n");
++    return 1;
++}
++
++static int notHere(const char *what)
++{
++    fprintf(stderr, "screencapture: %s isn't supported by Darling yet\n", what);
++    return 1;
++}
++
++static NSString *typeForFormat(NSString *format)
++{
++    NSDictionary *types = @{ @"png": @"public.png", @"pdf": @"com.adobe.pdf", @"jpg": @"public.jpeg", @"jpeg": @"public.jpeg", @"tiff": @"public.tiff",
++        @"tif": @"public.tiff", @"gif": @"com.compuserve.gif", @"bmp": @"com.microsoft.bmp", @"heic": @"public.heic", @"psd": @"com.adobe.photoshop-image" };
++    return [types objectForKey: [format lowercaseString]];
++}
++
++static BOOL writeImage(CGImageRef image, NSString *path, NSString *type, double scale)
++{
++    NSURL *url = [NSURL fileURLWithPath: path];
++
++    if ([type isEqualToString: @"com.adobe.pdf"]) {
++        CGRect page = CGRectMake(0, 0, CGImageGetWidth(image) / scale, CGImageGetHeight(image) / scale);
++        CGContextRef context = CGPDFContextCreateWithURL((CFURLRef) url, &page, NULL);
++        if (context == NULL)
++            return NO;
++        CGContextBeginPage(context, &page);
++        CGContextDrawImage(context, page, image);
++        CGContextEndPage(context);
++        CGContextRelease(context);
++        return YES;
++    }
++    CGImageDestinationRef destination = CGImageDestinationCreateWithURL((CFURLRef) url, (CFStringRef) type, 1, NULL);
++    if (destination == NULL)
++        return NO;
++    /* 72 points in an inch: a picture of a double-density screen says that it has 144 pixels there. */
++    CGImageDestinationAddImage(destination, image, (CFDictionaryRef) @{ (id) kCGImagePropertyDPIWidth: @(72 * scale), (id) kCGImagePropertyDPIHeight: @(72 * scale) });
++    BOOL written = CGImageDestinationFinalize(destination);
++    CFRelease(destination);
++    return written;
++}
++
++static double scaleOfDisplay(CGDirectDisplayID display)
++{
++    CGDisplayModeRef mode = CGDisplayCopyDisplayMode(display);
++    size_t points = mode != NULL ? CGDisplayModeGetWidth(mode) : 0;
++    double scale = points > 0 ? (double) CGDisplayModeGetPixelWidth(mode) / points : 1;
++    CGDisplayModeRelease(mode);
++    return scale > 0 ? scale : 1;
++}
++
++int main(int argc, char *argv[])
++{
++    @autoreleasepool {
++        BOOL clipboard = NO, pointer = NO, mainOnly = NO, open = NO, haveRect = NO;
++        NSString *format = @"png", *bundle = nil;
++        double seconds = 0;
++        long displayNumber = 0;
++        CGWindowID window = kCGNullWindowID;
++        CGRect rect = CGRectNull;
++        int option;
++
++        while ((option = getopt(argc, argv, "abB:cCdD:fgG:hiIjJ:kl:mMoOpPrR:sSt:T:uUvV:wWx")) != -1) {
++            switch (option) {
++                case 'c': clipboard = YES; break;
++                case 'C': pointer = YES; break;
++                case 'm': mainOnly = YES; break;
++                case 'P': open = YES; break;
++                case 'B': bundle = @(optarg); break;
++                case 't': format = @(optarg); break;
++                case 'T': seconds = atof(optarg); break;
++                case 'D': displayNumber = atol(optarg); break;
++                case 'l': window = (CGWindowID) strtoul(optarg, NULL, 0); break;
++                case 'R': {
++                    double x, y, w, h;
++                    if (sscanf(optarg, "%lf,%lf,%lf,%lf", &x, &y, &w, &h) != 4 || w <= 0 || h <= 0)
++                        return usage();
++                    rect = CGRectMake(x, y, w, h);
++                    haveRect = YES;
++                    break;
++                }
++                case 'i': case 's': case 'w': case 'W': case 'U': case 'J': case 'I':
++                    return notHere("choosing a part of the screen with the mouse (-i, -s, -w, -W, -U, -J)");
++                case 'v': case 'V': case 'g': case 'G': case 'k':
++                    return notHere("recording a video (-v, -V, -g, -G, -k)");
++                case 'a': case 'b': case 'd': case 'f': case 'j': case 'M': case 'o': case 'O': case 'p': case 'r': case 'S': case 'u': case 'x':
++                    break; /* sounds, shadows, thumbnails and what else has no part in the picture */
++                default:
++                    return usage();
++            }
++        }
++        argc -= optind;
++        argv += optind;
++        if (argc == 0 && !clipboard)
++            return usage();
++        NSString *type = typeForFormat(format);
++        if (type == nil) {
++            fprintf(stderr, "screencapture: unknown format \"%s\"\n", [format UTF8String]);
++            return 1;
++        }
++        if (seconds > 0)
++            usleep((useconds_t) (seconds * 1000000));
++
++        CGDirectDisplayID displays[32];
++        uint32_t count = 0;
++        if (CGGetActiveDisplayList(32, displays, &count) != kCGErrorSuccess || count == 0) {
++            fprintf(stderr, "screencapture: there is no display\n");
++            return 1;
++        }
++        if (displayNumber < 0 || displayNumber > count) {
++            fprintf(stderr, "screencapture: there is no display %ld\n", displayNumber);
++            return 1;
++        }
++
++        /* One file for each display, the main one first; of a window or a rectangle there is one picture. */
++        NSMutableArray *images = [NSMutableArray array];
++        if (window != kCGNullWindowID || haveRect) {
++            CGImageRef image = window != kCGNullWindowID
++                ? CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, window, kCGWindowImageBoundsIgnoreFraming | kCGWindowImageBestResolution)
++                : CGWindowListCreateImage(rect, kCGWindowListOptionOnScreenOnly, kCGNullWindowID, kCGWindowImageBestResolution);
++            if (image != NULL)
++                [images addObject: [(id) image autorelease]];
++        } else {
++            for (uint32_t i = displayNumber > 0 ? (uint32_t) displayNumber - 1 : 0; i < count; i++) {
++                CGImageRef image = _CGDisplayCopyPicture(displays[i], CGDisplayBounds(displays[i]), pointer);
++                if (image != NULL)
++                    [images addObject: [(id) image autorelease]];
++                if (mainOnly || clipboard || displayNumber > 0 || [images count] >= (NSUInteger) argc)
++                    break;
++            }
++        }
++        if ([images count] == 0) {
++            fprintf(stderr, window != kCGNullWindowID ? "could not create image from window\n" : haveRect ? "could not create image from rect\n"
++                : "could not create image from display\n");
++            return 1;
++        }
++
++        double scale = scaleOfDisplay(displays[0]);
++        if (clipboard) {
++            CGImageRef image = (CGImageRef) [images objectAtIndex: 0];
++            NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc] initWithCGImage: image] autorelease];
++            [rep setSize: NSMakeSize(CGImageGetWidth(image) / scale, CGImageGetHeight(image) / scale)];
++            NSPasteboard *board = [NSPasteboard generalPasteboard];
++            [board clearContents];
++            BOOL there = [board setData: [rep representationUsingType: NSBitmapImageFileTypePNG properties: @{}] forType: NSPasteboardTypePNG];
++            there |= [board setData: [rep TIFFRepresentation] forType: NSPasteboardTypeTIFF];
++            return there ? 0 : 1;
++        }
++        for (NSUInteger i = 0; i < [images count] && i < (NSUInteger) argc; i++) {
++            NSString *path = [[NSFileManager defaultManager] stringWithFileSystemRepresentation: argv[i] length: strlen(argv[i])];
++            if (!writeImage((CGImageRef) [images objectAtIndex: i], path, type, scale)) {
++                fprintf(stderr, "screencapture: cannot write file to intended destination, %s\n", argv[i]);
++                return 1;
++            }
++            NSURL *url = [NSURL fileURLWithPath: path];
++            if (bundle != nil)
++                [[NSWorkspace sharedWorkspace] openURLs: @[ url ] withAppBundleIdentifier: bundle options: 0 additionalEventParamDescriptor: nil launchIdentifiers: NULL];
++            else if (open)
++                [[NSWorkspace sharedWorkspace] openURL: url];
++        }
++        return 0;
++    }
++}

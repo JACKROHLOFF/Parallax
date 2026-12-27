@@ -1,0 +1,31 @@
+# macOS 27.3, arm64
+fresh: title '' action _standardCustomMenuFormRepresentationClicked: target item image the item's enabled 0 hidden 0 tag 0 tooltip nil submenu 0
+label: title 'One' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+palette label: title 'One' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+image: title 'One' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+tooltip: title 'One' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+tag: title 'One' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+disabled: title 'One' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+enabled: title 'One' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+second label: title 'Two' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+target: title 'Two' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+chosen:
+  action from NSToolbarItem
+in a menu:
+  validateToolbarItem
+  enabled 1
+  action from NSToolbarItem
+set to nil: title '(null)' action none target nil image nil enabled 0 hidden 0 tag 0 tooltip nil submenu 0
+own: title 'own' action hit: target nil image nil enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+own after label: title 'Three' action _standardCommonMenuFormRepresentationClicked: target item image the item's enabled 1 hidden 0 tag 0 tooltip nil submenu 0
+the same: 0
+with a view: title 'View' action _standardCustomMenuFormRepresentationClicked: target item image nil enabled 0 hidden 0 tag 0 tooltip nil submenu 0
+chosen:
+  action from NSMenuItem
+with a button that acts: title 'W' action _standardCustomMenuFormRepresentationClicked: target item image nil enabled 0 hidden 0 tag 0 tooltip nil submenu 0
+chosen:
+  action from NSMenuItem
+NSToolbarSpaceItem: title '' action _standardCustomMenuFormRepresentationClicked: target item image the item's enabled 0 hidden 0 tag 0 tooltip nil submenu 0
+NSToolbarFlexibleSpaceItem: title '' action _standardCustomMenuFormRepresentationClicked: target item image the item's enabled 0 hidden 0 tag 0 tooltip nil submenu 0
+NSToolbarPrintItem: title '' action _standardCustomMenuFormRepresentationClicked: target item image the item's enabled 0 hidden 0 tag 0 tooltip nil submenu 0
+NSToolbarShowColorsItem: title '' action _standardCustomMenuFormRepresentationClicked: target item image the item's enabled 0 hidden 0 tag 0 tooltip nil submenu 0

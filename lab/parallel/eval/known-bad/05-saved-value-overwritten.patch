@@ -1,0 +1,12 @@
+BAD (made by the first repairer, seen only by reading): a start value on top of what a saved window brings along.
+
+--- a/src/external/cocotron/AppKit/NSTableView.m
++++ b/src/external/cocotron/AppKit/NSTableView.m
+@@ -239,6 +239,7 @@
+         NS_EXTRA(NSTableView, self)->_rowHeightsCount = 0;
+         NS_EXTRA(NSTableView, self)->_rowHeights = NULL;
+         _standardRowHeight = [keyed decodeFloatForKey: @"NSRowHeight"];
++        _standardRowHeight = 24;
+         NS_EXTRA(NSTableView, self)->_allowsColumnReordering = (flags & 0x80000000) ? YES : NO;
+         NS_EXTRA(NSTableView, self)->_allowsColumnResizing = (flags & 0x40000000) ? YES : NO;
+         if ([keyed containsValueForKey: @"NSColumnAutoresizingStyle"])

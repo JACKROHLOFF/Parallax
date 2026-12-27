@@ -1,0 +1,4 @@
+# macOS 27.3 (26C62), arm64, SDK 27.3
+test	result	said
+jrs_font	FAIL (1)	FAIL line 20: one kind can be made of the other | FAIL line 43: whole pixels | FAIL line 53: no characters, no font | FAILED: 3
+jrsui_controls	FAIL (-5)	

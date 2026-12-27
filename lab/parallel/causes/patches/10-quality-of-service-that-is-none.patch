@@ -1,0 +1,29 @@
+NSOperation: a quality of service that doesn't exist isn't taken
+The classes are 33, 25, 17, 9 and -1. macOS 27.3.1 leaves the old one when it is given 0, 1 or 2.
+Evidence: light test. Gate (base 368d1c67619d): PASS, won 3 work, 2 near, 0 far, lost none; 1 test programs unharmed in both ages; sessions not asked.
+The place was found by causes/engine.py (round 1); the rule was written by hand from it.
+
+diff --git a/src/external/foundation/src/NSOperation.m b/src/external/foundation/src/NSOperation.m
+index 81778cac0..2ead55937 100644
+--- a/src/external/foundation/src/NSOperation.m
++++ b/src/external/foundation/src/NSOperation.m
+@@ -804,7 +804,18 @@ static char NSOperationNameKey;
+ 
+ - (void)setQualityOfService: (NSQualityOfService)qualityOfService
+ {
+-    _internal.qualityOfService = qualityOfService;
++    switch (qualityOfService)
++    {
++        case NSQualityOfServiceUserInteractive:
++        case NSQualityOfServiceUserInitiated:
++        case NSQualityOfServiceUtility:
++        case NSQualityOfServiceBackground:
++        case NSQualityOfServiceDefault:
++            _internal.qualityOfService = qualityOfService;
++            break;
++        default:
++            break;
++    }
+ }
+ 
+ @end

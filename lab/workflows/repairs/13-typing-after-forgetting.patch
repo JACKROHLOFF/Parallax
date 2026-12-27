@@ -1,0 +1,164 @@
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+index 31ccb0430..639494403 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+@@ -3114,6 +3114,9 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+     }
+     if (NS_EXTRA(NSTextView, self)->_allowsUndo && !composed && objc_getAssociatedObject(self, &noUndoKey) == nil) {
+         if (NS_EXTRA(NSTextView, self)->_processingKeyEvent && allowsTypingCoalescing) {
++            // A program that forgets the steps, as after saving or reverting, forgets the typing too. Test: appkit-undo-after-forgetting
++            if (NS_EXTRA(NSTextView, self)->_undoTyping && ![NS_EXTRA(NSTextView, self)->_undoTyping isRegistered])
++                [self breakUndoCoalescing];
+             if (NS_EXTRA(NSTextView, self)->_undoTyping) {
+                 // Try first to coaelesce with current undo typing object
+                 if ([NS_EXTRA(NSTextView, self)->_undoTyping
+@@ -3132,8 +3135,7 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+                                   undoManager: self.undoManager
+                              replacementRange: NSMakeRange(range.location,
+                                                            [string length])];
+-                [[self.undoManager prepareWithInvocationTarget: NS_EXTRA(NSTextView, self)->_undoTyping]
+-                        undoRedo: self.textStorage];
++                [NS_EXTRA(NSTextView, self)->_undoTyping registerForTextStorage: self.textStorage];
+                 if (![self.undoManager isUndoing] && ![self.undoManager isRedoing])
+                     [self.undoManager setActionName: NSLocalizedStringFromTableInBundle(@"Typing", @"Undo", [NSBundle bundleForClass: [NSTextView class]], @"What Undo takes back")];
+             }
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.h b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.h
+index 1cce526d9..071c1d6b7 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.h
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.h
+@@ -65,7 +65,11 @@
+ @interface NSUndoTyping : NSUndoTextOperation {
+     NSRange _replacementRange;
+     NSMutableAttributedString *_attributedString;
++    id _registration; // weak
+ }
++// Records it for Undo. isRegistered is NO again once the undo manager has dropped it (removeAllActions, more steps than it keeps): what is typed next can't join it then.
++- (void) registerForTextStorage: (NSTextStorage *) textStorage;
++- (BOOL) isRegistered;
+ - (id) initWithAffectedRange: (NSRange) affectedRange
+                layoutManager: (NSLayoutManager *) layoutManager
+                  undoManager: (NSUndoManager *) undoManager
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m
+index 29ac6601d..c4dac0c2a 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m
+@@ -7,6 +7,14 @@
+ //
+ 
+ #import "NSUndoTextOperation.h"
++#import <objc/runtime.h>
++
++extern id objc_loadWeakRetained(id *location);
++extern void objc_destroyWeak(id *location);
++
++@interface NSUndoTyping (Registration)
++- (void) undoRedo: (NSTextStorage *) textStorage registration: (id) token;
++@end
+ 
+ #import <AppKit/NSRaise.h>
+ 
+@@ -138,6 +146,24 @@
+ @end
+ 
+ @implementation NSUndoTyping
++- (void) registerForTextStorage: (NSTextStorage *) textStorage {
++    // Only the recorded call holds the token.
++    id token = [[NSObject alloc] init];
++    [[_undoManager prepareWithInvocationTarget: self] undoRedo: textStorage registration: token];
++    objc_storeWeak(&_registration, token);
++    [token release];
++}
++
++- (BOOL) isRegistered {
++    id token = objc_loadWeakRetained(&_registration);
++    [token release];
++    return token != nil;
++}
++
++- (void) undoRedo: (NSTextStorage *) textStorage registration: (id) token {
++    [self undoRedo: textStorage];
++}
++
+ - (id) initWithAffectedRange: (NSRange) affectedRange
+                layoutManager: (NSLayoutManager *) layoutManager
+                  undoManager: (NSUndoManager *) undoManager
+@@ -159,6 +185,7 @@
+ }
+ 
+ - (void) dealloc {
++    objc_destroyWeak(&_registration);
+     [_attributedString release];
+     [super dealloc];
+ }
+diff --git a/src/external/cocotron/tests/appkit-undo-after-forgetting.m b/src/external/cocotron/tests/appkit-undo-after-forgetting.m
+new file mode 100644
+index 000000000..c3045be6b
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-undo-after-forgetting.m
+@@ -0,0 +1,66 @@
++// undo-after-forgetting.m: a program forgets the steps that can be undone, as many do after opening or saving; what is typed on from there can be undone again, and what was typed before can't.
++//   clang -o t undo-after-forgetting.m -framework Cocoa && ./t
++// ---- person.h
++// person.h: a person at the desk: a window, keys and mouse as real events through NSApplication, menu commands through the responder chain. Nothing here calls a view's own methods to do the work, so what passes would have worked by hand.
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++#import <Cocoa/Cocoa.h>
++static inline void is(const char *name, NSString *got, NSString *want) { expect(got == want || [got isEqual: want], name, "got \"%s\", expected \"%s\"", [[got stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String] ?: "nil", [[want stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String]); }
++@interface Desk : NSObject <NSWindowDelegate> { @public NSWindow *window; NSUndoManager *undo; NSTextView *text; }
+++ (Desk *) desk; - (NSTextView *) textWithUndo: (BOOL) yes; - (void) begin: (NSString *) s; - (void) type: (NSString *) s; - (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags;
++- (BOOL) menu: (SEL) action; - (void) undoAll; - (void) redoAll; - (void) rest; - (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags; - (void) drag: (NSPoint) from to: (NSPoint) to; - (NSPoint) placeOf: (NSUInteger) character;
++@end
++@implementation Desk
+++ (Desk *) desk {
++  Desk *d = [Desk new]; [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; d->undo = [NSUndoManager new];
++  d->window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 200, 500, 300) styleMask: NSTitledWindowMask | NSResizableWindowMask backing: NSBackingStoreBuffered defer: NO]; [d->window setReleasedWhenClosed: NO]; [d->window setDelegate: d]; [d->window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [d rest]; return d;
++}
++- (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) w { return undo; }
++- (NSTextView *) textWithUndo: (BOOL) yes { NSScrollView *s = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 500, 300)]; text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 480, 300)]; [text setAllowsUndo: yes]; [text setRichText: NO]; [text setFont: [NSFont fontWithName: @"Helvetica" size: 14]]; [s setDocumentView: text]; [[window contentView] addSubview: s]; [window makeFirstResponder: text]; [self rest]; return text; }
++- (void) rest { for (int i = 0; i < 50; i++) { NSEvent *e = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: [NSDate dateWithTimeIntervalSinceNow: i ? 0 : 0.005] inMode: NSDefaultRunLoopMode dequeue: YES]; if (!e) break; [NSApp sendEvent: e]; } }
++- (void) begin: (NSString *) s { [text setString: s]; [self rest]; [undo removeAllActions]; [text setSelectedRange: NSMakeRange([s length], 0)]; }
++- (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags {
++  for (int up = 0; up < 2; up++) [NSApp postEvent: [NSEvent keyEventWithType: up ? NSKeyUp : NSKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code] atStart: NO]; [self rest];
++}
++- (void) type: (NSString *) s { [s enumerateSubstringsInRange: NSMakeRange(0, [s length]) options: NSStringEnumerationByComposedCharacterSequences usingBlock: ^(NSString *c, NSRange r, NSRange e, BOOL *stop) { [self key: 0 text: c with: 0]; }]; }
++// As a menu item does: it finds who answers, asks whether it may, and does nothing when it is grey. The window answers undo: and redo:.
++- (BOOL) menu: (SEL) action { NSMenuItem *m = [[[NSMenuItem alloc] initWithTitle: @"-" action: action keyEquivalent: @""] autorelease]; id who = [NSApp targetForAction: action to: nil from: m]; BOOL y = who && !([who respondsToSelector: @selector(validateMenuItem:)] && ![who validateMenuItem: m]) && !([who respondsToSelector: @selector(validateUserInterfaceItem:)] && ![who respondsToSelector: @selector(validateMenuItem:)] && ![who validateUserInterfaceItem: m]); if (y) y = [NSApp sendAction: action to: who from: m]; [self rest]; return y; }
++- (void) undoAll { for (int i = 0; i < 30 && [undo canUndo]; i++) [self menu: @selector(undo:)]; }
++- (void) redoAll { for (int i = 0; i < 30 && [undo canRedo]; i++) [self menu: @selector(redo:)]; }
++- (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags { [NSApp postEvent: [NSEvent mouseEventWithType: type location: p modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil eventNumber: 0 clickCount: n pressure: type == NSLeftMouseUp ? 0 : 1] atStart: NO]; }
++- (void) drag: (NSPoint) from to: (NSPoint) to { [self mouse: NSLeftMouseDown at: from clicks: 1 with: 0]; for (int i = 1; i <= 8; i++) [self mouse: NSLeftMouseDragged at: NSMakePoint(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8) clicks: 1 with: 0]; [self mouse: NSLeftMouseUp at: to clicks: 1 with: 0]; [self rest]; }
++- (NSPoint) placeOf: (NSUInteger) character { // in the window, the left edge of a character, at half its height
++  NSLayoutManager *l = [text layoutManager]; NSUInteger g = [l glyphIndexForCharacterAtIndex: character]; NSRect line = [l lineFragmentRectForGlyphAtIndex: g effectiveRange: NULL]; NSPoint p = [l locationForGlyphAtIndex: g], o = [text textContainerOrigin]; return [text convertPoint: NSMakePoint(o.x + NSMinX(line) + p.x, o.y + NSMidY(line)) toView: nil];
++}
++@end
++// ----
++int main(void) { @autoreleasepool { Desk *d = [Desk desk]; NSTextView *t = [d textWithUndo: YES]; [d->window makeFirstResponder: t]; [d begin: @""]; @autoreleasepool { [d type: @"before"]; [d rest]; } // (a pool for each event, as the running app has)
++  expect([d->undo canUndo], "typing can be undone", "not"); [d->undo removeAllActions]; expect(![d->undo canUndo], "forgotten", "still"); [d type: @" after"]; is("typed on", [t string], @"before after");
++  expect([d->undo canUndo], "what is typed on can be undone", "Undo is grey"); if ([d->undo canUndo]) [d menu: @selector(undo:)]; is("and only that", [t string], @"before"); if ([d->undo canRedo]) [d menu: @selector(redo:)]; is("and done again", [t string], @"before after");
++  // as many steps as the program keeps
++  [d->undo removeAllActions]; [d->undo setLevelsOfUndo: 1]; [t breakUndoCoalescing]; [t setSelectedRange: NSMakeRange([[t string] length], 0)]; @autoreleasepool { [d type: @"!"]; [d rest]; } [t setSelectedRange: NSMakeRange(0, 0)]; @autoreleasepool { [d type: @"x"]; [d rest]; } if ([d->undo canUndo]) [d menu: @selector(undo:)]; is("with one step kept, one goes back", [t string], @"before after!"); expect(![d->undo canUndo], "and no more", "more");
++} return finish(); }

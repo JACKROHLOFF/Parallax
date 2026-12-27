@@ -1,0 +1,31 @@
+NSNumberFormatter, NSDateFormatter: a formatting context that doesn't exist isn't taken
+The contexts are 0 to 5; macOS 27.3.1 leaves the old one when it is given -1. Values above 5 weren't asked of macOS and are left as they were.
+Evidence: light test. Gate (base 368d1c67619d): PASS, won 5 work, 3 near, 0 far, lost none; 3 test programs unharmed in both ages; sessions not asked.
+The place was found by causes/engine.py (round 1); the rule was written by hand from it.
+
+diff --git a/src/external/foundation/src/NSDateFormatter.m b/src/external/foundation/src/NSDateFormatter.m
+index dea49db47..5da7fb3d1 100644
+--- a/src/external/foundation/src/NSDateFormatter.m
++++ b/src/external/foundation/src/NSDateFormatter.m
+@@ -290,6 +290,8 @@ static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehaviorDefault;
+ 
+ - (void)setFormattingContext:(NSFormattingContext)context
+ {
++    if ((NSInteger)context < 0)
++        return;
+     [_attributes setObject:[NSNumber numberWithInt:context] forKeyedSubscript:@"formattingContext"];
+     [self _reset];
+ }
+diff --git a/src/external/foundation/src/NSNumberFormatterSettings.m b/src/external/foundation/src/NSNumberFormatterSettings.m
+index 12b2c43c0..c0e2555c9 100644
+--- a/src/external/foundation/src/NSNumberFormatterSettings.m
++++ b/src/external/foundation/src/NSNumberFormatterSettings.m
+@@ -103,6 +103,8 @@ static NSDictionary *DarlingFirstAttributes(NSAttributedString *string)
+ 
+ - (void)setFormattingContext:(NSFormattingContext)context
+ {
++    if ((NSInteger)context < 0)
++        return;
+     [_attributes setObject:[NSNumber numberWithInt:context] forKeyedSubscript:@"formattingContext"];
+ }
+ 

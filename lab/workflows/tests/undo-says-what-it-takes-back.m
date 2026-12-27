@@ -1,0 +1,9 @@
+// undo-says-what-it-takes-back.m: Undo and Redo in a menu say what they take back or do again, behind the word that the app has for them.
+//   clang -o t undo-says-what-it-takes-back.m -framework Cocoa && ./t
+#include "person.h"
+static NSMenuItem *add(NSMenu *m, NSString *t, SEL a) { NSMenuItem *i = [[[NSMenuItem alloc] initWithTitle: t action: a keyEquivalent: @""] autorelease]; [m addItem: i]; return i; }
+int main(void) { @autoreleasepool {
+  Desk *d = [Desk desk]; NSTextView *t = [d textWithUndo: YES]; [t setRichText: YES]; NSMenu *bar = [[NSMenu alloc] initWithTitle: @""], *m = [[NSMenu alloc] initWithTitle: @"Edit"]; [[bar addItemWithTitle: @"Edit" action: NULL keyEquivalent: @""] setSubmenu: m]; [NSApp setMainMenu: bar]; NSMenuItem *u = add(m, @"Undo", @selector(undo:)), *r = add(m, @"Redo", @selector(redo:)); void (^press)(NSMenuItem *) = ^(NSMenuItem *i) { [[i menu] update]; [[i menu] performActionForItemAtIndex: [[i menu] indexOfItem: i]]; [d rest]; [[i menu] update]; };
+  [d begin: @""]; [m update]; is("nothing to undo", [u title], @"Undo"); expect(![u isEnabled], "and it is grey", "not"); [d type: @"plain bold"]; [m update]; is("after typing", [u title], @"Undo Typing"); expect([u isEnabled], "to be pressed", "grey"); press(u); is("undone, Redo says it", [r title], @"Redo Typing"); is("and Undo has nothing", [u title], @"Undo"); press(r); is("typed again", [t string], @"plain bold");
+  [[t undoManager] beginUndoGrouping]; [[t undoManager] registerUndoWithTarget: d selector: @selector(rest) object: nil]; [[t undoManager] setActionName: @"Change Color"]; [[t undoManager] endUndoGrouping]; [d rest]; [m update]; is("the program's own name", [u title], @"Undo Change Color"); [[t undoManager] removeAllActions]; [m update]; is("forgotten", [u title], @"Undo"); [u setTitle: @"Widerrufen"]; [d type: @"x"]; [m update]; is("in the app's own language", [[u title] componentsSeparatedByString: @" "][0], @"Widerrufen");
+} return finish(); }

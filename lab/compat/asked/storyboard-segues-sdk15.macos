@@ -1,0 +1,102 @@
+# macOS 27.3, arm64, stamped as built with the SDK of macOS 15
+NSStoryboardSegueTemplate: NSStoryboardSegueTemplate NSObject
+NSStoryboardShowSegueTemplate: NSStoryboardShowSegueTemplate NSStoryboardSegueTemplate NSObject
+NSStoryboardSheetSegueTemplate: NSStoryboardSheetSegueTemplate NSStoryboardSegueTemplate NSObject
+NSStoryboardModalSegueTemplate: NSStoryboardModalSegueTemplate NSStoryboardSegueTemplate NSObject
+NSStoryboardPopoverSegueTemplate: NSStoryboardPopoverSegueTemplate NSStoryboardSegueTemplate NSObject
+NSStoryboardEmbedSegueTemplate: NSStoryboardEmbedSegueTemplate NSStoryboardSegueTemplate NSObject
+storyboard NSStoryboard
+  should named-embed sender NSViewController
+  prepare named-embed: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSViewController
+initial NSWindowController window NSWindow content NSViewController
+children 1 first NSViewController
+shown 
+name1 by click: target NSStoryboardShowSegueTemplate action perform:
+  should name1 sender NSButton
+  prepare name1: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSButton
+  window NSWindow content NSViewController style f title 'Untitled' sheet 0 parent nil modal 0 frame 100x128 level 0
+  presented 0
+  left 0
+name1 by message: target NSStoryboardShowSegueTemplate action perform:
+  should name1 sender NSViewController
+  prepare name1: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSViewController
+  window NSWindow content NSViewController style f title 'Untitled' sheet 0 parent nil modal 0 frame 100x128 level 0
+  presented 0
+  left 0
+name2 by click: target NSStoryboardSheetSegueTemplate action perform:
+  should name2 sender NSButton
+  prepare name2: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSButton
+  window NSWindow content NSViewController style 4f title 'Untitled' sheet 1 parent NSWindow modal 0 frame 100x100 level 0
+  presented 1
+  presented NSViewController by NSViewController
+  left 0
+name2 by message: target NSStoryboardSheetSegueTemplate action perform:
+  should name2 sender NSViewController
+  prepare name2: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSViewController
+  window NSWindow content NSViewController style 4f title 'Untitled' sheet 1 parent NSWindow modal 0 frame 100x100 level 0
+  presented 1
+  presented NSViewController by NSViewController
+  left 0
+name3 by click: target NSStoryboardModalSegueTemplate action perform:
+  should name3 sender NSButton
+  prepare name3: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSButton
+  while modal:   window NSWindow content NSViewController style b title 'Untitled' sheet 0 parent nil modal 1 frame 100x128 level 0
+  presented 0
+  left 0
+name3 by message: target NSStoryboardModalSegueTemplate action perform:
+  should name3 sender NSViewController
+  prepare name3: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSViewController
+  while modal:   window NSWindow content NSViewController style b title 'Untitled' sheet 0 parent nil modal 1 frame 100x128 level 0
+  presented 0
+  left 0
+name4 by click: target NSStoryboardPopoverSegueTemplate action perform:
+  should name4 sender NSButton
+  prepare name4: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSButton
+  window _NSPopoverWindow content NSViewController style 0 title '' sheet 0 parent nil modal 0 frame 126x126 level 0
+  presented 1
+  presented NSViewController by NSViewController
+  left 0
+name4 by message: target NSStoryboardPopoverSegueTemplate action perform:
+  should name4 sender NSViewController
+  prepare name4: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSViewController
+  window _NSPopoverWindow content NSViewController style 0 title '' sheet 0 parent nil modal 0 frame 126x126 level 0
+  presented 1
+  presented NSViewController by NSViewController
+  left 0
+name5 by click: target NSStoryboardSegueTemplate action perform:
+  should name5 sender NSButton
+  prepare name5: class MySegue < NSStoryboardSegue from NSViewController to NSViewController sender NSButton
+  MySegue perform from NSViewController to NSViewController
+  presented 0
+  left 0
+name5 by message: target NSStoryboardSegueTemplate action perform:
+  should name5 sender NSViewController
+  prepare name5: class MySegue < NSStoryboardSegue from NSViewController to NSViewController sender NSViewController
+  MySegue perform from NSViewController to NSViewController
+  presented 0
+  left 0
+name6 by click: target NSStoryboardSegueTemplate action perform:
+  should name6 sender NSButton
+  prepare name6: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSButton
+  raises NSInternalInconsistencyException: Could not perform segue with identifier 'name6'. A segue must either have a performHandler or it must override -perform.
+  presented 0
+  left 0
+name6 by message: target NSStoryboardSegueTemplate action perform:
+  should name6 sender NSViewController
+  prepare name6: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSViewController
+  raises NSInternalInconsistencyException: Could not perform segue with identifier 'name6'. A segue must either have a performHandler or it must override -perform.
+  presented 0
+  left 0
+name7 by click: target NSStoryboardShowSegueTemplate action perform:
+  should name7 sender NSButton
+  prepare name7: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSButton
+  window NSWindow content NSViewController style f title 'Untitled' sheet 0 parent nil modal 0 frame 100x128 level 0
+  presented 0
+  left 0
+name7 by message: target NSStoryboardShowSegueTemplate action perform:
+  should name7 sender NSViewController
+  prepare name7: class NSStoryboardSegue < NSObject from NSViewController to NSViewController sender NSViewController
+  window NSWindow content NSViewController style f title 'Untitled' sheet 0 parent nil modal 0 frame 100x128 level 0
+  presented 0
+  left 0
+unknown: goes through

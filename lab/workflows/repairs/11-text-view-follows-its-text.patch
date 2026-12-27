@@ -1,0 +1,152 @@
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+index ccb9a25cf..31ccb0430 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+@@ -394,6 +394,14 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     NSUnimplementedMethod();
+ }
+ 
++// The layout manager was taken away from its text: there is none to show until it is given to another.
++// A view that owns its text network leaves the removed one alone, as Apple's TextEdit sample releases it itself. That sample also retains the text it puts in, "since later release of the printing view will release the text storage as well";
++// _setTextStorage: retains it too. GUESS: whether macOS retains it for a program that doesn't isn't known; so the text stays too long after such a print, and never goes too early. Test: appkit-print-with-another-text
++- (void) _textStorageWasRemoved: (NSTextStorage *) storage {
++    if (storage == NS_EXTRA(NSTextView, self)->_textStorage && ![self _usesClientTextKit2Stack])
++        NS_EXTRA(NSTextView, self)->_textStorage = nil;
++}
++
+ - (void) _setTextStorage: (NSTextStorage *) storage {
+     if (storage == nil && ![self _usesClientTextKit2Stack])
+         return;
+diff --git a/src/external/cocotron/tests/appkit-print-with-another-text.m b/src/external/cocotron/tests/appkit-print-with-another-text.m
+new file mode 100644
+index 000000000..ce6502e2a
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-print-with-another-text.m
+@@ -0,0 +1,80 @@
++// print-with-another-text.m: the way Apple's TextEdit sample makes the view it prints: a new text view, its own storage given up, the document's storage put in ("since later release of the printing view will release the text storage as well").
++// Darling's view went on with its own empty text, so the page was empty and the text was released once too often.
++// The new view's first storage must go exactly once, the document's must stay as long as the document has it.
++//   clang -o t print-with-another-text.m -framework Cocoa && ./t
++// ---- person.h
++// person.h: a person at the desk: a window, keys and mouse as real events through NSApplication, menu commands through the responder chain. Nothing here calls a view's own methods to do the work, so what passes would have worked by hand.
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++#import <Cocoa/Cocoa.h>
++static inline void is(const char *name, NSString *got, NSString *want) { expect(got == want || [got isEqual: want], name, "got \"%s\", expected \"%s\"", [[got stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String] ?: "nil", [[want stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String]); }
++@interface Desk : NSObject <NSWindowDelegate> { @public NSWindow *window; NSUndoManager *undo; NSTextView *text; }
+++ (Desk *) desk; - (NSTextView *) textWithUndo: (BOOL) yes; - (void) begin: (NSString *) s; - (void) type: (NSString *) s; - (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags;
++- (BOOL) menu: (SEL) action; - (void) undoAll; - (void) redoAll; - (void) rest; - (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags; - (void) drag: (NSPoint) from to: (NSPoint) to; - (NSPoint) placeOf: (NSUInteger) character;
++@end
++@implementation Desk
+++ (Desk *) desk {
++  Desk *d = [Desk new]; [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; d->undo = [NSUndoManager new];
++  d->window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 200, 500, 300) styleMask: NSTitledWindowMask | NSResizableWindowMask backing: NSBackingStoreBuffered defer: NO]; [d->window setReleasedWhenClosed: NO]; [d->window setDelegate: d]; [d->window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [d rest]; return d;
++}
++- (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) w { return undo; }
++- (NSTextView *) textWithUndo: (BOOL) yes { NSScrollView *s = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 500, 300)]; text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 480, 300)]; [text setAllowsUndo: yes]; [text setRichText: NO]; [text setFont: [NSFont fontWithName: @"Helvetica" size: 14]]; [s setDocumentView: text]; [[window contentView] addSubview: s]; [window makeFirstResponder: text]; [self rest]; return text; }
++- (void) rest { for (int i = 0; i < 50; i++) { NSEvent *e = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: [NSDate dateWithTimeIntervalSinceNow: i ? 0 : 0.005] inMode: NSDefaultRunLoopMode dequeue: YES]; if (!e) break; [NSApp sendEvent: e]; } }
++- (void) begin: (NSString *) s { [text setString: s]; [self rest]; [undo removeAllActions]; [text setSelectedRange: NSMakeRange([s length], 0)]; }
++- (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags {
++  for (int up = 0; up < 2; up++) [NSApp postEvent: [NSEvent keyEventWithType: up ? NSKeyUp : NSKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code] atStart: NO]; [self rest];
++}
++- (void) type: (NSString *) s { [s enumerateSubstringsInRange: NSMakeRange(0, [s length]) options: NSStringEnumerationByComposedCharacterSequences usingBlock: ^(NSString *c, NSRange r, NSRange e, BOOL *stop) { [self key: 0 text: c with: 0]; }]; }
++// As a menu item does: it finds who answers, asks whether it may, and does nothing when it is grey. The window answers undo: and redo:.
++- (BOOL) menu: (SEL) action { NSMenuItem *m = [[[NSMenuItem alloc] initWithTitle: @"-" action: action keyEquivalent: @""] autorelease]; id who = [NSApp targetForAction: action to: nil from: m]; BOOL y = who && !([who respondsToSelector: @selector(validateMenuItem:)] && ![who validateMenuItem: m]) && !([who respondsToSelector: @selector(validateUserInterfaceItem:)] && ![who respondsToSelector: @selector(validateMenuItem:)] && ![who validateUserInterfaceItem: m]); if (y) y = [NSApp sendAction: action to: who from: m]; [self rest]; return y; }
++- (void) undoAll { for (int i = 0; i < 30 && [undo canUndo]; i++) [self menu: @selector(undo:)]; }
++- (void) redoAll { for (int i = 0; i < 30 && [undo canRedo]; i++) [self menu: @selector(redo:)]; }
++- (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags { [NSApp postEvent: [NSEvent mouseEventWithType: type location: p modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil eventNumber: 0 clickCount: n pressure: type == NSLeftMouseUp ? 0 : 1] atStart: NO]; }
++- (void) drag: (NSPoint) from to: (NSPoint) to { [self mouse: NSLeftMouseDown at: from clicks: 1 with: 0]; for (int i = 1; i <= 8; i++) [self mouse: NSLeftMouseDragged at: NSMakePoint(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8) clicks: 1 with: 0]; [self mouse: NSLeftMouseUp at: to clicks: 1 with: 0]; [self rest]; }
++- (NSPoint) placeOf: (NSUInteger) character { // in the window, the left edge of a character, at half its height
++  NSLayoutManager *l = [text layoutManager]; NSUInteger g = [l glyphIndexForCharacterAtIndex: character]; NSRect line = [l lineFragmentRectForGlyphAtIndex: g effectiveRange: NULL]; NSPoint p = [l locationForGlyphAtIndex: g], o = [text textContainerOrigin]; return [text convertPoint: NSMakePoint(o.x + NSMinX(line) + p.x, o.y + NSMidY(line)) toView: nil];
++}
++@end
++// ----
++#import <objc/runtime.h>
++static int gone[2];
++@interface Mark : NSObject { @public int n; } @end
++@implementation Mark - (void) dealloc { gone[n]++; [super dealloc]; } @end
++static void mark(id o, int n) { static char k; Mark *m = [Mark new]; m->n = n; objc_setAssociatedObject(o, &k, m, OBJC_ASSOCIATION_RETAIN); [m release]; }
++int main(void) { @autoreleasepool { [NSApplication sharedApplication]; NSTextStorage *document = [[NSTextStorage alloc] initWithString: @"the words of the document"]; mark(document, 1); NSUInteger before = [document retainCount];
++  @autoreleasepool { NSTextView *v = [[NSTextView alloc] init]; NSLayoutManager *l = [[[[v textContainer] layoutManager] retain] autorelease]; NSTextStorage *first = [l textStorage]; mark(first, 0);
++    [first removeLayoutManager: l]; [first release]; [document addLayoutManager: l]; [document retain];
++    is("the view shows the document", [[v textStorage] string], @"the words of the document"); expect([v textStorage] == document, "it is the document's own text", "another"); [v release]; }
++  expect(gone[0] == 1, "the first storage is gone", "%d times", gone[0]); expect(gone[1] == 0, "the document's is there", "gone"); if (!gone[1]) { is("with its words", [document string], @"the words of the document"); printf("note %ld more hold on to it than before (0 where the view doesn't retain what is put in)\n", (long)([document retainCount] - before)); }
++  // the plain cases stay right
++  gone[0] = 0; @autoreleasepool { NSTextView *v = [[NSTextView alloc] init]; mark([v textStorage], 0); [v release]; } expect(gone[0] == 1, "an ordinary view takes its storage along", "%d", gone[0]);
++  // a program that leaves the counting to the view, as one with ARC does
++  gone[0] = gone[1] = 0; NSTextStorage *other = [[NSTextStorage alloc] initWithString: @"other"]; mark(other, 1);
++  @autoreleasepool { NSTextView *v = [[NSTextView alloc] init]; NSLayoutManager *l = [v layoutManager]; mark([l textStorage], 0); [[l textStorage] removeLayoutManager: l]; [other addLayoutManager: l]; is("shown without counting", [v string], @"other"); [v release]; }
++  expect(gone[1] == 0, "the other is there", "gone"); printf("note the first went %d times\n", gone[0]);
++  @autoreleasepool { NSTextView *v = [[NSTextView alloc] init]; [[v textStorage] removeLayoutManager: [v layoutManager]]; expect([[v string] length] == 0, "a view without a text says so", "words"); [v setNeedsDisplay: YES]; [v release]; } expect(1, "and goes", "");
++} return finish(); }
+diff --git a/src/private-frameworks/UIFoundation/src/NSTextStorage.m b/src/private-frameworks/UIFoundation/src/NSTextStorage.m
+index ea69b7c82..ccc28c4d7 100644
+--- a/src/private-frameworks/UIFoundation/src/NSTextStorage.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextStorage.m
+@@ -18,6 +18,13 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ #import "NSTextStorage_concrete.h"
++#import "NSLayoutManager-Private.h"
++#import <AppKit/NSTextContainer.h>
++#import <AppKit/NSTextView.h>
++
++@interface NSTextView (TextStorageRemoved)
++- (void) _textStorageWasRemoved: (NSTextStorage *) storage; // NSTextView.m
++@end
+ #import <AppKit/NSAttributedString.h>
+ #import <AppKit/NSColor.h>
+ #import <AppKit/NSLayoutManager.h>
+@@ -213,10 +220,28 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+         return;
+     [_layoutManagers addObject: layoutManager];
+     [layoutManager setTextStorage: self];
++    // The text views show this text from now on. Test: appkit-print-with-another-text
++    for (NSTextContainer *container in [layoutManager textContainers]) {
++        if ([container layoutManager] == layoutManager && [container textView] != nil && [[container textView] textStorage] != self) {
++            [layoutManager _updateTextViewsForTextStorage: self];
++            break;
++        }
++    }
+ }
+ 
+ - (void) removeLayoutManager: (NSLayoutManager *) layoutManager {
++    if ([_layoutManagers indexOfObjectIdenticalTo: layoutManager] == NSNotFound)
++        return;
++    [[layoutManager retain] autorelease];
+     [_layoutManagers removeObjectIdenticalTo: layoutManager];
++    // It doesn't hold this text, which may be gone next. One that already has another text keeps it.
++    if ([layoutManager textStorage] != self)
++        return;
++    [layoutManager setTextStorage: nil];
++    // A container that went to another layout manager may still be in this one's list, as with a field for passwords. Test: appkit-secure-text-field-cut-paste
++    for (NSTextContainer *container in [layoutManager textContainers])
++        if ([container layoutManager] == layoutManager)
++            [[container textView] _textStorageWasRemoved: self];
+ }
+ 
+ // QUIRK: once an edit has been processed there is none: no action, no change in length, and the range is nowhere, though it keeps its length.

@@ -1,0 +1,42 @@
+keys of a new toolbar:
+  $class = an object
+  NSToolbarAllowsUserCustomization = 0
+  NSToolbarAutosavesConfiguration = 0
+  NSToolbarCenteredItemIdentifier = an object
+  NSToolbarDelegate = an object
+  NSToolbarDisplayMode = 1
+  NSToolbarIdentifier = an object
+  NSToolbarPrefersToBeShown = 1
+  NSToolbarSizeMode = 1
+as archived: alone visible 0 display 1 size 1 customize 0 autosave 0 baseline 0; in a window visible 1, the window grew
+prefers not to be shown: alone visible 0 display 1 size 1 customize 0 autosave 0 baseline 0; in a window visible 1, the window grew
+without that key: alone visible 0 display 1 size 1 customize 0 autosave 0 baseline 0; in a window visible 1, the window grew
+no baseline: alone visible 0 display 1 size 1 customize 0 autosave 0 baseline 0; in a window visible 1, the window grew
+without the baseline key: alone visible 0 display 1 size 1 customize 0 autosave 0 baseline 0; in a window visible 1, the window grew
+icons only: alone visible 0 display 2 size 1 customize 0 autosave 0 baseline 0; in a window visible 1, the window grew
+a new one: visible 0; hidden without a window: 0; then: alone visible 0 display 1 size 1 customize 0 autosave 0 baseline 0; in a window visible 1, the window grew
+configuration of a hidden one: TB Display Mode=1 TB Icon Size Mode=1 TB Is Shown=0 TB Size Mode=1; taken out: visible 0, in again 0
+another, set from that configuration without a window: visible 0; then: alone visible 0 display 1 size 1 customize 0 autosave 0 baseline 0; in a window visible 0, the window kept its height
+animation, rate untouched (starts at 0): about 30 steps in 0.5 s
+animation, rate 0 (starts at 0): about 30 steps in 0.5 s
+animation, rate 10 (starts at 0): about 30 steps in 0.5 s
+animation, rate 30 (starts at 0): about 30 steps in 0.5 s
+animation, rate 1000 (starts at 0): about 30 steps in 0.5 s
+negative rate: taken
+tab view starts with drawsBackground 1
+tab view type 0, background 0: middle has alpha 0.03, something is drawn
+tab view type 0, background 1: middle has alpha 0.03, something is drawn
+tab view type 1, background 0: middle has alpha 0.03, something is drawn
+tab view type 1, background 1: middle has alpha 0.03, something is drawn
+tab view type 2, background 0: middle has alpha 0.03, something is drawn
+tab view type 2, background 1: middle has alpha 0.03, something is drawn
+tab view type 3, background 0: middle has alpha 0.03, something is drawn
+tab view type 3, background 1: middle has alpha 0.03, something is drawn
+tab view type 4, background 0: middle has alpha 0.03, something is drawn
+tab view type 4, background 1: middle has alpha 0.03, something is drawn
+tab view type 6, background 0: middle has alpha 0.00, nothing is drawn
+tab view type 6, background 1: middle has alpha 0.00, nothing is drawn
+in a red window, tab view type 4, background 0: inside 0.92 0.28 0.17, beside it 0.94 0.29 0.18
+in a red window, tab view type 4, background 1: inside 0.92 0.28 0.17, beside it 0.94 0.29 0.18
+in a red window, tab view type 6, background 0: inside 0.94 0.29 0.18, beside it 0.94 0.29 0.18
+in a red window, tab view type 6, background 1: inside 0.94 0.29 0.18, beside it 0.94 0.29 0.18

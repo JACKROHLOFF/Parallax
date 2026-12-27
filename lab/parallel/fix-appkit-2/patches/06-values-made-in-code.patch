@@ -1,0 +1,539 @@
+What steppers, sliders, switches, stack views and split views start with when a program makes them, and what they make of values that mean nothing.
+
+macOS 27.3.1: a new stepper counts from 0 to 59 by ones, wraps and repeats (Darling's had an increment of 0 and so never moved); a new slider is 100 x 16,
+asks for a tick mark that is not there raise NSRangeException, a slider keeps no title and has a neutral value; a row that is aligned by left or right edges becomes a
+column; a stack view raises NSInternalInconsistencyException for a view it does not hold (NSInvalidArgumentException before) and takes a gravity of 0 (it raised);
+a split view ignores a divider that is not there (it raised), and an empty autosave name is kept.
+Repairs 133 recorded answers in 9 classes, loses none.
+Tests: tests/appkit-values-made-in-code.m (new), tests/appkit-split-view-autosave.m (one line, now as recorded), tests.py stack, split, slider, stepper, switch.
+Left: an NSSliderCell made without a slider starts with a maximum of 0 on macOS.
+
+diff --git a/src/external/cocotron/AppKit/NSSlider.m b/src/external/cocotron/AppKit/NSSlider.m
+index 1ba38c429..f3f749495 100644
+--- a/src/external/cocotron/AppKit/NSSlider.m
++++ b/src/external/cocotron/AppKit/NSSlider.m
+@@ -17,9 +17,11 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
++#import "NSControlLook.h"
+ #import "NSControlMetrics.h"
+ #import <AppKit/NSSlider.h>
+ #import <AppKit/AppKitIvarLayout.h>
++#import <objc/runtime.h>
+ 
+ @interface NSSliderCell (NSSliderOrientation)
+ - (void) _setOrientationFromFrame: (NSRect) frame;
+@@ -31,6 +33,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ - (void) _setVerticalForSize: (NSSize) size;
+ @end
+ 
++static const char neutralValueKey;
++
+ @implementation NSSlider
+ 
+ // Test: tests/appkit-slider-track-fill-color.m
+@@ -58,6 +62,28 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     }
+ }
+ 
++// QUIRK: the value from which the bar is filled stays within the range. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
++- (double) neutralValue {
++    NSNumber *value = objc_getAssociatedObject(self, &neutralValueKey);
++
++    return value != nil ? [value doubleValue] : [self minValue];
++}
++
++- (void) setNeutralValue: (double) value {
++    value = MAX([self minValue], MIN([self maxValue], value));
++    objc_setAssociatedObject(self, &neutralValueKey, [NSNumber numberWithDouble: value], OBJC_ASSOCIATION_RETAIN);
++    [self setNeedsDisplay: YES];
++}
++
++- (NSString *) title { return @""; }
++- (void) setTitle: (NSString *) title { }
++- (id) titleCell { return nil; }
++- (void) setTitleCell: (NSCell *) cell { }
++- (NSColor *) titleColor { return nil; }
++- (void) setTitleColor: (NSColor *) color { }
++- (NSFont *) titleFont { return nil; }
++- (void) setTitleFont: (NSFont *) font { }
++
+ - (void) setTintProminence: (NSTintProminence) value
+ {
+     @synchronized(self) {
+@@ -70,16 +96,15 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ // Documented as a continuous horizontal slider with the given range, value, target and action.
+-// GUESS (not in the public documentation, not observed): the initial frame. A slider has no intrinsic length
+-// (see -intrinsicContentSize), so a caller that does not constrain the width needs one; 96 x 15 is the size
+-// Interface Builder gives a new horizontal slider.
++// QUIRK: it starts 100 x 16. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
++// GUESS: in a program built before SDK 26 it starts with the 96 x 15 that Interface Builder gives.
+ // Documented as a continuous horizontal slider whose values range from 0.0 to 1.0. GUESS: it starts at 0.
+ + (instancetype) sliderWithTarget: (id) target action: (SEL) action {
+     return [self sliderWithValue: 0 minValue: 0 maxValue: 1 target: target action: action];
+ }
+ 
+ + (instancetype) sliderWithValue: (double) value minValue: (double) minValue maxValue: (double) maxValue target: (id) target action: (SEL) action {
+-    NSSlider *slider = [[[self alloc] initWithFrame: NSMakeRect(0, 0, 96, 15)] autorelease];
++    NSSlider *slider = [[[self alloc] initWithFrame: NSControlLookNow(YES, NO).modern ? NSMakeRect(0, 0, 100, 16) : NSMakeRect(0, 0, 96, 15)] autorelease];
+     [slider setMinValue: minValue];
+     [slider setMaxValue: maxValue];
+     [slider setDoubleValue: value];
+diff --git a/src/external/cocotron/AppKit/NSSliderCell.m b/src/external/cocotron/AppKit/NSSliderCell.m
+index 52999d1e8..49312080f 100644
+--- a/src/external/cocotron/AppKit/NSSliderCell.m
++++ b/src/external/cocotron/AppKit/NSSliderCell.m
+@@ -177,6 +177,19 @@ static void initSliderCellState(NSSliderCell *self) {
+     return self;
+ }
+ 
++// QUIRK: a slider has no title, whatever it is given. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
++- (void) setTitle: (NSString *) title {
++    [super setTitle: @""];
++}
++
++- (NSString *) title { return @""; }
++- (id) titleCell { return nil; }
++- (void) setTitleCell: (NSCell *) cell { }
++- (NSColor *) titleColor { return nil; }
++- (void) setTitleColor: (NSColor *) color { }
++- (NSFont *) titleFont { return nil; }
++- (void) setTitleFont: (NSFont *) font { }
++
+ + (BOOL) prefersTrackingUntilMouseUp {
+     return YES;
+ }
+@@ -210,7 +223,10 @@ static void initSliderCellState(NSSliderCell *self) {
+ }
+ 
+ // QUIRK: the knob of an older program counts 2 points more on either side. Not documented. Evidence: black-box observation on macOS 27.3 (tier 2), compat/asked/text-rects.m. Test: tests/appkit-control-look.m
++// QUIRK: the thickness for a circular one is a number of its own. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
+ - (CGFloat) knobThickness {
++    if (_type == NSCircularSlider && NSControlLookNow(YES, NO).modern)
++        return 24;
+     return [self _aquaGeometry].d + (NSControlLookNow(YES, NO).modern ? 0 : 4);
+ }
+ 
+@@ -235,7 +251,10 @@ static void initSliderCellState(NSSliderCell *self) {
+     _maxValue = maxValue;
+ }
+ 
++// QUIRK: a step that the slider's range has no room for is ignored. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
+ - (void) setAltIncrementValue: (double) value {
++    if (value > _maxValue - _minValue)
++        return;
+     _altIncrementValue = value;
+ }
+ 
+@@ -245,7 +264,7 @@ static void initSliderCellState(NSSliderCell *self) {
+ }
+ 
+ - (void) setTickMarkPosition: (NSTickMarkPosition) position {
+-    _tickMarkPosition = position;
++    _tickMarkPosition = position & 1; // below or above, and the same two numbers for right and left
+     [self _sizeInputChanged];
+ }
+ 
+@@ -258,7 +277,7 @@ static void initSliderCellState(NSSliderCell *self) {
+ }
+ 
+ - (NSInteger) isVertical {
+-    return _isVertical < 0 ? _isVertical : (_isVertical & 1);
++    return _isVertical < 0 ? 0 : (_isVertical & 1);
+ }
+ 
+ - (void) setVertical: (BOOL) vertical {
+@@ -294,7 +313,16 @@ static void initSliderCellState(NSSliderCell *self) {
+     return NSNotFound;
+ }
+ 
++// QUIRK: asking for a mark that is not there raises. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
++- (void) _checkTickMarkIndex: (NSInteger) index {
++    if (index < 0 || index >= _numberOfTickMarks)
++        [NSException raise: NSRangeException
++                    format: @"*** index (%ld) beyond the tick marks of the slider (%ld)", (long) index, (long) _numberOfTickMarks];
++}
++
+ - (double) tickMarkValueAtIndex: (NSInteger) index {
++    [self _checkTickMarkIndex: index];
++
+     double scale =
+             (_numberOfTickMarks == 1)
+                     ? 0.5
+@@ -448,8 +476,7 @@ typedef struct {
+ - (NSRect) rectOfTickMarkAtIndex: (NSInteger) index {
+     NSAquaSliderGeometry g = [self _aquaGeometry];
+ 
+-    if (index < 0 || index >= _numberOfTickMarks)
+-        return NSZeroRect;
++    [self _checkTickMarkIndex: index];
+     return [self _aquaRectAcross: g.tickTop
+                            along: [self _aquaPositionForFraction: [self _tickMarkFractionAtIndex: index]] - g.tickWidth / 2
+                        thickness: g.tickLength
+@@ -488,6 +515,22 @@ typedef struct {
+             }
+         } else
+             fill.size.width = MAX(0, NSMidX(body) - NSMinX(track));
++
++        // From the neutral value, on whichever side of it the knob is (macOS 26 and later).
++        double neutral = [_controlView isKindOfClass: [NSSlider class]] ? [(NSSlider *) _controlView neutralValue] : _minValue;
++        if (neutral > _minValue && _maxValue > _minValue) {
++            CGFloat from = [self _aquaPositionForFraction: MIN(1, (neutral - _minValue) / (_maxValue - _minValue))];
++            CGFloat to = [self isVertical] == 1 ? NSMidY(body) : NSMidX(body);
++
++            fill = track;
++            if ([self isVertical] == 1) {
++                fill.origin.y = MIN(from, to);
++                fill.size.height = fabs(from - to);
++            } else {
++                fill.origin.x = MIN(from, to);
++                fill.size.width = fabs(from - to);
++            }
++        }
+     }
+     [[_controlView graphicsStyle] drawAquaSliderTrackInRect: track
+                                                    fillRect: fill
+@@ -502,6 +545,8 @@ typedef struct {
+ 
+ // QUIRK: the knob's rectangle is as thick as the slider and -knobThickness long. Not documented. Evidence: black-box observation on macOS 27.3 (tier 2), compat/asked/text-rects.m. Test: tests/appkit-control-look.m
+ - (NSRect) knobRectFlipped: (BOOL) flipped {
++    if (NSIsEmptyRect(_lastRect) && _controlView == nil)
++        return NSZeroRect; // a cell that is nowhere
+     CGFloat along = [self knobThickness];
+ 
+     return [self _aquaRectAcross: 0
+@@ -514,7 +559,9 @@ typedef struct {
+ - (NSRect) barRectFlipped: (BOOL) flipped {
+     NSRect last = _lastRect, bar;
+ 
+-    if (NSIsEmptyRect(_lastRect) && _controlView != nil)
++    if (NSIsEmptyRect(_lastRect) && _controlView == nil)
++        return NSZeroRect; // a cell that is nowhere
++    if (NSIsEmptyRect(_lastRect))
+         _lastRect = [_controlView bounds];
+     bar = [self _trackRect];
+     if (flipped != [self _drawsFlipped])
+diff --git a/src/external/cocotron/AppKit/NSSplitView.m b/src/external/cocotron/AppKit/NSSplitView.m
+index 1608c7df3..81a383dfb 100644
+--- a/src/external/cocotron/AppKit/NSSplitView.m
++++ b/src/external/cocotron/AppKit/NSSplitView.m
+@@ -262,8 +262,6 @@ static NSString *autosaveKey(NSString *name) {
+ }
+ 
+ - (void) setAutosaveName: (NSString *) name {
+-    if ([name length] == 0)
+-        name = nil;
+     name = [name copy];
+     [NS_EXTRA(NSSplitView, self)->_autosaveName release];
+     NS_EXTRA(NSSplitView, self)->_autosaveName = name;
+@@ -275,7 +273,7 @@ static NSString *autosaveKey(NSString *name) {
+     CGFloat space = [self _spaceForSubviews], position = 0;
+     NSArray *saved;
+ 
+-    if (NS_EXTRA(NSSplitView, self)->_autosaveName == nil || count < 2 || space <= 0)
++    if ([NS_EXTRA(NSSplitView, self)->_autosaveName length] == 0 || count < 2 || space <= 0)
+         return;
+     // Each setPosition: below saves the layout again, replacing this entry.
+     saved = [[[[NSUserDefaults standardUserDefaults]
+@@ -298,7 +296,7 @@ static NSString *autosaveKey(NSString *name) {
+     CGFloat space = [self _spaceForSubviews];
+     NSMutableArray *saved;
+ 
+-    if (NS_EXTRA(NSSplitView, self)->_autosaveName == nil || count < 2 || space <= 0)
++    if ([NS_EXTRA(NSSplitView, self)->_autosaveName length] == 0 || count < 2 || space <= 0)
+         return;
+     saved = [NSMutableArray array];
+     for (i = 0; i + 1 < count; i++)
+@@ -1247,9 +1245,10 @@ static CGFloat constrainTo(CGFloat value, CGFloat min, CGFloat max) {
+ // The divider can move until the subview before it is empty (minimum) or the
+ // subview after it is, leaving only the divider (maximum), within the room the
+ // two have between them (a collapsed one has none); a delegate may narrow that.
++// QUIRK: a divider that is not there lies at -1 and moving it does nothing. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
+ - (CGFloat) minPossiblePositionOfDividerAtIndex: (NSInteger) index {
+-    NSAssert(index >= 0 && index < (NSInteger) [[self _arrangedList] count] - 1,
+-             @"divider index out of range");
++    if (index < 0 || index >= (NSInteger) [[self _arrangedList] count] - 1)
++        return -1;
+ 
+     CGFloat start, length0, length1;
+     [self _getRoomStart: &start length0: &length0 length1: &length1 aroundDividerAtIndex: index];
+@@ -1271,8 +1270,8 @@ static CGFloat constrainTo(CGFloat value, CGFloat min, CGFloat max) {
+ }
+ 
+ - (CGFloat) maxPossiblePositionOfDividerAtIndex: (NSInteger) index {
+-    NSAssert(index >= 0 && index < (NSInteger) [[self _arrangedList] count] - 1,
+-             @"divider index out of range");
++    if (index < 0 || index >= (NSInteger) [[self _arrangedList] count] - 1)
++        return -1;
+ 
+     CGFloat start, length0, length1;
+     [self _getRoomStart: &start length0: &length0 length1: &length1 aroundDividerAtIndex: index];
+@@ -1329,6 +1328,8 @@ static CGFloat constrainTo(CGFloat value, CGFloat min, CGFloat max) {
+  * honoring the constraints imposed by the delegate (if any)
+  */
+ - (void) setPosition: (CGFloat) position ofDividerAtIndex: (NSInteger) index {
++    if (index < 0 || index >= (NSInteger) [[self _arrangedList] count] - 1)
++        return;
+     [self _setPosition: position ofDividerAtIndex: index recordingLengths: YES];
+ }
+ 
+diff --git a/src/external/cocotron/AppKit/NSSplitViewItem.m b/src/external/cocotron/AppKit/NSSplitViewItem.m
+index 0205b603a..76251a73b 100644
+--- a/src/external/cocotron/AppKit/NSSplitViewItem.m
++++ b/src/external/cocotron/AppKit/NSSplitViewItem.m
+@@ -250,7 +250,11 @@ static NSLayoutConstraint *equal(id view, NSLayoutAttribute attribute, id other,
+     return NS_EXTRA(NSSplitViewItem, self)->_holdingPriority;
+ }
+ 
++// QUIRK: a priority that is none raises. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
+ - (void) setHoldingPriority: (NSLayoutPriority) holdingPriority {
++    if (!(holdingPriority > 0 && holdingPriority <= NSLayoutPriorityRequired))
++        [NSException raise: NSInternalInconsistencyException
++                    format: @"the holding priority %g is not above 0 and up to 1000", holdingPriority];
+     NS_EXTRA(NSSplitViewItem, self)->_holdingPriority = holdingPriority;
+     NSView *host = NS_EXTRA(NSSplitViewItem, self)->_hostView;
+     if ([[host superview] isKindOfClass: [NSSplitView class]]) {
+diff --git a/src/external/cocotron/AppKit/NSStackView.m b/src/external/cocotron/AppKit/NSStackView.m
+index edb6e8271..36833e0cb 100644
+--- a/src/external/cocotron/AppKit/NSStackView.m
++++ b/src/external/cocotron/AppKit/NSStackView.m
+@@ -282,7 +282,7 @@ static const CGFloat DefaultSpacing = 8;
+     NSStackViewEntry *entry = [self _entryForView: view];
+ 
+     if (entry == nil)
+-        [NSException raise: NSInvalidArgumentException
++        [NSException raise: NSInternalInconsistencyException
+                     format: @"%@ is not in stack view %@", view, self];
+     return entry;
+ }
+@@ -330,8 +330,14 @@ static const CGFloat DefaultSpacing = 8;
+     return _alignment;
+ }
+ 
++// QUIRK: aligning a row by left or right edges makes it a column. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
++// GUESS: leading, trailing and the middle from side to side do the same; an alignment of a row changes no column.
+ - (void) setAlignment: (NSLayoutAttribute) alignment {
+     _alignment = alignment;
++    if (_orientation == NSUserInterfaceLayoutOrientationHorizontal &&
++        (alignment == NSLayoutAttributeLeft || alignment == NSLayoutAttributeRight || alignment == NSLayoutAttributeLeading ||
++         alignment == NSLayoutAttributeTrailing || alignment == NSLayoutAttributeCenterX))
++        [self setOrientation: NSUserInterfaceLayoutOrientationVertical];
+     [self _arrangeViews];
+ }
+ 
+@@ -339,6 +345,16 @@ static const CGFloat DefaultSpacing = 8;
+     return _distribution;
+ }
+ 
++// The older name of one distribution.
++- (BOOL) hasEqualSpacing {
++    return _distribution == NSStackViewDistributionEqualSpacing;
++}
++
++- (void) setHasEqualSpacing: (BOOL) equal {
++    if (equal != [self hasEqualSpacing])
++        [self setDistribution: equal ? NSStackViewDistributionEqualSpacing : NSStackViewDistributionGravityAreas];
++}
++
+ - (void) setDistribution: (NSStackViewDistribution) distribution {
+     _distribution = distribution;
+     [self _arrangeViews];
+@@ -352,13 +368,15 @@ static NSLayoutPriority priorityFor(id object, const char *key, NSLayoutConstrai
+                                     NSLayoutPriority fallback) {
+     NSArray *priorities = objc_getAssociatedObject(object, key);
+ 
+-    return priorities ? [[priorities objectAtIndex: orientation] floatValue] : fallback;
++    return priorities && (NSUInteger) orientation < 2 ? [[priorities objectAtIndex: orientation] floatValue] : fallback;
+ }
+ 
+ static void setPriorityFor(id object, const char *key, NSLayoutConstraintOrientation orientation,
+                            NSLayoutPriority priority, NSLayoutPriority fallback) {
+     NSMutableArray *priorities = [[objc_getAssociatedObject(object, key) mutableCopy] autorelease];
+ 
++    if ((NSUInteger) orientation > 1)
++        return; // as macOS 27.3.1 does
+     if (priorities == nil)
+         priorities = [NSMutableArray arrayWithObjects: [NSNumber numberWithFloat: fallback],
+                                                        [NSNumber numberWithFloat: fallback], nil];
+@@ -474,10 +492,12 @@ typedef enum {
+     NSUInteger start = 0, count = 0;
+ 
+     if (view == nil)
+-        [NSException raise: NSInvalidArgumentException format: @"nil view for stack view %@", self];
+-    if (gravity < NSStackViewGravityLeading || gravity > NSStackViewGravityTrailing)
+-        [NSException raise: NSInvalidArgumentException
+-                    format: @"Invalid stack view gravity %ld", (long) gravity];
++        [NSException raise: NSInternalInconsistencyException format: @"nil view for stack view %@", self];
++    // A number that is no gravity is taken without a word on macOS 27.3.1; GUESS: it means the start, and the end of what is there.
++    if (gravity < NSStackViewGravityLeading || gravity > NSStackViewGravityTrailing) {
++        gravity = NSStackViewGravityLeading;
++        index = MIN(index, [[self viewsInGravity: gravity] count]);
++    }
+     for (NSStackViewEntry *other in _entries) {
+         if (other->view == view)
+             continue;
+@@ -557,6 +577,8 @@ typedef enum {
+     NSStackViewEntry *before;
+     NSUInteger gravityIndex = 0;
+ 
++    if (view == nil)
++        [NSException raise: NSInternalInconsistencyException format: @"nil view for stack view %@", self];
+     if (index < 0 || (NSUInteger) index > [arranged count])
+         [NSException raise: NSRangeException
+                     format: @"Index %ld beyond the %lu arranged subviews",
+@@ -577,8 +599,7 @@ typedef enum {
+ 
+ // Apple keeps the view as a subview; only the stack view stops arranging it.
+ - (void) removeArrangedSubview: (NSView *) view {
+-    if ([self _entryForView: view] == nil)
+-        return;
++    [self _requiredEntryForView: view];
+     [self _forgetView: view];
+     [self _arrangeViews];
+ }
+diff --git a/src/external/cocotron/AppKit/NSStepperCell.m b/src/external/cocotron/AppKit/NSStepperCell.m
+index df2c22b7f..d9ad12756 100644
+--- a/src/external/cocotron/AppKit/NSStepperCell.m
++++ b/src/external/cocotron/AppKit/NSStepperCell.m
+@@ -40,6 +40,33 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     return NSMakeSize(metrics->wide + metrics->left + metrics->right, metrics->high + metrics->top + metrics->bottom);
+ }
+ 
++// QUIRK: a stepper made in code counts from 0 to 59 by ones, wraps and repeats while pressed; with zeros it would never move. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
++- (void) _startLikeAClock {
++    _minValue = 0;
++    _maxValue = 59;
++    _increment = 1;
++    _valueWraps = YES;
++    _autorepeat = YES;
++}
++
++- init {
++    if ((self = [super init]) != nil)
++        [self _startLikeAClock];
++    return self;
++}
++
++- initTextCell: (NSString *) string {
++    if ((self = [super initTextCell: string]) != nil)
++        [self _startLikeAClock];
++    return self;
++}
++
++- initImageCell: (NSImage *) image {
++    if ((self = [super initImageCell: image]) != nil)
++        [self _startLikeAClock];
++    return self;
++}
++
+ - (void) encodeWithCoder: (NSCoder *) coder {
+     NSUnimplementedMethod();
+ }
+diff --git a/src/external/cocotron/AppKit/NSSwitch.m b/src/external/cocotron/AppKit/NSSwitch.m
+index 36ed69f57..4ee26f330 100644
+--- a/src/external/cocotron/AppKit/NSSwitch.m
++++ b/src/external/cocotron/AppKit/NSSwitch.m
+@@ -166,7 +166,9 @@
+     return _state;
+ }
+ 
++// QUIRK: a number above 1 is on, and one below 0 the mixed state. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-values-made-in-code.m
+ - (void) setState: (NSControlStateValue) state {
++    state = state > 0 ? NSControlStateValueOn : state < 0 ? NSControlStateValueMixed : NSControlStateValueOff;
+     if (state == _state)
+         return;
+     _state = state;
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSSlider.h b/src/external/cocotron/AppKit/include/AppKit/NSSlider.h
+index 7e54d01c3..adaabbc86 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSSlider.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSSlider.h
+@@ -37,6 +37,7 @@ NS_ASSUME_NONNULL_BEGIN
+ @property(nonatomic) CGFloat knobThickness;
+ // The colour of the track from the minimum to the knob; nil, the default, for the standard one.
+ @property(nullable, copy) NSColor *trackFillColor API_AVAILABLE(macos(10.12.2));
++@property double neutralValue API_AVAILABLE(macos(26.0));
+ @property(nonatomic) NSTintProminence tintProminence API_AVAILABLE(macos(26.0));
+ 
+ 
+diff --git a/src/external/cocotron/tests/appkit-split-view-autosave.m b/src/external/cocotron/tests/appkit-split-view-autosave.m
+index ebd4f9ada..d6a070882 100644
+--- a/src/external/cocotron/tests/appkit-split-view-autosave.m
++++ b/src/external/cocotron/tests/appkit-split-view-autosave.m
+@@ -42,7 +42,7 @@ int main(void)
+         NSSplitView *split = makeSplitView();
+         expect([split autosaveName] == nil, @"no autosave name by default");
+         [split setAutosaveName:@""];
+-        expect([split autosaveName] == nil, @"an empty name disables autosaving");
++        expect([[split autosaveName] isEqualToString:@""], @"an empty name is kept, as on macOS 27.3.1, and saves nothing");
+         [split setPosition:100 ofDividerAtIndex:0];
+         expect([defaults objectForKey:key] == nil, @"nothing saved without a name");
+ 
+diff --git a/src/external/cocotron/tests/appkit-values-made-in-code.m b/src/external/cocotron/tests/appkit-values-made-in-code.m
+new file mode 100644
+index 000000000..9edae87ae
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-values-made-in-code.m
+@@ -0,0 +1,60 @@
++// What steppers, sliders, switches, stack views and split views made in code start with and make of values that mean nothing.
++// Taken from macOS 27.3.1 (Darling's compat/calls). The dimensions of a slider are those of a program built with SDK 26 or later.
++// Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++// Build: clang -framework AppKit appkit-values-made-in-code.m
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++#define RAISES(wanted, ...) do { NSString *got = nil; @try { __VA_ARGS__; } @catch (NSException *e) { got = [e name]; } if (![got isEqual: wanted]) { fprintf(stderr, "FAIL line %d: %s raises %s\n", __LINE__, #__VA_ARGS__, [[got description] UTF8String]); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++
++        NSStepper *stepper = [[[NSStepper alloc] initWithFrame: NSMakeRect(0, 0, 19, 27)] autorelease];
++        CHECK([stepper minValue] == 0 && [stepper maxValue] == 59 && [stepper increment] == 1 && [stepper valueWraps] && [stepper autorepeat]);
++
++        NSSwitch *onOff = [[[NSSwitch alloc] initWithFrame: NSMakeRect(0, 0, 54, 24)] autorelease];
++        [onOff setState: 2];
++        CHECK([onOff state] == NSControlStateValueOn);
++
++        NSSlider *slider = [NSSlider sliderWithValue: 5 minValue: 0 maxValue: 10 target: nil action: NULL];
++        CHECK([slider doubleValue] == 5 && [slider maxValue] == 10 && ![slider isVertical]);
++        RAISES(NSRangeException, [slider rectOfTickMarkAtIndex: 0]);
++        RAISES(NSRangeException, [slider tickMarkValueAtIndex: -1]);
++        [slider setNumberOfTickMarks: 3];
++        CHECK([slider tickMarkValueAtIndex: 1] == 5);
++        [slider setAltIncrementValue: 2];
++        [slider setAltIncrementValue: 11];
++        CHECK([slider altIncrementValue] == 2);
++        CHECK([slider maxValue] == 10);
++        [slider setTickMarkPosition: 3];
++        CHECK([slider tickMarkPosition] == 1);
++
++        NSView *a = [[[NSView alloc] init] autorelease], *stranger = [[[NSView alloc] init] autorelease];
++        NSStackView *stack = [NSStackView stackViewWithViews: [NSArray arrayWithObject: a]];
++        CHECK([stack orientation] == NSUserInterfaceLayoutOrientationHorizontal);
++        RAISES(NSInternalInconsistencyException, [stack removeArrangedSubview: stranger]);
++        RAISES(NSInternalInconsistencyException, [stack setCustomSpacing: 4 afterView: stranger]);
++        RAISES(NSInternalInconsistencyException, [stack addArrangedSubview: nil]);
++        [stack setHuggingPriority: 100 forOrientation: 2];
++        CHECK([stack huggingPriorityForOrientation: 0] == 250);
++        [stack setAlignment: NSLayoutAttributeLeft];
++        CHECK([stack orientation] == NSUserInterfaceLayoutOrientationVertical);
++        [stack addView: stranger inGravity: 0];
++        CHECK([[stack arrangedSubviews] count] == 2);
++
++        NSSplitView *split = [[[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 100, 100)] autorelease];
++        [split setPosition: 10 ofDividerAtIndex: 0];
++        CHECK([split minPossiblePositionOfDividerAtIndex: 0] == -1 && [split maxPossiblePositionOfDividerAtIndex: 5] == -1);
++        NSSplitViewItem *item = [NSSplitViewItem splitViewItemWithViewController: [[[NSViewController alloc] init] autorelease]];
++        RAISES(NSInternalInconsistencyException, [item setHoldingPriority: 0]);
++        [item setHoldingPriority: 260];
++        CHECK([item holdingPriority] == 260);
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

@@ -1,0 +1,97 @@
+NSVisualEffectView takes setCornerRadius: and leaves its corners free.
+Not in the public headers, but the Rust package "window-vibrancy" sends it, and with it apps made with Tauri: they ended before their first window. Evidence: mailx (known) and jan (an app nobody here knew), found by the machine alone: with the method added both open a window, twice each. GUESS: that the radius rounds what the view draws.
+Found by hand after the machine had named the place; no repair loop took part.
+
+diff --git a/src/external/cocotron/AppKit/NSVisualEffectView.m b/src/external/cocotron/AppKit/NSVisualEffectView.m
+index 8c09422..9099f9b 100644
+--- a/src/external/cocotron/AppKit/NSVisualEffectView.m
++++ b/src/external/cocotron/AppKit/NSVisualEffectView.m
+@@ -20,9 +20,10 @@
+ #import <AppKit/NSVisualEffectView.h>
+ #import <AppKit/NSColor.h>
+ #import <AppKit/NSGraphics.h>
++#import <AppKit/NSBezierPath.h>
+ #import <objc/runtime.h>
+ 
+-static char groupNameKey;
++static char groupNameKey, cornerRadiusKey;
+ 
+ @implementation NSVisualEffectView
+ 
+@@ -59,13 +60,29 @@ static char groupNameKey;
+     return self;
+ }
+ 
++// Not in the public headers, but applications set it (the "window-vibrancy" package of Rust, and with it many applications made with Tauri): without it they end at
++// their start. GUESS: that a radius rounds what the view draws and nothing else; seen is only that macOS takes the message. Test: tests/appkit-effect-view-corner-radius.m
++- (CGFloat) cornerRadius {
++    return [objc_getAssociatedObject(self, &cornerRadiusKey) doubleValue];
++}
++
++- (void) setCornerRadius: (CGFloat) radius {
++    objc_setAssociatedObject(self, &cornerRadiusKey, [NSNumber numberWithDouble: radius], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++    [self setNeedsDisplay: YES];
++}
++
+ - (BOOL) isOpaque {
+-    return YES;
++    return [self cornerRadius] <= 0;
+ }
+ 
+ - (void) drawRect: (NSRect) rect {
++    CGFloat radius = [self cornerRadius];
++
+     [[NSColor windowBackgroundColor] setFill];
+-    NSRectFill(rect);
++    if (radius > 0)
++        [[NSBezierPath bezierPathWithRoundedRect: [self bounds] xRadius: radius yRadius: radius] fill];
++    else
++        NSRectFill(rect);
+ }
+ 
+ @end
+diff --git a/src/external/cocotron/tests/appkit-effect-view-corner-radius.m b/src/external/cocotron/tests/appkit-effect-view-corner-radius.m
+new file mode 100644
+index 0000000..6bd4c5f
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-effect-view-corner-radius.m
+@@ -0,0 +1,39 @@
++// Copyright (C) 2026 Darling Developers
++//
++// NSVisualEffectView takes setCornerRadius: (not in the public headers; applications made with Tauri send it at their start) and leaves its corners free.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++@interface NSVisualEffectView (CornerRadius)
++- (void) setCornerRadius: (CGFloat) radius;
++@end
++
++static CGFloat alphaAt(NSVisualEffectView *view, int x, int y) {
++    NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL pixelsWide: 40 pixelsHigh: 40 bitsPerSample: 8 samplesPerPixel: 4 hasAlpha: YES
++                                                                       isPlanar: NO colorSpaceName: NSDeviceRGBColorSpace bytesPerRow: 0 bitsPerPixel: 0] autorelease];
++    [NSGraphicsContext saveGraphicsState];
++    [NSGraphicsContext setCurrentContext: [NSGraphicsContext graphicsContextWithBitmapImageRep: rep]];
++    [view drawRect: [view bounds]];
++    [NSGraphicsContext restoreGraphicsState];
++    return [[rep colorAtX: x y: y] alphaComponent];
++}
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSVisualEffectView *view = [[[NSVisualEffectView alloc] initWithFrame: NSMakeRect(0, 0, 40, 40)] autorelease];
++        EXPECT([view respondsToSelector: @selector(setCornerRadius:)]);
++        EXPECT([view isOpaque] && alphaAt(view, 0, 0) == 1);
++        [view setCornerRadius: 12];
++        EXPECT(![view isOpaque]);
++        EXPECT(alphaAt(view, 0, 0) == 0);
++        EXPECT(alphaAt(view, 20, 20) == 1);
++        [view setCornerRadius: 0];
++        EXPECT([view isOpaque] && alphaAt(view, 0, 0) == 1);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

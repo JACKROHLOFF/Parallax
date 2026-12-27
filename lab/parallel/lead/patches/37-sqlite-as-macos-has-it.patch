@@ -1,0 +1,100 @@
+SQLite as macOS has it: the version of this year, with JSON, full text 3 and 4, R-trees, mathematics, sessions, and file addresses.
+
+Darling's was 3.32.3 of 2020, built with full text 5 and little else: no json_extract, no fts4, no rtree, no "returning", no column origins.
+And a name like "file:///Users/..." was taken for a name. SQLiteData, a widely used Swift library, passes exactly that, so an application
+made with it ended at its start (Clipy, one of the unfamiliar ones: "SQLite error 14: unable to open database file").
+The new source is in lead/files/sqlite-3.54.1.tar.xz, which goes before this patch. sqlite3's shell stays at the old version.
+
+Provenance: sqlite.org's documentation; macOS's own "PRAGMA compile_options" as published by many, from memory and NOT checked against
+macOS 27.3.1 (asked in TO_THE_MAC.md). THREADSAFE stays 1, macOS has 2.
+
+Test: sqlite/tests/sqlite-as-on-macos.c, ends at a missing function before, ok after; tests/snapshot.c still passes.
+
+diff --git a/src/external/sqlite/CMakeLists.txt b/src/external/sqlite/CMakeLists.txt
+index ad0465e..55bc471 100644
+--- a/src/external/sqlite/CMakeLists.txt
++++ b/src/external/sqlite/CMakeLists.txt
+@@ -15,11 +15,31 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${_sse_flags}")
+ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -w -nostdinc")
+ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -D__DARWIN_UNIX03 -fPIC")
+ 
+-# SQLITE_ENABLE_DESERIALIZE for sqlite3_serialize/sqlite3_deserialize (exported by macOS's libsqlite3;
+-# used by the iOS simulator runtime's update_dyld_sim_shared_cache)
+-# SQLITE_ENABLE_SNAPSHOT for sqlite3_snapshot_get and its companions, which macOS's libsqlite3 exports too
+-# (GRDB and with it many Swift apps use them)
+-add_definitions(-DHAVE_CONFIG_H -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_DESERIALIZE -DSQLITE_ENABLE_SNAPSHOT)
++# What macOS's libsqlite3 can do and an application may rely on. macOS lists its own options: "PRAGMA compile_options" in its sqlite3
++# command; many people have published that list. Deliberately not taken over: THREADSAFE=2 (connections that aren't guarded by a lock;
++# ours are), OMIT_LOAD_EXTENSION, and everything that only changes speed.
++add_definitions(-DHAVE_CONFIG_H
++	-DSQLITE_USE_URI=1 # "file:///..." is an address, not a name. Applications built with SQLiteData pass one, and could not open their data
++	-DSQLITE_ENABLE_API_ARMOR=1 # a missing connection is an error to be told, not a crash
++	-DSQLITE_ENABLE_BYTECODE_VTAB=1
++	-DSQLITE_ENABLE_COLUMN_METADATA=1
++	-DSQLITE_ENABLE_DBPAGE_VTAB=1
++	-DSQLITE_ENABLE_DBSTAT_VTAB=1
++	-DSQLITE_ENABLE_FTS3=1
++	-DSQLITE_ENABLE_FTS3_PARENTHESIS=1
++	-DSQLITE_ENABLE_FTS3_TOKENIZER=1
++	-DSQLITE_ENABLE_FTS4=1
++	-DSQLITE_ENABLE_FTS5=1
++	-DSQLITE_ENABLE_MATH_FUNCTIONS=1
++	-DSQLITE_ENABLE_NORMALIZE=1
++	-DSQLITE_ENABLE_PREUPDATE_HOOK=1
++	-DSQLITE_ENABLE_RTREE=1
++	-DSQLITE_ENABLE_SESSION=1
++	-DSQLITE_ENABLE_SNAPSHOT=1 # GRDB and with it many Swift applications use sqlite3_snapshot_get and its companions
++	-DSQLITE_ENABLE_STMT_SCANSTATUS=1
++	-DSQLITE_ENABLE_UNKNOWN_SQL_FUNCTION=1
++	-DSQLITE_ENABLE_UPDATE_DELETE_LIMIT=1
++	-DSQLITE_MAX_VARIABLE_NUMBER=500000)
+ 
+ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/)
+ 
+diff --git a/src/external/sqlite/README.md b/src/external/sqlite/README.md
+index 3f5af49..2f7732d 100644
+--- a/src/external/sqlite/README.md
++++ b/src/external/sqlite/README.md
+@@ -2,7 +2,7 @@
+ 
+ [SQLite](https://www.sqlite.org) for [Darling](https://github.com/darlinghq/darling). It builds `/usr/lib/libsqlite3.dylib` and the `sqlite3` command.
+ 
+-The sources are SQLite's amalgamation, version 3.32.3 (`sqlite3.c`, `shell.c` and the headers). `apple_exec_b.c` adds `sqlite3_exec_b`, which macOS has and SQLite doesn't. The compile options for Darling are in `CMakeLists.txt`.
++The sources are SQLite's amalgamation, version 3.54.1 (`sqlite3.c` and the headers, taken from the npm package better-sqlite3 13.2.0, SHA-256 of `sqlite3.c`: 75a4760a7b9727a4c4c877aec92eacf39e52a8f2921ce00bd33be6d3a8e8e254; it was generated with the grammar for UPDATE and DELETE with LIMIT) and its shell, version 3.32.3 (`shell.c`). `apple_exec_b.c` adds `sqlite3_exec_b`, which macOS has and SQLite doesn't. The compile options for Darling are in `CMakeLists.txt`.
+ 
+ ## Building
+ 
+diff --git a/src/external/sqlite/tests/sqlite-as-on-macos.c b/src/external/sqlite/tests/sqlite-as-on-macos.c
+new file mode 100644
+index 0000000..8f54a69
+--- /dev/null
++++ b/src/external/sqlite/tests/sqlite-as-on-macos.c
+@@ -0,0 +1,28 @@
++// CFLAGS: -lsqlite3
++// What applications ask of macOS's SQLite: JSON, full text, places, dates and mathematics in SQL, newer SQL, a database named by a file address.
++#include <sqlite3.h>
++#include <stdio.h>
++#include <string.h>
++#include <unistd.h>
++// (not in the SDK's header, but exported by macOS)
++void *sqlite3_preupdate_hook(sqlite3 *, void (*)(void *, sqlite3 *, int, char const *, char const *, sqlite3_int64, sqlite3_int64), void *);
++static int wrong; static char got[200];
++static int row(void *u, int n, char **v, char **c) { for (int i = 0; i < n; i++) { if (got[0]) strlcat(got, "|", sizeof got); strlcat(got, v[i] ? v[i] : "NULL", sizeof got); } return 0; }
++static void ask(sqlite3 *d, const char *q, const char *want) { char *e = NULL; got[0] = 0; int r = sqlite3_exec(d, q, row, NULL, &e); if (r || strcmp(got, want)) { wrong++; printf("wrong: %s -> %d %s %s, not %s\n", q, r, e ? e : "", got, want); } }
++static void before(void *c, sqlite3 *d, int op, char const *db, char const *t, sqlite3_int64 a, sqlite3_int64 b) { ++*(int *)c; }
++int main(void) {
++  sqlite3 *d; sqlite3_open(":memory:", &d);
++  ask(d, "select json_extract('{\"a\":[1,2]}','$.a[1]'), '{\"b\":3}' ->> 'b'", "2|3");
++  ask(d, "create virtual table a using fts3(x); create virtual table b using fts4(x); create virtual table c using fts5(x); insert into b values('one two'); select x from b where b match '(one AND two) OR four'", "one two");
++  ask(d, "create virtual table r using rtree(id,x0,x1); insert into r values(1,2,3); select id from r where x0>1", "1");
++  ask(d, "select sqrt(16), round(pi(),2)", "4.0|3.14");
++  ask(d, "create table t(x integer primary key, y text) strict; insert into t(y) values('p'),('q') returning x", "1|2");
++  ask(d, "delete from t where x>0 order by x limit 1; select y from t", "q");
++  ask(d, "select 1 where 1 is distinct from 2", "1");
++  sqlite3_stmt *s; sqlite3_prepare_v2(d, "select y as z from t", -1, &s, NULL); const char *n = sqlite3_column_origin_name(s, 0); if (!n || strcmp(n, "y")) { wrong++; printf("wrong: the column's origin\n"); } sqlite3_finalize(s);
++  int calls = 0; sqlite3_preupdate_hook(d, before, &calls); sqlite3_exec(d, "insert into t(y) values('r')", 0, 0, 0); if (calls != 1) { wrong++; printf("wrong: %d calls before an update\n", calls); }
++  if (sqlite3_exec(NULL, "select 1", 0, 0, 0) != SQLITE_MISUSE) { wrong++; printf("wrong: no connection\n"); }
++  char p[200], u[300]; snprintf(p, 200, "/tmp/a place %d.db", getpid()); snprintf(u, 300, "file:///tmp/a%%20place%%20%d.db", getpid());
++  int r = sqlite3_open(u, &d); r = r ?: sqlite3_exec(d, "pragma journal_mode=wal; create table t(x); insert into t values(5)", 0, 0, 0); if (r || access(p, R_OK)) { wrong++; printf("wrong: a file address: %d %s\n", r, sqlite3_errmsg(d)); } sqlite3_close(d); unlink(p);
++  printf(wrong ? "%d wrong\n" : "SQLite as on macOS: ok\n", wrong); return wrong != 0;
++}

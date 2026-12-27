@@ -1,0 +1,148 @@
+macOS Version 27.3 (Build 26C62)
+languages accurate: en-US fr-FR it-IT de-DE es-ES pt-BR zh-Hans zh-Hant yue-Hans yue-Hant ko-KR ja-JP ru-RU uk-UA th-TH vi-VT ar-SA ars-SA tr-TR id-ID cs-CZ da-DK nl-NL no-NO nn-NO nb-NO ms-MY pl-PL ro-RO sv-SE fi-FI hi-IN mr-IN
+languages fast: en-US fr-FR it-IT de-DE es-ES pt-BR
+text Helvetica 9 | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 160.00 84.00 10.00, corners 40.00 170.00 / 124.00 170.00 / 124.00 160.00 / 40.00 160.00, candidates 10
+    "Invo ce 2024-1171" confidence 1, observation 1, box 40.00 62.00 68.00 6.00, corners 40.00 68.00 / 108.00 68.00 / 108.00 62.00 / 40.00 62.00, candidates 10
+text Helvetica 9 on dark | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 158.00 82.00 12.00, corners 40.00 170.00 / 122.00 170.00 / 122.00 158.00 / 40.00 158.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 40.00 60.00 70.00 10.00, corners 40.00 70.00 / 110.00 70.00 / 110.00 60.00 / 40.00 60.00, candidates 10
+text Helvetica 12 | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 38.00 160.00 112.00 12.00, corners 38.00 172.00 / 150.00 172.00 / 150.00 160.00 / 38.00 160.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 40.00 62.00 92.00 10.00, corners 40.00 72.00 / 132.00 72.00 / 132.00 62.00 / 40.00 62.00, candidates 10
+text Helvetica 12 on dark | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 160.00 110.00 12.00, corners 40.00 172.00 / 150.00 172.00 / 150.00 160.00 / 40.00 160.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 38.00 62.00 96.00 10.00, corners 38.00 72.00 / 134.00 72.00 / 134.00 62.00 / 38.00 62.00, candidates 10
+text Helvetica 18 | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 160.00 162.00 18.00, corners 40.00 178.00 / 202.00 178.00 / 202.00 160.00 / 40.00 160.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 37.83 60.98 140.35 17.35, corners 37.83 75.96 / 177.93 78.34 / 178.18 63.36 / 38.09 60.98, candidates 10
+text the same, fast | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 0.5, observation 0.5, box 40.00 160.00 161.00 17.00, corners 40.00 177.00 / 201.00 177.00 / 201.00 160.00 / 40.00 160.00, candidates 10
+    "Invoice 2024-117" confidence 0.5, observation 0.5, box 41.00 64.00 135.00 13.00, corners 41.00 77.00 / 176.00 77.00 / 176.00 64.00 / 41.00 64.00, candidates 10
+text the same, without language correction | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 160.00 162.00 18.00, corners 40.00 178.00 / 202.00 178.00 / 202.00 160.00 / 40.00 160.00, candidates 1
+    "Invoice 2024-117" confidence 1, observation 1, box 37.83 60.98 140.35 17.35, corners 37.83 75.96 / 177.93 78.34 / 178.18 63.36 / 38.09 60.98, candidates 1
+text the same, a language that doesn't exist | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 160.00 162.00 18.00, corners 40.00 178.00 / 202.00 178.00 / 202.00 160.00 / 40.00 160.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 37.83 60.98 140.35 17.35, corners 37.83 75.96 / 177.93 78.34 / 178.18 63.36 / 38.09 60.98, candidates 10
+text the same, French | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 160.00 162.00 18.00, corners 40.00 178.00 / 202.00 178.00 / 202.00 160.00 / 40.00 160.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 37.83 60.98 140.35 17.35, corners 37.83 75.96 / 177.93 78.34 / 178.18 63.36 / 38.09 60.98, candidates 10
+text the same, no languages | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 160.00 162.00 18.00, corners 40.00 178.00 / 202.00 178.00 / 202.00 160.00 / 40.00 160.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 37.83 60.98 140.35 17.35, corners 37.83 75.96 / 177.93 78.34 / 178.18 63.36 / 38.09 60.98, candidates 10
+text the same, text at least half as high as the picture | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 160.00 162.00 18.00, corners 40.00 178.00 / 202.00 178.00 / 202.00 160.00 / 40.00 160.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 37.83 60.98 140.35 17.35, corners 37.83 75.96 / 177.93 78.34 / 178.18 63.36 / 38.09 60.98, candidates 10
+text the same, a region without text | performed 1, no error | handler called 1 with no error | 0 lines
+text the same, the upper half | performed 1, no error | handler called 1 with no error | 1 lines
+    "The quick brown fox" confidence 1, observation 1, box 40.00 80.00 162.00 36.00, corners 40.00 116.00 / 202.00 116.00 / 202.00 80.00 / 40.00 80.00, candidates 10
+text Helvetica 18 on dark | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 38.00 156.00 166.00 22.00, corners 38.00 178.00 / 204.00 178.00 / 204.00 156.00 / 38.00 156.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 36.00 60.00 142.00 18.00, corners 36.00 78.00 / 178.00 78.00 / 178.00 60.00 / 36.00 60.00, candidates 10
+text Helvetica 24 | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown tox" confidence 1, observation 1, box 38.00 160.00 218.00 22.00, corners 38.00 182.00 / 256.00 182.00 / 256.00 160.00 / 38.00 160.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 37.71 60.78 186.52 24.19, corners 37.71 81.96 / 223.89 84.97 / 224.23 63.78 / 38.05 60.78, candidates 10
+text Helvetica 24 on dark | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 37.76 157.16 220.53 30.29, corners 37.76 184.55 / 257.93 187.45 / 258.29 160.06 / 38.12 157.16, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 38.00 62.00 188.00 24.00, corners 38.00 86.00 / 226.00 86.00 / 226.00 62.00 / 38.00 62.00, candidates 10
+text Helvetica 48 | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 37.70 156.75 434.62 51.83, corners 37.70 203.95 / 471.82 208.57 / 472.33 161.37 / 38.20 156.75, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 37.77 64.62 368.53 43.19, corners 37.77 104.37 / 405.93 107.81 / 406.30 68.06 / 38.14 64.62, candidates 10
+text Helvetica 48 on dark | performed 1, no error | handler called 1 with no error | 2 lines
+    "The quick brown fox" confidence 1, observation 1, box 38.00 158.00 434.00 48.00, corners 38.00 206.00 / 472.00 206.00 / 472.00 158.00 / 38.00 158.00, candidates 10
+    "Invoice 2024-117" confidence 1, observation 1, box 37.77 64.59 368.53 43.26, corners 37.77 104.38 / 405.93 107.85 / 406.30 68.06 / 38.15 64.59, candidates 10
+  zero text: the program was ended by signal 5
+  point text: the program was ended by signal 5
+  line text: the program was ended by signal 5
+region tiny text | performed 0, com.apple.Vision 13 "The image is too small in at least one dimension 2 x 2 (each dimension has to be more than 2 pixels)" | handler called 1 with com.apple.Vision 13 "The image is too small in at least one dimension 2 x 2 (each dimension has to be more than 2 pixels)", the same error 1 | results nil
+  tiny text: the program went on and returned 0
+region zero codes | performed 0, com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area" | handler called 1 with com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area", the same error 1 | results nil
+  zero codes: the program went on and returned 0
+region point codes | performed 0, com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area" | handler called 1 with com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area", the same error 1 | results nil
+  point codes: the program went on and returned 0
+region line codes | performed 0, com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area" | handler called 1 with com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area", the same error 1 | results nil
+  line codes: the program went on and returned 0
+region tiny codes | performed 1, no error | handler called 1 with no error, the same error 1 | 0 results
+  tiny codes: the program went on and returned 0
+region zero faces | performed 0, com.apple.Vision 3 "invalid ROI size of 0.000000 x 0.000000" | handler called 1 with com.apple.Vision 1 "request VNDetectFaceRectanglesRequest was cancelled", the same error 0 | results nil
+  zero faces: the program went on and returned 0
+region point faces | performed 0, com.apple.Vision 3 "invalid ROI size of 0.000000 x 0.000000" | handler called 1 with com.apple.Vision 1 "request VNDetectFaceRectanglesRequest was cancelled", the same error 0 | results nil
+  point faces: the program went on and returned 0
+region line faces | performed 0, com.apple.Vision 3 "invalid ROI size of 640.000000 x 0.000000" | handler called 1 with com.apple.Vision 1 "request VNDetectFaceRectanglesRequest was cancelled", the same error 0 | results nil
+  line faces: the program went on and returned 0
+region tiny faces | performed 1, no error | handler called 1 with no error, the same error 1 | 0 results
+  tiny faces: the program went on and returned 0
+region zero rectangles | performed 0, com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area" | handler called 1 with com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area", the same error 1 | results nil
+  zero rectangles: the program went on and returned 0
+region point rectangles | performed 0, com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area" | handler called 1 with com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area", the same error 1 | results nil
+  point rectangles: the program went on and returned 0
+region line rectangles | performed 0, com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area" | handler called 1 with com.apple.Vision 3 "Operation failed due to attempt to crop zero or near zero dimensioned area", the same error 1 | results nil
+  line rectangles: the program went on and returned 0
+region tiny rectangles | performed 1, no error | handler called 1 with no error, the same error 1 | 0 results
+  tiny rectangles: the program went on and returned 0
+text faint, nonsense and tiny | performed 1, no error | handler called 1 with no error | 2 lines
+    "faint words here" confidence 1, observation 1, box 38.00 182.00 130.00 14.00, corners 38.00 196.00 / 168.00 196.00 / 168.00 182.00 / 38.00 182.00, candidates 10
+    "xązv kjhw rrtl" confidence 0.5, observation 0.5, box 39.97 119.83 106.06 18.33, corners 40.03 138.17 / 146.03 137.83 / 145.97 119.83 / 39.97 120.17, candidates 10
+text upside down in a file with orientation 0, none given | performed 1, no error | handler called 1 with no error | 1 lines
+    "Upside down again" confidence 1, observation 1, box 198.00 28.00 170.00 22.00, corners 368.00 28.00 / 198.00 28.00 / 198.00 50.00 / 368.00 50.00, candidates 10
+text upside down in a file with orientation 0, down given | performed 1, no error | handler called 1 with no error | 1 lines
+    "Upside down again" confidence 1, observation 1, box 28.00 28.00 172.00 22.00, corners 28.00 50.00 / 200.00 50.00 / 200.00 28.00 / 28.00 28.00, candidates 10
+text upside down in a file with orientation 0, up given | performed 1, no error | handler called 1 with no error | 1 lines
+    "Upside down again" confidence 1, observation 1, box 198.00 28.00 170.00 22.00, corners 368.00 28.00 / 198.00 28.00 / 198.00 50.00 / 368.00 50.00, candidates 10
+text upside down in a file with orientation 1, none given | performed 1, no error | handler called 1 with no error | 1 lines
+    "Upside down again" confidence 1, observation 1, box 198.00 28.00 170.00 22.00, corners 368.00 28.00 / 198.00 28.00 / 198.00 50.00 / 368.00 50.00, candidates 10
+text upside down in a file with orientation 1, down given | performed 1, no error | handler called 1 with no error | 1 lines
+    "Upside down again" confidence 1, observation 1, box 28.00 28.00 172.00 22.00, corners 28.00 50.00 / 200.00 50.00 / 200.00 28.00 / 28.00 28.00, candidates 10
+text upside down in a file with orientation 1, up given | performed 1, no error | handler called 1 with no error | 1 lines
+    "Upside down again" confidence 1, observation 1, box 198.00 28.00 170.00 22.00, corners 368.00 28.00 / 198.00 28.00 / 198.00 50.00 / 368.00 50.00, candidates 10
+text upside down in a file with orientation 3, none given | performed 1, no error | handler called 1 with no error | 1 lines
+    "Upside down again" confidence 1, observation 1, box 28.00 28.00 172.00 22.00, corners 28.00 50.00 / 200.00 50.00 / 200.00 28.00 / 28.00 28.00, candidates 10
+text upside down in a file with orientation 3, down given | performed 1, no error | handler called 1 with no error | 1 lines
+    "Upside down again" confidence 1, observation 1, box 28.00 28.00 172.00 22.00, corners 28.00 50.00 / 200.00 50.00 / 200.00 28.00 / 28.00 28.00, candidates 10
+text upside down in a file with orientation 3, up given | performed 1, no error | handler called 1 with no error | 1 lines
+    "Upside down again" confidence 1, observation 1, box 198.00 28.00 170.00 22.00, corners 368.00 28.00 / 198.00 28.00 / 198.00 50.00 / 368.00 50.00, candidates 10
+text no picture at all | performed 0, com.apple.Vision 13 "CRImage Reader Detector was given zero-dimensioned image (0 x 0)" | handler called 1 with com.apple.Vision 13 "CRImage Reader Detector was given zero-dimensioned image (0 x 0)" | results nil
+text empty data | performed 0, com.apple.Vision 13 "CRImage Reader Detector was given zero-dimensioned image (0 x 0)" | handler called 1 with com.apple.Vision 13 "CRImage Reader Detector was given zero-dimensioned image (0 x 0)" | results nil
+text a file that isn't there | performed 0, com.apple.Vision 13 "CRImage Reader Detector was given zero-dimensioned image (0 x 0)" | handler called 1 with com.apple.Vision 13 "CRImage Reader Detector was given zero-dimensioned image (0 x 0)" | results nil
+text a picture of one pixel | performed 0, com.apple.Vision 13 "The image is too small in at least one dimension 2 x 2 (each dimension has to be more than 2 pixels)" | handler called 1 with com.apple.Vision 13 "The image is too small in at least one dimension 2 x 2 (each dimension has to be more than 2 pixels)" | results nil
+code CIQRCodeGenerator "https://example.org/?a=1" x2 at 100 50 54 54 | performed 1 no error, 1 found
+    VNBarcodeSymbologyQR, string https://example.org/?a=1, data 41868747470733a2f2f6578616d706c652e6f72672f3f613d310ec11 (28), confidence 1, inverted 0, supplemental nil, box 102.00 52.00 50.00 50.00, corners 102.0 102.0 / 152.0 102.0 / 152.0 52.0 / 102.0 52.0, descriptor CIQRCodeDescriptor version 2 mask 2 level 77, 41868747470733a2f2f6578616d706c652e6f72672f3f613d310ec11
+code CIQRCodeGenerator "https://example.org/?a=1" x4 at 100 50 108 108 | performed 1 no error, 1 found
+    VNBarcodeSymbologyQR, string https://example.org/?a=1, data 41868747470733a2f2f6578616d706c652e6f72672f3f613d310ec11 (28), confidence 1, inverted 0, supplemental nil, box 104.00 54.00 100.00 100.00, corners 104.0 154.0 / 204.0 154.0 / 204.0 54.0 / 104.0 54.0, descriptor CIQRCodeDescriptor version 2 mask 2 level 77, 41868747470733a2f2f6578616d706c652e6f72672f3f613d310ec11
+    only EAN-13 asked for: performed 1, 0 found
+    CIDetector: QRCode "https://example.org/?a=1" bounds {{104, 54}, {100, 100}}
+code CIQRCodeGenerator "https://example.org/?a=1" x8 at 100 50 216 216 | performed 1 no error, 1 found
+    VNBarcodeSymbologyQR, string https://example.org/?a=1, data 41868747470733a2f2f6578616d706c652e6f72672f3f613d310ec11 (28), confidence 1, inverted 0, supplemental nil, box 108.00 58.00 200.00 200.00, corners 108.0 258.0 / 308.0 258.0 / 308.0 58.0 / 108.0 58.0, descriptor CIQRCodeDescriptor version 2 mask 2 level 77, 41868747470733a2f2f6578616d706c652e6f72672f3f613d310ec11
+code CIQRCodeGenerator "12345" x2 at 100 50 46 46 | performed 1 no error, 1 found
+    VNBarcodeSymbologyQR, string 12345, data 10147b5a00ec11ec11ec11ec11ec11ec (16), confidence 1, inverted 0, supplemental nil, box 102.00 52.00 42.00 42.00, corners 102.0 94.0 / 144.0 94.0 / 144.0 52.0 / 102.0 52.0, descriptor CIQRCodeDescriptor version 1 mask 4 level 77, 10147b5a00ec11ec11ec11ec11ec11ec
+code CIQRCodeGenerator "12345" x4 at 100 50 92 92 | performed 1 no error, 1 found
+    VNBarcodeSymbologyQR, string 12345, data 10147b5a00ec11ec11ec11ec11ec11ec (16), confidence 1, inverted 0, supplemental nil, box 104.00 54.00 84.00 84.00, corners 104.0 138.0 / 188.0 138.0 / 188.0 54.0 / 104.0 54.0, descriptor CIQRCodeDescriptor version 1 mask 4 level 77, 10147b5a00ec11ec11ec11ec11ec11ec
+    only EAN-13 asked for: performed 1, 0 found
+    CIDetector: QRCode "12345" bounds {{104, 54}, {84, 84}}
+code CIQRCodeGenerator "12345" x8 at 100 50 184 184 | performed 1 no error, 1 found
+    VNBarcodeSymbologyQR, string 12345, data 10147b5a00ec11ec11ec11ec11ec11ec (16), confidence 1, inverted 0, supplemental nil, box 108.00 58.00 168.00 168.00, corners 108.0 226.0 / 276.0 226.0 / 276.0 58.0 / 108.0 58.0, descriptor CIQRCodeDescriptor version 1 mask 4 level 77, 10147b5a00ec11ec11ec11ec11ec11ec
+code CICode128BarcodeGenerator "ABC-1234" x2 at 100 50 286 104 | performed 1 no error, 1 found
+    VNBarcodeSymbologyCode128, string ABC-1234, data 682122230d11121314186a (11), confidence 0.969429, inverted 0, supplemental nil, box 120.27 69.88 245.85 66.12, corners 120.3 136.0 / 366.1 136.0 / 366.1 69.9 / 120.3 69.9, descriptor nil
+code CICode128BarcodeGenerator "ABC-1234" x4 at 100 50 572 208 | performed 1 no error, 1 found
+    VNBarcodeSymbologyCode128, string ABC-1234, data 682122230d11121314186a (11), confidence 0.969584, inverted 0, supplemental nil, box 140.00 90.11 492.00 129.28, corners 140.0 219.4 / 632.0 219.4 / 632.0 90.1 / 140.0 90.1, descriptor nil
+    only EAN-13 asked for: performed 1, 0 found
+code CICode128BarcodeGenerator "ABC-1234" x8 at 100 50 1144 416 | performed 1 no error, 1 found
+    VNBarcodeSymbologyCode128, string ABC-1234, data 682122230d11121314186a (11), confidence 0.969439, inverted 0, supplemental nil, box 180.00 131.56 984.00 255.35, corners 180.0 386.9 / 1164.0 386.9 / 1164.0 131.6 / 180.0 131.6, descriptor nil
+code CIAztecCodeGenerator "Aztec 77" x2 at 100 50 38 38 | performed 1 no error, 1 found
+    VNBarcodeSymbologyAztec, string Aztec 77, data 17375313c3330000 (8), confidence 1, inverted 0, supplemental nil, box 104.00 54.00 30.00 30.00, corners 104.0 84.0 / 134.0 84.0 / 134.0 54.0 / 104.0 54.0, descriptor CIAztecCodeDescriptor compact 1 layers 1 words 8
+code CIAztecCodeGenerator "Aztec 77" x4 at 100 50 76 76 | performed 1 no error, 1 found
+    VNBarcodeSymbologyAztec, string Aztec 77, data 17375313c3330000 (8), confidence 1, inverted 0, supplemental nil, box 108.00 58.00 60.00 60.00, corners 108.0 118.0 / 168.0 118.0 / 168.0 58.0 / 108.0 58.0, descriptor CIAztecCodeDescriptor compact 1 layers 1 words 8
+    only EAN-13 asked for: performed 1, 0 found
+code CIAztecCodeGenerator "Aztec 77" x8 at 100 50 152 152 | performed 1 no error, 1 found
+    VNBarcodeSymbologyAztec, string Aztec 77, data 17375313c3330000 (8), confidence 1, inverted 0, supplemental nil, box 116.00 66.00 120.00 120.00, corners 116.0 186.0 / 236.0 186.0 / 236.0 66.0 / 116.0 66.0, descriptor CIAztecCodeDescriptor compact 1 layers 1 words 8
+code CIPDF417BarcodeGenerator "Boarding pass 12A" x2 at 100 50 214 68 | performed 1 no error, 1 found
+    VNBarcodeSymbologyPDF417, string Boarding pass 12A, data 0c003900a4010102fd00ce00c2012e0228032000480384031902260273029b0005003b002a039c01 (40), confidence 1, inverted 0, supplemental nil, box 98.00 54.00 217.00 61.00, corners 98.0 115.0 / 315.0 115.0 / 315.0 54.0 / 98.0 54.0, descriptor CIPDF417CodeDescriptor compact 0 rows 10 columns 2
+code CIPDF417BarcodeGenerator "Boarding pass 12A" x4 at 100 50 428 136 | performed 1 no error, 1 found
+    VNBarcodeSymbologyPDF417, string Boarding pass 12A, data 0c003900a4010102fd00ce00c2012e0228032000480384031902260273029b0005003b002a039c01 (40), confidence 1, inverted 0, supplemental nil, box 96.00 58.00 432.00 121.00, corners 96.0 179.0 / 528.0 179.0 / 528.0 58.0 / 96.0 58.0, descriptor CIPDF417CodeDescriptor compact 0 rows 10 columns 2
+    only EAN-13 asked for: performed 1, 0 found
+code CIPDF417BarcodeGenerator "Boarding pass 12A" x8 at 100 50 856 272 | performed 1 no error, 1 found
+    VNBarcodeSymbologyPDF417, string Boarding pass 12A, data 0c003900a4010102fd00ce00c2012e0228032000480384031902260273029b0005003b002a039c01 (40), confidence 1, inverted 0, supplemental nil, box 91.00 66.00 864.00 241.00, corners 91.0 307.0 / 955.0 307.0 / 955.0 66.0 / 91.0 66.0, descriptor CIPDF417CodeDescriptor compact 0 rows 10 columns 2
+a bare VNRequest | performed 0, com.apple.Vision 8 "-[VNRequest internalPerformRevision:inContext:error:] must be overridden" | handler called 1 with com.apple.Vision 8 "-[VNRequest internalPerformRevision:inContext:error:] must be overridden", the same error 1
+a bare VNImageBasedRequest | performed 0, com.apple.Vision 8 "-[VNImageBasedRequest internalPerformRevision:inContext:error:] must be overridden" | handler called 1 with com.apple.Vision 8 "-[VNImageBasedRequest internalPerformRevision:inContext:error:] must be overridden", the same error 1
+a bare VNImageBasedRequest with an empty region | performed 0, com.apple.Vision 8 "-[VNImageBasedRequest internalPerformRevision:inContext:error:] must be overridden" | handler called 1 with com.apple.Vision 8 "-[VNImageBasedRequest internalPerformRevision:inContext:error:] must be overridden", the same error 1

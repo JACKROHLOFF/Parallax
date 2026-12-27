@@ -1,0 +1,36 @@
+# macOS 27.3, arm64
+loaded SQLite notes.sqlite no error
+empty 0 ''
+unsaved changes true inserted 3 'apple/10 fig/20 pear/7'
+saved, changes false
+temporary ids 0
+loaded SQLite notes.sqlite no error
+again 3 'apple/10 fig/20 pear/7'
+asked apple/10 fig/20 | apple/10 fig/20 | pear/7 | fig/20
+limit fig/20
+by size fig/20 apple/10 pear/7
+values true 1.5 0
+performAndWait 42
+threw NSCocoaErrorDomain 4
+updated 1
+rolled back apple
+deleted 1 'avocado/10 pear/7'
+background 3
+task 'avocado/10 kiwi/7 pear/7'
+enqueued 5
+async threw NSCocoaErrorDomain 255
+the main context sees avocado/10 kiwi/7 pear/7
+told []
+told []
+after pending 1
+after rollback 3
+types true 300
+result 0
+result 500
+coordinator 8 id true true
+untyped 3 queue 1
+folder some
+NSManagingContextDidSaveChangesNotification inserted 134070
+store SQLite
+metadata ["NSPersistenceFrameworkVersion", "NSPersistenceMaximumFrameworkVersion", "NSStoreModelVersionChecksumKey", "NSStoreModelVersionHashes", "NSStoreModelVersionHashesDigest", "NSStoreModelVersionHashesVersion", "NSStoreModelVersionIdentifiers", "NSStoreType", "NSStoreUUID", "_NSAutoVacuumLevel"]
+destroyed

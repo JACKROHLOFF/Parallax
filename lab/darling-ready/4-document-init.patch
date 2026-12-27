@@ -1,0 +1,143 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 19:24:47 +0000
+Subject: [PATCH] NSDocument: go on with the object that -init returns
+
+-initWithType:error:, -initWithContentsOfURL:ofType:error: and -initForURL:withContentsOfURL:ofType:error: ignored the result of -init. When a document class returns another object there, they filled in and returned one that was already freed.
+
+A document that can't be read is released, not deallocated: a subclass can hold it, too.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ AppKit/NSDocument.m                       | 16 ++++--
+ tests/appkit-document-init-other-object.m | 70 +++++++++++++++++++++++
+ 2 files changed, 80 insertions(+), 6 deletions(-)
+ create mode 100644 tests/appkit-document-init-other-object.m
+
+diff --git a/AppKit/NSDocument.m b/AppKit/NSDocument.m
+index 5d0d09a9..d377ee53 100644
+--- a/AppKit/NSDocument.m
++++ b/AppKit/NSDocument.m
+@@ -116,8 +116,11 @@ static int untitled_document_number = 0;
+     return self;
+ }
+ 
++// -init may return another object than its receiver, and then the receiver is gone. So these initializers go on with what
++// -init returns, and give up that object with -release, since a subclass may have others that hold it.
++// Test: tests/appkit-document-init-other-object.m
+ - (instancetype) initWithType: (NSString *) type error: (NSError **) error {
+-    [self init];
++    self = [self init];
+     [self setFileType: type];
+     return self;
+ }
+@@ -138,14 +141,15 @@ static int untitled_document_number = 0;
+ {
+     if ([self _isSelectorOverridden: @selector(initWithContentsOfFile:
+                                                                ofType:)]) {
+-        if ([self initWithContentsOfFile: [url path] ofType: type] == nil)
++        self = [self initWithContentsOfFile: [url path] ofType: type];
++        if (self == nil)
+             return nil;
+     } else {
+-        [self init];
++        self = [self init];
+         [self setFileURL: url];
+         [self setFileType: type];
+         if (![self readFromURL: url ofType: type error: error]) {
+-            [self dealloc];
++            [self release];
+             return nil;
+         }
+     }
+@@ -158,12 +162,12 @@ static int untitled_document_number = 0;
+                      ofType: (NSString *) type
+                       error: (NSError **) error
+ {
+-    [self init];
++    self = [self init];
+     [self setFileURL: url];
+     [self setFileType: type];
+     if (contentsURL != nil) {
+         if (![self readFromURL: contentsURL ofType: type error: error]) {
+-            [self dealloc];
++            [self release];
+             return nil;
+         }
+     }
+diff --git a/tests/appkit-document-init-other-object.m b/tests/appkit-document-init-other-object.m
+new file mode 100644
+index 00000000..af4b0930
+--- /dev/null
++++ b/tests/appkit-document-init-other-object.m
+@@ -0,0 +1,70 @@
++// Copyright (C) 2026 Lubos Dolezel
++//
++// -init of a document class may return another object than its receiver, which is then gone. NSDocument's initializers have to go on with the object
++// that they got, and must not destroy it when somebody else holds it, too.
++// Build: clang -framework AppKit appkit-document-init-other-object.m
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++static id kept; // what the class holds on to by itself
++static BOOL readable = YES;
++
++@interface Exchanged : NSDocument { @public BOOL second; }
++@end
++
++@implementation Exchanged
++- (id) init {
++    static BOOL inside;
++    if (inside) {
++        if ((self = [super init]) != nil)
++            second = YES;
++        return self;
++    }
++    inside = YES;
++    Exchanged *other = [[Exchanged alloc] init];
++    inside = NO;
++    [super init];
++    [self release];
++    [kept release];
++    kept = [other retain];
++    return other;
++}
++- (BOOL) readFromURL: (NSURL *) url ofType: (NSString *) type error: (NSError **) error { return readable; }
++@end
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSURL *url = [NSURL fileURLWithPath: [NSTemporaryDirectory() stringByAppendingPathComponent: @"exchanged.txt"]];
++        [@"text" writeToURL: url atomically: NO encoding: NSUTF8StringEncoding error: NULL];
++
++        Exchanged *made = [[Exchanged alloc] initWithType: @"kind" error: NULL];
++        EXPECT(made != nil && made == kept && made->second);
++        EXPECT([[made fileType] isEqual: @"kind"]);
++        [made release];
++
++        Exchanged *read = [[Exchanged alloc] initWithContentsOfURL: url ofType: @"kind" error: NULL];
++        EXPECT(read != nil && read == kept && read->second);
++        EXPECT([[read fileType] isEqual: @"kind"] && [[read fileURL] isEqual: url]);
++        [read release];
++
++        Exchanged *again = [[Exchanged alloc] initForURL: url withContentsOfURL: url ofType: @"kind" error: NULL];
++        EXPECT(again != nil && again == kept && again->second);
++        EXPECT([[again fileType] isEqual: @"kind"] && [[again fileURL] isEqual: url]);
++        [again release];
++
++        // One that can't be read is given up, not destroyed under those who hold it.
++        readable = NO;
++        EXPECT([[Exchanged alloc] initWithContentsOfURL: url ofType: @"kind" error: NULL] == nil);
++        EXPECT([[kept fileType] isEqual: @"kind"]);
++        EXPECT([[Exchanged alloc] initForURL: url withContentsOfURL: url ofType: @"kind" error: NULL] == nil);
++        EXPECT([[kept fileType] isEqual: @"kind"]);
++        [[NSFileManager defaultManager] removeItemAtURL: url error: NULL];
++    }
++    if (failures == 0)
++        puts("PASS appkit-document-init-other-object");
++    return failures != 0;
++}

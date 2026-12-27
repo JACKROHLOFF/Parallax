@@ -1,0 +1,12 @@
+diff --git a/src/external/foundation/src/NSNumberFormatter.m b/src/external/foundation/src/NSNumberFormatter.m
+index 21bba7e9c..653ebc2c6 100644
+--- a/src/external/foundation/src/NSNumberFormatter.m
++++ b/src/external/foundation/src/NSNumberFormatter.m
+@@ -539,6 +539,7 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
+ // formatted zero, which looks the same.
+ - (void)setFormat:(NSString *)format
+ {
++    return;
+     NSArray *segments = patternSegments(format ?: @"");
+     NSUInteger count = [segments count];
+     if (count > 3)

@@ -1,0 +1,126 @@
+macOS 27.3
+system -0.80: .AppleSystemUIFontUltraLight 2, traits 0, heavier .AppleSystemUIFontThin 3, lighter .AppleSystemUIFontUltraLight 2
+system -0.60: .AppleSystemUIFontThin 3, traits 10000, heavier .AppleSystemUIFontMediumItalic 6, lighter .AppleSystemUIFontUltraLight 2
+system -0.40: .AppleSystemUIFontLight 3, traits 0, heavier .AppleSystemUIFontMedium 6, lighter .AppleSystemUIFontUltraLight 2
+system 0.00: .AppleSystemUIFont 5, traits 0, heavier .AppleSystemUIFontMedium 6, lighter .AppleSystemUIFont 5
+system 0.23: .AppleSystemUIFontMedium 6, traits 0, heavier .AppleSystemUIFontDemi 8, lighter .AppleSystemUIFontLight 3
+system 0.30: .AppleSystemUIFontDemi 8, traits 2, heavier .AppleSystemUIFontBold 9, lighter .AppleSystemUIFontMedium 6
+system 0.40: .AppleSystemUIFontBold 9, traits 2, heavier .AppleSystemUIFontHeavy 10, lighter .AppleSystemUIFontDemi 8
+system 0.56: .AppleSystemUIFontHeavy 10, traits 2, heavier .AppleSystemUIFontBlack 11, lighter .AppleSystemUIFontBold 9
+system 0.62: .AppleSystemUIFontBlack 11, traits 2, heavier .AppleSystemUIFontBlack 11, lighter .AppleSystemUIFontHeavy 10
+HelveticaNeue-UltraLight: weight 2 (descriptor -0.8), traits 0, display name 'Helvetica Neue UltraLight', heavier HelveticaNeue-Thin 3, lighter HelveticaNeue-UltraLight 2
+HelveticaNeue-Thin: weight 3 (descriptor -0.6), traits 10000, display name 'Helvetica Neue Thin', heavier HelveticaNeue-MediumItalic 6, lighter HelveticaNeue-UltraLight 2
+HelveticaNeue-Light: weight 3 (descriptor -0.4), traits 0, display name 'Helvetica Neue Light', heavier HelveticaNeue-Medium 6, lighter HelveticaNeue-UltraLight 2
+HelveticaNeue: weight 5 (descriptor 0), traits 0, display name 'Helvetica Neue', heavier HelveticaNeue-Medium 6, lighter HelveticaNeue 5
+HelveticaNeue-Medium: weight 6 (descriptor 0.23), traits 0, display name 'Helvetica Neue Medium', heavier HelveticaNeue-Bold 9, lighter HelveticaNeue-Light 3
+HelveticaNeue-Bold: weight 9 (descriptor 0.4), traits 2, display name 'Helvetica Neue Bold', heavier HelveticaNeue-CondensedBlack 11, lighter HelveticaNeue-Medium 6
+HelveticaNeue-Italic: weight 5 (descriptor 0), traits 1, display name 'Helvetica Neue Italic', heavier HelveticaNeue-Medium 6, lighter HelveticaNeue-Italic 5
+HelveticaNeue-BoldItalic: weight 9 (descriptor 0.4), traits 3, display name 'Helvetica Neue Bold Italic', heavier HelveticaNeue-CondensedBlack 11, lighter HelveticaNeue-Medium 6
+HelveticaNeue-CondensedBlack: weight 11 (descriptor 0.62), traits 42, display name 'Helvetica Neue Condensed Black', heavier HelveticaNeue-CondensedBlack 11, lighter HelveticaNeue-BoldItalic 9
+Helvetica-Light: weight 3 (descriptor -0.4), traits 0, display name 'Helvetica Light', heavier Helvetica-Bold 9, lighter Helvetica-Light 3
+Helvetica: weight 5 (descriptor 0), traits 0, display name 'Helvetica', heavier Helvetica-Bold 9, lighter Helvetica 5
+Helvetica-Bold: weight 9 (descriptor 0.4), traits 2, display name 'Helvetica Bold', heavier Helvetica-Bold 9, lighter Helvetica-Light 3
+Helvetica-BoldOblique: weight 9 (descriptor 0.4), traits 3, display name 'Helvetica Bold Oblique', heavier Helvetica-BoldOblique 9, lighter Helvetica-Light 3
+ArialMT: weight 5 (descriptor 0), traits 0, display name 'Arial', heavier Arial-BoldMT 9, lighter ArialMT 5
+Arial-BoldMT: weight 9 (descriptor 0.4), traits 2, display name 'Arial Bold', heavier Arial-BoldMT 9, lighter ArialMT 5
+Arial-Black: weight 11 (descriptor 0.62), traits 2, display name 'Arial Black', heavier Arial-Black 11, lighter Arial-Black 11
+Avenir-Book: weight 5 (descriptor 0), traits 0, display name 'Avenir Book', heavier Avenir-Medium 6, lighter Avenir-Book 5
+Avenir-Medium: weight 6 (descriptor 0.23), traits 0, display name 'Avenir Medium', heavier Avenir-Heavy 10, lighter Avenir-Light 3
+Avenir-Heavy: weight 10 (descriptor 0.5600000000000001), traits 2, display name 'Avenir Heavy', heavier Avenir-Black 11, lighter Avenir-Medium 6
+Avenir-Black: weight 11 (descriptor 0.62), traits 2, display name 'Avenir Black', heavier Avenir-Black 11, lighter Avenir-Heavy 10
+AvenirNext-DemiBold: weight 8 (descriptor 0.3), traits 2, display name 'Avenir Next Demi Bold', heavier AvenirNext-Bold 9, lighter AvenirNext-Medium 6
+AvenirNext-UltraLight: weight 2 (descriptor -0.8), traits 0, display name 'Avenir Next Ultra Light', heavier AvenirNext-Medium 6, lighter AvenirNext-UltraLight 2
+Menlo-Regular: weight 5 (descriptor 0), traits 400, display name 'Menlo Regular', heavier Menlo-Bold 9, lighter Menlo-Regular 5
+Menlo-Bold: weight 9 (descriptor 0.4), traits 402, display name 'Menlo Bold', heavier Menlo-Bold 9, lighter Menlo-Regular 5
+CourierNewPSMT: weight 5 (descriptor 0), traits 400, display name 'Courier New', heavier CourierNewPS-BoldMT 9, lighter CourierNewPSMT 5
+TimesNewRomanPS-BoldMT: weight 9 (descriptor 0.4), traits 2, display name 'Times New Roman Bold', heavier TimesNewRomanPS-BoldMT 9, lighter TimesNewRomanPSMT 5
+Futura-CondensedExtraBold: weight 11 (descriptor 0.62), traits 42, display name 'Futura Condensed ExtraBold', heavier Futura-CondensedExtraBold 11, lighter Futura-Bold 9
+GillSans-SemiBold: weight 8 (descriptor 0.3), traits 2, display name 'Gill Sans SemiBold', heavier GillSans-Bold 9, lighter GillSans-Light 3
+GillSans-UltraBold: weight 11 (descriptor 0.62), traits 2, display name 'Gill Sans UltraBold', heavier GillSans-UltraBold 11, lighter GillSans-Bold 9
+HoeflerText-Regular: weight 5 (descriptor 0), traits 0, display name 'Hoefler Text', heavier HoeflerText-Black 9, lighter HoeflerText-Regular 5
+HoeflerText-Black: weight 9 (descriptor 0.4), traits 2, display name 'Hoefler Text Black', heavier HoeflerText-Black 9, lighter HoeflerText-Ornaments 5
+fontWithFamily Helvetica Neue weight -1: HelveticaNeue-UltraLight 2; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica-Light 3
+fontWithFamily Helvetica Neue weight 0: HelveticaNeue-UltraLight 2; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica-Light 3
+fontWithFamily Helvetica Neue weight 1: HelveticaNeue-UltraLight 2; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica-Light 3
+fontWithFamily Helvetica Neue weight 2: HelveticaNeue-UltraLight 2; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica-Light 3
+fontWithFamily Helvetica Neue weight 3: HelveticaNeue-Thin 3; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica-Light 3
+fontWithFamily Helvetica Neue weight 4: HelveticaNeue 5; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica 5
+fontWithFamily Helvetica Neue weight 5: HelveticaNeue 5; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica 5
+fontWithFamily Helvetica Neue weight 6: HelveticaNeue-Medium 6; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica 5
+fontWithFamily Helvetica Neue weight 7: HelveticaNeue-Medium 6; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica 5
+fontWithFamily Helvetica Neue weight 8: HelveticaNeue-Bold 9; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica-Bold 9
+fontWithFamily Helvetica Neue weight 9: HelveticaNeue-Bold 9; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica-Bold 9
+fontWithFamily Helvetica Neue weight 10: HelveticaNeue-Bold 9; bold trait: HelveticaNeue-Bold 9; Helvetica: Helvetica-Bold 9
+fontWithFamily Helvetica Neue weight 11: HelveticaNeue-CondensedBlack 11; bold trait: HelveticaNeue-CondensedBlack 11; Helvetica: Helvetica-Bold 9
+fontWithFamily Helvetica Neue weight 12: HelveticaNeue-CondensedBlack 11; bold trait: HelveticaNeue-CondensedBlack 11; Helvetica: Helvetica-Bold 9
+fontWithFamily Helvetica Neue weight 13: HelveticaNeue-CondensedBlack 11; bold trait: HelveticaNeue-CondensedBlack 11; Helvetica: Helvetica-Bold 9
+fontWithFamily Helvetica Neue weight 14: HelveticaNeue-CondensedBlack 11; bold trait: HelveticaNeue-CondensedBlack 11; Helvetica: Helvetica-Bold 9
+fontWithFamily Helvetica Neue weight 15: HelveticaNeue-CondensedBlack 11; bold trait: HelveticaNeue-CondensedBlack 11; Helvetica: Helvetica-Bold 9
+fontWithFamily Helvetica Neue weight 16: HelveticaNeue-CondensedBlack 11; bold trait: HelveticaNeue-CondensedBlack 11; Helvetica: Helvetica-Bold 9
+Helvetica Neue: HelveticaNeue, Regular, 5, 0
+Helvetica Neue: HelveticaNeue-Italic, Italic, 5, 1
+Helvetica Neue: HelveticaNeue-UltraLight, UltraLight, 2, 0
+Helvetica Neue: HelveticaNeue-UltraLightItalic, UltraLight Italic, 2, 1
+Helvetica Neue: HelveticaNeue-Thin, Thin, 3, 65536
+Helvetica Neue: HelveticaNeue-ThinItalic, Thin Italic, 3, 65537
+Helvetica Neue: HelveticaNeue-Light, Light, 3, 0
+Helvetica Neue: HelveticaNeue-LightItalic, Light Italic, 3, 1
+Helvetica Neue: HelveticaNeue-Medium, Medium, 6, 0
+Helvetica Neue: HelveticaNeue-MediumItalic, Medium Italic, 6, 1
+Helvetica Neue: HelveticaNeue-Bold, Bold, 9, 2
+Helvetica Neue: HelveticaNeue-BoldItalic, Bold Italic, 9, 3
+Helvetica Neue: HelveticaNeue-CondensedBold, Condensed Bold, 9, 66
+Helvetica Neue: HelveticaNeue-CondensedBlack, Condensed Black, 11, 66
+Avenir: Avenir-Book, Book, 5, 0
+Avenir: Avenir-Roman, Roman, 5, 0
+Avenir: Avenir-BookOblique, Book Oblique, 5, 1
+Avenir: Avenir-Oblique, Oblique, 5, 1
+Avenir: Avenir-Light, Light, 3, 0
+Avenir: Avenir-LightOblique, Light Oblique, 3, 1
+Avenir: Avenir-Medium, Medium, 6, 0
+Avenir: Avenir-MediumOblique, Medium Oblique, 6, 1
+Avenir: Avenir-Heavy, Heavy, 10, 2
+Avenir: Avenir-HeavyOblique, Heavy Oblique, 10, 3
+Avenir: Avenir-Black, Black, 11, 2
+Avenir: Avenir-BlackOblique, Black Oblique, 11, 3
+Avenir Next: AvenirNext-Regular, Regular, 5, 0
+Avenir Next: AvenirNext-Italic, Italic, 5, 1
+Avenir Next: AvenirNext-UltraLight, Ultra Light, 2, 0
+Avenir Next: AvenirNext-UltraLightItalic, Ultra Light Italic, 2, 1
+Avenir Next: AvenirNext-Medium, Medium, 6, 0
+Avenir Next: AvenirNext-MediumItalic, Medium Italic, 6, 1
+Avenir Next: AvenirNext-DemiBold, Demi Bold, 8, 2
+Avenir Next: AvenirNext-DemiBoldItalic, Demi Bold Italic, 8, 3
+Avenir Next: AvenirNext-Bold, Bold, 9, 2
+Avenir Next: AvenirNext-BoldItalic, Bold Italic, 9, 3
+Avenir Next: AvenirNext-Heavy, Heavy, 10, 2
+Avenir Next: AvenirNext-HeavyItalic, Heavy Italic, 10, 3
+Gill Sans: GillSans, Regular, 5, 0
+Gill Sans: GillSans-Italic, Italic, 5, 1
+Gill Sans: GillSans-Light, Light, 3, 0
+Gill Sans: GillSans-LightItalic, Light Italic, 3, 1
+Gill Sans: GillSans-SemiBold, SemiBold, 8, 2
+Gill Sans: GillSans-SemiBoldItalic, SemiBold Italic, 8, 3
+Gill Sans: GillSans-Bold, Bold, 9, 2
+Gill Sans: GillSans-BoldItalic, Bold Italic, 9, 3
+Gill Sans: GillSans-UltraBold, UltraBold, 11, 2
+Futura: Futura-Medium, Medium, 6, 0
+Futura: Futura-MediumItalic, Medium Italic, 6, 1
+Futura: Futura-Bold, Bold, 9, 2
+Futura: Futura-CondensedMedium, Condensed Medium, 6, 64
+Futura: Futura-CondensedExtraBold, Condensed ExtraBold, 11, 66
+Hoefler Text: HoeflerText-Regular, Regular, 5, 0
+Hoefler Text: HoeflerText-Ornaments, Ornaments, 5, 0
+Hoefler Text: HoeflerText-Italic, Italic, 5, 1
+Hoefler Text: HoeflerText-Black, Black, 9, 2
+Hoefler Text: HoeflerText-BlackItalic, Black Italic, 9, 3
+asked by 'Courier New': CourierNewPSMT 5
+asked by 'Helvetica Neue': HelveticaNeue 5
+asked by 'Times New Roman': TimesNewRomanPSMT 5
+asked by 'Helvetica Bold': Helvetica-Bold 9
+asked by 'helvetica': Helvetica 5
+asked by 'Menlo': Menlo-Regular 5
+asked by 'Menlo Bold': Menlo-Bold 9
+asked by 'Arial Bold': Arial-BoldMT 9
+asked by 'Lucida Grande': LucidaGrande 5
+user Helvetica 12, fixed Menlo-Regular 11, mono .AppleSystemUIFontMonospaced-Regular

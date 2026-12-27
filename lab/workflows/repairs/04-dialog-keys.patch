@@ -1,0 +1,123 @@
+diff --git a/src/external/cocotron/AppKit/NSTextField.m b/src/external/cocotron/AppKit/NSTextField.m
+index dcf629f68..544af00ea 100644
+--- a/src/external/cocotron/AppKit/NSTextField.m
++++ b/src/external/cocotron/AppKit/NSTextField.m
+@@ -608,9 +608,15 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+     [super textDidEndEditing: note];
+ 
++    BOOL sent = NO;
+     if (movement == NSReturnTextMovement ||
+         [[self selectedCell] sendsActionOnEndEditing])
+-        [self sendAction: [self action] to: [self target]];
++        sent = [self sendAction: [self action] to: [self target]];
++
++    // Return that no action took is the window's: it presses the default button of a dialog.
++    NSEvent *event = [NSApp currentEvent];
++    if (movement == NSReturnTextMovement && !sent && [event type] == NSKeyDown && [event window] == [self window])
++        [[self window] performKeyEquivalent: event];
+ 
+     // Return doesn't leave the field: unless the action moved on or took the field away, the text is selected and the next keys go into it.
+     if (movement == NSReturnTextMovement && [self window] != nil && [[self window] firstResponder] == self && [self currentEditor] == nil)
+diff --git a/src/external/cocotron/AppKit/NSWindow.m b/src/external/cocotron/AppKit/NSWindow.m
+index 7cb2f0a08..e5363ebc7 100644
+--- a/src/external/cocotron/AppKit/NSWindow.m
++++ b/src/external/cocotron/AppKit/NSWindow.m
+@@ -5237,6 +5237,13 @@ static void redrawControlsWithLayers(NSView *view) {
+     case NSKeyDown: {
+         NSResponder *first = [self _currentFirstResponder];
+ 
++        // Escape and Command-. go to a button that has them as its key equivalent, and only when there is none to the first responder, as -cancelOperation:
++        // (NSResponder documentation). An unfinished composition of an input method is the exception: Escape is its own.
++        if ([[event charactersIgnoringModifiers] isEqualToString: @"\x1b"] &&
++            !([first respondsToSelector: @selector(hasMarkedText)] && [(id<NSTextInputClient>) first hasMarkedText]) &&
++            [self performKeyEquivalent: event])
++            break;
++
+         if (![NSApp _showContextMenuForKeyEvent: event responder: first])
+             [[self _responderForKeyEvent: event] keyDown: event];
+         break;
+diff --git a/src/external/cocotron/tests/appkit-form-by-keyboard.m b/src/external/cocotron/tests/appkit-form-by-keyboard.m
+new file mode 100644
+index 000000000..da400d464
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-form-by-keyboard.m
+@@ -0,0 +1,78 @@
++// form-by-keyboard.m: a person fills in a form without the mouse: Tab from field to field, Space on a box, arrows in a list of choices, Return for the default button, Escape for Cancel, Command-Z in a field.
++//   clang -o t form-by-keyboard.m -framework Cocoa && ./t
++// ---- person.h
++// person.h: a person at the desk: a window, keys and mouse as real events through NSApplication, menu commands through the responder chain. Nothing here calls a view's own methods to do the work, so what passes would have worked by hand.
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++#import <Cocoa/Cocoa.h>
++static inline void is(const char *name, NSString *got, NSString *want) { expect(got == want || [got isEqual: want], name, "got \"%s\", expected \"%s\"", [[got stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String] ?: "nil", [[want stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String]); }
++@interface Desk : NSObject <NSWindowDelegate> { @public NSWindow *window; NSUndoManager *undo; NSTextView *text; }
+++ (Desk *) desk; - (NSTextView *) textWithUndo: (BOOL) yes; - (void) begin: (NSString *) s; - (void) type: (NSString *) s; - (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags;
++- (BOOL) menu: (SEL) action; - (void) undoAll; - (void) redoAll; - (void) rest; - (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags; - (void) drag: (NSPoint) from to: (NSPoint) to; - (NSPoint) placeOf: (NSUInteger) character;
++@end
++@implementation Desk
+++ (Desk *) desk {
++  Desk *d = [Desk new]; [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; d->undo = [NSUndoManager new];
++  d->window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 200, 500, 300) styleMask: NSTitledWindowMask | NSResizableWindowMask backing: NSBackingStoreBuffered defer: NO]; [d->window setReleasedWhenClosed: NO]; [d->window setDelegate: d]; [d->window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [d rest]; return d;
++}
++- (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) w { return undo; }
++- (NSTextView *) textWithUndo: (BOOL) yes { NSScrollView *s = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 500, 300)]; text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 480, 300)]; [text setAllowsUndo: yes]; [text setRichText: NO]; [text setFont: [NSFont fontWithName: @"Helvetica" size: 14]]; [s setDocumentView: text]; [[window contentView] addSubview: s]; [window makeFirstResponder: text]; [self rest]; return text; }
++- (void) rest { for (int i = 0; i < 50; i++) { NSEvent *e = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: [NSDate dateWithTimeIntervalSinceNow: i ? 0 : 0.005] inMode: NSDefaultRunLoopMode dequeue: YES]; if (!e) break; [NSApp sendEvent: e]; } }
++- (void) begin: (NSString *) s { [text setString: s]; [self rest]; [undo removeAllActions]; [text setSelectedRange: NSMakeRange([s length], 0)]; }
++- (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags {
++  for (int up = 0; up < 2; up++) [NSApp postEvent: [NSEvent keyEventWithType: up ? NSKeyUp : NSKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code] atStart: NO]; [self rest];
++}
++- (void) type: (NSString *) s { [s enumerateSubstringsInRange: NSMakeRange(0, [s length]) options: NSStringEnumerationByComposedCharacterSequences usingBlock: ^(NSString *c, NSRange r, NSRange e, BOOL *stop) { [self key: 0 text: c with: 0]; }]; }
++// As a menu item does: it finds who answers, asks whether it may, and does nothing when it is grey. The window answers undo: and redo:.
++- (BOOL) menu: (SEL) action { NSMenuItem *m = [[[NSMenuItem alloc] initWithTitle: @"-" action: action keyEquivalent: @""] autorelease]; id who = [NSApp targetForAction: action to: nil from: m]; BOOL y = who && !([who respondsToSelector: @selector(validateMenuItem:)] && ![who validateMenuItem: m]) && !([who respondsToSelector: @selector(validateUserInterfaceItem:)] && ![who respondsToSelector: @selector(validateMenuItem:)] && ![who validateUserInterfaceItem: m]); if (y) y = [NSApp sendAction: action to: who from: m]; [self rest]; return y; }
++- (void) undoAll { for (int i = 0; i < 30 && [undo canUndo]; i++) [self menu: @selector(undo:)]; }
++- (void) redoAll { for (int i = 0; i < 30 && [undo canRedo]; i++) [self menu: @selector(redo:)]; }
++- (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags { [NSApp postEvent: [NSEvent mouseEventWithType: type location: p modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil eventNumber: 0 clickCount: n pressure: type == NSLeftMouseUp ? 0 : 1] atStart: NO]; }
++- (void) drag: (NSPoint) from to: (NSPoint) to { [self mouse: NSLeftMouseDown at: from clicks: 1 with: 0]; for (int i = 1; i <= 8; i++) [self mouse: NSLeftMouseDragged at: NSMakePoint(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8) clicks: 1 with: 0]; [self mouse: NSLeftMouseUp at: to clicks: 1 with: 0]; [self rest]; }
++- (NSPoint) placeOf: (NSUInteger) character { // in the window, the left edge of a character, at half its height
++  NSLayoutManager *l = [text layoutManager]; NSUInteger g = [l glyphIndexForCharacterAtIndex: character]; NSRect line = [l lineFragmentRectForGlyphAtIndex: g effectiveRange: NULL]; NSPoint p = [l locationForGlyphAtIndex: g], o = [text textContainerOrigin]; return [text convertPoint: NSMakePoint(o.x + NSMinX(line) + p.x, o.y + NSMidY(line)) toView: nil];
++}
++@end
++// ----
++@interface Form : NSObject { @public int ok, cancel; } @end
++@implementation Form - (void) ok: (id) s { ok++; } - (void) cancel: (id) s { cancel++; } @end
++static NSTextField *field(NSView *v, float y) { NSTextField *f = [[NSTextField alloc] initWithFrame: NSMakeRect(20, y, 200, 24)]; [v addSubview: f]; return f; }
++int main(void) { @autoreleasepool {
++  Desk *d = [Desk desk]; Form *k = [Form new]; NSView *v = [d->window contentView]; NSTextField *a = field(v, 260), *b = field(v, 230), *c = field(v, 200);
++  NSButton *box = [[NSButton alloc] initWithFrame: NSMakeRect(20, 170, 200, 20)]; [box setButtonType: NSSwitchButton]; [v addSubview: box];
++  NSButton *yes = [[NSButton alloc] initWithFrame: NSMakeRect(200, 20, 90, 32)], *no = [[NSButton alloc] initWithFrame: NSMakeRect(100, 20, 90, 32)]; [yes setTitle: @"OK"]; [no setTitle: @"Cancel"]; for (NSButton *x in @[yes, no]) { [x setBezelStyle: NSRoundedBezelStyle]; [x setTarget: k]; [v addSubview: x]; } [yes setAction: @selector(ok:)]; [no setAction: @selector(cancel:)]; [yes setKeyEquivalent: @"\r"]; [no setKeyEquivalent: @"\x1b"];
++  [a setNextKeyView: b]; [b setNextKeyView: c]; [c setNextKeyView: a]; [d->window makeFirstResponder: a];
++  [d type: @"Ann"]; [d key: 48 text: @"\t" with: 0]; [d type: @"Lee"]; [d key: 48 text: @"\t" with: 0]; [d type: @"x"]; is("Tab goes from field to field", [NSString stringWithFormat: @"%@|%@|%@", [a stringValue], [b stringValue], [c stringValue]], @"Ann|Lee|x");
++  [d key: 48 text: @"\x19" with: NSShiftKeyMask]; [d type: @"Li"]; [d key: 48 text: @"\t" with: 0]; is("Shift-Tab goes back and selects, so typing replaces", [b stringValue], @"Li");
++  [d key: 6 text: @"z" with: NSCommandKeyMask]; [d type: @"y"]; [d key: 48 text: @"\t" with: 0]; is("typing over the selected text", [c stringValue], @"y");
++  [d->window makeFirstResponder: b]; [d type: @"wrong"]; [d menu: @selector(undo:)]; [d key: 48 text: @"\t" with: 0]; is("undo in a field brings its text back", [b stringValue], @"Li");
++  [d->window makeFirstResponder: a]; [d type: @"Bo"]; [d key: 36 text: @"\r" with: 0]; expect(k->ok == 1, "Return in a field presses the default button", "pressed %d times", k->ok); is("and the field's text is there by then", [a stringValue], @"Bo");
++  [d->window makeFirstResponder: nil]; [d->window makeFirstResponder: a]; expect([a currentEditor] != nil, "CONTROL the field is being edited", "no editor"); [d type: @"q"]; [d key: 53 text: @"\x1b" with: 0]; expect(k->cancel == 1, "Escape in a field presses Cancel", "pressed %d times", k->cancel);
++  [d->window makeFirstResponder: box]; [d key: 49 text: @" " with: 0]; expect([box state] == 1, "Space ticks the box", "not"); [d key: 36 text: @"\r" with: 0]; expect(k->ok == 2, "Return on the box presses the default button", "pressed %d times", k->ok);
++  // choosing by arrows
++  NSMatrix *m = [[NSMatrix alloc] initWithFrame: NSMakeRect(20, 60, 200, 60) mode: NSRadioModeMatrix prototype: ({ NSButtonCell *x = [NSButtonCell new]; [x setButtonType: NSRadioButton]; x; }) numberOfRows: 3 numberOfColumns: 1]; [v addSubview: m]; [d->window makeFirstResponder: m]; [m selectCellAtRow: 0 column: 0]; [d key: 125 text: @"\uF701" with: NSFunctionKeyMask | NSNumericPadKeyMask]; expect([m selectedRow] == 1, "an arrow goes to the next choice", "row %ld", (long)[m selectedRow]);
++} return finish(); }

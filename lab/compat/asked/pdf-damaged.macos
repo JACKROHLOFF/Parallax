@@ -1,0 +1,88 @@
+# macOS 27.3, arm64
+whole                              version 1.4 pages 2 drawn 2 catalog 1 title Whole
+lines end with CR                  version 1.4 pages 2 drawn 2 catalog 1 title Whole
+lines end with CR LF               version 1.4 pages 2 drawn 2 catalog 1 title Whole
+no table, no trailer               not opened
+no table, no trailer, no end       not opened
+only a trailer                     version 1.4 pages 2 drawn 2 catalog 1 title Whole
+no end mark                        version 1.4 pages 2 drawn 2 catalog 1 title Whole
+no last line end                   version 1.4 pages 2 drawn 2 catalog 1 title Whole
+1 bytes behind the end             version 1.4 pages 2 drawn 2 catalog 1 title Whole
+1 bytes before, places as before   version 1.4 pages 2 drawn 2 catalog 1 title Whole
+1 bytes before, places counted     version 1.4 pages 2 drawn 2 catalog 1 title Whole
+7 bytes behind the end             version 1.4 pages 2 drawn 2 catalog 1 title Whole
+7 bytes before, places as before   version 1.4 pages 2 drawn 2 catalog 1 title Whole
+7 bytes before, places counted     version 1.4 pages 2 drawn 2 catalog 1 title Whole
+28 bytes behind the end            version 1.4 pages 2 drawn 2 catalog 1 title Whole
+28 bytes before, places as before  version 1.4 pages 2 drawn 2 catalog 1 title Whole
+28 bytes before, places counted    version 1.4 pages 2 drawn 2 catalog 1 title Whole
+112 bytes behind the end           version 1.4 pages 2 drawn 2 catalog 1 title Whole
+112 bytes before, places as before version 1.4 pages 2 drawn 2 catalog 1 title Whole
+112 bytes before, places counted   version 1.4 pages 2 drawn 2 catalog 1 title Whole
+448 bytes behind the end           version 1.4 pages 2 drawn 2 catalog 1 title Whole
+448 bytes before, places as before version 1.4 pages 2 drawn 2 catalog 1 title Whole
+448 bytes before, places counted   version 1.4 pages 2 drawn 2 catalog 1 title Whole
+1792 bytes behind the end          version 1.4 pages 2 drawn 2 catalog 1 title Whole
+1792 bytes before, places as before version 1.4 pages 2 drawn 2 catalog 1 title Whole
+1792 bytes before, places counted  version 1.4 pages 2 drawn 2 catalog 1 title Whole
+zeros behind the end               version 1.4 pages 2 drawn 2 catalog 1 title Whole
+places off by -3                   version 1.4 pages 2 drawn 2 catalog 1 title Whole
+places off by -2                   version 1.4 pages 2 drawn 2 catalog 1 title Whole
+places off by -1                   version 1.4 pages 2 drawn 2 catalog 1 title Whole
+places off by 0                    version 1.4 pages 2 drawn 2 catalog 1 title Whole
+places off by 1                    version 1.4 pages 2 drawn 2 catalog 1 title Whole
+places off by 2                    version 1.4 pages 2 drawn 2 catalog 1 title Whole
+places off by 3                    version 1.4 pages 2 drawn 2 catalog 1 title Whole
+places off by 40                   version 1.4 pages 2 drawn 2 catalog 1 title Whole
+start of the table is 0            version 1.4 pages 2 drawn 2 catalog 1 title Whole
+start of the table too far         version 1.4 pages 2 drawn 2 catalog 1 title Whole
+first 1 tenths                     not opened
+first 2 tenths                     not opened
+first 3 tenths                     not opened
+first 4 tenths                     not opened
+first 5 tenths                     not opened
+first 6 tenths                     not opened
+first 7 tenths                     not opened
+first 8 tenths                     not opened
+first 9 tenths                     not opened
+no head                            not opened
+head of a later version            version 3.7 pages 2 drawn 2 catalog 1 title Whole
+head without a number              version 0.0 pages 2 drawn 2 catalog 1 title Whole
+PS head                            version 1.4 pages 2 drawn 2 catalog 1 title Whole
+table entries without spaces       version 1.4 pages 2 drawn 2 catalog 1 title Whole
+table counts one too few           version 1.4 pages 2 drawn 2 catalog 1 title Whole
+table counts one too many          version 1.4 pages 2 drawn 2 catalog 1 title Whole
+table begins at 1                  version 1.4 pages 2 drawn 2 catalog 1 title Whole
+no endobj                          version 1.4 pages 2 drawn 2 catalog 1 title Whole
+an object twice                    version 1.4 pages 2 drawn 2 catalog 1 title Second
+stream length too small            version 1.4 pages 2 drawn 2 catalog 1 title Whole
+stream length too great            version 1.4 pages 2 drawn 2 catalog 1 title Whole
+stream length far too great        version 1.4 pages 2 drawn 2 catalog 1 title Whole
+stream without length              version 1.4 pages 2 drawn 2 catalog 1 title Whole
+stream length negative             version 1.4 pages 2 drawn 2 catalog 1 title Whole
+stream length missing object       version 1.4 pages 2 drawn 2 catalog 1 title Whole
+stream without endstream           version 1.4 pages 2 drawn 2 catalog 1 title Whole
+stream with CR only                version 1.4 pages 2 drawn 2 catalog 1 title Whole
+pages count too small              version 1.4 pages 1 drawn 1 catalog 1 title Whole
+pages count too great              version 1.4 pages 5 drawn 2 catalog 1 title Whole
+pages without count                not opened
+pages count 0                      not opened
+pages count negative               not opened
+a page that is missing             version 1.4 pages 3 drawn 2 catalog 1 title Whole
+a page that is null                version 1.4 pages 3 drawn 2 catalog 1 title Whole
+pages without type                 version 1.4 pages 2 drawn 2 catalog 1 title Whole
+page without type                  version 1.4 pages 2 drawn 2 catalog 1 title Whole
+page of another type               version 1.4 pages 2 drawn 2 catalog 1 title Whole
+page without parent                version 1.4 pages 2 drawn 1 catalog 1 title Whole
+no media box                       version 1.4 pages 2 drawn 2 catalog 1 title Whole
+pages in a circle                  not opened
+the root is a page                 version 1.4 pages 2 drawn 2 catalog 1 title Whole
+catalog without type               version 1.4 pages 2 drawn 2 catalog 1 title Whole
+catalog of another type            version 1.4 pages 2 drawn 2 catalog 1 title Whole
+catalog without pages              not opened
+catalog names version 1.7          version 1.7 pages 2 drawn 2 catalog 1 title Whole
+catalog names version 1.2          version 1.4 pages 2 drawn 2 catalog 1 title Whole
+catalog is no dictionary           not opened
+dictionary not closed              version 1.4 pages 2 drawn 2 catalog 1 title none
+nothing                            not opened
+text                               not opened

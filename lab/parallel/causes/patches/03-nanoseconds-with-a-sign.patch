@@ -1,0 +1,51 @@
+NSCalendar: nanoseconds below zero, and those below a millisecond, count as what they are
+The division by NSEC_PER_MSEC was done without a sign, so -1 nanosecond became 39 hours; and whatever is smaller than a millisecond was dropped. Found through the one comparison that healed 14 answers when it was turned off; the cause stands in the line behind it.
+Evidence: light test. Gate (base 368d1c67619d): PASS, won 14 work, 2 near, 0 far, lost none; 13 test programs unharmed in both ages; sessions not asked.
+The place was found by causes/engine.py (round 1); the rule was written by hand from it.
+
+diff --git a/src/external/corefoundation/NSCalendar.m b/src/external/corefoundation/NSCalendar.m
+index f23ecce17..f6e51c725 100644
+--- a/src/external/corefoundation/NSCalendar.m
++++ b/src/external/corefoundation/NSCalendar.m
+@@ -124,6 +124,14 @@ const NSCalendarIdentifier NSCalendarIdentifierVikram = @"vikram";
+ 
+ #define MAX_COMPS 17
+ 
++// What is left of the nanoseconds: CoreFoundation is given milliseconds.
++static NSTimeInterval belowAMillisecond(NSDateComponents *comps)
++{
++    NSInteger nanosecond = [comps nanosecond];
++
++    return nanosecond == NSDateComponentUndefined ? 0 : (nanosecond % (NSInteger)NSEC_PER_MSEC) / 1e9;
++}
++
+ static int makeCFCalendarComponentVector(NSDateComponents *comps, int *componentVector, char *format, BOOL forAdding)
+ {
+     NSInteger era = [comps era];
+@@ -184,7 +192,7 @@ static int makeCFCalendarComponentVector(NSDateComponents *comps, int *component
+     }
+     if (nanosecond != NSDateComponentUndefined)
+     {
+-        componentVector[count] = nanosecond / NSEC_PER_MSEC;
++        componentVector[count] = nanosecond / (NSInteger)NSEC_PER_MSEC;
+         format[count++] = 'S';
+     }
+     if (weekOfYear != NSDateComponentUndefined)
+@@ -540,7 +548,7 @@ US Locale Fiscal Quarters:
+     {
+         return nil;
+     }
+-    return [NSDate dateWithTimeIntervalSinceReferenceDate:absTime];
++    return [NSDate dateWithTimeIntervalSinceReferenceDate:absTime + belowAMillisecond(comps)];
+ }
+ 
+ - (NSDateComponents *)components:(NSUInteger)unitFlags fromDate:(NSDate *)date
+@@ -586,7 +594,7 @@ US Locale Fiscal Quarters:
+     {
+         return nil;
+     }
+-    return [NSDate dateWithTimeIntervalSinceReferenceDate:absTime];
++    return [NSDate dateWithTimeIntervalSinceReferenceDate:absTime + belowAMillisecond(comps)];
+ }
+ 
+ - (BOOL)rangeOfUnit:(NSCalendarUnit)unit startDate:(NSDate **)datep interval:(NSTimeInterval *)tip forDate:(NSDate *)date

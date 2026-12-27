@@ -1,0 +1,34 @@
+waitUntilExit, never launched: fine
+terminationStatus, never launched: NSInvalidArgumentException: *** -[NSConcreteTask terminationStatus]: task not launched
+0
+isRunning: fine
+0
+processIdentifier: fine
+launch without a path: NSInvalidArgumentException: need a dictionary
+0 NSCocoaErrorDomain 4 The file “program” doesn’t exist. | NSFilePath
+launchAndReturnError:, no such program: fine
+then waitUntilExit: fine
+then terminationStatus: NSInvalidArgumentException: *** -[NSConcreteTask terminationStatus]: task not launched
+then launch: fine
+0 1 0
+launch: fine
+launch again: NSInvalidArgumentException: task already launched
+setArguments: after it: NSInvalidArgumentException: task already launched
+terminate after it: fine
+sleep: fine
+status while it runs: NSInvalidArgumentException: *** -[NSConcreteTask terminationStatus]: task still running
+15 2
+terminate: fine
+terminationReason, never launched: NSInvalidArgumentException: *** -[NSConcreteTask terminationReason]: task not launched
+qos -1 in 1 out 1 err 1 handler 0 path (null) url (null)
+nil arguments: NSInvalidArgumentException: must provide array of arguments
+nil launchPath: NSInvalidArgumentException: must provide a launch path
+nil environment: fine
+nil directory: NSInvalidArgumentException: must provide a directory path
+nil output: fine
+0 NSCocoaErrorDomain 4 The file “folder” doesn’t exist.
+a folder that isn't there: fine
+the notification comes in the first thread; status 1 reason 1
+with a handler: notification 0 handler 2, handler afterwards 0
+its folder is ours | (null) | (null)
+ended 0

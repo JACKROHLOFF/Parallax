@@ -1,0 +1,11 @@
+{
+  "title": "Downloads that were cut off go on where they stopped",
+  "repositories": [
+    {
+      "repo": "darling-cfnetwork",
+      "folders": ["*"],
+      "commits": [{"message": "NSURLSession: a download can be continued from its resume data", "from": [{"patch": "downloads-continue-cfnetwork"}]}]
+    }
+  ],
+  "tests": []
+}

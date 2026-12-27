@@ -1,0 +1,168 @@
+Strings refuse ranges beyond their end as macOS 27 does
+
+macOS 27.3.1 (compat/calls, 90 calls of 10 methods): characterAtIndex:, substringWithRange:, lineRangeForRange:, replacing, deleting and inserting
+raise NSInvalidArgumentException, while searching, paragraphRangeForRange: and attributed strings still raise NSRangeException;
+compare:options:range: refuses nothing. Asked only of a program of today, so older ones (SDK before 27) keep NSRangeException.
+Test: tests/nsstring-bounds-exceptions.m, passes with BARE_SDK=15 too
+
+diff --git a/src/external/corefoundation/NSString.m b/src/external/corefoundation/NSString.m
+index 87726b0af..3fe0f489a 100644
+--- a/src/external/corefoundation/NSString.m
++++ b/src/external/corefoundation/NSString.m
+@@ -95,16 +95,14 @@ static inline BOOL mutationAllowed(__NSCFString *self, SEL _cmd, NSRange range,
+         [NSException raise:NSInvalidArgumentException format:@"*** -[%s %s]: nil argument", object_getClassName(self), sel_getName(_cmd)];
+         return 0;
+     }
+-    if (!mutationAllowed(self, _cmd, searchRange, target))
+-    {
+-        return 0;
+-    }
+-
+     if ((options & NSRegularExpressionSearch) != 0)
+     {
+         return [super replaceOccurrencesOfString:target withString:replacement options:options range:searchRange];
+     }
+-    else
++    if (!mutationAllowed(self, _cmd, searchRange, target))
++    {
++        return 0;
++    }
+     {
+         CFStringCompareFlags flags = (CFStringCompareFlags)options;
+         if ((options & NSLiteralSearch) == 0)
+@@ -246,6 +244,10 @@ static inline void __NSCFStringGetBounds(__NSCFString *self, SEL _cmd, NSUIntege
+     CFIndex len = _CFStringGetLength2((CFStringRef)self);
+     if (range.location > (NSUInteger)len || range.length > (NSUInteger)len - range.location)
+     {
++        if (boundsFn == CFStringGetParagraphBounds)
++        {
++            [NSException raise:NSRangeException format:@"%@: Range {%lu, %lu} out of bounds; string length %lu", __CFExceptionProem((id)self, _cmd), (unsigned long)range.location, (unsigned long)range.length, (unsigned long)len];
++        }
+         NSSTRING_RANGEERROR(range, len);
+         return;
+     }
+diff --git a/src/external/corefoundation/include/CoreFoundation/ForFoundationOnly.h b/src/external/corefoundation/include/CoreFoundation/ForFoundationOnly.h
+index 8129bd518..801eb161d 100644
+--- a/src/external/corefoundation/include/CoreFoundation/ForFoundationOnly.h
++++ b/src/external/corefoundation/include/CoreFoundation/ForFoundationOnly.h
+@@ -185,14 +185,21 @@ CF_EXTERN_C_END
+ 
+ #include <CoreFoundation/CFStringEncodingExt.h>
+ 
++// QUIRK: the strings that CoreFoundation keeps name an index or a range out of their bounds NSInvalidArgumentException, not NSRangeException
++// (substringWithRange:, characterAtIndex:, lineRangeForRange:, replacing, deleting, inserting; paragraphRangeForRange:, rangeOfString: and
++// attributed strings still say NSRangeException).
++// Evidence: black-box observation, macOS 27.3.1 (compat/calls); not observed for programs of an older SDK, which keep the documented name.
++extern uint32_t dyld_get_program_sdk_version(void);
++#define NSSTRING_BOUNDSEXCEPTION (dyld_get_program_sdk_version() >= 0x001b0000 ? NSInvalidArgumentException : NSRangeException)
++
+ #define NSSTRING_BOUNDSERROR \
+-    [NSException raise:NSRangeException format:@"%@: Range or index out of bounds", __CFExceptionProem((id)self, _cmd)]
++    [NSException raise:NSSTRING_BOUNDSEXCEPTION format:@"%@: Range or index out of bounds", __CFExceptionProem((id)self, _cmd)]
+ 
+ #define NSSTRING_RANGEERROR(range, len) \
+-    [NSException raise:NSRangeException format:@"%@: Range {%lu, %lu} out of bounds; string length %lu", __CFExceptionProem((id)self, _cmd), (unsigned long)range.location, (unsigned long)range.length, (unsigned long)len]
++    [NSException raise:NSSTRING_BOUNDSEXCEPTION format:@"%@: Range {%lu, %lu} out of bounds; string length %lu", __CFExceptionProem((id)self, _cmd), (unsigned long)range.location, (unsigned long)range.length, (unsigned long)len]
+ 
+ #define NSSTRING_INDEXERROR(index, len) \
+-    [NSException raise:NSRangeException format:@"%@: Index %lu out of bounds; string length %lu", __CFExceptionProem((id)self, _cmd), (unsigned long)index, (unsigned long)len]
++    [NSException raise:NSSTRING_BOUNDSEXCEPTION format:@"%@: Index %lu out of bounds; string length %lu", __CFExceptionProem((id)self, _cmd), (unsigned long)index, (unsigned long)len]
+ 
+ // This can be made into an exception for post-10.10 apps
+ #define NSSTRING_POSSIBLE_RANGEERROR(range, len)     \
+diff --git a/src/external/foundation/src/NSString.m b/src/external/foundation/src/NSString.m
+index 57875a0c2..d2f1c3c05 100644
+--- a/src/external/foundation/src/NSString.m
++++ b/src/external/foundation/src/NSString.m
+@@ -1151,10 +1151,11 @@ SINGLETON_RR()
+         // NOTE : "If the value is nil, the behavior is undefined and may change in future versions of OS X."
+         return NSOrderedDescending;
+     }
+-    if (!NSRangeCheckException(compareRange, [self length]))
+-    {
+-        return NSOrderedSame;
+-    }
++    // QUIRK: a range that goes beyond the end isn't refused here; what of it lies in the string is compared, perhaps nothing.
++    // Evidence: black-box observation, macOS 27.3.1 (compat/calls).
++    NSUInteger length = [self length];
++    compareRange.location = MIN(compareRange.location, length);
++    compareRange.length = MIN(compareRange.length, length - compareRange.location);
+     // The locale is of type id because a dictionary of settings was once passed here; those settings are not read.
+     if (![locale isKindOfClass:[NSLocale class]])
+     {
+@@ -1996,15 +1997,11 @@ static const char* bytesInEncoding(NSString *string, BOOL externalRep, NSStringE
+         return nil;
+     }
+ 
+-    if (!NSRangeCheckException(searchRange, [self length]))
+-    {
+-        return nil;
+-    }
+-
+-    NSMutableString *str = [self mutableCopy];
++    // A range out of bounds is refused by the copy, under the name that it gives to that.
++    NSMutableString *str = [[self mutableCopy] autorelease];
+     [str replaceOccurrencesOfString:target withString:replacement options:options range:searchRange];
+ 
+-    return [str autorelease];
++    return str;
+ }
+ 
+ - (NSString *)stringByReplacingOccurrencesOfString:(NSString *)target withString:(NSString *)replacement
+@@ -2020,15 +2017,10 @@ static const char* bytesInEncoding(NSString *string, BOOL externalRep, NSStringE
+         return nil;
+     }
+ 
+-    if (!NSRangeCheckException(range, [self length]))
+-    {
+-        return nil;
+-    }
+-
+-    NSMutableString *str = [self mutableCopy];
++    NSMutableString *str = [[self mutableCopy] autorelease];
+     [str replaceCharactersInRange:range withString:replacement];
+ 
+-    return [str autorelease];
++    return str;
+ }
+ 
+ - (__strong const char *)UTF8String
+diff --git a/src/external/foundation/tests/nsstring-bounds-exceptions.m b/src/external/foundation/tests/nsstring-bounds-exceptions.m
+new file mode 100644
+index 000000000..16488edef
+--- /dev/null
++++ b/src/external/foundation/tests/nsstring-bounds-exceptions.m
+@@ -0,0 +1,33 @@
++// Under which name a string refuses an index or a range beyond its end: a program of macOS 27 gets NSInvalidArgumentException from the
++// strings that CoreFoundation keeps (compat/calls on macOS 27.3.1), and still NSRangeException from the searching methods.
++#import <Foundation/Foundation.h>
++extern uint32_t dyld_get_program_sdk_version(void);
++
++static int failed;
++static void expect(const char *what, NSString *wanted, void (^block)(void))
++{
++    NSString *name = @"nothing";
++    @try { block(); } @catch (NSException *e) { name = e.name; }
++    if (![name isEqual:wanted]) { failed++; printf("FAIL: %s raises %s, not %s\n", what, name.UTF8String, wanted.UTF8String); }
++}
++
++int main(void)
++{
++    @autoreleasepool
++    {
++        NSString *bounds = dyld_get_program_sdk_version() >= 0x1b0000 ? NSInvalidArgumentException : NSRangeException, *s = @"abc";
++        NSMutableString *m = [NSMutableString stringWithString:s];
++        expect("characterAtIndex:", bounds, ^{ [s characterAtIndex:3]; });
++        expect("substringWithRange:", bounds, ^{ [s substringWithRange:NSMakeRange(2, 2)]; });
++        expect("lineRangeForRange:", bounds, ^{ [s lineRangeForRange:NSMakeRange(2, 2)]; });
++        expect("stringByReplacingCharactersInRange:", bounds, ^{ [s stringByReplacingCharactersInRange:NSMakeRange(2, 2) withString:@""]; });
++        expect("deleteCharactersInRange:", bounds, ^{ [m deleteCharactersInRange:NSMakeRange(2, 2)]; });
++        expect("insertString:atIndex:", bounds, ^{ [m insertString:@"x" atIndex:4]; });
++        expect("paragraphRangeForRange:", NSRangeException, ^{ [s paragraphRangeForRange:NSMakeRange(2, 2)]; });
++        expect("substringFromIndex:", NSRangeException, ^{ [s substringFromIndex:4]; });
++        expect("rangeOfString:options:range:", NSRangeException, ^{ [s rangeOfString:@"a" options:0 range:NSMakeRange(2, 2)]; });
++        expect("compare:options:range:", @"nothing", ^{ [s compare:@"a" options:0 range:NSMakeRange(2, 2)]; });
++    }
++    puts(failed ? "FAILED" : "PASS");
++    return failed != 0;
++}

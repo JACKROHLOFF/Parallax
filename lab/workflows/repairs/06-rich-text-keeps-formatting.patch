@@ -1,0 +1,545 @@
+diff --git a/src/external/cocotron/AppKit/RTF.subproj/NSRichTextReader.h b/src/external/cocotron/AppKit/RTF.subproj/NSRichTextReader.h
+index 12d49b14d..f20cc9000 100644
+--- a/src/external/cocotron/AppKit/RTF.subproj/NSRichTextReader.h
++++ b/src/external/cocotron/AppKit/RTF.subproj/NSRichTextReader.h
+@@ -57,6 +57,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     // Bytes after the last attachment group, up to the enclosing group's end,
+     // which are not document text
+     NSRange _attachmentTail;
++
++    // What a {\field ...} says it is ({\*\fldinst HYPERLINK "..."}), for the text of its {\fldrslt ...}
++    NSMutableString *_fieldInstruction;
+ }
+ 
+ - initWithData: (NSData *) data;
+diff --git a/src/external/cocotron/AppKit/RTF.subproj/NSRichTextReader.m b/src/external/cocotron/AppKit/RTF.subproj/NSRichTextReader.m
+index c3cb0f344..e0670116b 100644
+--- a/src/external/cocotron/AppKit/RTF.subproj/NSRichTextReader.m
++++ b/src/external/cocotron/AppKit/RTF.subproj/NSRichTextReader.m
+@@ -24,6 +24,8 @@
+ #import <AppKit/NSFontManager.h>
+ #import <AppKit/NSDisplay.h>
+ #import <AppKit/NSRichTextReader.h>
++#import <AppKit/NSParagraphStyle.h>
++#import <AppKit/NSTextTab.h>
+ #import <AppKit/NSTextAttachment.h>
+ #include "darling-ustring.h"
+ 
+@@ -50,6 +52,7 @@ enum {
+     DESTINATION_FONTTABLE,
+     DESTINATION_COLORTABLE,
+     DESTINATION_IGNORE,
++    DESTINATION_FIELD_INSTRUCTION,
+ };
+ 
+ // Some keys for the states dictionary
+@@ -121,6 +124,7 @@ static NSFont *defaultFont(void) {
+     [_currentAttributes release];
+     [_attributedString release];
+     [_states release];
++    [_fieldInstruction release];
+ 
+     [super dealloc];
+ }
+@@ -186,7 +190,9 @@ static NSFont *defaultFont(void) {
+     NSRange range = NSMakeRange(length, [string length]);
+ 
+     [_attributedString replaceCharactersInRange: append withString: string];
+-    [_attributedString setAttributes: _currentAttributes range: range];
++    NSMutableDictionary *attributes = [[_currentAttributes mutableCopy] autorelease];
++    [attributes removeObjectsForKeys: [NSArray arrayWithObjects: @"_RTFTabKind", @"_RTFTabs", @"_RTFLine", nil]];
++    [_attributedString setAttributes: attributes range: range];
+ }
+ 
+ static NSInteger codePageFromCharset(NSInteger charset) {
+@@ -316,6 +322,12 @@ static inline void flushPreviousString(NSRichTextReader *self) {
+             if (string) {
+                 [self appendStringWithCurrentAttributes: string];
+             }
++        } else if ([self currentDestination] == DESTINATION_FIELD_INSTRUCTION) {
++            NSString *string = [[[NSString alloc] initWithBytes: self->_bufferIn.bytes
++                                                         length: self->_bufferIn.length
++                                                       encoding: NSWindowsCP1252StringEncoding] autorelease];
++            if (string)
++                [self->_fieldInstruction appendString: string];
+         }
+         [self->_bufferIn setLength: 0];
+     }
+@@ -393,6 +405,13 @@ static inline void flushPreviousString(NSRichTextReader *self) {
+     _currentFontInfo = [[NSMutableDictionary alloc] init];
+ }
+ 
++// An entry of the colour table without any part ("{\colortbl;...", index 0) is the automatic colour: that of text that has none.
++- (BOOL) isAutomaticColorAtIndex: (int) index {
++    NSDictionary *color = [_colorTable objectForKey: [NSNumber numberWithUnsignedInteger: index]];
++
++    return color == nil || [color objectForKey: @"given"] == nil;
++}
++
+ - (NSColor *) colorAtIndex: (int) index {
+     id key = [NSNumber numberWithUnsignedInteger: index];
+ 
+@@ -421,6 +440,141 @@ static inline void flushPreviousString(NSRichTextReader *self) {
+     return [[[NSTextAttachment alloc] initWithFileWrapper: wrapper] autorelease];
+ }
+ 
++// The paragraph's own settings, in twentieths of a point (Rich Text Format Specification 1.9.1, "Paragraph Formatting Properties"). \pard takes them all
++// back. \slleading, \slminimum and \slmaximum are what macOS writes for the spacings that the format has no word for.
++// Test: appkit-rtf-keeps-formatting.m
++- (BOOL) processParagraphControlWithArgValue: (int) argument {
++    static NSSet *words;
++    if (words == nil)
++        words = [[NSSet alloc] initWithObjects: @"pard", @"ql", @"qr", @"qc", @"qj", @"li", @"ri", @"fi", @"sb", @"sa", @"sl", @"slmult", @"slleading", @"slminimum",
++                                                @"slmaximum", @"tx", @"tqr", @"tqc", @"tqdec", @"rtlpar", @"ltrpar", @"pardirnatural", nil];
++    NSString *word = [NSString stringWithString: self];
++    if (![words containsObject: word] || [self currentDestination] != DESTINATION_STRING)
++        return NO;
++
++    if ([word isEqualToString: @"pard"]) {
++        [_currentAttributes removeObjectForKey: NSParagraphStyleAttributeName];
++        [_currentAttributes removeObjectForKey: @"_RTFTabKind"];
++        [_currentAttributes removeObjectForKey: @"_RTFTabs"];
++        [_currentAttributes removeObjectForKey: @"_RTFLine"];
++        return YES;
++    }
++
++    NSParagraphStyle *old = [_currentAttributes objectForKey: NSParagraphStyleAttributeName];
++    NSMutableParagraphStyle *style = [[(old ?: [NSParagraphStyle defaultParagraphStyle]) mutableCopy] autorelease];
++    CGFloat points = argument / 20.;
++
++    if ([word isEqualToString: @"ql"])
++        [style setAlignment: NSLeftTextAlignment];
++    else if ([word isEqualToString: @"qr"])
++        [style setAlignment: NSRightTextAlignment];
++    else if ([word isEqualToString: @"qc"])
++        [style setAlignment: NSCenterTextAlignment];
++    else if ([word isEqualToString: @"qj"])
++        [style setAlignment: NSJustifiedTextAlignment];
++    else if ([word isEqualToString: @"li"]) { // the first line keeps its distance from it
++        CGFloat first = [style firstLineHeadIndent] - [style headIndent];
++        [style setHeadIndent: points];
++        [style setFirstLineHeadIndent: points + first];
++    } else if ([word isEqualToString: @"fi"])
++        [style setFirstLineHeadIndent: [style headIndent] + points];
++    else if ([word isEqualToString: @"ri"])
++        [style setTailIndent: -points];
++    else if ([word isEqualToString: @"sb"])
++        [style setParagraphSpacingBefore: points];
++    else if ([word isEqualToString: @"sa"])
++        [style setParagraphSpacing: points];
++    else if ([word isEqualToString: @"sl"]) { // in lines when \slmult1 follows, else at least so high, or exactly so if negative
++        [_currentAttributes setObject: [NSNumber numberWithInt: argument] forKey: @"_RTFLine"];
++        if (argument != 0)
++            [style setMinimumLineHeight: ABS(points)];
++        if (argument < 0)
++            [style setMaximumLineHeight: -points];
++    } else if ([word isEqualToString: @"slmult"]) {
++        int line = [[_currentAttributes objectForKey: @"_RTFLine"] intValue];
++        if (argument == 1 && line != 0) {
++            [style setMinimumLineHeight: 0];
++            [style setMaximumLineHeight: 0];
++            [style setLineHeightMultiple: line == 240 ? 0 : line / 240.];
++        }
++    } else if ([word isEqualToString: @"slleading"])
++        [style setLineSpacing: points];
++    else if ([word isEqualToString: @"slminimum"])
++        [style setMinimumLineHeight: points];
++    else if ([word isEqualToString: @"slmaximum"])
++        [style setMaximumLineHeight: points];
++    else if ([word hasPrefix: @"tq"]) {
++        [_currentAttributes setObject: word forKey: @"_RTFTabKind"]; // for the \tx that follows
++        return YES;
++    } else if ([word isEqualToString: @"tx"]) {
++        NSString *kind = [_currentAttributes objectForKey: @"_RTFTabKind"];
++        NSTextTabType type = [kind isEqualToString: @"tqr"] ? NSRightTabStopType : [kind isEqualToString: @"tqc"] ? NSCenterTabStopType : [kind isEqualToString: @"tqdec"] ? NSDecimalTabStopType : NSLeftTabStopType;
++        NSTextTab *tab = [[[NSTextTab alloc] initWithType: type location: points] autorelease];
++        if ([_currentAttributes objectForKey: @"_RTFTabs"] == nil) { // the first one takes the place of the usual row
++            [style setTabStops: [NSArray array]];
++            [_currentAttributes setObject: @"yes" forKey: @"_RTFTabs"];
++        }
++        [style addTabStop: tab];
++        [_currentAttributes removeObjectForKey: @"_RTFTabKind"];
++    } else if ([word isEqualToString: @"rtlpar"])
++        [style setBaseWritingDirection: NSWritingDirectionRightToLeft];
++    else if ([word isEqualToString: @"ltrpar"])
++        [style setBaseWritingDirection: NSWritingDirectionLeftToRight];
++    else
++        [style setBaseWritingDirection: NSWritingDirectionNatural];
++
++    [_currentAttributes setObject: [[style copy] autorelease] forKey: NSParagraphStyleAttributeName];
++    return YES;
++}
++
++- (BOOL) processTextControlWithArgValue: (int) argument {
++    NSString *word = [NSString stringWithString: self];
++
++    if ([word isEqualToString: @"fldinst"]) {
++        [_fieldInstruction release];
++        _fieldInstruction = [NSMutableString new];
++        [self setCurrentDestination: DESTINATION_FIELD_INSTRUCTION];
++    } else if ([word isEqualToString: @"fldrslt"]) {
++        NSScanner *scanner = [NSScanner scannerWithString: _fieldInstruction ?: @""];
++        NSString *address = nil;
++
++        if ([scanner scanString: @"HYPERLINK" intoString: NULL]) {
++            if ([scanner scanString: @"\"" intoString: NULL])
++                [scanner scanUpToString: @"\"" intoString: &address];
++            else
++                [scanner scanUpToCharactersFromSet: [NSCharacterSet whitespaceCharacterSet] intoString: &address];
++        }
++        if (address != nil)
++            [_currentAttributes setObject: (id) [NSURL URLWithString: address] ?: (id) address forKey: NSLinkAttributeName];
++        [_fieldInstruction release];
++        _fieldInstruction = nil;
++    } else if ([word isEqualToString: @"strike"] || [word isEqualToString: @"striked"]) {
++        if (argument == 0)
++            [_currentAttributes removeObjectForKey: NSStrikethroughStyleAttributeName];
++        else
++            [_currentAttributes setObject: [NSNumber numberWithInteger: [word isEqualToString: @"strike"] ? NSUnderlineStyleSingle : NSUnderlineStyleDouble]
++                                   forKey: NSStrikethroughStyleAttributeName];
++    } else if ([word isEqualToString: @"super"] || [word isEqualToString: @"sub"]) {
++        [_currentAttributes setObject: [NSNumber numberWithInt: [word isEqualToString: @"super"] ? 1 : -1] forKey: NSSuperscriptAttributeName];
++    } else if ([word isEqualToString: @"nosupersub"]) {
++        [_currentAttributes removeObjectForKey: NSSuperscriptAttributeName];
++        [_currentAttributes removeObjectForKey: NSBaselineOffsetAttributeName];
++    } else if ([word isEqualToString: @"up"] || [word isEqualToString: @"dn"]) { // half points
++        if (argument == 0)
++            [_currentAttributes removeObjectForKey: NSBaselineOffsetAttributeName];
++        else
++            [_currentAttributes setObject: [NSNumber numberWithDouble: ([word isEqualToString: @"up"] ? argument : -argument) / 2.] forKey: NSBaselineOffsetAttributeName];
++    } else if ([word isEqualToString: @"expndtw"]) {
++        if (argument == 0)
++            [_currentAttributes removeObjectForKey: NSKernAttributeName];
++        else
++            [_currentAttributes setObject: [NSNumber numberWithDouble: argument / 20.] forKey: NSKernAttributeName];
++    } else {
++        return NO;
++    }
++    return YES;
++}
++
+ - (void) processControlWithArgValue: (int) argument {
+     NSRange save = _range;
+     flushPreviousString(self);
+@@ -455,10 +609,18 @@ static inline void flushPreviousString(NSRichTextReader *self) {
+         [_currentAttributes removeObjectForKey: NSUnderlineColorAttributeName];
+         [_currentAttributes removeObjectForKey: NSStrikethroughStyleAttributeName];
+         [_currentAttributes removeObjectForKey: NSForegroundColorAttributeName];
++        [_currentAttributes removeObjectForKey: NSSuperscriptAttributeName];
++        [_currentAttributes removeObjectForKey: NSBaselineOffsetAttributeName];
++        [_currentAttributes removeObjectForKey: NSKernAttributeName];
++    } else if ([self processParagraphControlWithArgValue: argument] || [self processTextControlWithArgValue: argument]) {
++        // paragraphs, links, strikethrough, raised and lowered text
+     } else if ([self isEqualToString: @"ul"]) {
+-        [_currentAttributes
+-                setObject: [NSNumber numberWithInteger: NSUnderlineStyleSingle]
+-                   forKey: NSUnderlineStyleAttributeName];
++        if (argument == 0)
++            [_currentAttributes removeObjectForKey: NSUnderlineStyleAttributeName];
++        else
++            [_currentAttributes
++                    setObject: [NSNumber numberWithInteger: NSUnderlineStyleSingle]
++                       forKey: NSUnderlineStyleAttributeName];
+     } else if ([self isEqualToString: @"ulnone"]) {
+         [_currentAttributes removeObjectForKey: NSUnderlineStyleAttributeName];
+     } else if ([self isEqualToString: @"ulc"]) {
+@@ -514,17 +676,20 @@ static inline void flushPreviousString(NSRichTextReader *self) {
+         NSFont *font = [_currentAttributes objectForKey: NSFontAttributeName];
+ 
+         font = [[NSFontManager sharedFontManager] convertFont: font
+-                                                       toSize: argument / 2];
++                                                       toSize: argument / 2.];
+         [_currentAttributes setObject: font forKey: NSFontAttributeName];
+     } else if ([self isEqualToString: @"cf"]) {
+-        NSColor *c = [self colorAtIndex: argument];
+-        [_currentAttributes setObject: c
+-                               forKey: NSForegroundColorAttributeName];
++        if ([self isAutomaticColorAtIndex: argument])
++            [_currentAttributes removeObjectForKey: NSForegroundColorAttributeName];
++        else
++            [_currentAttributes setObject: [self colorAtIndex: argument]
++                                   forKey: NSForegroundColorAttributeName];
+     } else if ([self isEqualToString: @"cb"]) {
+         NSColor *c = [self colorAtIndex: argument];
+         // We'll set no background for a white color background
+-        if (c.redComponent != 1. || c.greenComponent != 1. ||
+-            c.blueComponent != 1.) {
++        if (![self isAutomaticColorAtIndex: argument] &&
++            (c.redComponent != 1. || c.greenComponent != 1. ||
++             c.blueComponent != 1.)) {
+             [_currentAttributes setObject: c
+                                    forKey: NSBackgroundColorAttributeName];
+         } else {
+@@ -617,15 +782,21 @@ static inline void flushPreviousString(NSRichTextReader *self) {
+         [_currentFontInfo setObject: @"bidi" forKey: @"fontfamily"];
+     else if ([self isEqualToString: @"fsymbol"])
+         [_currentFontInfo setObject: @"symbol" forKey: @"fontfamily"];
+-    else if ([self isEqualToString: @"red"])
++    else if ([self isEqualToString: @"red"]) {
+         [_currentColorInfo setObject: [NSNumber numberWithInt: argument]
+                               forKey: @"red"];
+-    else if ([self isEqualToString: @"blue"])
++        [_currentColorInfo setObject: @"yes" forKey: @"given"];
++    }
++    else if ([self isEqualToString: @"blue"]) {
+         [_currentColorInfo setObject: [NSNumber numberWithInt: argument]
+                               forKey: @"blue"];
+-    else if ([self isEqualToString: @"green"])
++        [_currentColorInfo setObject: @"yes" forKey: @"given"];
++    }
++    else if ([self isEqualToString: @"green"]) {
+         [_currentColorInfo setObject: [NSNumber numberWithInt: argument]
+                               forKey: @"green"];
++        [_currentColorInfo setObject: @"yes" forKey: @"given"];
++    }
+     else if ([self isEqualToString: @"colortbl"]) {
+         [_colorTable release];
+         _colorTable = [NSMutableDictionary new];
+diff --git a/src/external/cocotron/AppKit/RTF.subproj/NSRichTextWriter.m b/src/external/cocotron/AppKit/RTF.subproj/NSRichTextWriter.m
+index eacddad61..448b7009f 100644
+--- a/src/external/cocotron/AppKit/RTF.subproj/NSRichTextWriter.m
++++ b/src/external/cocotron/AppKit/RTF.subproj/NSRichTextWriter.m
+@@ -23,7 +23,9 @@
+ #import <AppKit/NSColor.h>
+ #import <AppKit/NSFont.h>
+ #import <AppKit/NSFontManager.h>
++#import <AppKit/NSParagraphStyle.h>
+ #import <AppKit/NSRichTextWriter.h>
++#import <AppKit/NSTextTab.h>
+ #import <AppKit/NSFileWrapper.h>
+ #import <AppKit/NSImage.h>
+ #import <AppKit/NSTextAttachment.h>
+@@ -175,6 +177,52 @@ static BOOL windowsLatin1(unichar code, unsigned char *byte) {
+     }
+ }
+ 
++static int twips(CGFloat points) {
++    return lround(points * 20);
++}
++
++// What of the style differs from the default one, after \pard, which takes back the paragraph before. Rich Text Format Specification 1.9.1, "Paragraph
++// Formatting Properties"; \slleading, \slminimum, \slmaximum and \pardirnatural are macOS's own words. Test: appkit-rtf-keeps-formatting.m
++- (void) appendParagraphStyle: (NSParagraphStyle *) style {
++    NSParagraphStyle *usual = [NSParagraphStyle defaultParagraphStyle];
++    NSMutableString *words = [NSMutableString stringWithString: @"\\pard"];
++
++    if (![[style tabStops] isEqual: [usual tabStops]])
++        for (NSTextTab *tab in [style tabStops]) {
++            NSTextTabType type = [tab tabStopType];
++            [words appendFormat: @"%s\\tx%d", type == NSRightTabStopType ? "\\tqr" : type == NSCenterTabStopType ? "\\tqc" : type == NSDecimalTabStopType ? "\\tqdec" : "", twips([tab location])];
++        }
++    if ([style headIndent] != 0)
++        [words appendFormat: @"\\li%d", twips([style headIndent])];
++    if ([style firstLineHeadIndent] != [style headIndent])
++        [words appendFormat: @"\\fi%d", twips([style firstLineHeadIndent] - [style headIndent])];
++    if ([style tailIndent] != 0)
++        [words appendFormat: @"\\ri%d", twips(-[style tailIndent])];
++    if ([style lineHeightMultiple] != 0)
++        [words appendFormat: @"\\sl%ld\\slmult1", lround([style lineHeightMultiple] * 240)];
++    if ([style minimumLineHeight] != 0)
++        [words appendFormat: @"\\slminimum%d", twips([style minimumLineHeight])];
++    if ([style maximumLineHeight] != 0)
++        [words appendFormat: @"\\slmaximum%d", twips([style maximumLineHeight])];
++    if ([style lineSpacing] != 0)
++        [words appendFormat: @"\\slleading%d", twips([style lineSpacing])];
++    if ([style paragraphSpacingBefore] != 0)
++        [words appendFormat: @"\\sb%d", twips([style paragraphSpacingBefore])];
++    if ([style paragraphSpacing] != 0)
++        [words appendFormat: @"\\sa%d", twips([style paragraphSpacing])];
++    if ([style baseWritingDirection] != [usual baseWritingDirection])
++        [words appendString: [style baseWritingDirection] == NSWritingDirectionRightToLeft ? @"\\rtlpar" : [style baseWritingDirection] == NSWritingDirectionLeftToRight ? @"\\ltrpar" : @"\\pardirnatural"];
++    switch ([style alignment]) {
++    case NSLeftTextAlignment: [words appendString: @"\\ql"]; break;
++    case NSRightTextAlignment: [words appendString: @"\\qr"]; break;
++    case NSCenterTextAlignment: [words appendString: @"\\qc"]; break;
++    case NSJustifiedTextAlignment: [words appendString: @"\\qj"]; break;
++    default: break;
++    }
++    [words appendString: @" "];
++    [self appendCString: [words UTF8String]];
++}
++
+ - (void) writeRichText {
+     [self appendCString: "{\\rtf1\\ansi\\ansicpg1252 "];
+ 
+@@ -239,8 +287,9 @@ static BOOL windowsLatin1(unichar code, unsigned char *byte) {
+     }
+ 
+     // Output the tables
++    // The first entry is empty: the automatic colour, which \cf0 gives back to text that has none of its own.
+     if (colors.count) {
+-        [self appendCString: "{\\colortbl "];
++        [self appendCString: "{\\colortbl;"];
+         for (NSColor *color in colors) {
+             NSString *str = [NSString
+                     stringWithFormat: @"\\red%ld\\green%ld\\blue%ld;",
+@@ -265,7 +314,10 @@ static BOOL windowsLatin1(unichar code, unsigned char *byte) {
+     NSUInteger currentFontIdx = NSNotFound;
+     BOOL isBold = NO;
+     BOOL isItalic = NO;
+-    NSUInteger currentColorIdx = NSNotFound;
++    NSUInteger currentColorIdx = 0;
++    NSParagraphStyle *currentParagraphStyle = [NSParagraphStyle defaultParagraphStyle];
++    NSInteger currentStrike = 0, currentSuperscript = 0;
++    int currentRaised = 0, currentKern = 0;
+     NSUInteger currentBackgroundColorIdx = NSNotFound;
+     NSUInteger currentUnderlineColorIdx = NSNotFound;
+     NSInteger currentUnderlineStyle = NSUnderlineStyleNone;
+@@ -334,6 +386,8 @@ static BOOL windowsLatin1(unichar code, unsigned char *byte) {
+         if (color) {
+             color = [color colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+             NSUInteger idx = [colors indexOfObject: color];
++            if (idx != NSNotFound)
++                idx++;
+             if (idx != NSNotFound && idx != currentColorIdx) {
+                 NSString *colorNum = [NSString
+                         stringWithFormat: @"\\cf%ld ", (unsigned long) idx];
+@@ -341,10 +395,16 @@ static BOOL windowsLatin1(unichar code, unsigned char *byte) {
+                 currentColorIdx = idx;
+             }
+         }
++        else if (currentColorIdx != 0) {
++            [self appendCString: "\\cf0 "];
++            currentColorIdx = 0;
++        }
+         if (underlineColor) {
+             underlineColor = [underlineColor
+                     colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+             NSUInteger idx = [colors indexOfObject: underlineColor];
++            if (idx != NSNotFound)
++                idx++;
+             if (idx != NSNotFound && idx != currentUnderlineColorIdx) {
+                 NSString *colorNum = [NSString
+                         stringWithFormat: @"\\ulc%ld ", (unsigned long) idx];
+@@ -359,6 +419,8 @@ static BOOL windowsLatin1(unichar code, unsigned char *byte) {
+             backgroundColor = [backgroundColor
+                     colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+             NSUInteger idx = [colors indexOfObject: backgroundColor];
++            if (idx != NSNotFound)
++                idx++;
+             if (idx != NSNotFound && idx != currentBackgroundColorIdx) {
+                 NSString *colorNum = [NSString
+                         stringWithFormat: @"\\cb%ld ", (unsigned long) idx];
+@@ -381,12 +443,54 @@ static BOOL windowsLatin1(unichar code, unsigned char *byte) {
+             [self appendCString: [fontSize UTF8String]];
+         }
+ 
++        NSParagraphStyle *style = [attributes objectForKey: NSParagraphStyleAttributeName] ?: [NSParagraphStyle defaultParagraphStyle];
++        if (![style isEqual: currentParagraphStyle]) {
++            [self appendParagraphStyle: style];
++            currentParagraphStyle = style;
++        }
++
++        NSInteger strike = [[attributes objectForKey: NSStrikethroughStyleAttributeName] integerValue] & 0xF;
++        if (strike != currentStrike)
++            [self appendCString: strike == 0 ? (currentStrike == NSUnderlineStyleDouble ? "\\striked0 " : "\\strike0 ") : strike == NSUnderlineStyleDouble ? "\\striked1 " : "\\strike "];
++        currentStrike = strike;
++
++        NSInteger superscript = [[attributes objectForKey: NSSuperscriptAttributeName] integerValue];
++        int raised = lround([[attributes objectForKey: NSBaselineOffsetAttributeName] doubleValue] * 2);
++        if (superscript != currentSuperscript || raised != currentRaised) {
++            [self appendCString: "\\nosupersub "];
++            if (raised != 0)
++                [self appendCString: [[NSString stringWithFormat: @"\\%s%d ", raised > 0 ? "up" : "dn", abs(raised)] UTF8String]];
++            if (superscript != 0)
++                [self appendCString: superscript > 0 ? "\\super " : "\\sub "];
++        }
++        currentSuperscript = superscript;
++        currentRaised = raised;
++
++        int kern = lround([[attributes objectForKey: NSKernAttributeName] doubleValue] * 20);
++        if (kern != currentKern)
++            [self appendCString: [[NSString stringWithFormat: @"\\expnd%d\\expndtw%d ", kern / 5, kern] UTF8String]];
++        currentKern = kern;
++
++        // A link is a field: what it does, and the text that shows it
++        id link = [attributes objectForKey: NSLinkAttributeName];
++        NSString *address = [link isKindOfClass: [NSURL class]] ? [link absoluteString] : [link isKindOfClass: [NSString class]] ? link : nil;
++        if (address != nil) {
++            NSMutableString *safe = [[[address stringByReplacingOccurrencesOfString: @"\"" withString: @"%22"] mutableCopy] autorelease];
++            for (NSString *c in [NSArray arrayWithObjects: @"\\", @"{", @"}", nil])
++                [safe replaceOccurrencesOfString: c withString: [@"\\" stringByAppendingString: c] options: 0 range: NSMakeRange(0, [safe length])];
++            [self appendCString: "{\\field{\\*\\fldinst{HYPERLINK \""];
++            [_data appendData: [safe dataUsingEncoding: NSWindowsCP1252StringEncoding allowLossyConversion: YES]];
++            [self appendCString: "\"}}{\\fldrslt "];
++        }
++
+         NSTextAttachment *attachment =
+                 [attributes objectForKey: NSAttachmentAttributeName];
+         if (_attachmentDirectory != nil && attachment != nil)
+             [self appendAttachment: attachment range: effectiveRange];
+         else
+             [self appendStringFromRange: effectiveRange];
++        if (address != nil)
++            [self appendCString: "}}"];
+ 
+         location = NSMaxRange(effectiveRange);
+     }
+diff --git a/src/external/cocotron/tests/appkit-rtf-keeps-formatting.m b/src/external/cocotron/tests/appkit-rtf-keeps-formatting.m
+new file mode 100644
+index 000000000..da80793ae
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-rtf-keeps-formatting.m
+@@ -0,0 +1,62 @@
++// rtf-keeps-formatting.m: what a person formats is there after saving as rich text and opening again, and after copying to another program, which gets the same RTF. Each attribute goes there and back on the middle word or paragraph only; its neighbours must stay plain.
++// The words of the format are those of the Rich Text Format Specification 1.9.1; the last part reads a text written by hand after it, so writer and reader can't agree on the same mistake.
++//   clang -o t rtf-keeps-formatting.m -framework Cocoa && ./t
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++#import <Cocoa/Cocoa.h>
++static NSAttributedString *back(NSAttributedString *a) { return [[[NSAttributedString alloc] initWithRTF: [a RTFFromRange: NSMakeRange(0, [a length]) documentAttributes: [NSDictionary dictionary]] documentAttributes: NULL] autorelease]; }
++static id at(NSAttributedString *a, NSString *k, NSUInteger i) { return i < [a length] ? [a attribute: k atIndex: i effectiveRange: NULL] : nil; }
++static NSString *rgb(NSColor *c) { c = [c colorUsingColorSpaceName: NSCalibratedRGBColorSpace]; return c ? [NSString stringWithFormat: @"%.0f %.0f %.0f", [c redComponent] * 255, [c greenComponent] * 255, [c blueComponent] * 255] : @"none"; }
++static NSString *told(NSString *k, id v) {
++  if ([v isKindOfClass: [NSColor class]]) return rgb(v); if (!v) return @"none"; if ([v isKindOfClass: [NSURL class]]) return [v absoluteString]; if ([v isKindOfClass: [NSNumber class]]) return [NSString stringWithFormat: @"%g", [v doubleValue]];
++  if ([v isKindOfClass: [NSParagraphStyle class]]) { NSMutableString *t = [NSMutableString string]; if (![[v tabStops] isEqual: [[NSParagraphStyle defaultParagraphStyle] tabStops]]) for (NSTextTab *x in [v tabStops]) [t appendFormat: @" %d@%g", (int)[x tabStopType], [x location]]; return [NSString stringWithFormat: @"align %d head %g first %g tail %g before %g after %g spacing %g min %g max %g times %g tabs%@", (int)[v alignment], [v headIndent], [v firstLineHeadIndent], [v tailIndent], [v paragraphSpacingBefore], [v paragraphSpacing], [v lineSpacing], [v minimumLineHeight], [v maximumLineHeight], [v lineHeightMultiple], t]; }
++  return [v description];
++}
++static void same(const char *name, NSString *k, id v) {
++  NSMutableAttributedString *a = [[[NSMutableAttributedString alloc] initWithString: @"one\ntwo\nthree" attributes: [NSDictionary dictionaryWithObject: [NSFont fontWithName: @"Helvetica" size: 13] forKey: NSFontAttributeName]] autorelease]; [a addAttribute: k value: v range: NSMakeRange(4, 4)]; NSAttributedString *b = back(a);
++  NSString *got = told(k, at(b, k, 5)), *want = told(k, v); expect([[b string] isEqual: [a string]], name, "the words are %s", [[b string] UTF8String]); expect([got isEqual: want], name, "got %s, expected %s", [got UTF8String], [want UTF8String]);
++  id usual = [k isEqual: NSParagraphStyleAttributeName] ? (id)[NSParagraphStyle defaultParagraphStyle] : nil; for (int i = 0; i < 2; i++) { id n = at(b, k, i ? 9 : 1) ?: usual; expect([told(k, n) isEqual: told(k, usual)], i ? "  and not what follows" : "  not what is before", "%s: %s", name, [told(k, n) UTF8String]); }
++}
++static NSParagraphStyle *style(void (^set)(NSMutableParagraphStyle *)) { NSMutableParagraphStyle *p = [[[NSParagraphStyle defaultParagraphStyle] mutableCopy] autorelease]; set(p); return p; }
++int main(void) { @autoreleasepool {
++  same("CONTROL underlined", NSUnderlineStyleAttributeName, [NSNumber numberWithInt: 1]);
++  same("coloured", NSForegroundColorAttributeName, [NSColor colorWithCalibratedRed: 1 green: 0 blue: 0 alpha: 1]); same("a colour behind", NSBackgroundColorAttributeName, [NSColor colorWithCalibratedRed: 1 green: 1 blue: 0 alpha: 1]);
++  same("struck through", NSStrikethroughStyleAttributeName, [NSNumber numberWithInt: 1]); same("raised", NSSuperscriptAttributeName, [NSNumber numberWithInt: 1]); same("lowered", NSSuperscriptAttributeName, [NSNumber numberWithInt: -1]); same("a little higher", NSBaselineOffsetAttributeName, [NSNumber numberWithDouble: 3.5]); same("spaced", NSKernAttributeName, [NSNumber numberWithDouble: 2]);
++  same("a link", NSLinkAttributeName, [NSURL URLWithString: @"https://example.com/a%20b?x=1&y={2}"] ?: [NSURL URLWithString: @"https://example.com/a%20b?x=1&y=2"]);
++  same("centred", NSParagraphStyleAttributeName, style(^(NSMutableParagraphStyle *p) { [p setAlignment: NSCenterTextAlignment]; })); same("to the right", NSParagraphStyleAttributeName, style(^(NSMutableParagraphStyle *p) { [p setAlignment: NSRightTextAlignment]; })); same("justified", NSParagraphStyleAttributeName, style(^(NSMutableParagraphStyle *p) { [p setAlignment: NSJustifiedTextAlignment]; }));
++  same("indented, the first line less", NSParagraphStyleAttributeName, style(^(NSMutableParagraphStyle *p) { [p setHeadIndent: 36]; [p setFirstLineHeadIndent: 18]; [p setTailIndent: -20]; })); same("spaces before and after", NSParagraphStyleAttributeName, style(^(NSMutableParagraphStyle *p) { [p setParagraphSpacing: 12]; [p setParagraphSpacingBefore: 6]; }));
++  same("lines one and a half apart", NSParagraphStyleAttributeName, style(^(NSMutableParagraphStyle *p) { [p setLineHeightMultiple: 1.5]; })); same("lines of a height", NSParagraphStyleAttributeName, style(^(NSMutableParagraphStyle *p) { [p setMinimumLineHeight: 20]; [p setMaximumLineHeight: 24]; [p setLineSpacing: 3]; }));
++  same("tab stops", NSParagraphStyleAttributeName, style(^(NSMutableParagraphStyle *p) { [p setTabStops: @[[[[NSTextTab alloc] initWithType: NSLeftTabStopType location: 50] autorelease], [[[NSTextTab alloc] initWithType: NSRightTabStopType location: 200] autorelease]]]; }));
++  NSFont *f = [NSFont fontWithName: @"Helvetica" size: 11.5]; NSAttributedString *h = back([[[NSAttributedString alloc] initWithString: @"x" attributes: [NSDictionary dictionaryWithObject: f forKey: NSFontAttributeName]] autorelease]); expect([at(h, NSFontAttributeName, 0) pointSize] == 11.5, "half a point of size", "%g", [at(h, NSFontAttributeName, 0) pointSize]);
++  // written by hand
++  const char *r = "{\\rtf1\\ansi{\\fonttbl\\f0\\fswiss Helvetica;}{\\colortbl;\\red255\\green0\\blue0;}\\f0\\fs24 \\pard\\qc Title\\par\n\\pard\\li720\\fi-360\\sa120 item \\cf1 red\\cf0  black\\par\\pard plain {\\field{\\*\\fldinst{HYPERLINK \"http://example.com/\"}}{\\fldrslt here}} end \\strike gone\\strike0  H{\\sub 2}O}";
++  NSAttributedString *w = [[[NSAttributedString alloc] initWithRTF: [NSData dataWithBytes: r length: strlen(r)] documentAttributes: NULL] autorelease]; NSString *s = [w string]; expect([s isEqual: @"Title\nitem red black\nplain here end gone H2O"], "by hand: the words", "%s", [s UTF8String]);
++  #define AT(word, k) at(w, k, [s rangeOfString: word].location)
++  expect([AT(@"Title", NSParagraphStyleAttributeName) alignment] == NSCenterTextAlignment, "by hand: the title is centred", "not"); NSParagraphStyle *p = AT(@"item", NSParagraphStyleAttributeName); expect([p headIndent] == 36 && [p firstLineHeadIndent] == 18 && [p paragraphSpacing] == 6 && [p alignment] != NSCenterTextAlignment, "by hand: the item hangs", "%s", [told(NSParagraphStyleAttributeName, p) UTF8String]);
++  NSString *red = rgb(AT(@"red", NSForegroundColorAttributeName)), *black = rgb(AT(@"black", NSForegroundColorAttributeName)); expect([red isEqual: @"255 0 0"] && ([black isEqual: @"none"] || [black isEqual: @"0 0 0"]), "by hand: red, then black", "%s, %s", [red UTF8String], [black UTF8String]); expect([told(@"", AT(@"here", NSLinkAttributeName)) isEqual: @"http://example.com/"] && !AT(@"end", NSLinkAttributeName) && !AT(@"plain", NSLinkAttributeName), "by hand: the link, and only it", "%s", [told(@"", AT(@"here", NSLinkAttributeName)) UTF8String]);
++  expect([AT(@"gone", NSStrikethroughStyleAttributeName) intValue] == 1 && ![AT(@"H2O", NSStrikethroughStyleAttributeName) intValue], "by hand: struck through", "not"); NSUInteger two = [s rangeOfString: @"2O"].location; expect([at(w, NSSuperscriptAttributeName, two) intValue] == -1 && ![at(w, NSSuperscriptAttributeName, two + 1) intValue], "by hand: the 2 is low, the O isn't", "%d", [at(w, NSSuperscriptAttributeName, two) intValue]);
++} return finish(); }

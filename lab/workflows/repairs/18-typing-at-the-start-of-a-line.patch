@@ -1,0 +1,90 @@
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+index 639494403..ae1d2585d 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+@@ -2967,8 +2967,10 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+             }
+             if (min > 0 && rangeLength == 0) {
+                 // Use attributes of the char just before the insertion point
+-                // when we just have an insert point
+-                min = min - 1;
++                // when we just have an insert point. At the start of a line that is the end of the line before, whose look (a heading's, say) isn't this line's.
++                // GUESS: read from use, not from the documentation. Test: appkit-type-into-an-opened-text
++                if (min >= length || ![[NSCharacterSet newlineCharacterSet] characterIsMember: [[[self textStorage] string] characterAtIndex: min - 1]])
++                    min = min - 1;
+             }
+             if (min >= 0 && min < length) {
+                 NSDictionary *attributes =
+diff --git a/src/external/cocotron/tests/appkit-type-into-an-opened-text.m b/src/external/cocotron/tests/appkit-type-into-an-opened-text.m
+new file mode 100644
+index 000000000..01bcccd26
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-type-into-an-opened-text.m
+@@ -0,0 +1,67 @@
++// type-into-an-opened-text.m: a program puts a formatted text under a view that is there already, as opening a document does; what is typed at its start, in its middle and at its end looks like its neighbours, and a centred line stays centred.
++//   clang -o t type-into-an-opened-text.m -framework Cocoa && ./t
++// ---- person.h
++// person.h: a person at the desk: a window, keys and mouse as real events through NSApplication, menu commands through the responder chain. Nothing here calls a view's own methods to do the work, so what passes would have worked by hand.
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++#import <Cocoa/Cocoa.h>
++static inline void is(const char *name, NSString *got, NSString *want) { expect(got == want || [got isEqual: want], name, "got \"%s\", expected \"%s\"", [[got stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String] ?: "nil", [[want stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String]); }
++@interface Desk : NSObject <NSWindowDelegate> { @public NSWindow *window; NSUndoManager *undo; NSTextView *text; }
+++ (Desk *) desk; - (NSTextView *) textWithUndo: (BOOL) yes; - (void) begin: (NSString *) s; - (void) type: (NSString *) s; - (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags;
++- (BOOL) menu: (SEL) action; - (void) undoAll; - (void) redoAll; - (void) rest; - (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags; - (void) drag: (NSPoint) from to: (NSPoint) to; - (NSPoint) placeOf: (NSUInteger) character;
++@end
++@implementation Desk
+++ (Desk *) desk {
++  Desk *d = [Desk new]; [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; d->undo = [NSUndoManager new];
++  d->window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 200, 500, 300) styleMask: NSTitledWindowMask | NSResizableWindowMask backing: NSBackingStoreBuffered defer: NO]; [d->window setReleasedWhenClosed: NO]; [d->window setDelegate: d]; [d->window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [d rest]; return d;
++}
++- (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) w { return undo; }
++- (NSTextView *) textWithUndo: (BOOL) yes { NSScrollView *s = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 500, 300)]; text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 480, 300)]; [text setAllowsUndo: yes]; [text setRichText: NO]; [text setFont: [NSFont fontWithName: @"Helvetica" size: 14]]; [s setDocumentView: text]; [[window contentView] addSubview: s]; [window makeFirstResponder: text]; [self rest]; return text; }
++- (void) rest { for (int i = 0; i < 50; i++) { NSEvent *e = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: [NSDate dateWithTimeIntervalSinceNow: i ? 0 : 0.005] inMode: NSDefaultRunLoopMode dequeue: YES]; if (!e) break; [NSApp sendEvent: e]; } }
++- (void) begin: (NSString *) s { [text setString: s]; [self rest]; [undo removeAllActions]; [text setSelectedRange: NSMakeRange([s length], 0)]; }
++- (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags {
++  for (int up = 0; up < 2; up++) [NSApp postEvent: [NSEvent keyEventWithType: up ? NSKeyUp : NSKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code] atStart: NO]; [self rest];
++}
++- (void) type: (NSString *) s { [s enumerateSubstringsInRange: NSMakeRange(0, [s length]) options: NSStringEnumerationByComposedCharacterSequences usingBlock: ^(NSString *c, NSRange r, NSRange e, BOOL *stop) { [self key: 0 text: c with: 0]; }]; }
++// As a menu item does: it finds who answers, asks whether it may, and does nothing when it is grey. The window answers undo: and redo:.
++- (BOOL) menu: (SEL) action { NSMenuItem *m = [[[NSMenuItem alloc] initWithTitle: @"-" action: action keyEquivalent: @""] autorelease]; id who = [NSApp targetForAction: action to: nil from: m]; BOOL y = who && !([who respondsToSelector: @selector(validateMenuItem:)] && ![who validateMenuItem: m]) && !([who respondsToSelector: @selector(validateUserInterfaceItem:)] && ![who respondsToSelector: @selector(validateMenuItem:)] && ![who validateUserInterfaceItem: m]); if (y) y = [NSApp sendAction: action to: who from: m]; [self rest]; return y; }
++- (void) undoAll { for (int i = 0; i < 30 && [undo canUndo]; i++) [self menu: @selector(undo:)]; }
++- (void) redoAll { for (int i = 0; i < 30 && [undo canRedo]; i++) [self menu: @selector(redo:)]; }
++- (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags { [NSApp postEvent: [NSEvent mouseEventWithType: type location: p modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil eventNumber: 0 clickCount: n pressure: type == NSLeftMouseUp ? 0 : 1] atStart: NO]; }
++- (void) drag: (NSPoint) from to: (NSPoint) to { [self mouse: NSLeftMouseDown at: from clicks: 1 with: 0]; for (int i = 1; i <= 8; i++) [self mouse: NSLeftMouseDragged at: NSMakePoint(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8) clicks: 1 with: 0]; [self mouse: NSLeftMouseUp at: to clicks: 1 with: 0]; [self rest]; }
++- (NSPoint) placeOf: (NSUInteger) character { // in the window, the left edge of a character, at half its height
++  NSLayoutManager *l = [text layoutManager]; NSUInteger g = [l glyphIndexForCharacterAtIndex: character]; NSRect line = [l lineFragmentRectForGlyphAtIndex: g effectiveRange: NULL]; NSPoint p = [l locationForGlyphAtIndex: g], o = [text textContainerOrigin]; return [text convertPoint: NSMakePoint(o.x + NSMinX(line) + p.x, o.y + NSMidY(line)) toView: nil];
++}
++@end
++// ----
++static NSString *look(NSTextView *t, NSUInteger i) { NSDictionary *a = [[t textStorage] attributesAtIndex: i effectiveRange: NULL]; NSFont *f = a[NSFontAttributeName]; return [NSString stringWithFormat: @"%@ %g, align %d", [f fontName], [f pointSize], (int)[(NSParagraphStyle *)a[NSParagraphStyleAttributeName] ?: [NSParagraphStyle defaultParagraphStyle] alignment]]; }
++int main(void) { @autoreleasepool { Desk *d = [Desk desk]; NSTextView *t = [d textWithUndo: YES]; [t setRichText: YES]; [d->window makeFirstResponder: t]; NSMutableParagraphStyle *c = [[[NSParagraphStyle defaultParagraphStyle] mutableCopy] autorelease]; [c setAlignment: NSCenterTextAlignment];
++  NSMutableAttributedString *a = [[[NSMutableAttributedString alloc] initWithString: @"Title\nbody\n" attributes: @{ NSFontAttributeName: [NSFont fontWithName: @"Courier" size: 15] }] autorelease]; [a addAttribute: NSParagraphStyleAttributeName value: c range: NSMakeRange(0, 6)]; [a addAttribute: NSFontAttributeName value: [NSFont fontWithName: @"Helvetica-Bold" size: 24] range: NSMakeRange(0, 6)];
++  for (int how = 0; how < 2; how++) { [d begin: @""]; if (how) { NSTextStorage *s = [t textStorage]; NSLayoutManager *l = [[[t layoutManager] retain] autorelease]; [[s retain] autorelease]; [s removeLayoutManager: l]; [s setAttributedString: a]; [s addLayoutManager: l]; } else [[t textStorage] setAttributedString: a]; [d rest]; NSString *head = @"Helvetica-Bold 24, align 2"; if ([look(t, 0) hasSuffix: @"align 1"]) head = @"Helvetica-Bold 24, align 1";
++    if (how) [t setSelectedRange: NSMakeRange(0, 0)]; // (as a click there)
++    [d type: @"A"]; [d rest]; if (how) is("opened with the view taken off, typed at the start", look(t, 0), head); else printf("note text put in under the view, typed with no click: %s (what macOS does isn't known)\n", [look(t, 0) UTF8String]); is("  the rest of the line", look(t, 2), head); [t setSelectedRange: NSMakeRange(3, 0)]; [d type: @"B"]; is("  in the middle", look(t, 3), head); [t setSelectedRange: NSMakeRange([[t string] rangeOfString: @"body"].location, 0)]; [d type: @"C"]; is("  at the start of the next line", look(t, [[t string] rangeOfString: @"body"].location - 1), look(t, [[t string] rangeOfString: @"body"].location + 1)); is("the words", [t string], @"ATiBtle\nCbody\n"); [d->undo removeAllActions]; }
++} return finish(); }

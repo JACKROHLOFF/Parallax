@@ -1,0 +1,1388 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:40:34 +0000
+Subject: [PATCH 1/3] Screen capture: a direct way on Wayland and X11, always
+ built
+
+---
+ src/CMakeLists.txt                       |   6 +-
+ src/libpipewire/CMakeLists.txt           |  27 +-
+ src/libpipewire/direct_capture.c         | 995 +++++++++++++++++++++++
+ src/libpipewire/direct_capture.h         |  28 +
+ src/libpipewire/screen_capture_backend.c | 177 ++--
+ 5 files changed, 1178 insertions(+), 55 deletions(-)
+ create mode 100644 src/libpipewire/direct_capture.c
+ create mode 100644 src/libpipewire/direct_capture.h
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index dc0927266..ebbe1c996 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -472,10 +472,8 @@ include_directories(AFTER
+ # after the Darwin compile flags above are set, so their objects use the SDK target.
+ # the shared loader of the dbus wrapper (see native); it has no components
+ darling_add_unit(core libdarlingdbus)
+-# static PipeWire client code used by CoreAudio, CoreGraphics, AVFoundation and ScreenCaptureKit
+-if (HAVE_PIPEWIRE)
+-	darling_add_unit(core libpipewire)
+-endif ()
++# static code used by CoreAudio, CoreGraphics and AVFoundation: screen capture (always), and the PipeWire client where it is enabled
++darling_add_unit(core libpipewire)
+ # the texture decoder of ImageIO; static, so it has no components
+ darling_add_unit(core libtexturecodec)
+ 
+diff --git a/src/libpipewire/CMakeLists.txt b/src/libpipewire/CMakeLists.txt
+index 3397acef3..52466fa67 100644
+--- a/src/libpipewire/CMakeLists.txt
++++ b/src/libpipewire/CMakeLists.txt
+@@ -1,6 +1,31 @@
+ project(libpipewire)
+ darling_use_pipewire()
+ 
++# Screen capture: from the display server itself (direct_capture.c), which needs nothing but the server's client libraries, opened by
++# name; and through the ScreenCast portal in a build with PipeWire. This library is always there, so that screenshots don't depend on
++# ENABLE_PIPEWIRE.
++add_darling_static_library(darling_screen_capture FAT
++	SOURCES
++		screen_capture_backend.c
++		direct_capture.c
++)
++find_package(X11 REQUIRED)
++target_include_directories(darling_screen_capture PRIVATE
++	${CMAKE_SOURCE_DIR}/src/startup/mldr/elfcalls
++	${X11_INCLUDE_DIR}
++	${X11_Xfixes_INCLUDE_PATH}
++	${X11_Xrandr_INCLUDE_PATH}
++	${X11_Xrender_INCLUDE_PATH}
++)
++target_include_directories(darling_screen_capture PUBLIC
++	${CMAKE_CURRENT_SOURCE_DIR}/include
++)
++target_compile_options(darling_screen_capture PRIVATE -fvisibility=hidden)
++if (HAVE_PIPEWIRE)
++	target_link_libraries(darling_screen_capture PUBLIC darling_pipewire_client)
++endif ()
++
++if (HAVE_PIPEWIRE)
+ # Shared client code for the PipeWire audio backend, the Camera portal capture
+ # path and ScreenCast-backed screen capture. PipeWire itself is a wrapped host
+ # library (see cmake/PipeWire.cmake).
+@@ -9,7 +34,6 @@ add_darling_static_library(darling_pipewire_client FAT
+ 		camera_portal.c
+ 		portal_common.c
+ 		screencast_portal.c
+-		screen_capture_backend.c
+ 		pipe_client.c
+ 		pipe_audio_info.c
+ 		pipe_volume.c
+@@ -35,6 +59,7 @@ target_link_libraries(darling_pipewire_client PUBLIC
+ 	darling_dbus_loader
+ 	pipewire
+ )
++endif ()
+ 
+ if (Python3_Interpreter_FOUND)
+ 	add_test(NAME pipe_audio_info_host
+diff --git a/src/libpipewire/direct_capture.c b/src/libpipewire/direct_capture.c
+new file mode 100644
+index 000000000..b2baeb54a
+--- /dev/null
++++ b/src/libpipewire/direct_capture.c
+@@ -0,0 +1,995 @@
++/*
++ * This file is part of Darling.
++ *
++ * Copyright (C) 2026 Darling Developers
++ *
++ * Darling is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ */
++
++/*
++ * Each capture has its own connection to the display server and its own thread, so any thread of the process can open one, and the
++ * connection that CoreGraphics draws and gets events through isn't touched. The libraries are opened by name when they are needed:
++ * nothing is linked, and a session without them just has no direct capture.
++ *
++ * Wayland: ext-image-copy-capture-v1 and ext-image-capture-source-v1 (wayland-protocols, staging). The interface tables below
++ * have the names, signatures and numbers of those protocols. Requests go through wl_proxy_marshal_array_flags() and events come
++ * through a dispatcher, because the usual inline functions are variadic, which differs between Darwin's and Linux's arm64 ABI.
++ * X11: XGetImage() of the root window, which has what the monitors show.
++ */
++
++#include "direct_capture.h"
++
++#include <errno.h>
++#include <fcntl.h>
++#include <poll.h>
++#include <pthread.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <time.h>
++#include <unistd.h>
++
++#include <X11/Xlib.h>
++#include <X11/Xutil.h>
++#include <X11/extensions/Xfixes.h>
++#include <X11/extensions/Xrandr.h>
++#include <elfcalls.h>
++
++extern struct elf_calls* _elfcalls;
++
++#define FRAME_INTERVAL_MS 33
++
++struct darling_direct_capture
++{
++	struct darling_screen_capture_callbacks callbacks;
++	void* user_data;
++	int32_t x, y;
++	uint32_t width, height;
++	int show_cursor;
++	int (*run)(struct darling_direct_capture*);
++
++	pthread_t thread;
++	pthread_mutex_t mutex;
++	pthread_cond_t changed;
++	int wake[2]; /* a byte here ends a wait for the server */
++	int active, closing, failed;
++	/* Held while a frame is handed over: stopping waits for it, as the PipeWire stream does. */
++	pthread_mutex_t delivery;
++};
++
++static int64_t now_ns(void)
++{
++	struct timespec now;
++	clock_gettime(CLOCK_MONOTONIC, &now);
++	return (int64_t) now.tv_sec * 1000000000 + now.tv_nsec;
++}
++
++static int is_active(struct darling_direct_capture* capture)
++{
++	int active;
++	pthread_mutex_lock(&capture->mutex);
++	active = capture->active && !capture->closing;
++	pthread_mutex_unlock(&capture->mutex);
++	return active;
++}
++
++static int is_closing(struct darling_direct_capture* capture)
++{
++	int closing;
++	pthread_mutex_lock(&capture->mutex);
++	closing = capture->closing;
++	pthread_mutex_unlock(&capture->mutex);
++	return closing;
++}
++
++static void drain(int fd)
++{
++	char bytes[32];
++	while (read(fd, bytes, sizeof(bytes)) > 0)
++		;
++}
++
++static void deliver(struct darling_direct_capture* capture, void* pixels, uint32_t width, uint32_t height, uint32_t stride,
++	enum darling_pw_video_format format, int64_t when)
++{
++	struct darling_screen_capture_frame frame;
++
++	memset(&frame, 0, sizeof(frame));
++	frame.pts_ns = when;
++	frame.format = format;
++	frame.width = width;
++	frame.height = height;
++	frame.planes[0] = pixels;
++	frame.strides[0] = stride;
++	frame.sizes[0] = (size_t) stride * height;
++	pthread_mutex_lock(&capture->delivery);
++	if (is_active(capture) && capture->callbacks.frame)
++		capture->callbacks.frame(&frame, capture->user_data);
++	pthread_mutex_unlock(&capture->delivery);
++}
++
++/* How far a monitor is from the rectangle that was asked for; the closest one is taken. */
++static int64_t distance(const struct darling_direct_capture* capture, int32_t x, int32_t y, int32_t width, int32_t height)
++{
++	if (!capture->width || !capture->height)
++		return 0;
++	return llabs((int64_t) x - capture->x) + llabs((int64_t) y - capture->y)
++		+ llabs((int64_t) width - capture->width) + llabs((int64_t) height - capture->height);
++}
++
++static void* open_library(const char* name)
++{
++	return _elfcalls ? ELFCALL(_elfcalls, dlopen)(name) : NULL;
++}
++
++static int find_function(void* library, const char* name, void** slot)
++{
++	void* raw = ELFCALL(_elfcalls, dlsym)(library, name);
++	*slot = raw ? ELFCALLS_SIGN(raw) : NULL;
++	return raw != NULL;
++}
++
++/* ---- Wayland ---- */
++
++/* libwayland's public types (wayland-util.h) */
++struct wl_interface;
++struct wl_message { const char* name; const char* signature; const struct wl_interface** types; };
++struct wl_interface { const char* name; int version; int method_count; const struct wl_message* methods; int event_count; const struct wl_message* events; };
++struct wl_array { size_t size, alloc; void* data; };
++struct wl_proxy;
++struct wl_display;
++union wl_argument { int32_t i; uint32_t u; int32_t f; const char* s; void* o; uint32_t n; struct wl_array* a; int32_t h; };
++typedef int (*wl_dispatcher)(const void*, void*, uint32_t, const struct wl_message*, union wl_argument*);
++#define WL_MARSHAL_FLAG_DESTROY 1
++
++static const struct wl_interface* no_types[8];
++#define MESSAGE(name, signature) { name, signature, no_types }
++#define INTERFACE(name, version, methods, events) \
++	{ name, version, sizeof(methods) / sizeof(*methods), methods, sizeof(events) / sizeof(*events), events }
++
++static const struct wl_message destroy_only[] = { MESSAGE("destroy", "") };
++static const struct wl_interface source_interface = { "ext_image_capture_source_v1", 1, 1, destroy_only, 0, NULL };
++static const struct wl_message source_manager_requests[] = { MESSAGE("create_source", "no"), MESSAGE("destroy", "") };
++static const struct wl_interface source_manager_interface = { "ext_output_image_capture_source_manager_v1", 1, 2, source_manager_requests, 0, NULL };
++static const struct wl_message copy_manager_requests[] = { MESSAGE("create_session", "nou"),
++	MESSAGE("create_pointer_cursor_session", "noo"), MESSAGE("destroy", "") };
++static const struct wl_interface copy_manager_interface = { "ext_image_copy_capture_manager_v1", 1, 3, copy_manager_requests, 0, NULL };
++static const struct wl_message session_requests[] = { MESSAGE("create_frame", "n"), MESSAGE("destroy", "") };
++static const struct wl_message session_events[] = { MESSAGE("buffer_size", "uu"), MESSAGE("shm_format", "u"), MESSAGE("dmabuf_device", "a"),
++	MESSAGE("dmabuf_format", "ua"), MESSAGE("done", ""), MESSAGE("stopped", "") };
++static const struct wl_interface session_interface = INTERFACE("ext_image_copy_capture_session_v1", 1, session_requests, session_events);
++static const struct wl_message frame_requests[] = { MESSAGE("destroy", ""), MESSAGE("attach_buffer", "o"),
++	MESSAGE("damage_buffer", "iiii"), MESSAGE("capture", "") };
++static const struct wl_message frame_events[] = { MESSAGE("transform", "u"), MESSAGE("damage", "iiii"),
++	MESSAGE("presentation_time", "uuu"), MESSAGE("ready", ""), MESSAGE("failed", "u") };
++static const struct wl_interface frame_interface = INTERFACE("ext_image_copy_capture_frame_v1", 1, frame_requests, frame_events);
++static const struct wl_message xdg_manager_requests[] = { MESSAGE("destroy", ""), MESSAGE("get_xdg_output", "no") };
++static const struct wl_interface xdg_manager_interface = { "zxdg_output_manager_v1", 3, 2, xdg_manager_requests, 0, NULL };
++static const struct wl_message xdg_output_events[] = { MESSAGE("logical_position", "ii"), MESSAGE("logical_size", "ii"),
++	MESSAGE("done", ""), MESSAGE("name", "2s"), MESSAGE("description", "2s") };
++static const struct wl_interface xdg_output_interface = INTERFACE("zxdg_output_v1", 3, destroy_only, xdg_output_events);
++
++enum { SESSION_BUFFER_SIZE, SESSION_SHM_FORMAT, SESSION_DONE = 4, SESSION_STOPPED };
++enum { FRAME_TRANSFORM, FRAME_PRESENTATION_TIME = 2, FRAME_READY, FRAME_FAILED };
++
++static struct
++{
++	struct wl_display* (*wl_display_connect)(const char*);
++	void (*wl_display_disconnect)(struct wl_display*);
++	int (*wl_display_get_fd)(struct wl_display*);
++	int (*wl_display_roundtrip)(struct wl_display*);
++	int (*wl_display_flush)(struct wl_display*);
++	int (*wl_display_dispatch_pending)(struct wl_display*);
++	int (*wl_display_prepare_read)(struct wl_display*);
++	int (*wl_display_read_events)(struct wl_display*);
++	void (*wl_display_cancel_read)(struct wl_display*);
++	struct wl_proxy* (*wl_proxy_marshal_array_flags)(struct wl_proxy*, uint32_t, const struct wl_interface*, uint32_t, uint32_t, union wl_argument*);
++	int (*wl_proxy_add_dispatcher)(struct wl_proxy*, wl_dispatcher, const void*, void*);
++	uint32_t (*wl_proxy_get_version)(struct wl_proxy*);
++	void (*wl_proxy_destroy)(struct wl_proxy*);
++	int (*memfd_create)(const char*, unsigned);
++	const struct wl_interface *registry, *output, *shm, *pool, *buffer;
++} wl;
++
++static pthread_once_t wl_once = PTHREAD_ONCE_INIT;
++static int wl_there;
++
++static void load_wayland(void)
++{
++	void* library = open_library("libwayland-client.so.0");
++	int all = library != NULL;
++
++	if (!all)
++		return;
++#define FIND(name) all &= find_function(library, #name, (void**) &wl.name)
++	FIND(wl_display_connect); FIND(wl_display_disconnect); FIND(wl_display_get_fd); FIND(wl_display_roundtrip); FIND(wl_display_flush);
++	FIND(wl_display_dispatch_pending); FIND(wl_display_prepare_read); FIND(wl_display_read_events); FIND(wl_display_cancel_read);
++	FIND(wl_proxy_marshal_array_flags); FIND(wl_proxy_add_dispatcher); FIND(wl_proxy_get_version); FIND(wl_proxy_destroy);
++#undef FIND
++	all &= find_function(NULL, "memfd_create", (void**) &wl.memfd_create);
++	/* The core protocol's tables are data of the library: addresses, not functions. */
++	wl.registry = ELFCALL(_elfcalls, dlsym)(library, "wl_registry_interface");
++	wl.output = ELFCALL(_elfcalls, dlsym)(library, "wl_output_interface");
++	wl.shm = ELFCALL(_elfcalls, dlsym)(library, "wl_shm_interface");
++	wl.pool = ELFCALL(_elfcalls, dlsym)(library, "wl_shm_pool_interface");
++	wl.buffer = ELFCALL(_elfcalls, dlsym)(library, "wl_buffer_interface");
++	wl_there = all && wl.registry && wl.output && wl.shm && wl.pool && wl.buffer;
++}
++
++#define OUTPUTS_MAX 16
++
++struct wayland_output
++{
++	struct wayland_capture* owner;
++	struct wl_proxy *proxy, *logical;
++	int32_t x, y, width, height, scale, transform;
++	int has_logical;
++};
++
++struct wayland_capture
++{
++	struct darling_direct_capture* capture;
++	struct wl_display* display;
++	struct wl_proxy *registry, *shm, *sources, *copies, *xdg_outputs, *source, *session, *frame, *buffer;
++	struct wayland_output outputs[OUTPUTS_MAX];
++	int output_count;
++	/* What the session announced, and what the buffer was made for */
++	uint32_t width, height, format, best_format;
++	int announced, stopped, renew;
++	void* pixels;
++	size_t size;
++	uint32_t buffer_width, buffer_height, buffer_format;
++	uint32_t transform;
++	int64_t when;
++	int state; /* of the frame: 0 waiting, 1 ready, -1 failed */
++};
++
++static struct wl_proxy* request(struct wl_proxy* proxy, uint32_t opcode, const struct wl_interface* made, uint32_t version, uint32_t flags, union wl_argument* arguments)
++{
++	union wl_argument none = { .o = NULL };
++	return wl.wl_proxy_marshal_array_flags(proxy, opcode, made, version, flags, arguments ? arguments : &none);
++}
++
++static void destroy_with(struct wl_proxy** proxy, uint32_t opcode)
++{
++	if (*proxy)
++		request(*proxy, opcode, NULL, wl.wl_proxy_get_version(*proxy), WL_MARSHAL_FLAG_DESTROY, NULL);
++	*proxy = NULL;
++}
++
++static int logical_event(const void* implementation, void* target, uint32_t opcode, const struct wl_message* message, union wl_argument* a)
++{
++	struct wayland_output* output = (struct wayland_output*) implementation;
++	(void) target; (void) message;
++	if (opcode == 0)
++		output->x = a[0].i, output->y = a[1].i;
++	else if (opcode == 1)
++		output->width = a[0].i, output->height = a[1].i, output->has_logical = 1;
++	return 0;
++}
++
++static int output_event(const void* implementation, void* target, uint32_t opcode, const struct wl_message* message, union wl_argument* a)
++{
++	struct wayland_output* output = (struct wayland_output*) implementation;
++	(void) target; (void) message;
++	if (output->has_logical)
++		return 0;
++	if (opcode == 0) /* geometry */
++		output->x = a[0].i, output->y = a[1].i, output->transform = a[7].i;
++	else if (opcode == 1 && (a[0].u & 1)) /* the current mode */
++		output->width = a[1].i, output->height = a[2].i;
++	else if (opcode == 3)
++		output->scale = a[0].i;
++	return 0;
++}
++
++static int registry_event(const void* implementation, void* target, uint32_t opcode, const struct wl_message* message, union wl_argument* a)
++{
++	struct wayland_capture* this = (struct wayland_capture*) implementation;
++	const struct wl_interface* wanted = NULL;
++	struct wl_proxy** slot = NULL;
++	uint32_t version = 1;
++	(void) target; (void) message;
++
++	if (opcode != 0)
++		return 0;
++	if (!strcmp(a[1].s, "wl_shm")) wanted = wl.shm, slot = &this->shm;
++	else if (!strcmp(a[1].s, source_manager_interface.name)) wanted = &source_manager_interface, slot = &this->sources;
++	else if (!strcmp(a[1].s, copy_manager_interface.name)) wanted = &copy_manager_interface, slot = &this->copies;
++	else if (!strcmp(a[1].s, xdg_manager_interface.name)) wanted = &xdg_manager_interface, slot = &this->xdg_outputs, version = a[2].u < 3 ? a[2].u : 3;
++	else if (!strcmp(a[1].s, "wl_output") && this->output_count < OUTPUTS_MAX)
++	{
++		struct wayland_output* output = &this->outputs[this->output_count++];
++		output->owner = this;
++		output->scale = 1;
++		wanted = wl.output, slot = &output->proxy, version = a[2].u < 2 ? a[2].u : 2;
++		union wl_argument bind[4] = { { .u = a[0].u }, { .s = "wl_output" }, { .u = version }, { .o = NULL } };
++		*slot = request(this->registry, 0, wanted, version, 0, bind);
++		if (*slot)
++			wl.wl_proxy_add_dispatcher(*slot, output_event, output, output);
++		return 0;
++	}
++	if (slot && !*slot)
++	{
++		union wl_argument bind[4] = { { .u = a[0].u }, { .s = a[1].s }, { .u = version }, { .o = NULL } };
++		*slot = request(this->registry, 0, wanted, version, 0, bind);
++	}
++	return 0;
++}
++
++/* wl_shm's formats that a frame can be described with, the best first (its enum: ARGB8888 0, XRGB8888 1, the others DRM codes) */
++static const struct { uint32_t code; enum darling_pw_video_format format; } shm_formats[] = {
++	{ 1, DARLING_PW_VIDEO_FORMAT_BGRX }, { 0, DARLING_PW_VIDEO_FORMAT_BGRX },
++	{ 0x34324258 /* XB24 */, DARLING_PW_VIDEO_FORMAT_RGBX }, { 0x34324241 /* AB24 */, DARLING_PW_VIDEO_FORMAT_RGBX },
++	{ 0x34325852 /* RX24 */, DARLING_PW_VIDEO_FORMAT_XBGR }, { 0x34325842 /* BX24 */, DARLING_PW_VIDEO_FORMAT_XRGB },
++};
++#define SHM_FORMATS (sizeof(shm_formats) / sizeof(*shm_formats))
++
++static int session_event(const void* implementation, void* target, uint32_t opcode, const struct wl_message* message, union wl_argument* a)
++{
++	struct wayland_capture* this = (struct wayland_capture*) implementation;
++	uint32_t i;
++	(void) target; (void) message;
++
++	switch (opcode)
++	{
++		case SESSION_BUFFER_SIZE: this->width = a[0].u; this->height = a[1].u; this->best_format = SHM_FORMATS; break;
++		case SESSION_SHM_FORMAT:
++			for (i = 0; i < SHM_FORMATS; i++)
++				if (shm_formats[i].code == a[0].u && i < this->best_format)
++					this->best_format = i;
++			break;
++		case SESSION_DONE: this->announced = 1; break;
++		case SESSION_STOPPED: this->stopped = 1; break;
++	}
++	return 0;
++}
++
++static int frame_event(const void* implementation, void* target, uint32_t opcode, const struct wl_message* message, union wl_argument* a)
++{
++	struct wayland_capture* this = (struct wayland_capture*) implementation;
++	(void) target; (void) message;
++
++	switch (opcode)
++	{
++		case FRAME_TRANSFORM: this->transform = a[0].u; break;
++		case FRAME_PRESENTATION_TIME: this->when = (int64_t) (((uint64_t) a[0].u << 32) | a[1].u) * 1000000000 + a[2].u; break;
++		case FRAME_READY: this->state = 1; break;
++		case FRAME_FAILED: this->state = -1; this->renew = a[0].u == 1; if (a[0].u == 2) this->stopped = 1; break;
++	}
++	return 0;
++}
++
++/* Reads what the server sends, until something came or the capture was changed. 0, or a negative errno when the connection is gone. */
++static int wayland_step(struct wayland_capture* this)
++{
++	struct pollfd fds[2];
++
++	while (wl.wl_display_prepare_read(this->display) != 0)
++		if (wl.wl_display_dispatch_pending(this->display) < 0)
++			return -EPIPE;
++	wl.wl_display_flush(this->display);
++	fds[0].fd = wl.wl_display_get_fd(this->display);
++	fds[1].fd = this->capture->wake[0];
++	fds[0].events = fds[1].events = POLLIN;
++	fds[0].revents = fds[1].revents = 0;
++	if (poll(fds, 2, -1) < 0 || !(fds[0].revents & POLLIN))
++	{
++		wl.wl_display_cancel_read(this->display);
++		if (fds[1].revents)
++			drain(fds[1].fd);
++		return fds[0].revents & (POLLERR | POLLHUP) ? -EPIPE : 0;
++	}
++	if (wl.wl_display_read_events(this->display) < 0 || wl.wl_display_dispatch_pending(this->display) < 0)
++		return -EPIPE;
++	return 0;
++}
++
++static void drop_buffer(struct wayland_capture* this)
++{
++	destroy_with(&this->buffer, 0);
++	if (this->pixels)
++		munmap(this->pixels, this->size);
++	this->pixels = NULL;
++}
++
++static int make_buffer(struct wayland_capture* this)
++{
++	union wl_argument pool_arguments[3], buffer_arguments[6];
++	struct wl_proxy* pool;
++	int fd;
++
++	drop_buffer(this);
++	if (this->best_format >= SHM_FORMATS || !this->width || !this->height || this->width > 32767 || this->height > 32767)
++		return -ENOTSUP;
++	this->buffer_width = this->width;
++	this->buffer_height = this->height;
++	this->buffer_format = this->best_format;
++	this->size = (size_t) this->width * 4 * this->height;
++	fd = wl.memfd_create("darling-screen", 1 /* MFD_CLOEXEC */);
++	if (fd < 0 || ftruncate(fd, (off_t) this->size) != 0)
++	{
++		if (fd >= 0)
++			close(fd);
++		return -ENOMEM;
++	}
++	this->pixels = mmap(NULL, this->size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
++	if (this->pixels == MAP_FAILED)
++	{
++		this->pixels = NULL;
++		close(fd);
++		return -ENOMEM;
++	}
++	pool_arguments[0].o = NULL; pool_arguments[1].h = fd; pool_arguments[2].i = (int32_t) this->size;
++	pool = request(this->shm, 0, wl.pool, 1, 0, pool_arguments);
++	close(fd); /* libwayland sends a duplicate */
++	if (!pool)
++		return -ENOMEM;
++	buffer_arguments[0].o = NULL; buffer_arguments[1].i = 0; buffer_arguments[2].i = (int32_t) this->width;
++	buffer_arguments[3].i = (int32_t) this->height; buffer_arguments[4].i = (int32_t) this->width * 4;
++	buffer_arguments[5].u = shm_formats[this->best_format].code;
++	this->buffer = request(pool, 0, wl.buffer, 1, 0, buffer_arguments);
++	destroy_with(&pool, 1);
++	return this->buffer ? 0 : -ENOMEM;
++}
++
++/* The output's picture as it stands on the monitor: wl_output's transforms are quarter turns, 4 and more mirrored first. */
++static void deliver_turned(struct wayland_capture* this)
++{
++	uint32_t w = this->buffer_width, h = this->buffer_height, turned = this->transform & 1, width = turned ? h : w, height = turned ? w : h, x, y;
++	const uint32_t* from = this->pixels;
++	uint32_t* to;
++
++	if (!this->transform)
++	{
++		deliver(this->capture, this->pixels, w, h, w * 4, shm_formats[this->buffer_format].format, this->when);
++		return;
++	}
++	to = malloc((size_t) width * height * 4);
++	if (!to)
++		return;
++	for (y = 0; y < height; y++)
++		for (x = 0; x < width; x++)
++		{
++			uint32_t sx, sy, across = this->transform & 4 ? width - 1 - x : x;
++			switch (this->transform & 3)
++			{
++				case 1: sx = y; sy = h - 1 - across; break;
++				case 2: sx = w - 1 - across; sy = h - 1 - y; break;
++				case 3: sx = w - 1 - y; sy = across; break;
++				default: sx = across; sy = y; break;
++			}
++			to[(size_t) y * width + x] = from[(size_t) sy * w + sx];
++		}
++	deliver(this->capture, to, width, height, width * 4, shm_formats[this->buffer_format].format, this->when);
++	free(to);
++}
++
++static void close_wayland(struct wayland_capture* this)
++{
++	int i;
++
++	destroy_with(&this->frame, 0);
++	drop_buffer(this);
++	destroy_with(&this->session, 1);
++	destroy_with(&this->source, 0);
++	destroy_with(&this->copies, 2);
++	destroy_with(&this->sources, 1);
++	for (i = 0; i < this->output_count; i++)
++	{
++		destroy_with(&this->outputs[i].logical, 0);
++		if (this->outputs[i].proxy)
++			wl.wl_proxy_destroy(this->outputs[i].proxy);
++	}
++	destroy_with(&this->xdg_outputs, 0);
++	if (this->shm)
++		wl.wl_proxy_destroy(this->shm);
++	if (this->registry)
++		wl.wl_proxy_destroy(this->registry);
++	if (this->display)
++		wl.wl_display_disconnect(this->display);
++}
++
++/* Connects and reads what the compositor offers: 0, or -ENODEV when it has no ext-image-copy-capture for this client. */
++static int open_wayland(struct wayland_capture* this)
++{
++	int i;
++
++	pthread_once(&wl_once, load_wayland);
++	if (!wl_there)
++		return -ENODEV;
++	this->display = wl.wl_display_connect(NULL);
++	if (!this->display)
++		return -ENODEV;
++	this->registry = request((struct wl_proxy*) this->display, 1, wl.registry, 1, 0, NULL);
++	if (!this->registry)
++		return -ENOMEM;
++	wl.wl_proxy_add_dispatcher(this->registry, registry_event, this, this);
++	if (wl.wl_display_roundtrip(this->display) < 0)
++		return -ENODEV;
++	if (!this->shm || !this->sources || !this->copies || !this->output_count)
++		return -ENODEV;
++	for (i = 0; this->xdg_outputs && i < this->output_count; i++)
++	{
++		union wl_argument arguments[2] = { { .o = NULL }, { .o = this->outputs[i].proxy } };
++		this->outputs[i].logical = request(this->xdg_outputs, 1, &xdg_output_interface, wl.wl_proxy_get_version(this->xdg_outputs), 0, arguments);
++		if (this->outputs[i].logical)
++			wl.wl_proxy_add_dispatcher(this->outputs[i].logical, logical_event, &this->outputs[i], &this->outputs[i]);
++	}
++	return wl.wl_display_roundtrip(this->display) < 0 ? -ENODEV : 0;
++}
++
++static int ask_for_frame(struct wayland_capture* this)
++{
++	union wl_argument arguments[4];
++	int result;
++
++	if (!this->buffer || this->buffer_width != this->width || this->buffer_height != this->height || this->buffer_format != this->best_format)
++		if ((result = make_buffer(this)) != 0)
++			return result;
++	arguments[0].o = NULL;
++	this->transform = 0;
++	this->state = 0;
++	this->when = now_ns();
++	this->frame = request(this->session, 0, &frame_interface, 1, 0, arguments);
++	if (!this->frame)
++		return -ENOMEM;
++	wl.wl_proxy_add_dispatcher(this->frame, frame_event, this, this);
++	arguments[0].o = this->buffer;
++	request(this->frame, 1, NULL, 1, 0, arguments);
++	arguments[0].i = arguments[1].i = 0; arguments[2].i = (int32_t) this->width; arguments[3].i = (int32_t) this->height;
++	request(this->frame, 2, NULL, 1, 0, arguments);
++	request(this->frame, 3, NULL, 1, 0, NULL);
++	return 0;
++}
++
++static int run_wayland(struct darling_direct_capture* capture)
++{
++	struct wayland_capture* this = calloc(1, sizeof(*this));
++	union wl_argument arguments[4];
++	int result, i, best = 0;
++	int64_t best_distance = INT64_MAX;
++
++	if (!this)
++		return -ENOMEM;
++	this->capture = capture;
++	this->best_format = SHM_FORMATS;
++	result = open_wayland(this);
++	if (result != 0)
++		goto out;
++	for (i = 0; i < this->output_count; i++)
++	{
++		struct wayland_output* output = &this->outputs[i];
++		if (!output->has_logical && output->scale > 1)
++			output->width /= output->scale, output->height /= output->scale;
++		int64_t far = distance(capture, output->x, output->y, output->width, output->height);
++		if (far < best_distance)
++			best_distance = far, best = i;
++	}
++	arguments[0].o = NULL; arguments[1].o = this->outputs[best].proxy;
++	this->source = request(this->sources, 0, &source_interface, 1, 0, arguments);
++	if (!this->source)
++		result = -ENOMEM;
++
++	while (result == 0 && !is_closing(capture) && !this->stopped)
++	{
++		int active = is_active(capture);
++
++		if (this->frame && this->state != 0)
++		{
++			destroy_with(&this->frame, 0);
++			if (this->state > 0)
++				deliver_turned(this);
++			else if (this->renew)
++				drop_buffer(this); /* the size changed; the session announces the new one */
++			this->renew = 0;
++		}
++		else if (active && !this->session)
++		{
++			arguments[0].o = NULL; arguments[1].o = this->source; arguments[2].u = capture->show_cursor ? 1 : 0;
++			this->announced = 0;
++			this->session = request(this->copies, 0, &session_interface, 1, 0, arguments);
++			if (this->session)
++				wl.wl_proxy_add_dispatcher(this->session, session_event, this, this);
++			else
++				result = -ENOMEM;
++		}
++		else if (active && !this->frame && this->announced)
++			result = ask_for_frame(this);
++		else
++		{
++			if (!active && this->session)
++			{
++				/* A session's later frames wait for a change of the screen; the next start begins with a whole picture. */
++				destroy_with(&this->frame, 0);
++				destroy_with(&this->session, 1);
++			}
++			result = wayland_step(this);
++		}
++	}
++	if (result == 0 && this->stopped)
++		result = -ENODATA;
++out:
++	close_wayland(this);
++	free(this);
++	return result;
++}
++
++/* ---- X11 ---- */
++
++static struct
++{
++	Display* (*XOpenDisplay)(const char*);
++	int (*XCloseDisplay)(Display*);
++	XImage* (*XGetImage)(Display*, Drawable, int, int, unsigned, unsigned, unsigned long, int);
++	Status (*XGetGeometry)(Display*, Drawable, Window*, int*, int*, unsigned*, unsigned*, unsigned*, unsigned*);
++	Window (*XDefaultRootWindow)(Display*);
++	XErrorHandler (*XSetErrorHandler)(XErrorHandler);
++	int (*XFree)(void*);
++	XRRMonitorInfo* (*XRRGetMonitors)(Display*, Window, Bool, int*);
++	void (*XRRFreeMonitors)(XRRMonitorInfo*);
++	XFixesCursorImage* (*XFixesGetCursorImage)(Display*);
++} x;
++
++static pthread_once_t x_once = PTHREAD_ONCE_INIT;
++static int x_there;
++
++/* The connections that pictures are taken on. A monitor can shrink between the question for its size and the picture, which is then an error
++ * (BadMatch), and Xlib's own handler ends the program for one. The handler is the process's, so errors of other connections go on to whoever
++ * had it before. */
++struct x_connection
++{
++	Display* display;
++	struct x_connection* next;
++};
++static pthread_mutex_t x_connections_lock = PTHREAD_MUTEX_INITIALIZER;
++static struct x_connection* x_connections;
++static XErrorHandler x_previous_handler;
++
++static int x_error(Display* display, XErrorEvent* event)
++{
++	struct x_connection* one;
++
++	pthread_mutex_lock(&x_connections_lock);
++	for (one = x_connections; one && one->display != display; one = one->next)
++		;
++	pthread_mutex_unlock(&x_connections_lock);
++	return one || !x_previous_handler ? 0 : x_previous_handler(display, event);
++}
++
++static void load_x11(void)
++{
++	void *library = open_library("libX11.so.6"), *more;
++	int all = library != NULL;
++
++	if (!all)
++		return;
++#define FIND(name) find_function(library, #name, (void**) &x.name)
++	all &= FIND(XOpenDisplay) & FIND(XCloseDisplay) & FIND(XGetImage) & FIND(XGetGeometry) & FIND(XDefaultRootWindow) & FIND(XFree) &
++		FIND(XSetErrorHandler);
++#undef FIND
++	/* Without these there is one monitor, and no pointer in the picture. */
++	if ((more = open_library("libXrandr.so.2")))
++	{
++		find_function(more, "XRRGetMonitors", (void**) &x.XRRGetMonitors);
++		find_function(more, "XRRFreeMonitors", (void**) &x.XRRFreeMonitors);
++	}
++	if ((more = open_library("libXfixes.so.3")))
++		find_function(more, "XFixesGetCursorImage", (void**) &x.XFixesGetCursorImage);
++	if (all)
++		x_previous_handler = x.XSetErrorHandler(x_error);
++	x_there = all;
++}
++
++/* Under a Wayland compositor the X server is Xwayland, whose root window shows nothing of the screen. */
++static int x11_session(void)
++{
++	const char* display = getenv("DISPLAY");
++	const char* wayland = getenv("WAYLAND_DISPLAY");
++	return display && *display && !(wayland && *wayland);
++}
++
++static void draw_pointer(Display* display, XImage* image, int left, int top)
++{
++	XFixesCursorImage* pointer = x.XFixesGetCursorImage ? x.XFixesGetCursorImage(display) : NULL;
++	int px, py;
++
++	if (!pointer)
++		return;
++	for (py = 0; py < pointer->height; py++)
++		for (px = 0; px < pointer->width; px++)
++		{
++			int dx = pointer->x - pointer->xhot + px - left, dy = pointer->y - pointer->yhot + py - top, c;
++			unsigned long colour = pointer->pixels[(size_t) py * pointer->width + px]; /* premultiplied ARGB, one in each long */
++			unsigned alpha = (colour >> 24) & 0xff;
++			unsigned char* to;
++			if (dx < 0 || dy < 0 || dx >= image->width || dy >= image->height || !alpha)
++				continue;
++			to = (unsigned char*) image->data + (size_t) dy * image->bytes_per_line + (size_t) dx * 4;
++			for (c = 0; c < 3; c++)
++				to[c] = (unsigned char) (((colour >> (8 * c)) & 0xff) + to[c] * (255 - alpha) / 255);
++		}
++	x.XFree(pointer);
++}
++
++struct x_area
++{
++	int left, top;
++	unsigned width, height;
++};
++
++/* The monitor that the caller means, as it is now; the whole screen when nobody knows the monitors. */
++static struct x_area x_monitor(Display* display, Window root, const struct darling_direct_capture* capture)
++{
++	struct x_area area = { 0, 0, 0, 0 };
++	Window ignored;
++	XRRMonitorInfo* monitors = NULL;
++	int count = 0, i, dummy;
++	unsigned border, depth;
++
++	x.XGetGeometry(display, root, &ignored, &dummy, &dummy, &area.width, &area.height, &border, &depth);
++	if (x.XRRGetMonitors && x.XRRFreeMonitors && capture->width)
++		monitors = x.XRRGetMonitors(display, root, True, &count);
++	if (monitors && count > 0)
++	{
++		int px = monitors[0].x, py = monitors[0].y, best = 0;
++		int64_t best_distance = INT64_MAX;
++		for (i = 0; i < count; i++)
++			if (monitors[i].primary)
++				px = monitors[i].x, py = monitors[i].y;
++		for (i = 0; i < count; i++)
++		{
++			/* The caller's rectangle is in points from the primary monitor's corner; a monitor's scale is what makes its width fit. */
++			double scale = (double) monitors[i].width / capture->width;
++			int64_t far = distance(capture, (int32_t) ((monitors[i].x - px) / scale), (int32_t) ((monitors[i].y - py) / scale),
++				(int32_t) capture->width, (int32_t) (monitors[i].height / scale));
++			if (far < best_distance)
++				best_distance = far, best = i;
++		}
++		area.left = monitors[best].x; area.top = monitors[best].y;
++		area.width = (unsigned) monitors[best].width; area.height = (unsigned) monitors[best].height;
++	}
++	if (monitors)
++		x.XRRFreeMonitors(monitors);
++	return area;
++}
++
++/* A picture that fails this often in a row isn't a monitor that changes. */
++#define X_FAILURES 50
++/* After this many pictures (a second) the monitor's size is asked for again: that it has grown isn't an error. */
++#define X_LOOK_AGAIN 30
++
++static int run_x11(struct darling_direct_capture* capture)
++{
++	struct x_connection connection = { x.XOpenDisplay(NULL), NULL }, **link;
++	Display* display = connection.display;
++	Window root;
++	struct x_area area;
++	int result = 0, failures = 0, pictures = 0;
++	void* last = NULL;
++	size_t size = 0;
++
++	if (!display)
++		return -ENODEV;
++	pthread_mutex_lock(&x_connections_lock);
++	connection.next = x_connections;
++	x_connections = &connection;
++	pthread_mutex_unlock(&x_connections_lock);
++	root = x.XDefaultRootWindow(display);
++	area = x_monitor(display, root, capture);
++
++	while (!is_closing(capture))
++	{
++		struct pollfd wake = { .fd = capture->wake[0], .events = POLLIN };
++		int active = is_active(capture);
++
++		if (active)
++		{
++			XImage* image = x.XGetImage(display, root, area.left, area.top, area.width, area.height, AllPlanes, ZPixmap);
++			size_t bytes;
++			if (!image && ++failures < X_FAILURES)
++			{
++				/* The monitor has changed. */
++				area = x_monitor(display, root, capture);
++				if (poll(&wake, 1, FRAME_INTERVAL_MS) > 0)
++					drain(wake.fd);
++				continue;
++			}
++			if (!image || image->bits_per_pixel != 32)
++			{
++				if (image)
++					XDestroyImage(image);
++				result = -ENOTSUP;
++				break;
++			}
++			failures = 0;
++			if (capture->show_cursor)
++				draw_pointer(display, image, area.left, area.top);
++			bytes = (size_t) image->bytes_per_line * image->height;
++			/* As with Wayland's protocol: a frame comes when something changed. */
++			if (!last || size != bytes || memcmp(last, image->data, bytes) != 0)
++			{
++				if (size != bytes)
++				{
++					free(last);
++					last = malloc(bytes);
++					size = last ? bytes : 0;
++				}
++				if (last)
++					memcpy(last, image->data, bytes);
++				deliver(capture, image->data, (uint32_t) image->width, (uint32_t) image->height, (uint32_t) image->bytes_per_line,
++					image->red_mask == 0xff ? DARLING_PW_VIDEO_FORMAT_RGBX : DARLING_PW_VIDEO_FORMAT_BGRX, now_ns());
++			}
++			XDestroyImage(image);
++			if (++pictures % X_LOOK_AGAIN == 0)
++				area = x_monitor(display, root, capture);
++		}
++		else
++		{
++			free(last); /* the next start begins with a whole frame */
++			last = NULL;
++			size = 0;
++		}
++		if (poll(&wake, 1, active ? FRAME_INTERVAL_MS : -1) > 0)
++			drain(wake.fd);
++	}
++	free(last);
++	x.XCloseDisplay(display);
++	pthread_mutex_lock(&x_connections_lock);
++	for (link = &x_connections; *link != &connection; link = &(*link)->next)
++		;
++	*link = connection.next;
++	pthread_mutex_unlock(&x_connections_lock);
++	return result;
++}
++
++/* ---- Both ---- */
++
++static pthread_once_t choice_once = PTHREAD_ONCE_INIT;
++static int (*chosen)(struct darling_direct_capture*);
++
++static void choose(void)
++{
++	const char* wayland = getenv("WAYLAND_DISPLAY");
++
++	if (wayland && *wayland)
++	{
++		struct wayland_capture* probe = calloc(1, sizeof(*probe));
++		if (probe && open_wayland(probe) == 0)
++			chosen = run_wayland;
++		if (probe)
++			close_wayland(probe);
++		free(probe);
++	}
++	else if (x11_session())
++	{
++		Display* display;
++		pthread_once(&x_once, load_x11);
++		display = x_there ? x.XOpenDisplay(NULL) : NULL;
++		if (display)
++		{
++			chosen = run_x11;
++			x.XCloseDisplay(display);
++		}
++	}
++}
++
++int darling_direct_capture_available(void)
++{
++	pthread_once(&choice_once, choose);
++	return chosen != NULL;
++}
++
++static void* capture_main(void* argument)
++{
++	struct darling_direct_capture* capture = argument;
++	int result = capture->run(capture);
++
++	pthread_mutex_lock(&capture->mutex);
++	capture->failed = result;
++	pthread_cond_broadcast(&capture->changed);
++	pthread_mutex_unlock(&capture->mutex);
++	if (result != 0)
++	{
++		pthread_mutex_lock(&capture->delivery);
++		if (!is_closing(capture) && capture->callbacks.error)
++			capture->callbacks.error(result, capture->user_data);
++		pthread_mutex_unlock(&capture->delivery);
++	}
++	return NULL;
++}
++
++int darling_direct_capture_open(int32_t left, int32_t top, uint32_t width, uint32_t height, int show_cursor,
++	const struct darling_screen_capture_callbacks* callbacks, void* user_data, struct darling_direct_capture** out)
++{
++	struct darling_direct_capture* capture;
++	int result;
++
++	*out = NULL;
++	if (!darling_direct_capture_available())
++		return -ENODEV;
++	capture = calloc(1, sizeof(*capture));
++	if (!capture)
++		return -ENOMEM;
++	capture->callbacks = *callbacks;
++	capture->user_data = user_data;
++	capture->x = left; capture->y = top;
++	capture->width = width; capture->height = height;
++	capture->show_cursor = show_cursor;
++	capture->run = chosen;
++	if (pipe(capture->wake) != 0)
++	{
++		result = -errno;
++		free(capture);
++		return result;
++	}
++	fcntl(capture->wake[0], F_SETFL, O_NONBLOCK);
++	fcntl(capture->wake[1], F_SETFL, O_NONBLOCK);
++	fcntl(capture->wake[0], F_SETFD, FD_CLOEXEC);
++	fcntl(capture->wake[1], F_SETFD, FD_CLOEXEC);
++	pthread_mutex_init(&capture->mutex, NULL);
++	pthread_mutex_init(&capture->delivery, NULL);
++	pthread_cond_init(&capture->changed, NULL);
++	result = pthread_create(&capture->thread, NULL, capture_main, capture);
++	if (result != 0)
++	{
++		close(capture->wake[0]);
++		close(capture->wake[1]);
++		pthread_cond_destroy(&capture->changed);
++		pthread_mutex_destroy(&capture->delivery);
++		pthread_mutex_destroy(&capture->mutex);
++		free(capture);
++		return -result;
++	}
++	*out = capture;
++	return 0;
++}
++
++int darling_direct_capture_start(struct darling_direct_capture* capture, int active)
++{
++	int failed;
++
++	pthread_mutex_lock(&capture->mutex);
++	capture->active = active != 0;
++	failed = capture->failed;
++	pthread_mutex_unlock(&capture->mutex);
++	(void) write(capture->wake[1], "", 1);
++	if (!active && !pthread_equal(pthread_self(), capture->thread))
++	{
++		/* No frame is handed over after this returns. */
++		pthread_mutex_lock(&capture->delivery);
++		pthread_mutex_unlock(&capture->delivery);
++	}
++	return failed;
++}
++
++/* The PipeWire stream's wait gives its loop time to run; here the thread runs by itself, so only a failure ends the wait early. */
++int darling_direct_capture_wait(struct darling_direct_capture* capture, int timeout_ms)
++{
++	int failed;
++
++	(void) timeout_ms;
++	pthread_mutex_lock(&capture->mutex);
++	failed = capture->failed;
++	pthread_mutex_unlock(&capture->mutex);
++	return failed;
++}
++
++void darling_direct_capture_close(struct darling_direct_capture* capture)
++{
++	pthread_mutex_lock(&capture->mutex);
++	capture->active = 0;
++	capture->closing = 1;
++	pthread_mutex_unlock(&capture->mutex);
++	(void) write(capture->wake[1], "", 1);
++	pthread_join(capture->thread, NULL);
++	close(capture->wake[0]);
++	close(capture->wake[1]);
++	pthread_cond_destroy(&capture->changed);
++	pthread_mutex_destroy(&capture->delivery);
++	pthread_mutex_destroy(&capture->mutex);
++	free(capture);
++}
+diff --git a/src/libpipewire/direct_capture.h b/src/libpipewire/direct_capture.h
+new file mode 100644
+index 000000000..535ae3372
+--- /dev/null
++++ b/src/libpipewire/direct_capture.h
+@@ -0,0 +1,28 @@
++/*
++ * This file is part of Darling.
++ *
++ * Copyright (C) 2026 Darling Developers
++ *
++ * Darling is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ */
++
++#ifndef DARLING_DIRECT_CAPTURE_H_
++#define DARLING_DIRECT_CAPTURE_H_
++
++#include "screen_capture_backend.h"
++
++/* Screen contents from the display server itself, for sessions where it hands them to its clients: a Wayland compositor with
++ * ext-image-copy-capture-v1, or an X server. Where the server doesn't, everything here answers -ENODEV, and the desktop portal is asked. */
++struct darling_direct_capture;
++
++int darling_direct_capture_available(void);
++int darling_direct_capture_open(int32_t x, int32_t y, uint32_t width, uint32_t height, int show_cursor,
++	const struct darling_screen_capture_callbacks* callbacks, void* user_data, struct darling_direct_capture** out);
++int darling_direct_capture_start(struct darling_direct_capture* capture, int active);
++int darling_direct_capture_wait(struct darling_direct_capture* capture, int timeout_ms);
++void darling_direct_capture_close(struct darling_direct_capture* capture);
++
++#endif
+diff --git a/src/libpipewire/screen_capture_backend.c b/src/libpipewire/screen_capture_backend.c
+index b57729c32..a3a2cef14 100644
+--- a/src/libpipewire/screen_capture_backend.c
++++ b/src/libpipewire/screen_capture_backend.c
+@@ -11,13 +11,18 @@
+ 
+ /*
+  * The shared screen-capture service. CoreGraphics, ScreenCaptureKit and
+- * AVFoundation all reach the ScreenCast portal through this file, so a process
+- * asks for consent once per cursor mode and reuses the resulting PipeWire
+- * remote for every stream.
++ * AVFoundation all reach the screen through this file. Where the display server
++ * hands its contents to clients (direct_capture.c), that is used: there is no
++ * dialog that could be asked, and no other program needed. Elsewhere it is the
++ * ScreenCast portal: a process asks for consent once per cursor mode and reuses
++ * the resulting PipeWire remote for every stream.
+  */
+ 
+ #include "screen_capture_backend.h"
++#include "direct_capture.h"
++#if HAVE_PIPEWIRE
+ #include "screencast_portal.h"
++#endif
+ 
+ #include <errno.h>
+ #include <pthread.h>
+@@ -25,11 +30,14 @@
+ #include <string.h>
+ #include <unistd.h>
+ 
++#if HAVE_PIPEWIRE
+ #include <darling_dbus.h>
++#endif
+ 
+ #define PROBE_TIMEOUT_MS 1500
+ #define CONSENT_TIMEOUT_MS 15000
+ 
++#if HAVE_PIPEWIRE
+ struct portal_cache
+ {
+ 	struct darling_screencast_session* session;
+@@ -37,13 +45,17 @@ struct portal_cache
+ 	uint32_t count;
+ };
+ 
++#endif
++
+ struct darling_screen_capture_stream
+ {
++	struct darling_direct_capture* direct; /* or: */
+ 	struct darling_pw_stream* pipe;
+ 	struct darling_screen_capture_callbacks callbacks;
+ 	void* user_data;
+ };
+ 
++#if HAVE_PIPEWIRE
+ static pthread_mutex_t portal_mutex = PTHREAD_MUTEX_INITIALIZER;
+ /* One session per cursor mode: the mode is fixed when SelectSources runs. */
+ static struct portal_cache portal_sessions[2];
+@@ -59,32 +71,6 @@ static struct darling_screencast_portal_api portal_api_for(int timeout_ms)
+ 	return api;
+ }
+ 
+-int darling_screen_capture_available(void)
+-{
+-	struct darling_screencast_portal_api api = portal_api_for(PROBE_TIMEOUT_MS);
+-	uint32_t sources = 0;
+-
+-	if (!api.dbus || !darling_pw_can_connect())
+-		return 0;
+-	return darling_screencast_portal_properties(&api, &sources, NULL, NULL)
+-		== DARLING_SCREENCAST_OK && sources != 0;
+-}
+-
+-int darling_screen_capture_supports_hdr(void)
+-{
+-	return darling_pw_runtime_supports_hdr();
+-}
+-
+-int darling_screen_capture_permitted(void)
+-{
+-	int permitted;
+-
+-	pthread_mutex_lock(&portal_mutex);
+-	permitted = capture_permitted;
+-	pthread_mutex_unlock(&portal_mutex);
+-	return permitted;
+-}
+-
+ static int portal_error(int result)
+ {
+ 	switch (result)
+@@ -141,16 +127,6 @@ static int ensure_portal_session(int show_cursor, int timeout_ms)
+ 	return 0;
+ }
+ 
+-int darling_screen_capture_request_access(void)
+-{
+-	int result;
+-
+-	pthread_mutex_lock(&portal_mutex);
+-	result = ensure_portal_session(0, CONSENT_TIMEOUT_MS);
+-	pthread_mutex_unlock(&portal_mutex);
+-	return result;
+-}
+-
+ static int64_t rectangle_overlap(int32_t ax, int32_t ay, int32_t aw, int32_t ah,
+ 	int32_t bx, int32_t by, int32_t bw, int32_t bh)
+ {
+@@ -248,7 +224,7 @@ static void on_param_changed(void* user_data, uint32_t id, const void* param)
+ 	(void) user_data; (void) id; (void) param;
+ }
+ 
+-int darling_screen_capture_open(int32_t x, int32_t y, uint32_t width, uint32_t height,
++static int open_portal_stream(int32_t x, int32_t y, uint32_t width, uint32_t height,
+ 	int show_cursor, int allow_hdr, const struct darling_screen_capture_callbacks* callbacks,
+ 	void* user_data, struct darling_screen_capture_stream** out)
+ {
+@@ -265,12 +241,6 @@ int darling_screen_capture_open(int32_t x, int32_t y, uint32_t width, uint32_t h
+ 	uint32_t index, count;
+ 	int fd = -1, result;
+ 
+-	if (!out)
+-		return -EINVAL;
+-	*out = NULL;
+-	if (!callbacks)
+-		return -EINVAL;
+-
+ 	pthread_mutex_lock(&portal_mutex);
+ 	result = ensure_portal_session(show_cursor, CONSENT_TIMEOUT_MS);
+ 	if (result != 0)
+@@ -333,16 +303,116 @@ int darling_screen_capture_open(int32_t x, int32_t y, uint32_t width, uint32_t h
+ 	return 0;
+ }
+ 
++#endif /* HAVE_PIPEWIRE */
++
++int darling_screen_capture_available(void)
++{
++	if (darling_direct_capture_available())
++		return 1;
++#if HAVE_PIPEWIRE
++	{
++		struct darling_screencast_portal_api api = portal_api_for(PROBE_TIMEOUT_MS);
++		uint32_t sources = 0;
++
++		return api.dbus && darling_pw_can_connect()
++			&& darling_screencast_portal_properties(&api, &sources, NULL, NULL) == DARLING_SCREENCAST_OK && sources != 0;
++	}
++#else
++	return 0;
++#endif
++}
++
++int darling_screen_capture_supports_hdr(void)
++{
++#if HAVE_PIPEWIRE
++	return darling_pw_runtime_supports_hdr();
++#else
++	return 0;
++#endif
++}
++
++int darling_screen_capture_permitted(void)
++{
++	int permitted = darling_direct_capture_available();
++
++#if HAVE_PIPEWIRE
++	if (!permitted)
++	{
++		pthread_mutex_lock(&portal_mutex);
++		permitted = capture_permitted;
++		pthread_mutex_unlock(&portal_mutex);
++	}
++#endif
++	return permitted;
++}
++
++int darling_screen_capture_request_access(void)
++{
++	int result = darling_direct_capture_available() ? 0 : -ENODEV;
++
++#if HAVE_PIPEWIRE
++	if (result != 0)
++	{
++		pthread_mutex_lock(&portal_mutex);
++		result = ensure_portal_session(0, CONSENT_TIMEOUT_MS);
++		pthread_mutex_unlock(&portal_mutex);
++	}
++#endif
++	return result;
++}
++
++int darling_screen_capture_open(int32_t x, int32_t y, uint32_t width, uint32_t height,
++	int show_cursor, int allow_hdr, const struct darling_screen_capture_callbacks* callbacks,
++	void* user_data, struct darling_screen_capture_stream** out)
++{
++	struct darling_screen_capture_stream* capture;
++	int result;
++
++	if (!out)
++		return -EINVAL;
++	*out = NULL;
++	if (!callbacks)
++		return -EINVAL;
++	if (!darling_direct_capture_available())
++	{
++#if HAVE_PIPEWIRE
++		return open_portal_stream(x, y, width, height, show_cursor, allow_hdr, callbacks, user_data, out);
++#else
++		(void) allow_hdr;
++		return -ENODEV;
++#endif
++	}
++	capture = calloc(1, sizeof(*capture));
++	if (!capture)
++		return -ENOMEM;
++	result = darling_direct_capture_open(x, y, width, height, show_cursor, callbacks, user_data, &capture->direct);
++	if (result == 0)
++		*out = capture;
++	else
++		free(capture);
++	return result;
++}
++
+ int darling_screen_capture_start(struct darling_screen_capture_stream* stream, int active)
+ {
+ 	if (!stream)
+ 		return -EINVAL;
+-	return darling_pw_stream_set_active(stream->pipe, active);
++#if HAVE_PIPEWIRE
++	if (!stream->direct)
++		return darling_pw_stream_set_active(stream->pipe, active);
++#endif
++	return darling_direct_capture_start(stream->direct, active);
+ }
+ 
+ int darling_screen_capture_wait(struct darling_screen_capture_stream* stream, int timeout_ms)
+ {
+-	return stream ? darling_pw_stream_wait(stream->pipe, timeout_ms) : -EINVAL;
++	if (!stream)
++		return -EINVAL;
++#if HAVE_PIPEWIRE
++	if (!stream->direct)
++		return darling_pw_stream_wait(stream->pipe, timeout_ms);
++#endif
++	return darling_direct_capture_wait(stream->direct, timeout_ms);
+ }
+ 
+ struct darling_pw_stream* darling_screen_capture_pipe(struct darling_screen_capture_stream* stream)
+@@ -354,8 +424,15 @@ void darling_screen_capture_close(struct darling_screen_capture_stream* stream)
+ {
+ 	if (!stream)
+ 		return;
+-	darling_pw_stream_set_active(stream->pipe, 0);
+-	darling_pw_stream_destroy(stream->pipe);
++#if HAVE_PIPEWIRE
++	if (!stream->direct)
++	{
++		darling_pw_stream_set_active(stream->pipe, 0);
++		darling_pw_stream_destroy(stream->pipe);
++	}
++#endif
++	if (stream->direct)
++		darling_direct_capture_close(stream->direct);
+ 	free(stream);
+ }
+ 

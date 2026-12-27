@@ -1,0 +1,59 @@
+diff --git a/src/external/installer/src/pkg/ChoiceScript.mm b/src/external/installer/src/pkg/ChoiceScript.mm
+index decde19..b1004cf 100644
+--- a/src/external/installer/src/pkg/ChoiceScript.mm
++++ b/src/external/installer/src/pkg/ChoiceScript.mm
+@@ -1,4 +1,5 @@
+ #include "ChoiceScript.h"
++#include "ReceiptsDb.h"
+ #include <dlfcn.h>
+ #include <cctype>
+ #include <cstring>
+@@ -244,6 +245,17 @@ namespace
+ 		return jsonString(ctx, plistAsJSON(stringArgument(ctx, args, argc, exception), true));
+ 	}
+ 
++	// __receiptJSON(identifier): what an earlier installation of that package left, undefined if there was none
++	JSValueRef receiptJSON(JSContextRef ctx, JSObjectRef, JSObjectRef, size_t argc, const JSValueRef args[], JSValueRef* exception)
++	{
++		ReceiptsDb::InstalledPackageInfo info;
++		std::string identifier = stringArgument(ctx, args, argc, exception);
++
++		if (identifier.empty() || identifier.find('/') != std::string::npos || !ReceiptsDb::getInstalledPackageInfo(identifier.c_str(), info))
++			return loadApi()->ValueMakeUndefined(ctx);
++		return jsonString(ctx, "{\"id\":" + quote(info.identifier) + ",\"identifier\":" + quote(info.identifier) + ",\"version\":" + quote(info.version) + "}");
++	}
++
+ 	// __run(program, args...): the exit code, or undefined if the program was not executed
+ 	JSValueRef runProgram(JSContextRef ctx, JSObjectRef, JSObjectRef, size_t argc, const JSValueRef args[], JSValueRef* exception)
+ 	{
+@@ -388,6 +400,7 @@ std::unique_ptr<ChoiceScript> ChoiceScript::create(const std::string& targetMoun
+ 		{ "__bundleJSON", bundleJSON },
+ 		{ "__log", logEntry },
+ 		{ "__run", runProgram },
++		{ "__receiptJSON", receiptJSON },
+ 	};
+ 	for (const auto& native : natives)
+ 	{
+@@ -441,6 +454,8 @@ std::unique_ptr<ChoiceScript> ChoiceScript::create(const std::string& targetMoun
+ 		"  log: __log\n"
+ 		"};\n"
+ 		"var my = { target: { mountpoint: " + quote(targetMountPoint) + ", systemVersion: " + systemVersion(targetMountPoint) + ",\n"
++		// Asked by packages that replace another one (macFUSE); most only ask whether it is null
++		"                     receiptForIdentifier: function (identifier) { var j = __receiptJSON(identifier); return j === undefined ? null : JSON.parse(j); },\n"
+ 		"                     availableKilobytes: " + std::to_string((long long) availableKilobytes) + " },\n"
+ 		"           result: {} };\n"
+ 		"var choices = {};\n";
+diff --git a/src/external/installer/src/pkg/Installer.cpp b/src/external/installer/src/pkg/Installer.cpp
+index 251d1af..fb2289b 100644
+--- a/src/external/installer/src/pkg/Installer.cpp
++++ b/src/external/installer/src/pkg/Installer.cpp
+@@ -1592,7 +1592,8 @@ int Installer::runScript(const char* scriptName, const char* scriptTempDir, cons
+ 		setenv("INSTALLER_TEMP", scriptTempDir, 1);
+ 		setenv("TMPDIR", scriptTempDir, 1);
+ 
+-		execl(scriptName, scriptName, m_pkg, installLocation, m_target.c_str(), nullptr);
++		// $1 the package, $2 the destination, $3 its volume, $4 the root of the running system
++		execl(scriptName, scriptName, m_pkg, installLocation, m_target.c_str(), "/", nullptr);
+ 
+ 		int launchError = errno;
+ 		write(pipes[1], &launchError, sizeof(launchError));

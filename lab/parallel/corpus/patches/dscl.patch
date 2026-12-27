@@ -1,0 +1,721 @@
+diff --git a/src/external/DSTools/CMakeLists.txt b/src/external/DSTools/CMakeLists.txt
+index 9870fa0..0a2c1be 100644
+--- a/src/external/DSTools/CMakeLists.txt
++++ b/src/external/DSTools/CMakeLists.txt
+@@ -40,6 +40,10 @@ install(FILES
+ 	DESTINATION libexec/darling/usr/share/man/man8
+ )
+ 
++# Apple's dscl (below) needs the DirectoryService daemon. This one works on the files that Libinfo reads.
++add_darling_executable(dscl darling/dscl.c)
++install(TARGETS dscl DESTINATION libexec/darling/usr/bin)
++
+ #add_darling_executable(dscl
+ #	dscl/dscl.m
+ #	dscl/PathManager.m
+diff --git a/src/external/DSTools/darling/dscl.c b/src/external/DSTools/darling/dscl.c
+new file mode 100644
+index 0000000..15f4fbc
+--- /dev/null
++++ b/src/external/DSTools/darling/dscl.c
+@@ -0,0 +1,700 @@
++/*
++ * dscl: reads and changes user and group records, as macOS's tool of that name does for the local node.
++ *
++ * Apple's dscl (../dscl) speaks to the DirectoryService daemon, which Darling doesn't have. Here the records are
++ * where the rest of Darling looks for them (Libinfo): /etc/passwd, /etc/master.passwd and /etc/group. What has no
++ * place there (a picture, IsHidden, a record that has no number yet) is kept in /var/db/dslocal/darling-attributes.
++ * How answers are written was taken from Apple's published source of the tool.
++ *
++ * Copyright (C) 2026 Darling Developers. GPL version 3 or later, as Darling.
++ */
++#include <sys/types.h>
++#include <sys/file.h>
++#include <sys/stat.h>
++#include <ctype.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <strings.h>
++#include <unistd.h>
++
++#ifndef ROOT /* the test puts a folder here */
++#define ROOT ""
++#endif
++#define EXTRA "/private/var/db/dslocal/darling-attributes"
++#define STANDARD "dsAttrTypeStandard:"
++#define NATIVE "dsAttrTypeNative:"
++
++enum { OK = 0, PERMISSION = -14120, ATTRIBUTE_NOT_FOUND = -14134, RECORD_NOT_FOUND = -14136, UNKNOWN_NODE = -14008, INVALID_RECORD_TYPE = -14130, NOT_IMPLEMENTED = -14292, IO_TROUBLE = -14470 };
++
++struct attribute { char *key; char **values; size_t count; };
++struct record { int kind; char *name; struct attribute *attributes; size_t count; int gone; };
++
++static const char *const kinds[] = { "Users", "Groups" };
++static const char *const standard[] = { "AppleMetaNodeLocation", "AuthenticationAuthority", "Comment", "EMailAddress", "FirstName", "GeneratedUID", "GroupMembers", "GroupMembership", "HomeDirectory", "HomeDirectoryQuota",
++	"JPEGPhoto", "LastName", "NFSHomeDirectory", "NestedGroups", "Password", "PasswordPolicyOptions", "PhoneNumber", "Picture", "PrimaryGroupID", "RealName", "RecordName", "RecordType", "SMBSID", "UniqueID", "UserShell" };
++static struct record *records;
++static size_t record_count;
++static int raw;
++static const char *root(void) { return ROOT; }
++
++static void *need(void *p) { if (p == NULL) { fputs("dscl: out of memory\n", stderr); exit(1); } return p; }
++static char *copy(const char *s) { return need(strdup(s)); }
++static char *text(const char *format, ...)
++{
++	char *s;
++	va_list list;
++
++	va_start(list, format);
++	if (vasprintf(&s, format, list) < 0)
++		s = NULL;
++	va_end(list);
++	return need(s);
++}
++
++/* The full name of a key: UniqueID is dsAttrTypeStandard:UniqueID, and what macOS doesn't know is native. */
++static char *full(const char *key)
++{
++	size_t i;
++
++	if (strncmp(key, "dsAttrType", 10) == 0)
++		return copy(key);
++	for (i = 0; i < sizeof(standard) / sizeof(*standard); i++)
++		if (strcmp(standard[i], key) == 0)
++			return text(STANDARD "%s", key);
++	return text(NATIVE "%s", key);
++}
++
++static struct attribute *find(struct record *r, const char *key)
++{
++	char *k = full(key);
++	size_t i;
++
++	for (i = 0; i < r->count; i++)
++		if (strcmp(r->attributes[i].key, k) == 0)
++			break;
++	free(k);
++	return i < r->count ? &r->attributes[i] : NULL;
++}
++
++static const char *first(struct record *r, const char *key)
++{
++	struct attribute *a = find(r, key);
++	return a != NULL && a->count > 0 ? a->values[0] : NULL;
++}
++
++static void append(struct record *r, const char *key, const char *value)
++{
++	struct attribute *a = find(r, key);
++
++	if (a == NULL) {
++		r->attributes = need(realloc(r->attributes, (r->count + 1) * sizeof(*a)));
++		a = &r->attributes[r->count++];
++		a->key = full(key);
++		a->values = NULL;
++		a->count = 0;
++	}
++	if (value != NULL) {
++		a->values = need(realloc(a->values, (a->count + 1) * sizeof(*a->values)));
++		a->values[a->count++] = copy(value);
++	}
++}
++
++static void clear(struct record *r, const char *key)
++{
++	struct attribute *a = find(r, key);
++	if (a != NULL)
++		*a = r->attributes[--r->count];
++}
++
++static struct record *lookup(int kind, const char *name, int make)
++{
++	struct record *r;
++	size_t i;
++
++	for (i = 0; i < record_count; i++) {
++		struct attribute *names;
++		size_t j;
++
++		r = &records[i];
++		if (r->kind != kind || r->gone)
++			continue;
++		if (strcmp(r->name, name) == 0)
++			return r;
++		names = find(r, "RecordName");
++		for (j = 0; names != NULL && j < names->count; j++)
++			if (strcmp(names->values[j], name) == 0)
++				return r;
++	}
++	if (!make)
++		return NULL;
++	records = need(realloc(records, (record_count + 1) * sizeof(*records)));
++	r = &records[record_count++];
++	memset(r, 0, sizeof(*r));
++	r->kind = kind;
++	r->name = copy(name);
++	append(r, "RecordName", name);
++	append(r, "AppleMetaNodeLocation", "/Local/Default");
++	append(r, "RecordType", kind ? "dsRecTypeStandard:Groups" : "dsRecTypeStandard:Users");
++	return r;
++}
++
++/* ---- the files ---- */
++
++static FILE *open_file(const char *path) { char *p = text("%s%s", root(), path); FILE *f = fopen(p, "r"); free(p); return f; }
++
++static size_t cut(char *line, char **field, size_t most, char sign)
++{
++	size_t n = 0;
++
++	line[strcspn(line, "\r\n")] = '\0';
++	while (n < most) {
++		field[n++] = line;
++		if ((line = strchr(line, sign)) == NULL)
++			break;
++		*line++ = '\0';
++	}
++	return n;
++}
++
++static char *coded(const char *s, int back)
++{
++	char *out = need(malloc(3 * strlen(s) + 1)), *o = out;
++	unsigned int c;
++
++	for (; *s != '\0'; s++) {
++		if (back && *s == '%' && sscanf(s + 1, "%2x", &c) == 1) {
++			*o++ = c;
++			s += 2;
++		} else if (!back && (*s == '%' || (unsigned char) *s < 0x20))
++			o += sprintf(o, "%%%02x", (unsigned char) *s);
++		else
++			*o++ = *s;
++	}
++	*o = '\0';
++	return out;
++}
++
++static void load(void)
++{
++	char *line = NULL, *f[10];
++	size_t room = 0, n;
++	FILE *file;
++
++	if ((file = open_file("/private/etc/passwd")) != NULL) {
++		while (getline(&line, &room, file) > 0) {
++			struct record *r;
++
++			if (*line == '#' || (n = cut(line, f, 7, ':')) < 7 || *f[0] == '\0' || lookup(0, f[0], 0) != NULL)
++				continue;
++			r = lookup(0, f[0], 1);
++			append(r, "Password", "********");
++			append(r, "UniqueID", f[2]);
++			append(r, "PrimaryGroupID", f[3]);
++			append(r, "RealName", f[4]);
++			append(r, "NFSHomeDirectory", f[5]);
++			append(r, "UserShell", f[6]);
++		}
++		fclose(file);
++	}
++	if ((file = open_file("/private/etc/group")) != NULL) {
++		while (getline(&line, &room, file) > 0) {
++			struct record *r;
++			char *member, *rest;
++
++			if (*line == '#' || (n = cut(line, f, 4, ':')) < 3 || *f[0] == '\0' || lookup(1, f[0], 0) != NULL)
++				continue;
++			r = lookup(1, f[0], 1);
++			append(r, "Password", "*");
++			append(r, "PrimaryGroupID", f[2]);
++			for (rest = n > 3 ? f[3] : NULL; (member = strsep(&rest, ",")) != NULL;)
++				if (*member != '\0')
++					append(r, "GroupMembership", member);
++		}
++		fclose(file);
++	}
++	if ((file = open_file(EXTRA)) != NULL) {
++		char *fresh = NULL; /* the attribute that is being read: its first line replaces what the other files said */
++
++		while (getline(&line, &room, file) > 0) {
++			struct record *r;
++			char *id, *value;
++
++			if ((n = cut(line, f, 4, '\t')) < 2)
++				continue;
++			r = lookup(strcmp(f[0], kinds[1]) == 0, f[1], 1);
++			if (n < 3)
++				continue;
++			id = text("%s/%s/%s", f[0], f[1], f[2]);
++			if (fresh == NULL || strcmp(fresh, id) != 0)
++				clear(r, f[2]);
++			free(fresh);
++			fresh = id;
++			value = n > 3 ? coded(f[3], 1) : NULL;
++			append(r, f[2], value);
++			free(value);
++		}
++		free(fresh);
++		fclose(file);
++	}
++	free(line);
++	for (n = 0; n < record_count; n++) {
++		const char *number = first(&records[n], records[n].kind ? "PrimaryGroupID" : "UniqueID");
++		char uuid[40];
++
++		if (number == NULL || first(&records[n], "GeneratedUID") != NULL)
++			continue;
++		snprintf(uuid, sizeof(uuid), records[n].kind ? "ABCDEFAB-CDEF-ABCD-EFAB-CDEF%08X" : "FFFFEEEE-DDDD-CCCC-BBBB-AAAA%08X", (unsigned int) strtol(number, NULL, 10));
++		append(&records[n], "GeneratedUID", uuid);
++	}
++}
++
++static int whole(struct record *r) { return first(r, "PrimaryGroupID") != NULL && (r->kind == 1 || first(r, "UniqueID") != NULL); }
++
++/* A field of a colon file: what would break the line is left out. */
++static void field(FILE *f, struct record *r, const char *key, const char *otherwise)
++{
++	const char *s = first(r, key);
++
++	for (s = s != NULL ? s : otherwise; *s != '\0'; s++)
++		if (*s != ':' && *s != '\n' && *s != '\r')
++			fputc(*s, f);
++}
++
++static void put_line(FILE *out, struct record *r, int file, const char *password, const char *middle)
++{
++	size_t i;
++
++	fprintf(out, "%s:%s:", r->name, password);
++	if (r->kind == 1) {
++		struct attribute *members = find(r, "GroupMembership");
++
++		field(out, r, "PrimaryGroupID", "");
++		fputc(':', out);
++		for (i = 0; members != NULL && i < members->count; i++)
++			fprintf(out, "%s%s", i ? "," : "", members->values[i]);
++	} else {
++		field(out, r, "UniqueID", "");
++		fputc(':', out);
++		field(out, r, "PrimaryGroupID", "");
++		fputc(':', out);
++		if (file == 1)
++			fprintf(out, "%s:", middle);
++		field(out, r, "RealName", "");
++		fputc(':', out);
++		field(out, r, "NFSHomeDirectory", "/var/empty");
++		fputc(':', out);
++		field(out, r, "UserShell", "/usr/bin/false");
++	}
++	fputc('\n', out);
++}
++
++/* Which attributes a line of passwd or group holds itself, and which are worked out */
++static int elsewhere(struct record *r, struct attribute *a)
++{
++	static const char *const held[2][8] = { { "UniqueID", "PrimaryGroupID", "RealName", "NFSHomeDirectory", "UserShell", "Password" }, { "PrimaryGroupID", "GroupMembership", "Password" } };
++	const char *key = strchr(a->key, ':') + 1;
++	size_t i;
++
++	if (strcmp(key, "AppleMetaNodeLocation") == 0 || strcmp(key, "RecordType") == 0)
++		return 0;
++	if (strcmp(key, "RecordName") == 0)
++		return a->count > 1;
++	if (strcmp(key, "GeneratedUID") == 0)
++		return a->count > 0 && strncmp(a->values[0], r->kind ? "ABCDEFAB-CDEF-ABCD-EFAB-CDEF" : "FFFFEEEE-DDDD-CCCC-BBBB-AAAA", 28) != 0;
++	for (i = 0; whole(r) && held[r->kind][i] != NULL; i++)
++		if (strcmp(held[r->kind][i], key) == 0)
++			return strcmp(key, "GroupMembership") != 0 && a->count > 1;
++	return strcmp(key, "Password") != 0 && a->count > 0;
++}
++
++/* Each file is written anew beside the old one and then takes its place. Lines that aren't ours (comments) stay, and so does every record that didn't change. CHANGED: the record to write, NULL when one was removed. */
++static int save(struct record *changed)
++{
++	static const char *const files[] = { "/private/etc/passwd", "/private/etc/master.passwd", "/private/etc/group" };
++	char *line = NULL, *path, *part;
++	size_t room = 0, i, j, k;
++	FILE *in, *out;
++
++	for (i = 0; i < 4; i++) {
++		const char *name = i < 3 ? files[i] : EXTRA;
++		int kind = i == 2, done = 0;
++		struct stat old;
++
++		if (i < 3 && changed != NULL && changed->kind != kind)
++			continue;
++		path = text("%s%s", root(), name);
++		part = text("%s.dscl.%d", path, (int) getpid());
++		if (i == 3) {
++			char *p;
++			for (p = path + strlen(root()) + 1; (p = strchr(p, '/')) != NULL; p++) {
++				*p = '\0';
++				mkdir(path, 0755);
++				*p = '/';
++			}
++		}
++		in = fopen(path, "r");
++		if (in != NULL)
++			fstat(fileno(in), &old);
++		if ((out = fopen(part, "w")) == NULL) {
++			int why = errno;
++			if (in != NULL)
++				fclose(in);
++			return why == EACCES || why == EPERM || why == EROFS ? PERMISSION : IO_TROUBLE;
++		}
++		fchmod(fileno(out), in != NULL ? old.st_mode & 0777 : i == 1 || i == 3 ? 0600 : 0644);
++		if (in != NULL && fchown(fileno(out), old.st_uid, old.st_gid) != 0) { /* the owner is ours then */ }
++		if (i < 3) {
++			while (in != NULL && getline(&line, &room, in) > 0) {
++				char *copy_of = copy(line), *f[10];
++				struct record *r = NULL;
++				size_t n = *line == '#' ? 0 : cut(copy_of, f, 10, ':');
++
++				for (j = 0; n >= 3 && j < record_count; j++)
++					if (records[j].kind == kind && strcmp(records[j].name, f[0]) == 0) {
++						r = &records[j];
++						if (!r->gone)
++							break;
++					}
++				if (r != NULL && r->gone)
++					;
++				else if (r != NULL && r == changed && whole(r)) {
++					char *middle = n > 6 && i == 1 ? text("%s:%s:%s", f[4], f[5], f[6]) : copy(":0:0");
++					put_line(out, r, i, f[1], middle);
++					free(middle);
++					done = 1;
++				} else if (r == NULL || r != changed)
++					fputs(line, out);
++				free(copy_of);
++			}
++			if (changed != NULL && !done && whole(changed))
++				put_line(out, changed, i, "*", ":0:0");
++		} else {
++			for (j = 0; j < record_count; j++) {
++				struct record *r = &records[j];
++
++				if (r->gone)
++					continue;
++				if (!whole(r))
++					fprintf(out, "%s\t%s\n", kinds[r->kind], r->name);
++				for (k = 0; k < r->count; k++) {
++					struct attribute *a = &r->attributes[k];
++					size_t v;
++
++					for (v = 0; elsewhere(r, a) && v < a->count; v++) {
++						char *value = coded(a->values[v], 0);
++						fprintf(out, "%s\t%s\t%s\t%s\n", kinds[r->kind], r->name, a->key, value);
++						free(value);
++					}
++				}
++			}
++		}
++		if (in != NULL)
++			fclose(in);
++		if (ferror(out) | fclose(out) || rename(part, path) != 0) {
++			unlink(part);
++			return IO_TROUBLE;
++		}
++		free(path);
++		free(part);
++	}
++	free(line);
++	return OK;
++}
++
++/* ---- the answers ---- */
++
++static const char *plain(const char *key) { return !raw && strncmp(key, "ds", 2) == 0 && strncmp(key, NATIVE, strlen(NATIVE)) != 0 && strrchr(key, ':') != NULL ? strrchr(key, ':') + 1 : key; }
++
++static void print_attribute(struct attribute *a)
++{
++	size_t i;
++	int spaces = 0;
++
++	printf("%s:", plain(a->key));
++	for (i = 0; i < a->count; i++)
++		spaces |= strchr(a->values[i], ' ') != NULL;
++	for (i = 0; i < a->count; i++)
++		printf(spaces ? "\n %s" : " %s", a->values[i]);
++	putchar('\n');
++}
++
++static int by_key(const void *a, const void *b) { return strcasecmp(((const struct attribute *) a)->key, ((const struct attribute *) b)->key); }
++
++static void print_record(struct record *r, char **keys, int count)
++{
++	size_t i;
++	int j;
++
++	qsort(r->attributes, r->count, sizeof(*r->attributes), by_key);
++	for (i = 0; i < r->count; i++) {
++		struct attribute *a = &r->attributes[i];
++
++		for (j = 0; j < count; j++) {
++			char *k = full(keys[j]);
++			int same = strcmp(k, a->key) == 0;
++			free(k);
++			if (same)
++				break;
++		}
++		if (count == 0 || j < count)
++			print_attribute(a);
++	}
++	for (j = 0; j < count; j++) {
++		fflush(stdout);
++		if (find(r, keys[j]) == NULL)
++			fprintf(stderr, "No such key: %s\n", keys[j]);
++	}
++}
++
++static int by_number(const void *a, const void *b)
++{
++	const struct record *x = a, *y = b;
++	return x->kind != y->kind ? x->kind - y->kind : strcmp(x->name, y->name);
++}
++
++static int list(int kind, const char *key)
++{
++	size_t i, j, wide = 0;
++
++	qsort(records, record_count, sizeof(*records), by_number);
++	for (i = 0; key != NULL && i < record_count; i++)
++		if (records[i].kind == kind && first(&records[i], key) != NULL && strlen(records[i].name) > wide)
++			wide = strlen(records[i].name);
++	for (i = 0; i < record_count; i++) {
++		struct attribute *a;
++
++		if (records[i].kind != kind)
++			continue;
++		if (key == NULL) {
++			puts(records[i].name);
++			continue;
++		}
++		if ((a = find(&records[i], key)) == NULL || a->count == 0)
++			continue;
++		printf("%-*s", (int) wide + 2, records[i].name);
++		for (j = 0; j < a->count; j++)
++			printf(" %s", a->values[j]);
++		putchar('\n');
++	}
++	return OK;
++}
++
++static int search(int kind, const char *key, const char *value)
++{
++	size_t i, j;
++
++	qsort(records, record_count, sizeof(*records), by_number);
++	for (i = 0; i < record_count; i++) {
++		struct attribute *a = records[i].kind == kind ? find(&records[i], key) : NULL;
++
++		for (j = 0; a != NULL && j < a->count; j++)
++			if (strcasecmp(a->values[j], value) == 0)
++				break;
++		if (a == NULL || j == a->count)
++			continue;
++		printf("%s\t\t%s = (\n", records[i].name, plain(a->key));
++		for (j = 0; j < a->count; j++) {
++			const char *v = a->values[j];
++			int bare = *v != '\0' && v[strspn(v, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_$./")] == '\0';
++			printf(bare ? "    %s%s\n" : "    \"%s\"%s\n", v, j + 1 < a->count ? "," : "");
++		}
++		puts(")");
++	}
++	return OK;
++}
++
++static const char *words_for(int status)
++{
++	switch (status) {
++	case PERMISSION: return "eDSPermissionError";
++	case ATTRIBUTE_NOT_FOUND: return "eDSAttributeNotFound";
++	case RECORD_NOT_FOUND: return "eDSRecordNotFound";
++	case UNKNOWN_NODE: return "eDSUnknownNodeName";
++	case INVALID_RECORD_TYPE: return "eDSInvalidRecordType";
++	case NOT_IMPLEMENTED: return "eNotHandledByThisNode";
++	default: return "eDSOperationFailed";
++	}
++}
++
++static int usage(void)
++{
++	fputs("usage: dscl [-q] [-raw] [-u user] [-P password] datasource [command]\n"
++	      "datasource: . or localhost\n"
++	      "commands:\n"
++	      "    -read      <path> [<key>...]\n"
++	      "    -readall   <path> [<key>...]\n"
++	      "    -list      <path> [<key>]\n"
++	      "    -search    <path> <key> <val>\n"
++	      "    -create    <record path> [<key> [<val>...]]\n"
++	      "    -append    <record path> <key> <val>...\n"
++	      "    -merge     <record path> <key> <val>...\n"
++	      "    -change    <record path> <key> <old value> <new value>\n"
++	      "    -delete    <path> [<key> [<val>...]]\n", stderr);
++	return 64;
++}
++
++static int run(const char *command, char **args, int count)
++{
++	const char *path = count > 0 ? args[0] : "/", *slash;
++	char type[64];
++	int kind, status = OK, i;
++	struct record *r;
++	struct attribute *a;
++	size_t j;
++
++	args++, count--;
++	/* /Local/Default/Users/x, as seen from localhost, and /Users/x are the same */
++	if (strncmp(path, "/Local/Default", 14) == 0)
++		path += 14;
++	else if (strncmp(path, "/Search", 7) == 0)
++		path += 7;
++	path += strspn(path, "/");
++	slash = strchr(path, '/');
++	snprintf(type, sizeof(type), "%.*s", (int) (slash != NULL ? (size_t) (slash - path) : strlen(path)), path);
++	if (strncmp(type, "dsRecTypeStandard:", 18) == 0)
++		memmove(type, type + 18, strlen(type + 18) + 1);
++	while (slash != NULL && *slash == '/')
++		slash++;
++	if (slash != NULL && *slash == '\0')
++		slash = NULL;
++	if (*type == '\0') {
++		if (strcmp(command, "list") == 0 || strcmp(command, "ls") == 0)
++			puts("Groups\nUsers");
++		else if (strcmp(command, "read") != 0 && strcmp(command, "cat") != 0)
++			return usage();
++		return OK;
++	}
++	kind = strcasecmp(type, kinds[0]) == 0 ? 0 : strcasecmp(type, kinds[1]) == 0 ? 1 : -1;
++	if (kind < 0) /* computers, printers ...: there are none */
++		return strcmp(command, "list") == 0 || strcmp(command, "search") == 0 || strcmp(command, "readall") == 0 ? OK : INVALID_RECORD_TYPE;
++
++	if (strcmp(command, "list") == 0 || strcmp(command, "ls") == 0)
++		return list(kind, count > 0 ? args[0] : NULL);
++	if (strcmp(command, "search") == 0)
++		return count < 2 ? usage() : search(kind, args[0], args[1]);
++	if (strcmp(command, "readall") == 0) {
++		qsort(records, record_count, sizeof(*records), by_number);
++		for (j = 0, i = 0; j < record_count; j++)
++			if (records[j].kind == kind) {
++				if (i++)
++					puts("-");
++				print_record(&records[j], args, count);
++			}
++		return OK;
++	}
++	if (slash == NULL)
++		return usage();
++	r = lookup(kind, slash, 0);
++	if (strcmp(command, "read") == 0 || strcmp(command, "cat") == 0 || strcmp(command, ".") == 0) {
++		if (r == NULL)
++			return RECORD_NOT_FOUND;
++		print_record(r, args, count);
++		return OK;
++	}
++	if (strcmp(command, "create") == 0 || strcmp(command, "mk") == 0) {
++		if (r == NULL)
++			r = lookup(kind, slash, 1);
++		if (count > 0) {
++			clear(r, args[0]);
++			append(r, args[0], NULL);
++			for (i = 1; i < count; i++)
++				append(r, args[0], args[i]);
++		}
++	} else if (r == NULL)
++		return RECORD_NOT_FOUND;
++	else if (strcmp(command, "append") == 0 || strcmp(command, "merge") == 0) {
++		if (count < 2)
++			return usage();
++		for (i = 1; i < count; i++) {
++			a = find(r, args[0]);
++			for (j = 0; *command == 'm' && a != NULL && j < a->count; j++)
++				if (strcmp(a->values[j], args[i]) == 0)
++					break;
++			if (*command == 'a' || a == NULL || j == a->count)
++				append(r, args[0], args[i]);
++		}
++	} else if (strcmp(command, "change") == 0) {
++		if (count < 3)
++			return usage();
++		if ((a = find(r, args[0])) == NULL)
++			return ATTRIBUTE_NOT_FOUND;
++		for (j = 0; j < a->count && strcmp(a->values[j], args[1]) != 0; j++);
++		if (j == a->count)
++			return ATTRIBUTE_NOT_FOUND;
++		a->values[j] = copy(args[2]);
++	} else if (strcmp(command, "delete") == 0 || strcmp(command, "rm") == 0) {
++		if (count == 0) {
++			r->gone = 1;
++			r = NULL;
++		} else if ((a = find(r, args[0])) == NULL)
++			return ATTRIBUTE_NOT_FOUND;
++		else if (count == 1)
++			clear(r, args[0]);
++		else
++			for (i = 1; i < count; i++) {
++				for (j = 0; j < a->count && strcmp(a->values[j], args[i]) != 0; j++);
++				if (j == a->count)
++					status = ATTRIBUTE_NOT_FOUND;
++				else
++					memmove(a->values + j, a->values + j + 1, (--a->count - j) * sizeof(*a->values));
++			}
++	} else
++		return NOT_IMPLEMENTED; /* passwords and property lists inside of attributes */
++	if (status == OK && r != NULL && (a = find(r, "RecordName")) != NULL && a->count > 0 && strcmp(a->values[0], r->name) != 0) {
++		/* another name: the old line goes, the new one is added */
++		struct record *new = lookup(kind, a->values[0], 1);
++		char *name = new->name;
++
++		r = lookup(kind, slash, 0);
++		*new = *r;
++		new->name = name;
++		r->gone = 1;
++		r->attributes = NULL;
++		r->count = 0;
++		r = new;
++	}
++	return status != OK ? status : save(r);
++}
++
++int main(int argc, char **argv)
++{
++	const char *command;
++	char *lock;
++	int i = 1, status, held;
++
++	for (; i < argc && argv[i][0] == '-'; i++) {
++		if (strcmp(argv[i], "-raw") == 0)
++			raw = 1;
++		else if (strcmp(argv[i], "-u") == 0 || strcmp(argv[i], "-P") == 0 || strcmp(argv[i], "-f") == 0)
++			i++;
++		else if (strcmp(argv[i], "-q") != 0 && strcmp(argv[i], "-p") != 0 && strcmp(argv[i], "-url") != 0)
++			return usage();
++	}
++	if (i + 1 >= argc)
++		return usage();
++	if (strcmp(argv[i], ".") != 0 && strcmp(argv[i], "localhost") != 0 && strcmp(argv[i], "localonly") != 0 && strncmp(argv[i], "/Local", 6) != 0 && strncmp(argv[i], "/Search", 7) != 0) {
++		fprintf(stderr, "Data source (%s) is not valid.\n", argv[i]);
++		return -UNKNOWN_NODE & 0xFF;
++	}
++	command = argv[i + 1] + strspn(argv[i + 1], "-");
++	/* Two at a time would lose each other's changes. The file is replaced by whoever changes it: a lock on the old one is worth nothing. */
++	lock = text("%s/private/etc/passwd", root());
++	while ((held = open(lock, O_RDONLY)) >= 0) {
++		struct stat mine, now;
++
++		if (flock(held, LOCK_EX) != 0 || fstat(held, &mine) != 0 || stat(lock, &now) != 0 || mine.st_ino == now.st_ino)
++			break;
++		close(held);
++	}
++	free(lock);
++	load();
++	status = run(command, argv + i + 2, argc - i - 2);
++	fflush(stdout);
++	if (status < 0)
++		fprintf(stderr, "<dscl_cmd> DS Error: %d (%s)\n", status, words_for(status));
++	return status < 0 ? -status & 0xFF : status;
++}

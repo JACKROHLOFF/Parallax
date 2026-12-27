@@ -1,0 +1,11 @@
+{
+  "title": "Network.framework: services are announced and found",
+  "repositories": [
+    {
+      "repo": "darling-libnetwork",
+      "folders": ["*"],
+      "commits": [{"message": "Listeners announce services, browsers find them", "from": [{"patch": "network-services"}]}]
+    }
+  ],
+  "tests": []
+}

@@ -1,0 +1,28 @@
+# macOS 27.3.1, arm64
+fresh: visible 0 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen 1 bac
+first 1
+saved at once: no
+the same again 1
+another window, neither shown 0
+second: visible 0 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen 1 ba
+shown: visible 1 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 1 canMain 1 key 0 screen 1 bac
+another window, the first shown 0
+a third, two shown 0
+third: visible 0 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen 1 bac
+out: visible 0 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen 1 backi
+after orderOut 0
+closed: visible 0 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen 1 ba
+after close 0
+empty 1
+empty name: visible 0 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen
+using name two 0, unknown 0, empty 0
+mask 0: visible 0 occlusion 8192 zoomed 1 number>0 1 listed 1 canKey 0 canMain 0 key 0 screen 1 ba
+mask 1: visible 0 occlusion 8192 zoomed 1 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen 1 ba
+mask 3: visible 0 occlusion 8192 zoomed 1 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen 1 ba
+mask 7: visible 0 occlusion 8192 zoomed 1 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen 1 ba
+mask 15: visible 0 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen 1 b
+mask 32783: visible 0 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 1 canMain 0 key 0 screen
+mask 128: visible 0 occlusion 8192 zoomed 1 number>0 1 listed 1 canKey 0 canMain 0 key 0 screen 1
+mask 16: visible 0 occlusion 8192 zoomed 1 number>0 1 listed 1 canKey 0 canMain 0 key 0 screen 1 b
+mask 8: visible 0 occlusion 8192 zoomed 0 number>0 1 listed 1 canKey 0 canMain 0 key 0 screen 1 ba
+ended 0

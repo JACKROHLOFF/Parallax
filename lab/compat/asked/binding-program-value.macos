@@ -1,0 +1,15 @@
+field setStringValue: 0 sets, model unchanged
+field setObjectValue: 0 sets, model unchanged
+field cell setStringValue: 0 sets, model unchanged
+box setState: 0 sets, model unchanged
+box setIntValue: 0 sets, model unchanged
+box cell setState: 0 sets, model unchanged
+box performClick: 1 sets, model changed
+slider setDoubleValue: 0 sets, model unchanged
+slider cell setDoubleValue: 0 sets, model unchanged
+stepper setIntegerValue: 0 sets, model unchanged
+popup selectItemAtIndex: 0 sets, model unchanged
+popup selectItemWithTitle: 0 sets, model unchanged
+date setDateValue: 0 sets, model unchanged
+well setColor: 0 sets, model unchanged
+ended 134

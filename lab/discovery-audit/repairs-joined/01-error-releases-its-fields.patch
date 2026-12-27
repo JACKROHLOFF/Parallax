@@ -1,0 +1,44 @@
+diff --git a/src/external/corefoundation/NSError.m b/src/external/corefoundation/NSError.m
+index 8909dd506..c95e6ffe9 100644
+--- a/src/external/corefoundation/NSError.m
++++ b/src/external/corefoundation/NSError.m
+@@ -113,6 +113,13 @@ static id userInfoValue(NSError *error, NSString *key)
+     return CFErrorGetTypeID();
+ }
+ 
++- (void)dealloc
++{
++    [_domain release];
++    [_userInfo release];
++    [super dealloc];
++}
++
+ + (instancetype)errorWithDomain:(NSString *)domain code:(NSInteger)code userInfo:(NSDictionary *)dict
+ {
+     return [[[self alloc] initWithDomain:domain code:code userInfo:dict] autorelease];
+diff --git a/src/external/corefoundation/tests/nserror-releases-its-fields.m b/src/external/corefoundation/tests/nserror-releases-its-fields.m
+new file mode 100644
+index 000000000..ef431bee6
+--- /dev/null
++++ b/src/external/corefoundation/tests/nserror-releases-its-fields.m
+@@ -0,0 +1,20 @@
++// An NSError that goes lets go of its domain and user info. Before, both stayed for ever.
++//   clang -o t nserror-releases-its-fields.m -framework Foundation && ./t
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++static int failed;
++static void is(const char *what, int good) { printf("%s %s\n", good ? "ok" : "FAIL", what); failed += !good; }
++static int gone;
++@interface Probe : NSObject @end
++@implementation Probe - (void) dealloc { gone++; [super dealloc]; } @end
++static NSDictionary *info(void) { Probe *p = [Probe new]; NSDictionary *d = [NSDictionary dictionaryWithObject: p forKey: @"probe"]; [p release]; return d; }
++int main(void) {
++    @autoreleasepool { [[[NSError alloc] initWithDomain: @"d" code: 1 userInfo: info()] release]; }
++    is("released", gone == 1);
++    @autoreleasepool { [NSError errorWithDomain: @"d" code: 1 userInfo: info()]; }
++    is("autoreleased", gone == 2);
++    NSError *kept; @autoreleasepool { kept = [[NSError errorWithDomain: [NSString stringWithFormat: @"%d", 7] code: 1 userInfo: info()] copy]; }
++    is("a copy keeps them", gone == 2 && [[kept domain] isEqual: @"7"] && [[kept userInfo] count] == 1);
++    @autoreleasepool { [kept release]; } is("and lets go", gone == 3);
++    return failed != 0;
++}

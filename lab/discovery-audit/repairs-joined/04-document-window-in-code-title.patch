@@ -1,0 +1,32 @@
+diff --git a/src/external/cocotron/AppKit/NSWindowController.m b/src/external/cocotron/AppKit/NSWindowController.m
+index b81499908..3c267412a 100644
+--- a/src/external/cocotron/AppKit/NSWindowController.m
++++ b/src/external/cocotron/AppKit/NSWindowController.m
+@@ -280,6 +280,7 @@ static BOOL windowLoaded(NSWindowController *self) {
+ 
+ - (void) setDocument: (id) document {
+     _document = document;
++    [self synchronizeWindowTitleWithDocumentName]; // a window made in code is there already and gets its name now
+ }
+ 
+ - (id) document {
+diff --git a/src/external/cocotron/tests/appkit-document-window-in-code-title.m b/src/external/cocotron/tests/appkit-document-window-in-code-title.m
+new file mode 100644
+index 000000000..56421f1ac
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-document-window-in-code-title.m
+@@ -0,0 +1,14 @@
++// A window made in code gets the document's name when its controller is added, as one from a nib does.
++// GUESS: from the documentation of synchronizeWindowTitleWithDocumentName; no Mac has run this yet.
++//   clang -o t appkit-document-window-in-code-title.m -framework Cocoa && ./t
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++static int failed;
++static void is(const char *what, int good) { printf("%s %s\n", good ? "ok" : "FAIL", what); failed += !good; }
++@interface Paper : NSDocument @end
++@implementation Paper - (BOOL) readFromData: (NSData *) d ofType: (NSString *) t error: (NSError **) e { return YES; } @end
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication]; Paper *p = [Paper new]; [p setFileURL: [NSURL fileURLWithPath: @"/tmp/letter to Ann.txt"]];
++    NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 200, 100) styleMask: 1 backing: 2 defer: YES]; NSWindowController *c = [[NSWindowController alloc] initWithWindow: w];
++    [p addWindowController: c]; is("named by its file", [[w title] hasPrefix: @"letter to Ann"]);
++} return failed != 0; }

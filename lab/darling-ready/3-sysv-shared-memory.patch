@@ -1,0 +1,358 @@
+From 0c5973667e30ed476839e507d807d02f0a731b07 Mon Sep 17 00:00:00 2001
+From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 12:57:30 -0800
+Subject: [PATCH] Implement System V shared memory
+
+Add shmget, shmat, shmdt and shmctl on top of the Linux system calls,
+translating struct shmid_ds, owners and errors.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../libsystem_kernel/emulation/CMakeLists.txt |   1 +
+ .../include/conversion/sysv_shm/shmctl.h      |  54 ++++++++
+ .../xnu_syscall/bsd/impl/sysv_shm/shm.h       |  13 ++
+ .../src/xnu_syscall/bsd/bsd_syscall_table.c   |   5 +
+ .../src/xnu_syscall/bsd/impl/sysv_shm/shm.c   | 131 ++++++++++++++++++
+ darling/tests/sysv-shared-memory.c            |  76 ++++++++++
+ 6 files changed, 280 insertions(+)
+ create mode 100644 darling/src/libsystem_kernel/emulation/include/conversion/sysv_shm/shmctl.h
+ create mode 100644 darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/sysv_shm/shm.h
+ create mode 100644 darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/sysv_shm/shm.c
+ create mode 100644 darling/tests/sysv-shared-memory.c
+
+diff --git a/darling/src/libsystem_kernel/emulation/CMakeLists.txt b/darling/src/libsystem_kernel/emulation/CMakeLists.txt
+index 49487a44..4f7a5f32 100644
+--- a/darling/src/libsystem_kernel/emulation/CMakeLists.txt
++++ b/darling/src/libsystem_kernel/emulation/CMakeLists.txt
+@@ -317,6 +317,7 @@ set(xnu_syscall_bsd_sources
+ 	src/xnu_syscall/bsd/impl/sysv_sem/semctl.c
+ 	src/xnu_syscall/bsd/impl/sysv_sem/semget.c
+ 	src/xnu_syscall/bsd/impl/sysv_sem/semop.c
++	src/xnu_syscall/bsd/impl/sysv_shm/shm.c
+ 	src/xnu_syscall/bsd/impl/time/futimes.c
+ 	src/xnu_syscall/bsd/impl/time/getitimer.c
+ 	src/xnu_syscall/bsd/impl/time/gettimeofday.c
+diff --git a/darling/src/libsystem_kernel/emulation/include/conversion/sysv_shm/shmctl.h b/darling/src/libsystem_kernel/emulation/include/conversion/sysv_shm/shmctl.h
+new file mode 100644
+index 00000000..cc7f9f21
+--- /dev/null
++++ b/darling/src/libsystem_kernel/emulation/include/conversion/sysv_shm/shmctl.h
+@@ -0,0 +1,54 @@
++#ifndef DARLING_CONVERSION_SYSV_SHM_SHMCTL
++#define DARLING_CONVERSION_SYSV_SHM_SHMCTL
++
++#include <stddef.h>
++#include <stdint.h>
++
++#include <darling/emulation/conversion/sysv_sem/semctl.h> // struct linux_ipc_perm, struct bsd_ipc_perm
++
++// The kernel's struct shmid64_ds. 32-bit x86 has the upper half of each time after it.
++LINUX_ABI_BEGIN
++struct linux_shmid_ds
++{
++	struct linux_ipc_perm shm_perm;
++	unsigned long shm_segsz;
++	long shm_atime;
++#ifdef __i386__
++	unsigned long shm_atime_high;
++#endif
++	long shm_dtime;
++#ifdef __i386__
++	unsigned long shm_dtime_high;
++#endif
++	long shm_ctime;
++#ifdef __i386__
++	unsigned long shm_ctime_high;
++#endif
++	int32_t shm_cpid;
++	int32_t shm_lpid;
++	unsigned long shm_nattch;
++	unsigned long unused[2];
++};
++LINUX_ABI_END
++
++// struct __shmid_ds_new from <sys/shm.h>. The system call takes this one: Libc converts the legacy structure itself.
++#pragma pack(push, 4)
++struct bsd_shmid_ds
++{
++	struct bsd_ipc_perm shm_perm;
++	unsigned long shm_segsz;
++	int32_t shm_lpid;
++	int32_t shm_cpid;
++	unsigned short shm_nattch;
++	long shm_atime;
++	long shm_dtime;
++	long shm_ctime;
++	void* shm_internal;
++};
++#pragma pack(pop)
++
++_Static_assert(sizeof(struct linux_shmid_ds) == (sizeof(long) == 8 ? 112 : 84), "shmid64_ds");
++_Static_assert(sizeof(struct bsd_shmid_ds) == (sizeof(long) == 8 ? 76 : 56), "Darwin shmid_ds");
++_Static_assert(offsetof(struct bsd_shmid_ds, shm_atime) == (sizeof(long) == 8 ? 44 : 40), "Darwin shm_atime");
++
++#endif // DARLING_CONVERSION_SYSV_SHM_SHMCTL
+diff --git a/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/sysv_shm/shm.h b/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/sysv_shm/shm.h
+new file mode 100644
+index 00000000..9b3608c8
+--- /dev/null
++++ b/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/sysv_shm/shm.h
+@@ -0,0 +1,13 @@
++#ifndef LINUX_SYSV_SHM_H
++#define LINUX_SYSV_SHM_H
++
++#include <stdint.h>
++
++#include <darling/emulation/conversion/sysv_shm/shmctl.h>
++
++long sys_shmget(int32_t key, unsigned long size, int flags);
++long sys_shmat(int id, const void* address, int flags);
++long sys_shmdt(const void* address);
++long sys_shmctl(int id, int cmd, struct bsd_shmid_ds* buf);
++
++#endif // LINUX_SYSV_SHM_H
+diff --git a/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/bsd_syscall_table.c b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/bsd_syscall_table.c
+index dde0402e..d77b5b58 100644
+--- a/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/bsd_syscall_table.c
++++ b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/bsd_syscall_table.c
+@@ -144,6 +144,7 @@
+ #include <darling/emulation/xnu_syscall/bsd/impl/sysv_sem/semctl.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/sysv_sem/semget.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/sysv_sem/semop.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/sysv_shm/shm.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/time/futimes.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/time/getitimer.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/time/gettimeofday.h>
+@@ -405,6 +406,10 @@ void* __bsd_syscall_table[BSD_SYSCALL_TABLE_SIZE] = {
+ 	[254] = sys_semctl,
+ 	[255] = sys_semget,
+ 	[256] = sys_semop,
++	[262] = sys_shmat,
++	[263] = sys_shmctl,
++	[264] = sys_shmdt,
++	[265] = sys_shmget,
+ 	[266] = sys_shm_open,
+ 	[267] = sys_shm_unlink,
+ 	[268] = sys_sem_open,
+diff --git a/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/sysv_shm/shm.c b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/sysv_shm/shm.c
+new file mode 100644
+index 00000000..65395fef
+--- /dev/null
++++ b/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/sysv_shm/shm.c
+@@ -0,0 +1,131 @@
++#include <darling/emulation/xnu_syscall/bsd/impl/sysv_shm/shm.h>
++
++#include <darling/emulation/common/base.h>
++#include <darling/emulation/conversion/errno.h>
++#include <darling/emulation/conversion/duct_errno.h>
++#include <darling/emulation/conversion/iovec.h>
++#include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/unistd/getuid.h>
++
++// System V shared memory. The keys, the permission bits, IPC_CREAT, IPC_EXCL, SHM_RDONLY, SHM_RND and the three commands
++// have the same values on both systems.
++
++#define IPC_CREAT 01000
++#define IPC_EXCL 02000
++#define IPC_RMID 0
++#define IPC_SET 1
++#define IPC_STAT 2
++#define SHM_RDONLY 010000
++#define SHM_RND 020000
++
++#define LINUX_SHM_DEST 01000 // removed, and waiting for the last one to detach
++#define SHMSEG_ALLOCATED 0x0800 // bsd/kern/sysv_shm.c leaves this in the mode that IPC_STAT returns
++
++// Copies to or from the caller's buffer, giving EFAULT for a bad one instead of crashing
++static long copy_user(int nr, void* local, void* user, unsigned long size)
++{
++	struct linux_iovec from = { (LINUX_PTR(void*)) local, size };
++	struct linux_iovec to = { (LINUX_PTR(void*)) user, size };
++	long ret = LINUX_SYSCALL(nr, LINUX_SYSCALL0(__NR_getpid), &from, 1, &to, 1, 0);
++
++	if (ret < 0)
++		return errno_linux_to_bsd(ret);
++	return ret == (long) size ? 0 : -EFAULT;
++}
++
++// A segment that was removed can still be reached by its id on Linux until the last one detaches. For XNU it's gone.
++static long find(int id, struct linux_shmid_ds* ds)
++{
++	long ret = LINUX_SYSCALL(__NR_shmctl, id, IPC_STAT, ds);
++
++	if (ret < 0)
++		return errno_linux_to_bsd(ret);
++	return (ds->shm_perm.mode & LINUX_SHM_DEST) ? -EINVAL : 0;
++}
++
++// The kernel knows the caller by another number than programs do. stat() says of every file that it is the caller's; here
++// only what really belongs to the caller does.
++static uint32_t owner(uint32_t id, uint32_t kernels, int32_t callers)
++{
++	return id == kernels ? (uint32_t) callers : id;
++}
++
++long sys_shmget(int32_t key, unsigned long size, int flags)
++{
++	// other bits mean huge pages to Linux
++	long ret = LINUX_SYSCALL(__NR_shmget, key, size, flags & (0777 | IPC_CREAT | IPC_EXCL));
++
++	return ret < 0 ? errno_linux_to_bsd(ret) : ret;
++}
++
++long sys_shmat(int id, const void* address, int flags)
++{
++	struct linux_shmid_ds ds = {0};
++	long ret = find(id, &ds);
++
++	// who may write but not read, or the other way round, learns that from shmat
++	if (ret == -EINVAL)
++		return ret;
++
++	ret = LINUX_SYSCALL(__NR_shmat, id, address, flags & (SHM_RDONLY | SHM_RND));
++	return ((unsigned long) ret > -4096UL) ? errno_linux_to_bsd(ret) : ret;
++}
++
++long sys_shmdt(const void* address)
++{
++	long ret = LINUX_SYSCALL(__NR_shmdt, address);
++
++	return ret < 0 ? errno_linux_to_bsd(ret) : ret;
++}
++
++long sys_shmctl(int id, int cmd, struct bsd_shmid_ds* buf)
++{
++	struct linux_shmid_ds ds = {0};
++	struct bsd_shmid_ds bsd = {0};
++	int32_t uid, gid;
++	long ret;
++
++	if (cmd != IPC_RMID && cmd != IPC_SET && cmd != IPC_STAT)
++		return -EINVAL;
++
++	ret = find(id, &ds);
++	if (ret && (cmd == IPC_STAT || ret == -EINVAL))
++		return ret;
++
++	__getuidgid(&uid, &gid);
++	uint32_t kernel_uid = LINUX_SYSCALL0(__NR_geteuid), kernel_gid = LINUX_SYSCALL0(__NR_getegid);
++
++	switch (cmd)
++	{
++		case IPC_STAT:
++			bsd.shm_perm.uid = owner(ds.shm_perm.uid, kernel_uid, uid);
++			bsd.shm_perm.gid = owner(ds.shm_perm.gid, kernel_gid, gid);
++			bsd.shm_perm.cuid = owner(ds.shm_perm.cuid, kernel_uid, uid);
++			bsd.shm_perm.cgid = owner(ds.shm_perm.cgid, kernel_gid, gid);
++			bsd.shm_perm.mode = (ds.shm_perm.mode & 0777) | SHMSEG_ALLOCATED;
++			bsd.shm_perm._seq = ds.shm_perm.seq;
++			bsd.shm_perm._key = ds.shm_perm.key;
++			bsd.shm_segsz = ds.shm_segsz;
++			bsd.shm_lpid = ds.shm_lpid;
++			bsd.shm_cpid = ds.shm_cpid;
++			bsd.shm_nattch = ds.shm_nattch > 0xffff ? 0xffff : ds.shm_nattch;
++			bsd.shm_atime = ds.shm_atime;
++			bsd.shm_dtime = ds.shm_dtime;
++			bsd.shm_ctime = ds.shm_ctime;
++			return copy_user(__NR_process_vm_writev, &bsd, buf, sizeof(bsd));
++
++		case IPC_SET:
++			ret = copy_user(__NR_process_vm_readv, &bsd, buf, sizeof(bsd));
++			if (ret)
++				return ret;
++			ds.shm_perm.uid = owner(bsd.shm_perm.uid, uid, kernel_uid);
++			ds.shm_perm.gid = owner(bsd.shm_perm.gid, gid, kernel_gid);
++			ds.shm_perm.mode = bsd.shm_perm.mode & 0777;
++			ret = LINUX_SYSCALL(__NR_shmctl, id, IPC_SET, &ds);
++			break;
++
++		default:
++			ret = LINUX_SYSCALL(__NR_shmctl, id, IPC_RMID, (void*) 0);
++	}
++	return ret < 0 ? errno_linux_to_bsd(ret) : 0;
++}
+diff --git a/darling/tests/sysv-shared-memory.c b/darling/tests/sysv-shared-memory.c
+new file mode 100644
+index 00000000..3f295daa
+--- /dev/null
++++ b/darling/tests/sysv-shared-memory.c
+@@ -0,0 +1,76 @@
++/* System V shared memory: shmget, shmat, shmdt, shmctl.
++ *
++ * Expected results: XSI and XNU's bsd/kern/sysv_shm.c, for example that a segment marked for removal
++ * can no longer be reached by its id although it still has users.
++ *
++ * clang -o sysv-shared-memory sysv-shared-memory.c && ./sysv-shared-memory
++ */
++#include <errno.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/ipc.h>
++#include <sys/shm.h>
++#include <sys/wait.h>
++#include <time.h>
++#include <unistd.h>
++
++static int failures;
++
++#define CHECK(cond) do { if (!(cond)) { printf("FAIL line %d: %s (errno %d)\n", __LINE__, #cond, errno); failures++; } } while (0)
++#define CHECK_ERR(call, err) do { errno = 0; long r_ = (long)(call); if (r_ != -1 || errno != (err)) { printf("FAIL line %d: %s: got %ld errno %d, want errno %d\n", __LINE__, #call, r_, errno, (err)); failures++; } } while (0)
++
++int main(void) {
++	key_t key = 0x50504000 | (getpid() & 0xfff);
++	CHECK_ERR(shmget(key, 100, 0600), ENOENT);
++	int id = shmget(key, 5000, IPC_CREAT | IPC_EXCL | 0600);
++	CHECK(id >= 0);
++	if (id < 0) return 1;
++	CHECK(shmget(key, 100, 0600) == id);
++	CHECK(shmget(key, 5000, IPC_CREAT | 0600) == id);
++	CHECK_ERR(shmget(key, 5000, IPC_CREAT | IPC_EXCL | 0600), EEXIST);
++	CHECK_ERR(shmget(key, 5001 + 3 * getpagesize(), 0600), EINVAL); // larger than it is
++	CHECK_ERR(shmget(IPC_PRIVATE, 0, IPC_CREAT | 0600), EINVAL);
++
++	char *a = shmat(id, NULL, 0), *b = shmat(id, NULL, SHM_RDONLY);
++	CHECK(a != (void *)-1 && b != (void *)-1 && a != b);
++	CHECK(a[0] == 0 && a[4999] == 0);
++	strcpy(a, "from the parent");
++	CHECK(!strcmp(b, "from the parent"));
++
++	struct shmid_ds ds; time_t now = time(NULL);
++	memset(&ds, 0xee, sizeof ds);
++	CHECK(shmctl(id, IPC_STAT, &ds) == 0);
++	CHECK(ds.shm_segsz == 5000 && ds.shm_nattch == 2 && ds.shm_cpid == getpid() && ds.shm_lpid == getpid());
++	CHECK(ds.shm_perm.uid == geteuid() && ds.shm_perm.cuid == geteuid() && (ds.shm_perm.mode & 0777) == 0600);
++	CHECK(ds.shm_atime >= now - 5 && ds.shm_atime <= now + 5 && ds.shm_dtime == 0 && ds.shm_ctime >= now - 5);
++
++	pid_t child = fork();
++	if (child == 0) { // the attachments are inherited, and another process finds it by the key
++		char *c = shmat(shmget(key, 1, 0600), NULL, 0);
++		int bad = strcmp(a, "from the parent") || c == (void *)-1 || strcmp(c, "from the parent");
++		if (!bad) { strcpy(c, "from the child"); bad = shmdt(c) != 0; }
++		_exit(bad);
++	}
++	int status = -1;
++	CHECK(waitpid(child, &status, 0) == child && status == 0);
++	CHECK(!strcmp(a, "from the child"));
++
++	ds.shm_perm.mode = 0640;
++	CHECK(shmctl(id, IPC_SET, &ds) == 0 && shmctl(id, IPC_STAT, &ds) == 0 && (ds.shm_perm.mode & 0777) == 0640);
++	CHECK(shmdt(b) == 0);
++	CHECK_ERR(shmdt(b), EINVAL);
++	CHECK(shmctl(id, IPC_STAT, &ds) == 0 && ds.shm_nattch == 1 && ds.shm_dtime != 0);
++	CHECK_ERR(shmctl(id, 77, &ds), EINVAL);
++	CHECK_ERR(shmctl(id, IPC_STAT, (struct shmid_ds *)8), EFAULT);
++
++	CHECK(shmctl(id, IPC_RMID, NULL) == 0);
++	CHECK(!strcmp(a, "from the child")); // whoever has it keeps it
++	CHECK_ERR(shmat(id, NULL, 0), EINVAL);
++	CHECK_ERR(shmctl(id, IPC_STAT, &ds), EINVAL);
++	CHECK_ERR(shmctl(id, IPC_RMID, NULL), EINVAL);
++	CHECK_ERR(shmget(key, 100, 0600), ENOENT);
++	CHECK(shmdt(a) == 0);
++	CHECK_ERR(shmat(-1, NULL, 0), EINVAL);
++	if (!failures) printf("ok\n");
++	return failures != 0;
++}
+-- 
+2.43.0
+

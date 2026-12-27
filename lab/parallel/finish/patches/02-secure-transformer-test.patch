@@ -1,0 +1,157 @@
+Test of NSSecureUnarchiveFromDataTransformer: what it refuses raises. Changes a test only; NEEDS THE EVALUATION GUARD'S YES.
+
+What broke tests/nssecureunarchivefromdatatransformer.m in the joined tree: no lane's patch. tools/clashes.patch takes upstream's class, and our own older test stayed. One line of it differs:
+an archived array given to a transformer that allows dates only "answers nil". That was never asked of macOS (the old class called its list a GUESS).
+Evidence that a refusal raises: macOS 27.3.1, factory/objc/learned (Foundation, 14 sessions): transformedValue: of what is no data raises NSInvalidArgumentException "Cannot unarchive type from non-NSData
+object.", where our old class answered nil. macOS 26.7.3, the observation that upstream's class names in its source: an archive of a class that isn't allowed raises NSInvalidUnarchiveOperationException.
+(That very case was not asked of 27.3.1: a question for the Mac.)
+The test is upstream's own (darling-foundation 719db8baf) with two checks more, so that every other check of the old one is still in it, the date's way there and back among them: 22 checks for 6.
+
+diff --git a/src/external/foundation/tests/nssecureunarchivefromdatatransformer.m b/src/external/foundation/tests/nssecureunarchivefromdatatransformer.m
+index b56ed9945..fc463c628 100644
+--- a/src/external/foundation/tests/nssecureunarchivefromdatatransformer.m
++++ b/src/external/foundation/tests/nssecureunarchivefromdatatransformer.m
+@@ -1,29 +1,120 @@
+-// NSSecureUnarchiveFromDataTransformer: data into the object it was archived from, if that is of an allowed class, and back.
+-// Build: clang -framework Foundation nssecureunarchivefromdatatransformer.m (without ARC)
++// CFLAGS: -framework Foundation
++// Copyright (C) 2026 Darling Team
++//
++// Guest test: NSSecureUnarchiveFromDataTransformer converts allowed classes both ways and refuses the rest.
+ #import <Foundation/Foundation.h>
+-#include <stdio.h>
+ 
+ static int failures;
+-#define CHECK(cond) do { if (!(cond)) { printf("FAIL line %d: %s\n", __LINE__, #cond); failures++; } } while (0)
+-
+-@interface OnlyDates : NSSecureUnarchiveFromDataTransformer @end
+-@implementation OnlyDates
+-+ (NSArray *) allowedTopLevelClasses { return @[ [NSDate class] ]; }
+-@end
+-
+-int main(void) {
+-    @autoreleasepool {
+-        NSValueTransformer *transformer = [NSValueTransformer valueTransformerForName: NSSecureUnarchiveFromDataTransformerName];
+-        CHECK([transformer isKindOfClass: [NSSecureUnarchiveFromDataTransformer class]]);
+-        NSData *data = [transformer reverseTransformedValue: @[ @"one", @2 ]];
+-        CHECK([data isKindOfClass: [NSData class]]);
+-        CHECK([[transformer transformedValue: data] isEqual: (@[ @"one", @2 ])]);
+-        CHECK([transformer transformedValue: nil] == nil && [transformer reverseTransformedValue: nil] == nil);
+-        OnlyDates *dates = [[OnlyDates new] autorelease];
+-        NSDate *date = [NSDate dateWithTimeIntervalSinceReferenceDate: 5];
+-        CHECK([[dates transformedValue: [dates reverseTransformedValue: date]] isEqual: date]);
+-        CHECK([dates transformedValue: data] == nil);
++
++static void report(const char *name, BOOL ok)
++{
++    printf("%s: %s\n", ok ? "PASS" : "FAIL", name);
++    if (!ok)
++        failures++;
++}
++
++// The name of the exception that converting the value raises, or nil.
++static NSString *refusal(NSValueTransformer *transformer, id value, BOOL reverse)
++{
++    @try {
++        if (reverse)
++            [transformer reverseTransformedValue:value];
++        else
++            [transformer transformedValue:value];
++    } @catch (NSException *e) {
++        return [e name];
+     }
+-    printf(failures ? "FAIL\n" : "PASS\n");
++    return nil;
++}
++
++static BOOL unreadable(NSValueTransformer *transformer, NSData *data)
++{
++    return data != nil && [refusal(transformer, data, NO) isEqual:NSInvalidUnarchiveOperationException];
++}
++
++@interface Plain : NSObject
++@end
++
++@implementation Plain
++@end
++
++@interface Payload : NSObject <NSSecureCoding>
++@end
++
++@implementation Payload
+++ (BOOL)supportsSecureCoding { return YES; }
++- (id)initWithCoder:(NSCoder *)coder { return [super init]; }
++- (void)encodeWithCoder:(NSCoder *)coder {}
++@end
++
++@interface PayloadTransformer : NSSecureUnarchiveFromDataTransformer
++@end
++
++@implementation PayloadTransformer
+++ (NSArray *)allowedTopLevelClasses { return [NSArray arrayWithObject:[Payload class]]; }
++@end
++
++@interface ArrayOnlyTransformer : NSSecureUnarchiveFromDataTransformer
++@end
++
++@implementation ArrayOnlyTransformer
+++ (Class)transformedValueClass { return [NSArray class]; }
++@end
++
++@interface DateTransformer : NSSecureUnarchiveFromDataTransformer
++@end
++
++@implementation DateTransformer
+++ (NSArray *)allowedTopLevelClasses { return [NSArray arrayWithObject:[NSDate class]]; }
++@end
++
++int main(void)
++{
++    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
++    NSValueTransformer *plain = [NSValueTransformer valueTransformerForName:@"NSSecureUnarchiveFromDataTransformer"];
++    report("found by its class name", [plain isKindOfClass:[NSSecureUnarchiveFromDataTransformer class]]);
++    NSValueTransformer *named = [NSValueTransformer valueTransformerForName:NSSecureUnarchiveFromDataTransformerName];
++    report("found by the constant", [NSSecureUnarchiveFromDataTransformerName isEqual:@"NSSecureUnarchiveFromData"]
++        && [named isKindOfClass:[NSSecureUnarchiveFromDataTransformer class]]);
++    report("reversible", [NSSecureUnarchiveFromDataTransformer allowsReverseTransformation]);
++    report("ten default classes", [[NSSecureUnarchiveFromDataTransformer allowedTopLevelClasses] count] == 10);
++
++    NSArray *array = [NSArray arrayWithObjects:@"a", [NSNumber numberWithInt:1], nil];
++    NSData *data = [plain reverseTransformedValue:array];
++    report("array round trip", [data isKindOfClass:[NSData class]] && [[plain transformedValue:data] isEqual:array]);
++    report("nil stays nil", [plain transformedValue:nil] == nil && [plain reverseTransformedValue:nil] == nil);
++
++    Payload *payload = [[[Payload alloc] init] autorelease];
++    NSData *foreign = [NSKeyedArchiver archivedDataWithRootObject:payload requiringSecureCoding:YES error:NULL];
++    report("other class is archived by the public archiver", foreign != nil);
++    report("other class is not decoded", unreadable(plain, foreign));
++    report("other class is not encoded", [refusal(plain, payload, YES) isEqual:NSInvalidArgumentException]);
++    report("object without secure coding is not encoded",
++        [refusal(plain, [NSArray arrayWithObject:[[[Plain alloc] init] autorelease]], YES) isEqual:NSInvalidArchiveOperationException]);
++    report("data that is no archive", unreadable(plain, [NSData dataWithBytes:"junk" length:4]));
++    report("empty data", unreadable(plain, [NSData data]));
++    report("half an archive", unreadable(plain, [data subdataWithRange:NSMakeRange(0, [data length] / 2)]));
++    report("value that is not data", [refusal(plain, @"text", NO) isEqual:NSInvalidArgumentException]);
++
++    NSValueTransformer *custom = [[[PayloadTransformer alloc] init] autorelease];
++    report("subclass list allows its class", [[custom transformedValue:foreign] isKindOfClass:[Payload class]]);
++    report("subclass list replaces the default", unreadable(custom, data));
++
++    NSValueTransformer *onlyDates = [[[DateTransformer alloc] init] autorelease];
++    NSDate *date = [NSDate dateWithTimeIntervalSinceReferenceDate:5];
++    report("a list of dates keeps a date", [[onlyDates transformedValue:[onlyDates reverseTransformedValue:date]] isEqual:date]);
++    report("a list of dates refuses an array", unreadable(onlyDates, data));
++
++    NSValueTransformer *arrays = [[[ArrayOnlyTransformer alloc] init] autorelease];
++    NSData *string = [NSKeyedArchiver archivedDataWithRootObject:@"root" requiringSecureCoding:YES error:NULL];
++    report("transformedValueClass is the only class", [[ArrayOnlyTransformer allowedTopLevelClasses] isEqual:[NSArray arrayWithObject:[NSArray class]]]);
++    report("plain string root is returned", [[arrays transformedValue:string] isEqual:@"root"]);
++    NSArray *dates = [NSArray arrayWithObject:[NSDate dateWithTimeIntervalSince1970:0]];
++    NSData *nested = [arrays reverseTransformedValue:dates];
++    report("nested object of another class is encoded", [nested isKindOfClass:[NSData class]]);
++    report("nested object of another class is not decoded", unreadable(arrays, nested));
++
++    [pool drain];
++    printf("%s\n", failures ? "FAIL" : "PASS");
+     return failures != 0;
+ }

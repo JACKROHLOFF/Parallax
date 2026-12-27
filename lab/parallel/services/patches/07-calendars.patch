@@ -1,0 +1,5071 @@
+--- a/src/frameworks/EventKit/CMakeLists.txt
++++ b/src/frameworks/EventKit/CMakeLists.txt
+@@ -43,6 +43,7 @@
+         src/EKReminder.m
+         src/EKSerializableAlarm.m
+         src/EKEventStore.m
++        src/EventKitStore.m
+         src/EKConflictDetails.m
+         src/EKTempEventStoreFactory.m
+         src/EKBackingStore.m
+@@ -153,6 +154,10 @@
+         src/EKAvailabilityCachedSpanRange.m
+         src/EKObjectCreation.m
+         src/EKStructuredLocation.m
++        src/EKVirtualConferenceDescriptor.m
++        src/EKVirtualConferenceProvider.m
++        src/EKVirtualConferenceRoomTypeDescriptor.m
++        src/EKVirtualConferenceURLDescriptor.m
+         src/EKDiff.m
+         src/EKFrozenStructuredLocation.m
+         src/EKInviteeTimeSpan.m
+@@ -180,4 +185,7 @@
+         system
+         objc
+         Foundation
++        CoreFoundation
++        CoreGraphics
++        darling_services
+ )
+--- a/src/frameworks/EventKit/include/EventKit/EKAlarm.h
++++ b/src/frameworks/EventKit/include/EventKit/EKAlarm.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,42 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKALARM_H_
++#define _EVENTKIT_EKALARM_H_
++
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
+ #import <EventKit/EKObject.h>
++#import <EventKit/EKTypes.h>
++
++@class EKAlarm, EKStructuredLocation;
+ 
+-@interface EKAlarm : EKObject
++NS_ASSUME_NONNULL_BEGIN
+ 
++@interface EKAlarm : EKObject <NSCopying> {
++    NSString *_mark; // which alarm it is; none for one that was read from a file
++    NSTimeInterval _relativeOffset;
++    NSDate *_absoluteDate;
++    EKStructuredLocation *_structuredLocation;
++    EKAlarmProximity _proximity;
++    EKAlarmType _type;
++    NSString *_emailAddress;
++    NSString *_soundName;
++    NSURL *_url;
++}
++
+++ (EKAlarm *)alarmWithAbsoluteDate:(NSDate *)date;
+++ (EKAlarm *)alarmWithRelativeOffset:(NSTimeInterval)offset;
++@property (nonatomic) NSTimeInterval relativeOffset;
++@property (nonatomic, copy, nullable) NSDate *absoluteDate;
++@property (nonatomic, copy, nullable) EKStructuredLocation *structuredLocation;
++@property (nonatomic) EKAlarmProximity proximity;
++@property (nonatomic, readonly) EKAlarmType type;
++@property (nonatomic, copy) NSString *emailAddress;
++@property (nonatomic, copy) NSString *soundName;
++@property (nonatomic, copy) NSURL *url;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKALARM_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKCalendar.h
++++ b/src/frameworks/EventKit/include/EventKit/EKCalendar.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,45 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKCALENDAR_H_
++#define _EVENTKIT_EKCALENDAR_H_
++
++#import <EventKit/EventKitDefines.h>
+ #import <EventKit/EKObject.h>
++#import <Foundation/Foundation.h>
++#import <CoreGraphics/CoreGraphics.h>
++#import <EventKit/EKTypes.h>
++
++@class EKCalendar, EKEventStore, EKSource, NSColor;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface EKCalendar : EKObject {
++    EKSource *_source;
++    NSString *_identifier;
++    NSString *_collection; // its name in the folder of calendars, nil before it is saved
++    NSString *_title;
++    NSString *_colorText;  // #rrggbb
++    CGColorRef _CGColor;
++    EKEntityMask _allowedEntityTypes;
++    BOOL _readOnly;
++}
++
+++ (EKCalendar *)calendarWithEventStore:(EKEventStore *)eventStore;
+++ (EKCalendar *)calendarForEntityType:(EKEntityType)entityType eventStore:(EKEventStore *)eventStore;
++@property (nonatomic, strong) EKSource * _Null_unspecified source;
++@property (nonatomic, readonly) NSString *calendarIdentifier;
++@property (nonatomic, copy) NSString *title;
++@property (nonatomic, readonly) EKCalendarType type;
++@property (nonatomic, readonly) BOOL allowsContentModifications;
++@property (nonatomic, readonly, getter=isSubscribed) BOOL subscribed;
++@property (nonatomic, readonly, getter=isImmutable) BOOL immutable;
++@property (nonatomic) CGColorRef _Null_unspecified CGColor;
++@property (nonatomic, copy) NSColor *color;
++@property (nonatomic, readonly) EKCalendarEventAvailabilityMask supportedEventAvailabilities;
++@property (nonatomic, readonly) EKEntityMask allowedEntityTypes;
++@end
+ 
+-@interface EKCalendar : EKObject
++NS_ASSUME_NONNULL_END
+ 
+-@end
++#endif /* _EVENTKIT_EKCALENDAR_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKCalendarItem.h
++++ b/src/frameworks/EventKit/include/EventKit/EKCalendarItem.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,62 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKCALENDARITEM_H_
++#define _EVENTKIT_EKCALENDARITEM_H_
++
++#import <Foundation/Foundation.h>
+ #import <EventKit/EKObject.h>
++#import <EventKit/EventKitDefines.h>
++
++@class EKAlarm, EKCalendar, EKParticipant, EKRecurrenceRule;
++
++NS_ASSUME_NONNULL_BEGIN
+ 
+-@interface EKCalendarItem : EKObject
++struct svc_item;
++struct svc_when;
+ 
++@interface EKCalendarItem : EKObject {
++    NSString *_UUID;
++    EKCalendar *_calendar;
++    NSString *_title;
++    NSString *_location;
++    NSString *_notes;
++    NSURL *_URL;
++    NSDate *_lastModifiedDate;
++    NSDate *_creationDate;
++    NSTimeZone *_timeZone;
++    NSArray *_attendees;
++    NSArray *_alarms;
++    NSArray *_recurrenceRules;
++    struct svc_item *_saved;       // as the store has it, with what nothing here stands for; NULL before it is saved
++    struct svc_when *_occurrence;  // the day in the series, NULL if there is none
++    BOOL _alarmsChanged;
++}
++
++@property (nonatomic, readonly) NSString *UUID;
++@property (nonatomic, strong) EKCalendar * _Null_unspecified calendar;
++@property (nonatomic, readonly) NSString *calendarItemIdentifier;
++@property (nonatomic, readonly) NSString *calendarItemExternalIdentifier;
++@property (nonatomic, copy) NSString * _Null_unspecified title;
++@property (nonatomic, copy, nullable) NSString *location;
++@property (nonatomic, copy, nullable) NSString *notes;
++@property (nonatomic, copy) NSURL *URL;
++@property (nonatomic, readonly, nullable) NSDate *lastModifiedDate;
++@property (nonatomic, readonly, strong) NSDate *creationDate;
++@property (nonatomic, copy) NSTimeZone *timeZone;
++@property (nonatomic, readonly) BOOL hasAlarms;
++@property (nonatomic, readonly) BOOL hasRecurrenceRules;
++@property (nonatomic, readonly) BOOL hasAttendees;
++@property (nonatomic, readonly) BOOL hasNotes;
++@property (nonatomic, readonly) NSArray<__kindof EKParticipant *> * _Nullable attendees;
++@property (nonatomic, copy) NSArray<EKAlarm *> * _Nullable alarms;
++- (void)addAlarm:(EKAlarm *)alarm;
++- (void)removeAlarm:(EKAlarm *)alarm;
++@property (nonatomic, copy) NSArray<EKRecurrenceRule *> *recurrenceRules;
++- (void)addRecurrenceRule:(EKRecurrenceRule *)rule;
++- (void)removeRecurrenceRule:(EKRecurrenceRule *)rule;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKCALENDARITEM_H_ */
+--- /dev/null
++++ b/src/frameworks/EventKit/include/EventKit/EKError.h
+@@ -0,0 +1,73 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _EVENTKIT_EKERROR_H_
++#define _EVENTKIT_EKERROR_H_
++
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++FOUNDATION_EXPORT NSString *const EKErrorDomain;
++
++typedef NS_ENUM(NSInteger, EKErrorCode) {
++    EKErrorEventNotMutable = 0,
++    EKErrorNoCalendar = 1,
++    EKErrorNoStartDate = 2,
++    EKErrorNoEndDate = 3,
++    EKErrorDatesInverted = 4,
++    EKErrorInternalFailure = 5,
++    EKErrorCalendarReadOnly = 6,
++    EKErrorDurationGreaterThanRecurrence = 7,
++    EKErrorAlarmGreaterThanRecurrence = 8,
++    EKErrorStartDateTooFarInFuture = 9,
++    EKErrorStartDateCollidesWithOtherOccurrence = 10,
++    EKErrorObjectBelongsToDifferentStore = 11,
++    EKErrorInvitesCannotBeMoved = 12,
++    EKErrorInvalidSpan = 13,
++    EKErrorCalendarHasNoSource = 14,
++    EKErrorCalendarSourceCannotBeModified = 15,
++    EKErrorCalendarIsImmutable = 16,
++    EKErrorSourceDoesNotAllowCalendarAddDelete = 17,
++    EKErrorRecurringReminderRequiresDueDate = 18,
++    EKErrorStructuredLocationsNotSupported = 19,
++    EKErrorReminderLocationsNotSupported = 20,
++    EKErrorAlarmProximityNotSupported = 21,
++    EKErrorCalendarDoesNotAllowEvents = 22,
++    EKErrorCalendarDoesNotAllowReminders = 23,
++    EKErrorSourceDoesNotAllowReminders = 24,
++    EKErrorSourceDoesNotAllowEvents = 25,
++    EKErrorPriorityIsInvalid = 26,
++    EKErrorInvalidEntityType = 27,
++    EKErrorProcedureAlarmsNotMutable = 28,
++    EKErrorEventStoreNotAuthorized = 29,
++    EKErrorOSNotSupported = 30,
++    EKErrorInvalidInviteReplyCalendar = 31,
++    EKErrorNotificationsCollectionFlagNotSet = 32,
++    EKErrorSourceMismatch = 33,
++    EKErrorNotificationCollectionMismatch = 34,
++    EKErrorNotificationSavedWithoutCollection = 35,
++    EKErrorReminderAlarmContainsEmailOrUrl = 36,
++    EKErrorLast = 37,
++};
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKERROR_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKEvent.h
++++ b/src/frameworks/EventKit/include/EventKit/EKEvent.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,60 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKEVENT_H_
++#define _EVENTKIT_EKEVENT_H_
++
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
+ #import <EventKit/EKCalendarItem.h>
+ 
+-@interface EKEvent : EKCalendarItem
++@class EKEvent, EKEventStore, EKParticipant, EKStructuredLocation;
++
++NS_ASSUME_NONNULL_BEGIN
+ 
++typedef NS_ENUM(NSInteger, EKEventAvailability) {
++    EKEventAvailabilityNotSupported = -1,
++    EKEventAvailabilityBusy = 0,
++    EKEventAvailabilityFree = 1,
++    EKEventAvailabilityTentative = 2,
++    EKEventAvailabilityUnavailable = 3,
++};
++
++typedef NS_ENUM(NSInteger, EKEventStatus) {
++    EKEventStatusNone = 0,
++    EKEventStatusConfirmed = 1,
++    EKEventStatusTentative = 2,
++    EKEventStatusCanceled = 3,
++};
++
++@interface EKEvent : EKCalendarItem {
++    BOOL _allDay;
++    NSDate *_startDate;
++    NSDate *_endDate;
++    EKStructuredLocation *_structuredLocation;
++    EKEventAvailability _availability;
++    EKParticipant *_organizer;
++    BOOL _detached;
++}
++
+++ (EKEvent *)eventWithEventStore:(EKEventStore *)eventStore;
++@property (nonatomic, readonly) NSString * _Null_unspecified eventIdentifier;
++@property (nonatomic, getter=isAllDay) BOOL allDay;
++@property (nonatomic, copy) NSDate * _Null_unspecified startDate;
++@property (nonatomic, copy) NSDate * _Null_unspecified endDate;
++@property (nonatomic, copy) EKStructuredLocation *structuredLocation;
++- (NSComparisonResult)compareStartDateWithEvent:(EKEvent *)other;
++@property (nonatomic, readonly, nullable) EKParticipant *organizer;
++@property (nonatomic) EKEventAvailability availability;
++@property (nonatomic, readonly) EKEventStatus status;
++@property (nonatomic, readonly) BOOL isDetached;
++@property (nonatomic, readonly) NSDate *occurrenceDate;
++- (BOOL)refresh;
++@property (nonatomic, readonly) NSString *birthdayContactIdentifier;
++@property (nonatomic, readonly) NSInteger birthdayPersonID;
++@property (nonatomic, readonly) NSString *birthdayPersonUniqueID;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKEVENT_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKEventStore.h
++++ b/src/frameworks/EventKit/include/EventKit/EKEventStore.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,11 +17,73 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKEVENTSTORE_H_
++#define _EVENTKIT_EKEVENTSTORE_H_
+ 
+-extern NSString *const EKErrorDomain;
+-extern NSString *const EKEventStoreChangedNotification;
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
++#import <EventKit/EKTypes.h>
++
++@class EKCalendar, EKCalendarItem, EKEvent, EKReminder, EKSource;
++
++NS_ASSUME_NONNULL_BEGIN
++
++typedef NS_ENUM(NSInteger, EKSpan) {
++    EKSpanThisEvent = 0,
++    EKSpanFutureEvents = 1,
++};
++
++typedef void (^EKEventSearchCallback)(EKEvent *, BOOL *);
++
++typedef void (^EKEventStoreRequestAccessCompletionHandler)(BOOL, NSError * _Nullable);
++
++@interface EKEventStore : NSObject {
++    NSString *_identifier;
++    NSMutableArray *_pending; // what was saved without being committed
++}
+++ (EKAuthorizationStatus)authorizationStatusForEntityType:(EKEntityType)entityType;
++- (id)initWithAccessToEntityTypes:(EKEntityMask)entityTypes;
++- (id)init;
++- (instancetype)initWithSources:(NSArray<EKSource *> *)sources;
++- (void)requestFullAccessToEventsWithCompletion:(EKEventStoreRequestAccessCompletionHandler)completion;
++- (void)requestWriteOnlyAccessToEventsWithCompletion:(EKEventStoreRequestAccessCompletionHandler)completion;
++- (void)requestFullAccessToRemindersWithCompletion:(EKEventStoreRequestAccessCompletionHandler)completion;
++- (void)requestAccessToEntityType:(EKEntityType)entityType completion:(EKEventStoreRequestAccessCompletionHandler)completion;
++@property (nonatomic, readonly) NSString *eventStoreIdentifier;
++@property (nonatomic, readonly) NSArray<EKSource *> *delegateSources;
++@property (nonatomic, readonly) NSArray<EKSource *> *sources;
++- (nullable EKSource *)sourceWithIdentifier:(NSString *)identifier;
++@property (nonatomic, readonly) NSArray<EKCalendar *> *calendars;
++- (NSArray<EKCalendar *> *)calendarsForEntityType:(EKEntityType)entityType;
++@property (nonatomic, readonly, nullable) EKCalendar *defaultCalendarForNewEvents;
++- (nullable EKCalendar *)defaultCalendarForNewReminders;
++- (nullable EKCalendar *)calendarWithIdentifier:(NSString *)identifier;
++- (BOOL)saveCalendar:(EKCalendar *)calendar commit:(BOOL)commit error:(NSError **)error;
++- (BOOL)removeCalendar:(EKCalendar *)calendar commit:(BOOL)commit error:(NSError **)error;
++- (nullable EKCalendarItem *)calendarItemWithIdentifier:(NSString *)identifier;
++- (NSArray<EKCalendarItem *> *)calendarItemsWithExternalIdentifier:(NSString *)externalIdentifier;
++- (BOOL)saveEvent:(EKEvent *)event span:(EKSpan)span error:(NSError **)error;
++- (BOOL)removeEvent:(EKEvent *)event span:(EKSpan)span error:(NSError **)error;
++- (BOOL)saveEvent:(EKEvent *)event span:(EKSpan)span commit:(BOOL)commit error:(NSError **)error;
++- (BOOL)removeEvent:(EKEvent *)event span:(EKSpan)span commit:(BOOL)commit error:(NSError **)error;
++- (nullable EKEvent *)eventWithIdentifier:(NSString *)identifier;
++- (NSArray<EKEvent *> *)eventsMatchingPredicate:(NSPredicate *)predicate;
++- (void)enumerateEventsMatchingPredicate:(NSPredicate *)predicate usingBlock:(EKEventSearchCallback)block;
++- (NSPredicate *)predicateForEventsWithStartDate:(NSDate *)startDate endDate:(NSDate *)endDate calendars:(NSArray<EKCalendar *> * _Nullable)calendars;
++- (BOOL)saveReminder:(EKReminder *)reminder commit:(BOOL)commit error:(NSError **)error;
++- (BOOL)removeReminder:(EKReminder *)reminder commit:(BOOL)commit error:(NSError **)error;
++- (id)fetchRemindersMatchingPredicate:(NSPredicate *)predicate completion:(void (^)(NSArray<EKReminder *> * _Nullable))completion;
++- (void)cancelFetchRequest:(id)fetchIdentifier;
++- (NSPredicate *)predicateForRemindersInCalendars:(NSArray<EKCalendar *> * _Nullable)calendars;
++- (NSPredicate *)predicateForIncompleteRemindersWithDueDateStarting:(nullable NSDate *)startDate ending:(nullable NSDate *)endDate calendars:(NSArray<EKCalendar *> * _Nullable)calendars;
++- (NSPredicate *)predicateForCompletedRemindersWithCompletionDateStarting:(nullable NSDate *)startDate ending:(nullable NSDate *)endDate calendars:(NSArray<EKCalendar *> * _Nullable)calendars;
++- (BOOL)commit:(NSError **)error;
++- (void)reset;
++- (void)refreshSourcesIfNecessary;
++@end
+ 
+-@interface EKEventStore : NSObject
++FOUNDATION_EXPORT NSString *const EKEventStoreChangedNotification;
+ 
+-@end
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKEVENTSTORE_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKObject.h
++++ b/src/frameworks/EventKit/include/EventKit/EKObject.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,29 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKOBJECT_H_
++#define _EVENTKIT_EKOBJECT_H_
+ 
+-@interface EKObject : NSObject
++#import <Foundation/Foundation.h>
+ 
++@class EKEventStore;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface EKObject : NSObject {
++    BOOL _hasChanges;
++    BOOL _new;
++    BOOL _refresh;
++    EKEventStore *_store;
++}
++
++@property (nonatomic, readonly) BOOL hasChanges;
++@property (nonatomic, readonly, getter=isNew) BOOL new;
++- (void)reset;
++- (void)rollback;
++- (BOOL)refresh;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKOBJECT_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKParticipant.h
++++ b/src/frameworks/EventKit/include/EventKit/EKParticipant.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,38 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKPARTICIPANT_H_
++#define _EVENTKIT_EKPARTICIPANT_H_
++
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
+ #import <EventKit/EKObject.h>
++#import <EventKit/EKTypes.h>
++
++@class ABAddressBook, ABPerson;
+ 
+-@interface EKParticipant : EKObject
++NS_ASSUME_NONNULL_BEGIN
+ 
++@interface EKParticipant : EKObject <NSCopying> {
++    NSURL *_URL;
++    NSString *_name;
++    EKParticipantStatus _participantStatus;
++    EKParticipantRole _participantRole;
++    EKParticipantType _participantType;
++    BOOL _currentUser;
++    NSPredicate *_contactPredicate;
++}
++
++@property (nonatomic, readonly) NSURL *URL;
++@property (nonatomic, readonly, nullable) NSString *name;
++@property (nonatomic, readonly) EKParticipantStatus participantStatus;
++@property (nonatomic, readonly) EKParticipantRole participantRole;
++@property (nonatomic, readonly) EKParticipantType participantType;
++@property (nonatomic, readonly, getter=isCurrentUser) BOOL currentUser;
++@property (nonatomic, readonly) NSPredicate *contactPredicate;
++- (nullable ABPerson *)ABPersonInAddressBook:(ABAddressBook *)addressBook;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKPARTICIPANT_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKRecurrenceDayOfWeek.h
++++ b/src/frameworks/EventKit/include/EventKit/EKRecurrenceDayOfWeek.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,27 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
+-
+-@interface EKRecurrenceDayOfWeek : NSObject
++#ifndef _EVENTKIT_EKRECURRENCEDAYOFWEEK_H_
++#define _EVENTKIT_EKRECURRENCEDAYOFWEEK_H_
+ 
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
++#import <EventKit/EKTypes.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface EKRecurrenceDayOfWeek : NSObject <NSCopying, NSSecureCoding> {
++    EKWeekday _dayOfTheWeek;
++    NSInteger _weekNumber;
++}
++
+++ (instancetype)dayOfWeek:(EKWeekday)dayOfTheWeek;
+++ (instancetype)dayOfWeek:(EKWeekday)dayOfTheWeek weekNumber:(NSInteger)weekNumber;
++- (id)initWithDayOfTheWeek:(EKWeekday)dayOfTheWeek weekNumber:(NSInteger)weekNumber;
++@property (nonatomic, readonly) EKWeekday dayOfTheWeek;
++@property (nonatomic, readonly) NSInteger weekNumber;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKRECURRENCEDAYOFWEEK_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKRecurrenceEnd.h
++++ b/src/frameworks/EventKit/include/EventKit/EKRecurrenceEnd.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +17,25 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKRECURRENCEEND_H_
++#define _EVENTKIT_EKRECURRENCEEND_H_
+ 
+-@interface EKRecurrenceEnd : NSObject
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
+ 
++NS_ASSUME_NONNULL_BEGIN
++
++@interface EKRecurrenceEnd : NSObject <NSCopying, NSSecureCoding> {
++    NSDate *_endDate;
++    NSUInteger _occurrenceCount;
++}
++
+++ (instancetype)recurrenceEndWithEndDate:(NSDate *)endDate;
+++ (instancetype)recurrenceEndWithOccurrenceCount:(NSUInteger)occurrenceCount;
++@property (nonatomic, readonly, nullable) NSDate *endDate;
++@property (nonatomic, readonly) NSUInteger occurrenceCount;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKRECURRENCEEND_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKRecurrenceRule.h
++++ b/src/frameworks/EventKit/include/EventKit/EKRecurrenceRule.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,47 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKRECURRENCERULE_H_
++#define _EVENTKIT_EKRECURRENCERULE_H_
++
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
++#import <EventKit/EKRecurrenceEnd.h>
++#import <EventKit/EKRecurrenceDayOfWeek.h>
++#import <EventKit/EKTypes.h>
+ #import <EventKit/EKObject.h>
+ 
+-@interface EKRecurrenceRule : EKObject
++@class EKRecurrenceDayOfWeek, EKRecurrenceEnd;
++
++NS_ASSUME_NONNULL_BEGIN
+ 
++@interface EKRecurrenceRule : EKObject <NSCopying> {
++    EKRecurrenceEnd *_recurrenceEnd;
++    EKRecurrenceFrequency _frequency;
++    NSInteger _interval;
++    NSArray *_daysOfTheWeek;
++    NSArray *_daysOfTheMonth;
++    NSArray *_daysOfTheYear;
++    NSArray *_weeksOfTheYear;
++    NSArray *_monthsOfTheYear;
++    NSArray *_setPositions;
++}
++
++- (instancetype)initRecurrenceWithFrequency:(EKRecurrenceFrequency)type interval:(NSInteger)interval end:(nullable EKRecurrenceEnd *)end;
++- (instancetype)initRecurrenceWithFrequency:(EKRecurrenceFrequency)type interval:(NSInteger)interval daysOfTheWeek:(NSArray<EKRecurrenceDayOfWeek *> * _Nullable)days daysOfTheMonth:(NSArray<NSNumber *> * _Nullable)monthDays monthsOfTheYear:(NSArray<NSNumber *> * _Nullable)months weeksOfTheYear:(NSArray<NSNumber *> * _Nullable)weeksOfTheYear daysOfTheYear:(NSArray<NSNumber *> * _Nullable)daysOfTheYear setPositions:(NSArray<NSNumber *> * _Nullable)setPositions end:(nullable EKRecurrenceEnd *)end;
++@property (nonatomic, readonly) NSString *calendarIdentifier;
++@property (nonatomic, copy, nullable) EKRecurrenceEnd *recurrenceEnd;
++@property (nonatomic, readonly) EKRecurrenceFrequency frequency;
++@property (nonatomic, readonly) NSInteger interval;
++@property (nonatomic, readonly) NSInteger firstDayOfTheWeek;
++@property (nonatomic, readonly) NSArray<EKRecurrenceDayOfWeek *> * _Nullable daysOfTheWeek;
++@property (nonatomic, readonly) NSArray<NSNumber *> * _Nullable daysOfTheMonth;
++@property (nonatomic, readonly) NSArray<NSNumber *> * _Nullable daysOfTheYear;
++@property (nonatomic, readonly) NSArray<NSNumber *> * _Nullable weeksOfTheYear;
++@property (nonatomic, readonly) NSArray<NSNumber *> * _Nullable monthsOfTheYear;
++@property (nonatomic, readonly) NSArray<NSNumber *> * _Nullable setPositions;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKRECURRENCERULE_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKReminder.h
++++ b/src/frameworks/EventKit/include/EventKit/EKReminder.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,33 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKREMINDER_H_
++#define _EVENTKIT_EKREMINDER_H_
++
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
+ #import <EventKit/EKCalendarItem.h>
+ 
+-@interface EKReminder : EKCalendarItem
++@class EKEventStore, EKReminder;
++
++NS_ASSUME_NONNULL_BEGIN
+ 
++@interface EKReminder : EKCalendarItem {
++    NSDateComponents *_startDateComponents;
++    NSDateComponents *_dueDateComponents;
++    BOOL _completed;
++    NSDate *_completionDate;
++    NSUInteger _priority;
++}
++
+++ (EKReminder *)reminderWithEventStore:(EKEventStore *)eventStore;
++@property (nonatomic, copy, nullable) NSDateComponents *startDateComponents;
++@property (nonatomic, copy, nullable) NSDateComponents *dueDateComponents;
++@property (nonatomic, getter=isCompleted) BOOL completed;
++@property (nonatomic, copy, nullable) NSDate *completionDate;
++@property (nonatomic) NSUInteger priority;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKREMINDER_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKSource.h
++++ b/src/frameworks/EventKit/include/EventKit/EKSource.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,30 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKSOURCE_H_
++#define _EVENTKIT_EKSOURCE_H_
++
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
+ #import <EventKit/EKObject.h>
++#import <EventKit/EKTypes.h>
++
++@class EKCalendar;
+ 
+-@interface EKSource : EKObject
++NS_ASSUME_NONNULL_BEGIN
+ 
++@interface EKSource : EKObject {
++    NSString *_identifier;
++    NSString *_title;
++}
++@property (nonatomic, readonly) NSString *sourceIdentifier;
++@property (nonatomic, readonly) EKSourceType sourceType;
++@property (nonatomic, readonly) NSString *title;
++@property (nonatomic, readonly) NSSet<EKCalendar *> *calendars;
++- (NSSet<EKCalendar *> *)calendarsForEntityType:(EKEntityType)entityType;
++@property (nonatomic, readonly, assign) BOOL isDelegate;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKSOURCE_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EKStructuredLocation.h
++++ b/src/frameworks/EventKit/include/EventKit/EKStructuredLocation.h
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,9 +17,31 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#ifndef _EVENTKIT_EKSTRUCTUREDLOCATION_H_
++#define _EVENTKIT_EKSTRUCTUREDLOCATION_H_
++
++#import <Foundation/Foundation.h>
++#import <EventKit/EventKitDefines.h>
+ #import <EventKit/EKObject.h>
++#import <CoreLocation/CLLocation.h>
++
++@class CLLocation, MKMapItem;
+ 
+-@interface EKStructuredLocation : EKObject
++NS_ASSUME_NONNULL_BEGIN
+ 
++@interface EKStructuredLocation : EKObject <NSCopying> {
++    NSString *_title;
++    CLLocation *_geoLocation;
++    double _radius;
++}
++
+++ (instancetype)locationWithTitle:(NSString *)title;
+++ (instancetype)locationWithMapItem:(MKMapItem *)mapItem;
++@property (nonatomic, strong, nullable) NSString *title;
++@property (nonatomic, strong, nullable) CLLocation *geoLocation;
++@property (nonatomic) double radius;
+ @end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKSTRUCTUREDLOCATION_H_ */
+--- /dev/null
++++ b/src/frameworks/EventKit/include/EventKit/EKTypes.h
+@@ -0,0 +1,157 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _EVENTKIT_EKTYPES_H_
++#define _EVENTKIT_EKTYPES_H_
++
++#import <Foundation/Foundation.h>
++#import <Foundation/NSObjCRuntime.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++typedef NS_ENUM(NSInteger, EKAuthorizationStatus) {
++    EKAuthorizationStatusNotDetermined = 0,
++    EKAuthorizationStatusRestricted = 1,
++    EKAuthorizationStatusDenied = 2,
++    EKAuthorizationStatusFullAccess = 3,
++    EKAuthorizationStatusWriteOnly = 4,
++    EKAuthorizationStatusAuthorized = 3,
++};
++
++typedef NS_ENUM(NSInteger, EKWeekday) {
++    EKWeekdaySunday = 1,
++    EKWeekdayMonday = 2,
++    EKWeekdayTuesday = 3,
++    EKWeekdayWednesday = 4,
++    EKWeekdayThursday = 5,
++    EKWeekdayFriday = 6,
++    EKWeekdaySaturday = 7,
++    EKSunday = 1,
++    EKMonday = 2,
++    EKTuesday = 3,
++    EKWednesday = 4,
++    EKThursday = 5,
++    EKFriday = 6,
++    EKSaturday = 7,
++};
++
++typedef NS_ENUM(NSInteger, EKRecurrenceFrequency) {
++    EKRecurrenceFrequencyDaily = 0,
++    EKRecurrenceFrequencyWeekly = 1,
++    EKRecurrenceFrequencyMonthly = 2,
++    EKRecurrenceFrequencyYearly = 3,
++};
++
++typedef NS_ENUM(NSInteger, EKParticipantType) {
++    EKParticipantTypeUnknown = 0,
++    EKParticipantTypePerson = 1,
++    EKParticipantTypeRoom = 2,
++    EKParticipantTypeResource = 3,
++    EKParticipantTypeGroup = 4,
++};
++
++typedef NS_ENUM(NSInteger, EKParticipantRole) {
++    EKParticipantRoleUnknown = 0,
++    EKParticipantRoleRequired = 1,
++    EKParticipantRoleOptional = 2,
++    EKParticipantRoleChair = 3,
++    EKParticipantRoleNonParticipant = 4,
++};
++
++typedef NS_ENUM(NSInteger, EKParticipantScheduleStatus) {
++    EKParticipantScheduleStatusNone = 0,
++    EKParticipantScheduleStatusPending = 1,
++    EKParticipantScheduleStatusSent = 2,
++    EKParticipantScheduleStatusDelivered = 3,
++    EKParticipantScheduleStatusRecipientNotRecognized = 4,
++    EKParticipantScheduleStatusNoPrivileges = 5,
++    EKParticipantScheduleStatusDeliveryFailed = 6,
++    EKParticipantScheduleStatusCannotDeliver = 7,
++    EKParticipantScheduleStatusRecipientNotAllowed = 8,
++};
++
++typedef NS_ENUM(NSInteger, EKParticipantStatus) {
++    EKParticipantStatusUnknown = 0,
++    EKParticipantStatusPending = 1,
++    EKParticipantStatusAccepted = 2,
++    EKParticipantStatusDeclined = 3,
++    EKParticipantStatusTentative = 4,
++    EKParticipantStatusDelegated = 5,
++    EKParticipantStatusCompleted = 6,
++    EKParticipantStatusInProcess = 7,
++};
++
++typedef NS_ENUM(NSInteger, EKCalendarType) {
++    EKCalendarTypeLocal = 0,
++    EKCalendarTypeCalDAV = 1,
++    EKCalendarTypeExchange = 2,
++    EKCalendarTypeSubscription = 3,
++    EKCalendarTypeBirthday = 4,
++};
++
++typedef NS_OPTIONS(NSUInteger, EKCalendarEventAvailabilityMask) {
++    EKCalendarEventAvailabilityNone = 0,
++    EKCalendarEventAvailabilityBusy = 1 << 0,
++    EKCalendarEventAvailabilityFree = 1 << 1,
++    EKCalendarEventAvailabilityTentative = 1 << 2,
++    EKCalendarEventAvailabilityUnavailable = 1 << 3,
++};
++
++typedef NS_ENUM(NSInteger, EKSourceType) {
++    EKSourceTypeLocal = 0,
++    EKSourceTypeExchange = 1,
++    EKSourceTypeCalDAV = 2,
++    EKSourceTypeMobileMe = 3,
++    EKSourceTypeSubscribed = 4,
++    EKSourceTypeBirthdays = 5,
++};
++
++typedef NS_ENUM(NSUInteger, EKEntityType) {
++    EKEntityTypeEvent = 0,
++    EKEntityTypeReminder = 1,
++};
++
++typedef NS_OPTIONS(NSUInteger, EKEntityMask) {
++    EKEntityMaskEvent = 1 << 0,
++    EKEntityMaskReminder = 1 << 1,
++};
++
++typedef NS_ENUM(NSInteger, EKAlarmProximity) {
++    EKAlarmProximityNone = 0,
++    EKAlarmProximityEnter = 1,
++    EKAlarmProximityLeave = 2,
++};
++
++typedef NS_ENUM(NSInteger, EKAlarmType) {
++    EKAlarmTypeDisplay = 0,
++    EKAlarmTypeAudio = 1,
++    EKAlarmTypeProcedure = 2,
++    EKAlarmTypeEmail = 3,
++};
++
++typedef NS_ENUM(NSUInteger, EKReminderPriority) {
++    EKReminderPriorityNone = 0,
++    EKReminderPriorityHigh = 1,
++    EKReminderPriorityMedium = 5,
++    EKReminderPriorityLow = 9,
++};
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKTYPES_H_ */
+--- /dev/null
++++ b/src/frameworks/EventKit/include/EventKit/EKVirtualConferenceDescriptor.h
+@@ -0,0 +1,69 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _EVENTKIT_EKVIRTUALCONFERENCEDESCRIPTOR_H_
++#define _EVENTKIT_EKVIRTUALCONFERENCEDESCRIPTOR_H_
++
++#import <Foundation/Foundation.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++typedef NSString *EKVirtualConferenceRoomTypeIdentifier;
++
++@interface EKVirtualConferenceRoomTypeDescriptor : NSObject {
++    NSString *_title;
++    EKVirtualConferenceRoomTypeIdentifier _identifier;
++}
++
++- (instancetype)initWithTitle:(NSString *)title identifier:(EKVirtualConferenceRoomTypeIdentifier)identifier NS_DESIGNATED_INITIALIZER;
++@property (nonatomic, readonly, copy) NSString *title;
++@property (nonatomic, readonly, copy) EKVirtualConferenceRoomTypeIdentifier identifier;
++- (instancetype)init NS_UNAVAILABLE;
+++ (instancetype)new NS_UNAVAILABLE;
++@end
++
++@interface EKVirtualConferenceURLDescriptor : NSObject {
++    NSString *_title;
++    NSURL *_URL;
++}
++
++- (instancetype)initWithTitle:(nullable NSString *)title URL:(NSURL *)URL NS_DESIGNATED_INITIALIZER;
++@property (nonatomic, readonly, copy, nullable) NSString *title;
++@property (nonatomic, readonly, copy) NSURL *URL;
++- (instancetype)init NS_UNAVAILABLE;
+++ (instancetype)new NS_UNAVAILABLE;
++@end
++
++@interface EKVirtualConferenceDescriptor : NSObject {
++    NSString *_title;
++    NSArray *_URLDescriptors;
++    NSString *_conferenceDetails;
++}
++
++- (instancetype)initWithTitle:(nullable NSString *)title URLDescriptors:(NSArray<EKVirtualConferenceURLDescriptor *> *)URLDescriptors conferenceDetails:(nullable NSString *)conferenceDetails NS_DESIGNATED_INITIALIZER;
++@property (nonatomic, readonly, copy, nullable) NSString *title;
++@property (nonatomic, readonly, copy) NSArray<EKVirtualConferenceURLDescriptor *> *URLDescriptors;
++@property (nonatomic, readonly, copy, nullable) NSString *conferenceDetails;
++- (instancetype)init NS_UNAVAILABLE;
+++ (instancetype)new NS_UNAVAILABLE;
++@end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKVIRTUALCONFERENCEDESCRIPTOR_H_ */
+--- /dev/null
++++ b/src/frameworks/EventKit/include/EventKit/EKVirtualConferenceProvider.h
+@@ -0,0 +1,37 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _EVENTKIT_EKVIRTUALCONFERENCEPROVIDER_H_
++#define _EVENTKIT_EKVIRTUALCONFERENCEPROVIDER_H_
++
++#import <Foundation/Foundation.h>
++#import <EventKit/EKVirtualConferenceDescriptor.h>
++
++@class EKVirtualConferenceDescriptor, EKVirtualConferenceRoomTypeDescriptor;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface EKVirtualConferenceProvider : NSObject
++- (void)fetchAvailableRoomTypesWithCompletionHandler:(void (^)(NSArray<EKVirtualConferenceRoomTypeDescriptor *> * _Nullable, NSError * _Nullable))completionHandler;
++- (void)fetchVirtualConferenceForIdentifier:(EKVirtualConferenceRoomTypeIdentifier)identifier completionHandler:(void (^)(EKVirtualConferenceDescriptor * _Nullable, NSError * _Nullable))completionHandler;
++@end
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EKVIRTUALCONFERENCEPROVIDER_H_ */
+--- a/src/frameworks/EventKit/include/EventKit/EventKit.h
++++ b/src/frameworks/EventKit/include/EventKit/EventKit.h
+@@ -23,6 +23,10 @@
+ 
+ #import <Foundation/Foundation.h>
+ 
++#import <EventKit/EKError.h>
++#import <EventKit/EKTypes.h>
++#import <EventKit/EKVirtualConferenceDescriptor.h>
++#import <EventKit/EKVirtualConferenceProvider.h>
+ #import <EventKit/CalDateRangeProtocol.h>
+ #import <EventKit/CalendarModelProtocol.h>
+ #import <EventKit/CalendarSourceModelProtocol.h>
+--- /dev/null
++++ b/src/frameworks/EventKit/include/EventKit/EventKitDefines.h
+@@ -0,0 +1,33 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _EVENTKIT_EVENTKITDEFINES_H_
++#define _EVENTKIT_EVENTKITDEFINES_H_
++
++#import <Foundation/Foundation.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++FOUNDATION_EXPORT void EK_LOSE_FRACTIONAL_SECONDS_DO_NOT_USE(void);
++FOUNDATION_EXPORT void DATE_COMPONENTS_DO_NOT_USE(void);
++FOUNDATION_EXPORT void DATETIME_COMPONENTS_DO_NOT_USE(void);
++
++NS_ASSUME_NONNULL_END
++
++#endif /* _EVENTKIT_EVENTKITDEFINES_H_ */
+--- a/src/frameworks/EventKit/src/EKAlarm.m
++++ b/src/frameworks/EventKit/src/EKAlarm.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,158 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKAlarm.h>
+-#import <darling-stub-forwarding.h>
++#import "EventKitStore.h"
++#include <math.h>
+ 
+ @implementation EKAlarm
++@synthesize structuredLocation = _structuredLocation;
++@synthesize proximity = _proximity;
++@synthesize type = _type;
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)init
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if ((self = [super init]) != nil) {
++        _hasChanges = YES;
++        _new = YES;
++        _mark = [[[NSUUID UUID] UUIDString] copy];
++    }
++    return self;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)_setSaved
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [super _setSaved];
++    [_mark release];
++    _mark = nil;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (NSString *)soundName
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return _soundName;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++// macOS 26: the type stays what it was.
++- (void)setSoundName:(NSString *)soundName
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    soundName = [soundName copy];
++    [_soundName release];
++    _soundName = soundName;
++    _hasChanges = YES;
++}
++
++- (BOOL)isEqual:(id)object
++{
++    EKAlarm *other = object;
++
++    if (other != self && [object isKindOfClass:[EKAlarm class]] && _mark != nil && other->_mark != nil)
++        return [_mark isEqual:other->_mark]; // two that a program made are two, however alike
++    return other == self || ([object isKindOfClass:[EKAlarm class]] && _relativeOffset == other->_relativeOffset && _type == other->_type && _proximity == other->_proximity
++        && (_absoluteDate == other->_absoluteDate || [_absoluteDate isEqual:other->_absoluteDate]) && (_soundName == other->_soundName || [_soundName isEqual:other->_soundName])
++        && (_emailAddress == other->_emailAddress || [_emailAddress isEqual:other->_emailAddress]));
++}
++
++- (NSUInteger)hash
++{
++    return _mark != nil ? [_mark hash] : (NSUInteger)_relativeOffset ^ [_absoluteDate hash];
++}
++
++- (NSTimeInterval)relativeOffset
++{
++    return _relativeOffset;
++}
++
++- (void)setRelativeOffset:(NSTimeInterval)relativeOffset
++{
++    _relativeOffset = relativeOffset;
++    [_absoluteDate release];
++    _absoluteDate = nil;
++}
++
++- (NSDate *)absoluteDate
++{
++    return _absoluteDate;
++}
++
++- (void)setAbsoluteDate:(NSDate *)absoluteDate
++{
++    // macOS 26 keeps whole seconds
++    absoluteDate = absoluteDate != nil ? [[NSDate alloc] initWithTimeIntervalSinceReferenceDate:floor([absoluteDate timeIntervalSinceReferenceDate])] : nil;
++    [_absoluteDate release];
++    _absoluteDate = absoluteDate;
++    _hasChanges = YES;
++}
++
++- (NSString *)emailAddress
++{
++    return _emailAddress;
++}
++
++- (void)setEmailAddress:(NSString *)emailAddress
++{
++    if (_emailAddress != emailAddress) {
++        [_emailAddress release];
++        _emailAddress = [emailAddress copy];
++    }
++    _type = (emailAddress == nil) ? EKAlarmTypeDisplay : EKAlarmTypeEmail;
++}
++
++- (NSURL *)url
++{
++    return _url;
++}
++
++- (void)setUrl:(NSURL *)url
++{
++    // Documented: opening a file has not been supported since OS X 10.9; macOS 26 forgets it at once.
++    [_url release];
++    _url = nil;
++}
++
+++ (EKAlarm *)alarmWithAbsoluteDate:(NSDate *)date
++{
++    if (date == nil) {
++        [NSException raise: NSInternalInconsistencyException format: @"-[%@ alarmWithAbsoluteDate:]: date must not be nil", [self class]];
++    }
++    EKAlarm *made = [[[self alloc] init] autorelease];
++
++    [made setAbsoluteDate:date];
++    return made;
++}
++
+++ (EKAlarm *)alarmWithRelativeOffset:(NSTimeInterval)offset
++{
++    EKAlarm *made = [[[self alloc] init] autorelease];
++
++    made->_relativeOffset = offset;
++    return made;
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    EKAlarm *copy = [[[self class] allocWithZone: zone] init];
++
++    [copy->_mark release];
++    copy->_mark = [_mark copy];
++    copy->_relativeOffset = _relativeOffset;
++    copy->_absoluteDate = [_absoluteDate copy];
++    copy->_proximity = _proximity;
++    copy->_type = _type;
++    copy->_structuredLocation = [_structuredLocation copy];
++    copy->_soundName = [_soundName copy];
++    copy->_emailAddress = [_emailAddress copy];
++    copy->_url = [_url copy];
++    return copy;
++}
++
++- (void)dealloc
++{
++    [_mark release];
++    [_absoluteDate release];
++    [_structuredLocation release];
++    [_emailAddress release];
++    [_soundName release];
++    [_url release];
++    [super dealloc];
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKCalendar.m
++++ b/src/frameworks/EventKit/src/EKCalendar.m
+@@ -1,45 +1,255 @@
+ /*
+- This file is part of Darling.
++This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++Copyright (C) 2026 Darling Developers
+ 
+- Darling is free software: you can redistribute it and/or modify
+- it under the terms of the GNU General Public License as published by
+- the Free Software Foundation, either version 3 of the License, or
+- (at your option) any later version.
+-
+- Darling is distributed in the hope that it will be useful,
+- but WITHOUT ANY WARRANTY; without even the implied warranty of
+- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- GNU General Public License for more details.
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
+ 
+- You should have received a copy of the GNU General Public License
+- along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKCalendar.h>
+-#import <darling-stub-forwarding.h>
++
++#import "EventKitStore.h"
++#import <CoreGraphics/CoreGraphics.h>
++#include <math.h>
++#include <stdio.h>
++
++@interface NSObject (AppKitWithoutLinkingIt)
+++ (id)colorWithCGColor:(CGColorRef)color;
++@end
+ 
+ @implementation EKCalendar
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)init
++{
++    [self release];
++    [NSException raise:NSGenericException format:@"Can't directly init a calendar. Use calendarWithEventStore"];
++    return nil;
++}
++
++- (instancetype)_init
++{
++    return [super init];
++}
++
+++ (EKCalendar *)_calendarWithCollection:(const struct svc_collection *)collection store:(EKEventStore *)store
++{
++    EKCalendar *calendar = [[[self alloc] _init] autorelease];
++
++    [calendar _setStore:store];
++    [calendar _setCollection:_EKString(collection->id)];
++    calendar->_title = [_EKString(collection->name) copy];
++    calendar->_colorText = [_EKString(collection->color) copy];
++    calendar->_allowedEntityTypes = (collection->events ? EKEntityMaskEvent : 0) | (collection->reminders ? EKEntityMaskReminder : 0);
++    calendar->_readOnly = !collection->writable;
++    [calendar _setSaved];
++    return calendar;
++}
++
+++ (EKCalendar *)_newOne:(EKEntityMask)types store:(EKEventStore *)store
++{
++    EKCalendar *calendar = [[[self alloc] _init] autorelease];
++
++    [calendar _setStore:store];
++    calendar->_identifier = [[[NSUUID UUID] UUIDString] copy];
++    calendar->_title = @"";
++    calendar->_allowedEntityTypes = types;
++    calendar->_hasChanges = YES;
++    calendar->_new = YES;
++    return calendar;
++}
++
+++ (EKCalendar *)calendarWithEventStore:(EKEventStore *)eventStore
++{
++    return [self _newOne:EKEntityMaskEvent store:eventStore];
++}
++
+++ (EKCalendar *)calendarForEntityType:(EKEntityType)entityType eventStore:(EKEventStore *)eventStore
++{
++    return eventStore != nil ? [self _newOne:entityType == EKEntityTypeEvent ? EKEntityMaskEvent : EKEntityMaskReminder store:eventStore] : nil;
++}
++
++- (void)dealloc
++{
++    [_source release];
++    [_identifier release];
++    [_collection release];
++    [_title release];
++    [_colorText release];
++    CGColorRelease(_CGColor);
++    [super dealloc];
++}
++
++- (NSString *)_collection
++{
++    return _collection;
++}
++
++// The file's name is the identifier too: it stays when the calendar gets another title.
++- (void)_setCollection:(NSString *)collection
++{
++    collection = [collection copy];
++    [_collection release];
++    _collection = collection;
++    if (collection != nil) {
++        [_identifier release];
++        _identifier = [collection copy];
++    }
++}
++
++- (NSString *)_colorText
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return _colorText;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (EKSource *)source
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if (_source == nil && _collection != nil)
++        return [EKSource _sourceWithStore:_store];
++    return [[_source retain] autorelease];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)setSource:(EKSource *)source
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [source retain];
++    [_source release];
++    _source = source;
++    _hasChanges = YES;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSString *)calendarIdentifier
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [[_identifier retain] autorelease];
++}
++
++- (NSString *)title
++{
++    return [[_title retain] autorelease];
++}
++
++- (void)setTitle:(NSString *)title
++{
++    title = title != nil ? [title copy] : @"";
++    [_title release];
++    _title = title;
++    _hasChanges = YES;
++}
++
++- (EKCalendarType)type
++{
++    return EKCalendarTypeLocal;
++}
++
++- (BOOL)allowsContentModifications
++{
++    return !_readOnly;
++}
++
++- (BOOL)isSubscribed
++{
++    return NO;
++}
++
++- (BOOL)isImmutable
++{
++    return _readOnly;
++}
++
++- (CGColorRef)CGColor
++{
++    unsigned r, g, b;
++
++    if (_CGColor == NULL && _colorText != nil && sscanf([_colorText UTF8String], "#%2x%2x%2x", &r, &g, &b) == 3)
++        _CGColor = CGColorCreateGenericRGB(r / 255.0, g / 255.0, b / 255.0, 1);
++    return _CGColor;
++}
++
++- (void)setCGColor:(CGColorRef)color
++{
++    size_t count = color != NULL ? CGColorGetNumberOfComponents(color) : 0;
++    const CGFloat *parts = color != NULL ? CGColorGetComponents(color) : NULL;
++    NSString *text = nil;
++
++    // A grey has one component and the alpha, an RGB color three.
++    if (parts != NULL && count >= 1) {
++        CGFloat r = parts[0], g = count >= 3 ? parts[1] : r, b = count >= 3 ? parts[2] : r;
++
++        text = [[NSString alloc] initWithFormat:@"#%02x%02x%02x", (unsigned)lround(fmin(fmax(r, 0), 1) * 255), (unsigned)lround(fmin(fmax(g, 0), 1) * 255),
++                                                (unsigned)lround(fmin(fmax(b, 0), 1) * 255)];
++    }
++    CGColorRetain(color);
++    CGColorRelease(_CGColor);
++    _CGColor = color;
++    [_colorText release];
++    _colorText = text;
++    _hasChanges = YES;
++}
++
++- (NSColor *)color
++{
++    CGColorRef color = [self CGColor];
++
++    return color != NULL ? [NSClassFromString(@"NSColor") colorWithCGColor:color] : nil;
++}
++
++- (void)setColor:(NSColor *)color
++{
++    [self setCGColor:[(id)color CGColor]];
++}
++
++- (EKCalendarEventAvailabilityMask)supportedEventAvailabilities
++{
++    if (_collection == nil || (_allowedEntityTypes & EKEntityMaskEvent) == 0)
++        return EKCalendarEventAvailabilityNone;
++    return EKCalendarEventAvailabilityBusy | EKCalendarEventAvailabilityFree;
++}
++
++- (EKEntityMask)allowedEntityTypes
++{
++    return _allowedEntityTypes;
++}
++
++- (BOOL)isEqual:(id)object
++{
++    return object == self || ([object isKindOfClass:[EKCalendar class]] && [_identifier isEqual:((EKCalendar *)object)->_identifier]);
++}
++
++- (NSUInteger)hash
++{
++    return [_identifier hash];
++}
++
++- (NSString *)description
++{
++    return [NSString stringWithFormat:@"EKCalendar <%p> {title = %@; type = Local; allowsModify = %@; color = %@;}", self, _title, _readOnly ? @"NO" : @"YES", _colorText];
++}
++
++- (BOOL)refresh
++{
++    EKCalendar *now;
++
++    if (_collection == nil)
++        return NO;
++    now = [_store calendarWithIdentifier:_collection];
++    if (now == nil)
++        return NO;
++    [_title release];
++    _title = [now->_title copy];
++    [_colorText release];
++    _colorText = [now->_colorText copy];
++    CGColorRelease(_CGColor);
++    _CGColor = NULL;
++    _hasChanges = NO;
++    return YES;
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKCalendarItem.m
++++ b/src/frameworks/EventKit/src/EKCalendarItem.m
+@@ -1,45 +1,354 @@
+ /*
+- This file is part of Darling.
++This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++Copyright (C) 2026 Darling Developers
+ 
+- Darling is free software: you can redistribute it and/or modify
+- it under the terms of the GNU General Public License as published by
+- the Free Software Foundation, either version 3 of the License, or
+- (at your option) any later version.
+-
+- Darling is distributed in the hope that it will be useful,
+- but WITHOUT ANY WARRANTY; without even the implied warranty of
+- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- GNU General Public License for more details.
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
+ 
+- You should have received a copy of the GNU General Public License
+- along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKCalendarItem.h>
+-#import <darling-stub-forwarding.h>
++
++#import "EventKitStore.h"
++#include <stdlib.h>
+ 
+ @implementation EKCalendarItem
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)init
++{
++    if ((self = [super init]) != nil) {
++        _UUID = [[[NSUUID UUID] UUIDString] copy];
++        _title = @"";
++        _hasChanges = YES;
++        _new = YES;
++    }
++    return self;
++}
++
++- (void)dealloc
++{
++    if (_saved != NULL)
++        svc_item_clear(_saved);
++    free(_saved);
++    free(_occurrence);
++    [_UUID release];
++    [_calendar release];
++    [_title release];
++    [_location release];
++    [_notes release];
++    [_URL release];
++    [_lastModifiedDate release];
++    [_creationDate release];
++    [_timeZone release];
++    [_attendees release];
++    [_alarms release];
++    [_recurrenceRules release];
++    [super dealloc];
++}
++
++static void replace(id *place, id value)
++{
++    [value retain];
++    [*place release];
++    *place = value;
++}
++
++static NSDate *dateOf(int64_t epoch)
++{
++    return epoch != 0 ? [NSDate dateWithTimeIntervalSince1970:epoch] : nil;
++}
++
++- (void)_setCalendar:(EKCalendar *)calendar
++{
++    replace(&_calendar, calendar);
++}
++
++- (void)_setUUID:(NSString *)UUID
++{
++    replace(&_UUID, UUID);
++}
++
++- (const struct svc_when *)_occurrence
++{
++    return _occurrence;
++}
++
++- (void)_takeItem:(const struct svc_item *)item occurrence:(const struct svc_when *)occurrence
++{
++    NSMutableArray *alarms = [NSMutableArray array], *people = [NSMutableArray array];
++    struct svc_item *copy = calloc(1, sizeof *copy);
++    struct svc_when *day = NULL;
++    NSString *url = _EKString(item->url);
++
++    if (copy != NULL)
++        svc_item_copy(copy, item);
++    if (_saved != NULL)
++        svc_item_clear(_saved);
++    free(_saved);
++    _saved = copy;
++    if (occurrence != NULL && (day = malloc(sizeof *day)) != NULL)
++        *day = *occurrence;
++    free(_occurrence);
++    _occurrence = day;
++
++    replace(&_UUID, _EKString(item->uid));
++    replace(&_title, item->title != NULL ? _EKString(item->title) : @"");
++    replace(&_location, _EKString(item->location));
++    replace(&_notes, _EKString(item->notes));
++    replace(&_URL, url != nil ? [NSURL URLWithString:url] : nil);
++    replace(&_creationDate, dateOf(item->created));
++    replace(&_lastModifiedDate, dateOf(item->modified));
++    for (int i = 0; i < item->alarm_count; i++) {
++        const struct svc_alarm *from = &item->alarms[i];
++        EKAlarm *alarm;
++
++        if (from->absolute)
++            alarm = [EKAlarm alarmWithAbsoluteDate:[NSDate dateWithTimeIntervalSince1970:from->when]];
++        else
++            alarm = [EKAlarm alarmWithRelativeOffset:from->when];
++        if (from->sound != NULL)
++            [alarm setSoundName:_EKString(from->sound)];
++        if (from->mail != NULL)
++            [alarm setEmailAddress:_EKString(from->mail)];
++        [alarm _setSaved];
++        [alarms addObject:alarm];
++    }
++    for (int i = 0; i < item->people_count; i++)
++        [people addObject:[EKParticipant _participantWithPerson:&item->people[i]]];
++    replace(&_alarms, alarms);
++    replace(&_attendees, [people count] != 0 ? people : nil);
++    replace(&_recurrenceRules, item->rule != NULL ? [NSArray arrayWithObjects:_EKRuleOfText(item->rule), nil] : [NSArray array]);
++    _alarmsChanged = NO;
++    [self _setSaved];
++}
++
++- (void)_giveItem:(struct svc_item *)item
++{
++    if (_saved != NULL)
++        svc_item_copy(item, _saved);
++    _EKSet(&item->uid, _UUID);
++    _EKSet(&item->title, _title);
++    _EKSet(&item->location, _location);
++    _EKSet(&item->notes, _notes);
++    _EKSet(&item->url, [_URL absoluteString]);
++    item->modified = (int64_t)[[NSDate date] timeIntervalSince1970];
++    if (item->created == 0)
++        item->created = item->modified;
++    if (_alarmsChanged) {
++        for (int i = 0; i < item->alarm_count; i++) {
++            free(item->alarms[i].sound);
++            free(item->alarms[i].mail);
++        }
++        free(item->alarms);
++        item->alarms = [_alarms count] != 0 ? calloc([_alarms count], sizeof *item->alarms) : NULL;
++        item->alarm_count = 0;
++        for (EKAlarm *alarm in item->alarms != NULL ? _alarms : nil) {
++            struct svc_alarm *to = &item->alarms[item->alarm_count++];
++
++            to->absolute = [alarm absoluteDate] != nil;
++            to->when = to->absolute ? (int64_t)[[alarm absoluteDate] timeIntervalSince1970] : (int64_t)[alarm relativeOffset];
++            _EKSet(&to->sound, [alarm soundName]);
++            _EKSet(&to->mail, [alarm emailAddress]);
++        }
++        item->new_alarms = 1;
++    }
++}
++
++- (NSString *)UUID
++{
++    return [[_UUID retain] autorelease];
++}
++
++- (NSString *)calendarItemIdentifier
++{
++    return [self UUID];
++}
++
++- (NSString *)calendarItemExternalIdentifier
++{
++    return [self UUID];
++}
++
++- (EKCalendar *)calendar
++{
++    return [[_calendar retain] autorelease];
++}
++
++- (void)setCalendar:(EKCalendar *)calendar
++{
++    replace(&_calendar, calendar);
++    _hasChanges = YES;
++}
++
++- (NSString *)title
++{
++    return [[_title retain] autorelease];
++}
++
++- (void)setTitle:(NSString *)title
++{
++    replace(&_title, [[title copy] autorelease]);
++    _hasChanges = YES;
++}
++
++- (NSString *)location
++{
++    return [[_location retain] autorelease];
++}
++
++- (void)setLocation:(NSString *)location
++{
++    replace(&_location, [[location copy] autorelease]);
++    _hasChanges = YES;
++}
++
++- (NSString *)notes
++{
++    return [[_notes retain] autorelease];
++}
++
++- (void)setNotes:(NSString *)notes
++{
++    replace(&_notes, [[notes copy] autorelease]);
++    _hasChanges = YES;
++}
++
++- (BOOL)hasNotes
++{
++    return [_notes length] != 0;
++}
++
++- (NSURL *)URL
++{
++    return [[_URL retain] autorelease];
++}
++
++- (void)setURL:(NSURL *)URL
++{
++    replace(&_URL, [[URL copy] autorelease]);
++    _hasChanges = YES;
++}
++
++- (NSDate *)lastModifiedDate
++{
++    return [[_lastModifiedDate retain] autorelease];
++}
++
++- (NSDate *)creationDate
++{
++    return [[_creationDate retain] autorelease];
++}
++
++- (NSTimeZone *)timeZone
++{
++    return [[_timeZone retain] autorelease];
++}
++
++- (void)setTimeZone:(NSTimeZone *)timeZone
++{
++    replace(&_timeZone, [[timeZone copy] autorelease]);
++    _hasChanges = YES;
++}
++
++- (BOOL)hasAttendees
++{
++    return [_attendees count] != 0;
++}
++
++- (NSArray *)attendees
++{
++    return [[_attendees retain] autorelease];
++}
++
++- (BOOL)hasAlarms
++{
++    return [_alarms count] != 0;
++}
++
++- (NSArray *)alarms
++{
++    return [[_alarms retain] autorelease];
++}
++
++- (void)setAlarms:(NSArray *)alarms
++{
++    replace(&_alarms, [[alarms copy] autorelease]);
++    _alarmsChanged = YES;
++    _hasChanges = YES;
++}
++
++- (void)addAlarm:(EKAlarm *)alarm
++{
++    if (alarm != nil)
++        [self setAlarms:_alarms != nil ? [_alarms arrayByAddingObject:alarm] : [NSArray arrayWithObject:alarm]];
++}
++
++- (void)removeAlarm:(EKAlarm *)alarm
++{
++    NSMutableArray *left = [NSMutableArray arrayWithArray:_alarms];
++
++    if (alarm != nil && [left containsObject:alarm]) {
++        [left removeObject:alarm];
++        [self setAlarms:left];
++    }
++}
++
++- (BOOL)hasRecurrenceRules
++{
++    return [_recurrenceRules count] != 0;
++}
++
++- (NSArray *)recurrenceRules
++{
++    return [[_recurrenceRules retain] autorelease];
++}
++
++// Documented: only one rule is supported. The first is the one that is saved.
++- (void)setRecurrenceRules:(NSArray *)rules
++{
++    replace(&_recurrenceRules, rules != nil ? [[rules copy] autorelease] : [NSArray array]);
++    _hasChanges = YES;
++}
++
++- (void)addRecurrenceRule:(EKRecurrenceRule *)rule
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if (rule != nil)
++        [self setRecurrenceRules:[NSArray arrayWithObject:rule]];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)removeRecurrenceRule:(EKRecurrenceRule *)rule
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if (rule != nil && [_recurrenceRules containsObject:rule])
++        [self setRecurrenceRules:nil];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)reset
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [super reset];
++    if (_saved == NULL) {
++        // macOS 26: one that was never saved is nothing then
++        replace(&_UUID, nil);
++        replace(&_timeZone, nil);
++        replace(&_alarms, nil);
++        replace(&_recurrenceRules, nil);
++    } else {
++        [self refresh];
++    }
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)rollback
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if (_saved != NULL)
++        [self refresh];
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKEvent.m
++++ b/src/frameworks/EventKit/src/EKEvent.m
+@@ -1,45 +1,296 @@
+ /*
+- This file is part of Darling.
++This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++Copyright (C) 2026 Darling Developers
+ 
+- Darling is free software: you can redistribute it and/or modify
+- it under the terms of the GNU General Public License as published by
+- the Free Software Foundation, either version 3 of the License, or
+- (at your option) any later version.
+-
+- Darling is distributed in the hope that it will be useful,
+- but WITHOUT ANY WARRANTY; without even the implied warranty of
+- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- GNU General Public License for more details.
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
+ 
+- You should have received a copy of the GNU General Public License
+- along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKEvent.h>
+-#import <darling-stub-forwarding.h>
++
++#import "EventKitStore.h"
++#include <math.h>
++#include <stdlib.h>
+ 
+ @implementation EKEvent
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)init
++{
++    [self release];
++    [NSException raise:NSInvalidArgumentException format:@"You must use [EKEvent eventWithEventStore:] to create an event"];
++    return nil;
++}
++
++- (instancetype)_init
++{
++    return [super init];
++}
++
+++ (EKEvent *)eventWithEventStore:(EKEventStore *)eventStore
++{
++    EKEvent *event = [[[self alloc] _init] autorelease];
++
++    [event _setStore:eventStore];
++    event->_availability = EKEventAvailabilityNotSupported;
++    // macOS 26: the computer's zone, and an empty list of alarms
++    event->_timeZone = eventStore != nil ? [[NSTimeZone defaultTimeZone] retain] : nil;
++    event->_alarms = [[NSArray alloc] init];
++    event->_recurrenceRules = [[NSArray alloc] init];
++    return event;
++}
++
++- (void)dealloc
++{
++    [_startDate release];
++    [_endDate release];
++    [_structuredLocation release];
++    [_organizer release];
++    [super dealloc];
++}
++
++- (void)_takeItem:(const struct svc_item *)item occurrence:(const struct svc_when *)occurrence
++{
++    [super _takeItem:item occurrence:occurrence];
++    [_timeZone release];
++    _timeZone = item->start.date_only || item->start.zone[0] == 0 ? nil : [[NSTimeZone timeZoneWithName:_EKString(item->start.zone)] retain];
++    _allDay = item->start.date_only != 0;
++    _availability = item->availability;
++    [_organizer release];
++    _organizer = item->has_organizer ? [[EKParticipant _participantWithPerson:&item->organizer] retain] : nil;
++    [_structuredLocation release];
++    _structuredLocation = nil;
++    if (item->location != NULL || item->has_place) {
++        Class place = item->has_place ? NSClassFromString(@"CLLocation") : Nil;
++        id location = [place alloc];
++
++        _structuredLocation = [[EKStructuredLocation locationWithTitle:_location] retain];
++        location = [(CLLocation *)location initWithLatitude:item->latitude longitude:item->longitude];
++        [_structuredLocation setGeoLocation:location];
++        [location release];
++    }
++}
++
++// A whole day ends a second before midnight for EventKit, and at the midnight behind it for iCalendar.
++- (void)_takeStart:(int64_t)start end:(int64_t)end detached:(BOOL)detached
++{
++    [_startDate release];
++    _startDate = [[NSDate alloc] initWithTimeIntervalSince1970:start];
++    [_endDate release];
++    _endDate = [[NSDate alloc] initWithTimeIntervalSince1970:_allDay && end > start ? end - 1 : end];
++    _detached = detached;
++}
++
++- (void)_giveItem:(struct svc_item *)item
++{
++    NSTimeZone *endZone = item->has_end && item->end.zone[0] != 0 ? [NSTimeZone timeZoneWithName:_EKString(item->end.zone)] : nil;
++    CLLocation *place = [_structuredLocation geoLocation];
++
++    [super _giveItem:item];
++    item->is_reminder = 0;
++    _EKWhen(&item->start, _startDate, _timeZone, _allDay);
++    if (_allDay) {
++        // The day in which the last second lies is the last one.
++        NSDate *last = [_endDate compare:_startDate] == NSOrderedDescending ? [_endDate dateByAddingTimeInterval:-1] : _startDate;
++
++        _EKWhen(&item->end, last, nil, YES);
++        svc_when_from_days(svc_when_days(item->end.year, item->end.month, item->end.day) + 1, &item->end);
++        item->end.date_only = 1;
++    } else {
++        _EKWhen(&item->end, _endDate, endZone != nil && _timeZone != nil ? endZone : _timeZone, NO);
++    }
++    item->has_start = 1;
++    item->has_end = 1;
++    if (_availability != EKEventAvailabilityNotSupported)
++        item->availability = _availability == EKEventAvailabilityFree;
++    if (_structuredLocation != nil && [_location length] == 0)
++        _EKSet(&item->location, [_structuredLocation title]);
++    item->has_place = place != nil;
++    if (place != nil) {
++        item->latitude = [place coordinate].latitude;
++        item->longitude = [place coordinate].longitude;
++    }
++    free(item->rule);
++    item->rule = NULL;
++    if ([_recurrenceRules count] != 0)
++        _EKSet(&item->rule, _EKTextOfRule([_recurrenceRules objectAtIndex:0], _allDay));
++}
++
++// Documented: nil before the event is saved, and the same for all days of a series.
++- (NSString *)eventIdentifier
++{
++    return _saved != NULL ? [self UUID] : nil;
++}
++
++- (BOOL)isAllDay
++{
++    return _allDay;
++}
++
++- (void)setAllDay:(BOOL)allDay
++{
++    _allDay = allDay;
++    _hasChanges = YES;
++}
++
++static NSDate *wholeSeconds(NSDate *date)
++{
++    return date != nil ? [[NSDate alloc] initWithTimeIntervalSinceReferenceDate:floor([date timeIntervalSinceReferenceDate])] : nil;
++}
++
++- (NSDate *)startDate
++{
++    return [[_startDate retain] autorelease];
++}
++
++- (void)setStartDate:(NSDate *)startDate
++{
++    startDate = wholeSeconds(startDate);
++    [_startDate release];
++    _startDate = startDate;
++    _hasChanges = YES;
++}
++
++- (NSDate *)endDate
++{
++    return [[_endDate retain] autorelease];
++}
++
++- (void)setEndDate:(NSDate *)endDate
++{
++    endDate = wholeSeconds(endDate);
++    [_endDate release];
++    _endDate = endDate;
++    _hasChanges = YES;
++}
++
++- (EKStructuredLocation *)structuredLocation
++{
++    return [[_structuredLocation retain] autorelease];
++}
++
++- (void)setStructuredLocation:(EKStructuredLocation *)structuredLocation
++{
++    structuredLocation = [structuredLocation copy];
++    [_structuredLocation release];
++    _structuredLocation = structuredLocation;
++    [super setLocation:[structuredLocation title]];
++}
++
++- (void)setLocation:(NSString *)location
++{
++    [super setLocation:location];
++    if (![[_structuredLocation title] isEqual:location]) {
++        [_structuredLocation release];
++        _structuredLocation = location != nil ? [[EKStructuredLocation locationWithTitle:location] retain] : nil;
++    }
++}
++
++- (NSComparisonResult)compareStartDateWithEvent:(EKEvent *)other
++{
++    return other != nil && _startDate != nil && other->_startDate != nil ? [_startDate compare:other->_startDate] : NSOrderedSame;
++}
++
++- (EKParticipant *)organizer
++{
++    return [[_organizer retain] autorelease];
++}
++
++- (EKEventAvailability)availability
++{
++    return _availability;
++}
++
++- (void)setAvailability:(EKEventAvailability)availability
++{
++    _availability = availability;
++    _hasChanges = YES;
++}
++
++- (EKEventStatus)status
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return _saved != NULL ? _saved->status : EKEventStatusNone;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (BOOL)isDetached
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return _detached;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (NSDate *)occurrenceDate
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if (_occurrence != NULL)
++        return [NSDate dateWithTimeIntervalSince1970:_EKZones()->epoch(NULL, _occurrence)];
++    return [self startDate];
++}
++
++- (void)_become:(EKEvent *)now
++{
++    [self _takeItem:now->_saved occurrence:now->_occurrence];
++    [self _setCalendar:now->_calendar];
++    [_startDate release];
++    _startDate = [now->_startDate retain];
++    [_endDate release];
++    _endDate = [now->_endDate retain];
++    _detached = now->_detached;
++}
++
++- (BOOL)refresh
++{
++    EKEvent *now = _saved != NULL ? [_store _eventWithIdentifier:_UUID occurrence:_occurrence] : nil;
++
++    if (now == nil)
++        return NO;
++    [self _become:now];
++    return YES;
++}
++
++// There is no birthday calendar.
++- (NSString *)birthdayContactIdentifier
++{
++    return nil;
++}
++
++- (NSInteger)birthdayPersonID
++{
++    return -1;
++}
++
++- (NSString *)birthdayPersonUniqueID
++{
++    return nil;
++}
++
++- (NSString *)description
++{
++    return [NSString stringWithFormat:@"EKEvent <%p> {EKEvent <%p> {title = %@; location = %@; calendar = %@; alarms = %@; URL = %@; lastModified = %@; startTimeZone = %@}; "
++                                      @"location = %@; structuredLocation = %@; startDate = %@; endDate = %@; allDay = %d; floating = %d; recurrence = %@; attendees = %@}",
++                                      self, self, _title, _location, _calendar, _alarms, _URL, _lastModifiedDate, _timeZone, _location, _structuredLocation, _startDate, _endDate,
++                                      _allDay, _timeZone == nil, [_recurrenceRules count] != 0 ? _recurrenceRules : nil, _attendees];
++}
++
++- (BOOL)isEqual:(id)object
++{
++    EKEvent *other = object;
++
++    if (other == self)
++        return YES;
++    return [object isKindOfClass:[EKEvent class]] && _saved != NULL && other->_saved != NULL && [_UUID isEqual:other->_UUID]
++        && (_occurrence == NULL) == (other->_occurrence == NULL) && (_occurrence == NULL || svc_when_compare(_occurrence, other->_occurrence) == 0);
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSUInteger)hash
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [_UUID hash];
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKEventStore.m
++++ b/src/frameworks/EventKit/src/EKEventStore.m
+@@ -1,45 +1,949 @@
+ /*
+- This file is part of Darling.
++This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++Copyright (C) 2026 Darling Developers
+ 
+- Darling is free software: you can redistribute it and/or modify
+- it under the terms of the GNU General Public License as published by
+- the Free Software Foundation, either version 3 of the License, or
+- (at your option) any later version.
+-
+- Darling is distributed in the hope that it will be useful,
+- but WITHOUT ANY WARRANTY; without even the implied warranty of
+- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- GNU General Public License for more details.
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
+ 
+- You should have received a copy of the GNU General Public License
+- along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKEventStore.h>
+-#import <darling-stub-forwarding.h>
++
++// EKEventStore on the calendar files of the desktop (~/.local/share/calendars, which GNOME Calendar, KOrganizer, Thunderbird and khal can use too).
++// Without the person's permission it answers like macOS before a program has asked: no calendars, and no way to save.
++// Tests: tests/src/eventkit_store.m, eventkit_names.m
++
++#import "EventKitStore.h"
++#include <math.h>
++#include <stdlib.h>
++#include <string.h>
++#include <svc_consent.h>
++
++static NSError *ekError(NSInteger code, NSString *text)
++{
++    return [NSError errorWithDomain:EKErrorDomain code:code userInfo:text != nil ? [NSDictionary dictionaryWithObject:text forKey:NSLocalizedDescriptionKey] : nil];
++}
++
++static BOOL failed(NSError **error, NSInteger code, NSString *text)
++{
++    if (error != NULL)
++        *error = ekError(code, text);
++    return NO;
++}
++
++static void addZones(struct svc_component *file, const struct svc_component *object, const void *context)
++{
++    svc_object_add_zones(file, object, context);
++}
++
++// What to look for. Documented: it can only be given back to the store.
++@interface _EKSearch : NSPredicate {
++@public
++    BOOL reminders, incomplete, completed;
++    NSDate *start, *end;
++    NSSet *collections; // nil: every one
++}
++@end
++
++static NSString *inShort(NSDate *date)
++{
++    return [NSDateFormatter localizedStringFromDate:date dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle];
++}
++
++@implementation _EKSearch
++
++- (void)dealloc
++{
++    [start release];
++    [end release];
++    [collections release];
++    [super dealloc];
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    return [self retain];
++}
++
++// Whether the predicate can be evaluated is not documented; what it stands for is.
++- (BOOL)evaluateWithObject:(id)object
++{
++    if (collections != nil && ![collections containsObject:[[object calendar] calendarIdentifier]])
++        return NO;
++    if (!reminders)
++        return [object isKindOfClass:[EKEvent class]] && [[object startDate] compare:end] == NSOrderedAscending && [[object endDate] compare:start] != NSOrderedAscending;
++    return [object isKindOfClass:[EKReminder class]] && (!incomplete || ![object isCompleted]) && (!completed || [object isCompleted]);
++}
++
++- (NSString *)predicateFormat
++{
++    if (reminders)
++        return @"ReminderPredicate";
++    return [NSString stringWithFormat:@"CADEventPredicate start:%@; end:%@; cals:%@, exclusions:[], filterdOutTitles:[(null)], limit:0, randomize:NO", inShort(start), inShort(end),
++                                      collections != nil ? [[collections allObjects] componentsJoinedByString:@","] : @"(null)"];
++}
++
++- (NSString *)description
++{
++    return [self predicateFormat];
++}
++
++@end
++
++// ---- hearing of changes: the files are looked at every few seconds while a store is there that may read them
++
++static int gStores;
++static BOOL gWatching;
++
++static void tellOfChange(void)
++{
++    dispatch_async(dispatch_get_main_queue(), ^{
++        [[NSNotificationCenter defaultCenter] postNotificationName:EKEventStoreChangedNotification object:nil];
++    });
++}
++
++static void look(void)
++{
++    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_global_queue(0, 0), ^{
++        BOOL changed = NO;
++
++        @synchronized(_EKGate()) {
++            if (gStores == 0) {
++                gWatching = NO;
++                return;
++            }
++            if (_EKMayRead(EKEntityTypeEvent) || _EKMayRead(EKEntityTypeReminder))
++                changed = _EKFiles() != NULL && svc_store_refresh(_EKFiles()) != 0;
++        }
++        if (changed)
++            tellOfChange();
++        look();
++    });
++}
+ 
+ @implementation EKEventStore
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+++ (EKAuthorizationStatus)authorizationStatusForEntityType:(EKEntityType)entityType
++{
++    return svc_consent_status(entityType == EKEntityTypeEvent ? @"calendars" : @"reminders");
++}
++
++- (id)init
++{
++    if ((self = [super init]) != nil) {
++        _pending = [[NSMutableArray alloc] init];
++        @synchronized(_EKGate()) {
++            gStores++;
++            if (!gWatching) {
++                gWatching = YES;
++                look();
++            }
++        }
++    }
++    return self;
++}
++
++- (id)initWithAccessToEntityTypes:(EKEntityMask)entityTypes
++{
++    return [self init];
++}
++
++- (instancetype)initWithSources:(NSArray *)sources
++{
++    return [self init];
++}
++
++- (void)dealloc
++{
++    @synchronized(_EKGate()) {
++        gStores--;
++    }
++    [_identifier release];
++    [_pending release];
++    [super dealloc];
++}
++
++// ---- permission
++
++static void ask(EKEntityType entityType, EKEventStoreRequestAccessCompletionHandler completion)
++{
++    BOOL events = entityType == EKEntityTypeEvent;
++    NSArray *reasons = events ? [NSArray arrayWithObjects:@"NSCalendarsFullAccessUsageDescription", @"NSCalendarsWriteOnlyAccessUsageDescription", @"NSCalendarsUsageDescription", nil]
++                              : [NSArray arrayWithObjects:@"NSRemindersFullAccessUsageDescription", @"NSRemindersUsageDescription", nil];
++
++    completion = [[completion copy] autorelease];
++    svc_consent_ask(events ? @"calendars" : @"reminders", events ? @"\u201c%@\u201d would like to use your calendars." : @"\u201c%@\u201d would like to use your reminders.", reasons, ^(BOOL yes) {
++        // On macOS there is always a calendar to begin with. The first program that is let in finds one here too.
++        if (yes) {
++            @synchronized(_EKGate()) {
++                struct svc_store *files = _EKFiles();
++                BOOL one = files == NULL;
++                char made[256];
++
++                for (int i = 0; !one && i < svc_store_count(files); i++) {
++                    const struct svc_collection *collection = svc_store_collection(files, i);
++
++                    one = collection->writable && (events ? collection->events : collection->reminders);
++                }
++                if (!one)
++                    svc_store_make(files, events ? "Calendar" : "Reminders", events ? "#1badf8" : "#ff9500", events, !events, made);
++            }
++            tellOfChange();
++        }
++        if (completion != nil)
++            completion(yes, nil);
++    });
++}
++
++- (void)requestAccessToEntityType:(EKEntityType)entityType completion:(EKEventStoreRequestAccessCompletionHandler)completion
++{
++    ask(entityType, completion);
++}
++
++- (void)requestFullAccessToEventsWithCompletion:(EKEventStoreRequestAccessCompletionHandler)completion
++{
++    ask(EKEntityTypeEvent, completion);
++}
++
++- (void)requestWriteOnlyAccessToEventsWithCompletion:(EKEventStoreRequestAccessCompletionHandler)completion
++{
++    ask(EKEntityTypeEvent, completion);
++}
++
++- (void)requestFullAccessToRemindersWithCompletion:(EKEventStoreRequestAccessCompletionHandler)completion
++{
++    ask(EKEntityTypeReminder, completion);
++}
++
++// ---- sources and calendars
++
++- (NSString *)eventStoreIdentifier
++{
++    if (!_EKMayRead(EKEntityTypeEvent) && !_EKMayRead(EKEntityTypeReminder))
++        return nil;
++    @synchronized(self) {
++        if (_identifier == nil)
++            _identifier = [[[NSUUID UUID] UUIDString] copy];
++        return _identifier;
++    }
++}
++
++- (NSArray *)delegateSources
++{
++    return _EKMayRead(EKEntityTypeEvent) || _EKMayRead(EKEntityTypeReminder) ? [NSArray array] : nil;
++}
++
++- (NSArray *)sources
++{
++    return _EKMayRead(EKEntityTypeEvent) || _EKMayRead(EKEntityTypeReminder) ? [NSArray arrayWithObject:[EKSource _sourceWithStore:self]] : [NSArray array];
++}
++
++- (EKSource *)sourceWithIdentifier:(NSString *)identifier
++{
++    for (EKSource *source in [self sources]) {
++        if ([[source sourceIdentifier] isEqual:identifier])
++            return source;
++    }
++    return nil;
++}
++
++- (NSArray *)calendarsForEntityType:(EKEntityType)entityType
++{
++    NSMutableArray *calendars = [NSMutableArray array];
++
++    if (!_EKMayRead(entityType))
++        return calendars;
++    @synchronized(_EKGate()) {
++        struct svc_store *files = _EKFiles();
++
++        for (int i = 0; files != NULL && i < svc_store_count(files); i++) {
++            const struct svc_collection *collection = svc_store_collection(files, i);
++
++            if (entityType == EKEntityTypeEvent ? collection->events : collection->reminders)
++                [calendars addObject:[EKCalendar _calendarWithCollection:collection store:self]];
++        }
++    }
++    return calendars;
++}
++
++- (NSArray *)calendars
++{
++    return [self calendarsForEntityType:EKEntityTypeEvent];
++}
++
++- (EKCalendar *)_calendarOfCollection:(const char *)collection
++{
++    struct svc_store *files = _EKFiles();
++    int index = files != NULL && collection != NULL ? svc_store_index(files, collection) : -1;
++    const struct svc_collection *found = index >= 0 ? svc_store_collection(files, index) : NULL;
++
++    if (found == NULL || !((found->events && _EKMayRead(EKEntityTypeEvent)) || (found->reminders && _EKMayRead(EKEntityTypeReminder))))
++        return nil;
++    return [EKCalendar _calendarWithCollection:found store:self];
++}
++
++- (EKCalendar *)calendarWithIdentifier:(NSString *)identifier
++{
++    @synchronized(_EKGate()) {
++        return [self _calendarOfCollection:[identifier UTF8String]];
++    }
++}
++
++static EKCalendar *firstWritable(NSArray *calendars)
++{
++    for (EKCalendar *calendar in calendars) {
++        if ([calendar allowsContentModifications])
++            return calendar;
++    }
++    return nil;
++}
++
++- (EKCalendar *)defaultCalendarForNewEvents
++{
++    return firstWritable([self calendarsForEntityType:EKEntityTypeEvent]);
++}
++
++- (EKCalendar *)defaultCalendarForNewReminders
++{
++    return firstWritable([self calendarsForEntityType:EKEntityTypeReminder]);
++}
++
++static BOOL mayWrite(EKCalendar *calendar)
++{
++    EKEntityMask types = [calendar allowedEntityTypes];
++
++    return ((types & EKEntityMaskEvent) && _EKMayRead(EKEntityTypeEvent)) || ((types & EKEntityMaskReminder) && _EKMayRead(EKEntityTypeReminder));
++}
++
++- (BOOL)saveCalendar:(EKCalendar *)calendar commit:(BOOL)commit error:(NSError **)error
++{
++    BOOL saved = NO;
++
++    if (error != NULL)
++        *error = nil;
++    if (calendar == nil)
++        return failed(error, EKErrorEventStoreNotAuthorized, nil); // macOS 26
++    if ([calendar source] == nil)
++        return failed(error, EKErrorCalendarHasNoSource, @"Calendar has no source");
++    if (!mayWrite(calendar))
++        return failed(error, EKErrorEventStoreNotAuthorized, nil);
++    if ([calendar isImmutable])
++        return failed(error, EKErrorCalendarIsImmutable, @"That calendar can not be changed.");
++    @synchronized(_EKGate()) {
++        struct svc_store *files = _EKFiles();
++        const char *title = [[calendar title] UTF8String], *color = [[calendar _colorText] UTF8String];
++        char made[256];
++
++        if (files == NULL)
++            return failed(error, EKErrorInternalFailure, nil);
++        if ([calendar _collection] != nil) {
++            saved = svc_store_describe(files, [[calendar _collection] UTF8String], title, color) == 0;
++        } else if (svc_store_make(files, title, color, ([calendar allowedEntityTypes] & EKEntityMaskEvent) != 0, ([calendar allowedEntityTypes] & EKEntityMaskReminder) != 0, made) == 0) {
++            [calendar _setCollection:[NSString stringWithUTF8String:made]];
++            [calendar _setStore:self];
++            saved = YES;
++        }
++    }
++    if (!saved)
++        return failed(error, EKErrorInternalFailure, nil);
++    [calendar _setSaved];
++    tellOfChange();
++    return YES;
++}
++
++- (BOOL)removeCalendar:(EKCalendar *)calendar commit:(BOOL)commit error:(NSError **)error
++{
++    BOOL gone;
++
++    if (error != NULL)
++        *error = nil;
++    if (calendar == nil || !mayWrite(calendar))
++        return failed(error, EKErrorEventStoreNotAuthorized, nil);
++    if ([calendar isImmutable])
++        return failed(error, EKErrorCalendarIsImmutable, @"That calendar can not be changed.");
++    if ([calendar _collection] == nil)
++        return YES;
++    @synchronized(_EKGate()) {
++        gone = _EKFiles() != NULL && svc_store_discard(_EKFiles(), [[calendar _collection] UTF8String]) == 0;
++    }
++    if (!gone)
++        return failed(error, EKErrorInternalFailure, nil);
++    tellOfChange();
++    return YES;
++}
++
++// ---- events
++
++struct found {
++    EKEventStore *store;
++    EKCalendar *calendar;
++    NSMutableArray *events;                   // or, when one day is looked for:
++    const struct svc_when *only;
++};
++
++static void foundEvent(void *context, const struct svc_item *item, int64_t start, int64_t end, const struct svc_when *occurrence, int detached)
++{
++    struct found *found = context;
++    EKEvent *event;
++
++    if (item->is_reminder || (found->only != NULL && (occurrence == NULL || svc_when_compare(occurrence, found->only) != 0)))
++        return;
++    event = [EKEvent eventWithEventStore:found->store];
++    [event _setCalendar:found->calendar];
++    [event _takeItem:item occurrence:occurrence];
++    [event _takeStart:start end:end detached:detached != 0];
++    [found->events addObject:event];
++}
++
++- (NSPredicate *)predicateForEventsWithStartDate:(NSDate *)startDate endDate:(NSDate *)endDate calendars:(NSArray *)calendars
++{
++    _EKSearch *search = [[[_EKSearch alloc] init] autorelease];
++    const NSTimeInterval most = 4 * 366 * 86400.0; // documented: four years, and only the first four of a longer time
++
++    if (startDate == nil || endDate == nil)
++        [NSException raise:NSInvalidArgumentException format:@"-[%@ %@]: startDate and endDate must not be nil", [self class], NSStringFromSelector(_cmd)];
++    search->start = [startDate copy];
++    search->end = [[endDate timeIntervalSinceDate:startDate] > most ? [startDate dateByAddingTimeInterval:most] : endDate copy];
++    if (calendars != nil)
++        search->collections = [[NSSet alloc] initWithArray:[calendars valueForKey:@"calendarIdentifier"]];
++    return search;
++}
++
++static _EKSearch *checked(NSPredicate *predicate)
++{
++    if (predicate == nil)
++        [NSException raise:NSInvalidArgumentException format:@"predicate is nil"];
++    if (![predicate isKindOfClass:[_EKSearch class]])
++        [NSException raise:NSInvalidArgumentException format:@"predicate was not created with EKEventStore methods"];
++    return (_EKSearch *)predicate;
++}
++
++- (NSArray *)eventsMatchingPredicate:(NSPredicate *)predicate
++{
++    _EKSearch *search = checked(predicate);
++    struct found found = {.store = self, .events = [NSMutableArray array]};
++
++    if (search->reminders || !_EKMayRead(EKEntityTypeEvent))
++        return found.events;
++    @synchronized(_EKGate()) {
++        struct svc_store *files = _EKFiles();
++        int64_t from = (int64_t)floor([search->start timeIntervalSince1970]), to = (int64_t)ceil([search->end timeIntervalSince1970]);
++
++        for (int i = 0; files != NULL && i < svc_store_count(files); i++) {
++            const struct svc_collection *collection = svc_store_collection(files, i);
++
++            if (!collection->events || (search->collections != nil && ![search->collections containsObject:[NSString stringWithUTF8String:collection->id]]))
++                continue;
++            found.calendar = [EKCalendar _calendarWithCollection:collection store:self];
++            for (int n = 0, count = svc_store_objects(files, i); n < count; n++)
++                svc_object_events(svc_store_object(files, i, n, NULL), from, to, _EKZones(), foundEvent, &found);
++        }
++    }
++    // Documented: not in order. It costs little, and programs forget to do it.
++    [found.events sortUsingSelector:@selector(compareStartDateWithEvent:)];
++    return found.events;
++}
++
++- (void)enumerateEventsMatchingPredicate:(NSPredicate *)predicate usingBlock:(EKEventSearchCallback)block
++{
++    BOOL stop = NO;
++
++    for (EKEvent *event in [self eventsMatchingPredicate:predicate]) {
++        if (block != nil)
++            block(event, &stop);
++        if (stop)
++            break;
++    }
++}
++
++// The day of the series that is asked for, or its first.
++- (EKEvent *)_eventWithIdentifier:(NSString *)identifier occurrence:(const struct svc_when *)occurrence
++{
++    struct found found = {.store = self, .events = [NSMutableArray array], .only = occurrence};
++
++    if (identifier == nil || !_EKMayRead(EKEntityTypeEvent))
++        return nil;
++    @synchronized(_EKGate()) {
++        struct svc_store *files = _EKFiles();
++        int collection = -1;
++        const struct svc_component *object = files != NULL ? svc_store_find(files, [identifier UTF8String], &collection) : NULL;
++        const struct svc_component *first = object != NULL ? svc_component_find(object, "VEVENT", 0) : NULL;
++        struct svc_item item;
++
++        if (first == NULL || svc_item_read(first, &item) != 0)
++            return nil;
++        found.calendar = [EKCalendar _calendarWithCollection:svc_store_collection(files, collection) store:self];
++        if (occurrence != NULL) {
++            // A changed day may have been moved to any time.
++            int64_t day = _EKZones()->epoch(NULL, occurrence);
++
++            svc_object_events(object, day - 370 * 86400, day + 370 * 86400, _EKZones(), foundEvent, &found);
++        } else {
++            int64_t begin = _EKZones()->epoch(NULL, &item.start);
++
++            // Its first day may have been taken out, so further and further on.
++            for (int64_t reach = 2 * 86400; [found.events count] == 0 && reach < 40LL * 366 * 86400; reach *= 8)
++                svc_object_events(object, begin - 86400, begin + reach, _EKZones(), foundEvent, &found);
++        }
++        svc_item_clear(&item);
++    }
++    [found.events sortUsingSelector:@selector(compareStartDateWithEvent:)];
++    return [found.events count] != 0 ? [found.events objectAtIndex:0] : nil;
++}
++
++- (EKEvent *)eventWithIdentifier:(NSString *)identifier
++{
++    return [self _eventWithIdentifier:identifier occurrence:NULL];
++}
++
++// ---- writing
++
++// An object of the store under a new identifier or its own, into the calendar and out of the one where it was. The gate is held.
++static BOOL put(const char *uid, struct svc_component *object, EKCalendar *calendar, int before)
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    struct svc_store *files = _EKFiles();
++    NSString *old = before >= 0 ? [NSString stringWithUTF8String:svc_store_collection(files, before)->id] : nil;
++
++    if (svc_store_put(files, [[calendar _collection] UTF8String], uid, object, addZones, _EKZones()) != 0)
++        return NO;
++    if (old != nil && ![old isEqual:[calendar _collection]])
++        svc_store_remove(files, [old UTF8String], uid);
++    return YES;
++}
++
++- (BOOL)_writeItem:(EKCalendarItem *)item span:(EKSpan)span
++{
++    BOOL done = NO;
++
++    @synchronized(_EKGate()) {
++        struct svc_store *files = _EKFiles();
++        const char *uid = [[item UUID] UTF8String];
++        int before = -1;
++        const struct svc_component *old = files != NULL && uid != NULL ? svc_store_find(files, uid, &before) : NULL;
++        struct svc_component *object = old != NULL ? svc_component_copy(old) : svc_component_new(""), *next = NULL;
++        struct svc_item now = {0};
++        char fresh[37];
++
++        if (files == NULL || uid == NULL || object == NULL) {
++            svc_component_free(object);
++            return NO;
++        }
++        svc_new_uid(fresh);
++        [item _giveItem:&now];
++        if (svc_object_save(object, &now, old != NULL ? [item _occurrence] : NULL, span == EKSpanFutureEvents ? SVC_FUTURE : SVC_THIS, fresh, _EKZones(), &next) == 0) {
++            done = put(uid, object, [item calendar], before);
++            if (done && next != NULL) {
++                done = put(fresh, next, [item calendar], -1);
++                [item _setUUID:[NSString stringWithUTF8String:fresh]];
++            }
++        }
++        svc_component_free(object);
++        svc_component_free(next);
++        svc_item_clear(&now);
++    }
++    return done;
++}
++
++- (BOOL)_removeItem:(EKCalendarItem *)item span:(EKSpan)span
++{
++    BOOL done = YES;
++
++    @synchronized(_EKGate()) {
++        struct svc_store *files = _EKFiles();
++        const char *uid = [[item UUID] UTF8String];
++        int before = -1;
++        const struct svc_component *old = files != NULL && uid != NULL ? svc_store_find(files, uid, &before) : NULL;
++
++        if (old == NULL)
++            return NO;
++
++        struct svc_component *object = svc_component_copy(old);
++        NSString *collection = [NSString stringWithUTF8String:svc_store_collection(files, before)->id];
++
++        if ([item _occurrence] == NULL || svc_object_remove(object, [item _occurrence], span == EKSpanFutureEvents ? SVC_FUTURE : SVC_THIS, _EKZones()) == 1)
++            done = svc_store_remove(files, [collection UTF8String], uid) == 0;
++        else
++            done = svc_store_put(files, [collection UTF8String], uid, object, addZones, _EKZones()) == 0;
++        svc_component_free(object);
++    }
++    return done;
++}
++
++- (BOOL)_now:(BOOL)commit do:(BOOL (^)(void))change error:(NSError **)error
++{
++    if (!commit) {
++        @synchronized(self) {
++            [_pending addObject:[[change copy] autorelease]];
++        }
++        return YES;
++    }
++    if (![self commit:error])
++        return NO;
++    if (!change())
++        return failed(error, EKErrorInternalFailure, nil);
++    tellOfChange();
++    return YES;
++}
++
++// Documented: what was saved without being committed is saved now, all in its order.
++- (BOOL)commit:(NSError **)error
++{
++    NSArray *changes;
++    BOOL done = YES;
++
++    if (error != NULL)
++        *error = nil;
++    if (!_EKMayRead(EKEntityTypeEvent) && !_EKMayRead(EKEntityTypeReminder))
++        return failed(error, EKErrorEventStoreNotAuthorized, nil);
++    @synchronized(self) {
++        changes = [[_pending copy] autorelease];
++        [_pending removeAllObjects];
++    }
++    for (BOOL (^change)(void) in changes)
++        done = change() && done;
++    if ([changes count] != 0)
++        tellOfChange();
++    return done || failed(error, EKErrorInternalFailure, nil);
++}
++
++- (void)reset
++{
++    @synchronized(self) {
++        [_pending removeAllObjects];
++    }
++}
++
++- (BOOL)saveEvent:(EKEvent *)event span:(EKSpan)span commit:(BOOL)commit error:(NSError **)error
++{
++    EKCalendar *calendar = [event calendar];
++
++    if (error != NULL)
++        *error = nil;
++    if (event == nil)
++        return NO; // macOS 26: without an error
++    if ([event _store] != self)
++        return failed(error, EKErrorObjectBelongsToDifferentStore, @"That event does not belong to that event store.");
++    if (!_EKMayRead(EKEntityTypeEvent))
++        return failed(error, EKErrorEventStoreNotAuthorized, nil);
++    if (calendar == nil)
++        return failed(error, EKErrorNoCalendar, @"No calendar has been set.");
++    if ([event startDate] == nil)
++        return failed(error, EKErrorNoStartDate, @"No start date has been set.");
++    if ([event endDate] == nil)
++        return failed(error, EKErrorNoEndDate, @"No end date has been set.");
++    if ([[event endDate] compare:[event startDate]] == NSOrderedAscending)
++        return failed(error, EKErrorDatesInverted, @"The start date must be before the end date.");
++    if (span != EKSpanThisEvent && span != EKSpanFutureEvents)
++        return failed(error, EKErrorInvalidSpan, nil);
++    if (([calendar allowedEntityTypes] & EKEntityMaskEvent) == 0)
++        return failed(error, EKErrorCalendarDoesNotAllowEvents, @"That calendar does not allow events.");
++    if (![calendar allowsContentModifications])
++        return failed(error, EKErrorCalendarReadOnly, @"That calendar can not be changed.");
++    return [self _now:commit do:^BOOL {
++        EKEvent *now;
++
++        if ([calendar _collection] == nil || ![self _writeItem:event span:span])
++            return NO;
++        // The event is now what the store has, so that it can be changed and saved once more.
++        now = [self _eventWithIdentifier:[event UUID] occurrence:NULL];
++        if ([event _occurrence] != NULL && [self _eventWithIdentifier:[event UUID] occurrence:[event _occurrence]] != nil)
++            [event refresh];
++        else if (now != nil)
++            [event _become:now];
++        return YES;
++    } error:error];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (BOOL)saveEvent:(EKEvent *)event span:(EKSpan)span error:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [self saveEvent:event span:span commit:YES error:error];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (BOOL)removeEvent:(EKEvent *)event span:(EKSpan)span commit:(BOOL)commit error:(NSError **)error
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if (error != NULL)
++        *error = nil;
++    if (event == nil)
++        return NO;
++    if ([event _store] != self)
++        return failed(error, EKErrorObjectBelongsToDifferentStore, @"That event does not belong to that event store.");
++    if (!_EKMayRead(EKEntityTypeEvent))
++        return failed(error, EKErrorEventStoreNotAuthorized, nil);
++    if ([event eventIdentifier] == nil)
++        return failed(error, EKErrorEventNotMutable, nil);
++    if (![[event calendar] allowsContentModifications])
++        return failed(error, EKErrorCalendarReadOnly, @"That calendar can not be changed.");
++    return [self _now:commit do:^BOOL {
++        return [self _removeItem:event span:span];
++    } error:error];
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (BOOL)removeEvent:(EKEvent *)event span:(EKSpan)span error:(NSError **)error
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [self removeEvent:event span:span commit:YES error:error];
++}
++
++// ---- reminders
++
++- (EKReminder *)_reminderOf:(const struct svc_component *)object calendar:(EKCalendar *)calendar
++{
++    const struct svc_component *todo = object != NULL ? svc_component_find(object, "VTODO", 0) : NULL;
++    EKReminder *reminder;
++    struct svc_item item;
++
++    if (todo == NULL || svc_item_read(todo, &item) != 0)
++        return nil;
++    reminder = [EKReminder reminderWithEventStore:self];
++    [reminder _setCalendar:calendar];
++    [reminder _takeItem:&item occurrence:NULL];
++    svc_item_clear(&item);
++    return reminder;
++}
++
++- (EKCalendarItem *)calendarItemWithIdentifier:(NSString *)identifier
++{
++    EKCalendarItem *item = [self eventWithIdentifier:identifier];
++
++    if (item != nil || identifier == nil || !_EKMayRead(EKEntityTypeReminder))
++        return item;
++    @synchronized(_EKGate()) {
++        struct svc_store *files = _EKFiles();
++        int collection = -1;
++        const struct svc_component *object = files != NULL ? svc_store_find(files, [identifier UTF8String], &collection) : NULL;
++
++        return object != NULL ? [self _reminderOf:object calendar:[EKCalendar _calendarWithCollection:svc_store_collection(files, collection) store:self]] : nil;
++    }
++}
++
++- (NSArray *)calendarItemsWithExternalIdentifier:(NSString *)externalIdentifier
++{
++    EKCalendarItem *item = [self calendarItemWithIdentifier:externalIdentifier];
++
++    return item != nil ? [NSArray arrayWithObject:item] : [NSArray array];
++}
++
++- (BOOL)saveReminder:(EKReminder *)reminder commit:(BOOL)commit error:(NSError **)error
++{
++    EKCalendar *calendar = [reminder calendar];
++
++    if (error != NULL)
++        *error = nil;
++    if (reminder == nil || [reminder _store] != self)
++        return failed(error, EKErrorObjectBelongsToDifferentStore, @"That event does not belong to that event store."); // macOS 26, for nil too
++    if (!_EKMayRead(EKEntityTypeReminder))
++        return failed(error, EKErrorEventStoreNotAuthorized, nil);
++    if (calendar == nil)
++        return failed(error, EKErrorNoCalendar, @"No calendar has been set.");
++    if (([calendar allowedEntityTypes] & EKEntityMaskReminder) == 0)
++        return failed(error, EKErrorCalendarDoesNotAllowReminders, @"That calendar does not allow reminders.");
++    if (![calendar allowsContentModifications])
++        return failed(error, EKErrorCalendarReadOnly, @"That calendar can not be changed.");
++    if ([reminder hasRecurrenceRules] && [reminder dueDateComponents] == nil)
++        return failed(error, EKErrorRecurringReminderRequiresDueDate, @"A repeating reminder must have a due date.");
++    if ([reminder priority] > 9)
++        return failed(error, EKErrorPriorityIsInvalid, @"The priority must be between 0 and 9.");
++    return [self _now:commit do:^BOOL {
++        return [calendar _collection] != nil && [self _writeReminder:reminder] && ([reminder _reread], YES);
++    } error:error];
++}
++
++static int secondTime(void *context, const struct svc_when *when, int64_t epoch)
++{
++    struct svc_when *next = context;
++
++    if (svc_when_compare(when, next) <= 0)
++        return 1;
++    *next = *when;
++    return 0;
++}
++
++// A repeating reminder that is done stays as a done one of its own, and the series goes on with its next time.
++- (BOOL)_writeReminder:(EKReminder *)reminder
++{
++    @synchronized(_EKGate()) {
++        struct svc_store *files = _EKFiles();
++        int before = -1;
++        const struct svc_component *old = files != NULL ? svc_store_find(files, [[reminder UUID] UTF8String], &before) : NULL;
++        const struct svc_component *todo = old != NULL ? svc_component_find(old, "VTODO", 0) : NULL;
++        struct svc_item was, series;
++        BOOL goesOn = NO;
++
++        if (![reminder isCompleted] || ![reminder hasRecurrenceRules] || todo == NULL || svc_item_read(todo, &was) != 0)
++            return [self _writeItem:reminder span:EKSpanThisEvent];
++        if (!was.completed && was.rule != NULL && was.has_end) {
++            struct svc_component *object = svc_component_copy(old);
++            struct svc_when next = was.end;
++            int64_t due = _EKZones()->epoch(NULL, &was.end);
++
++            svc_repeat(was.rule, &was.end, due, due + 10LL * 366 * 86400, _EKZones(), secondTime, &next);
++            if (object != NULL && svc_when_compare(&next, &was.end) > 0) {
++                memset(&series, 0, sizeof series);
++                svc_item_copy(&series, &was);
++                if (was.has_start)
++                    _EKZones()->wall(NULL, _EKZones()->epoch(NULL, &was.start) + _EKZones()->epoch(NULL, &next) - due, was.start.zone, &series.start);
++                series.end = next;
++                goesOn = svc_object_save(object, &series, NULL, SVC_THIS, NULL, _EKZones(), NULL) == 0
++                    && svc_store_put(files, svc_store_collection(files, before)->id, [[reminder UUID] UTF8String], object, addZones, _EKZones()) == 0;
++                svc_item_clear(&series);
++            }
++            svc_component_free(object);
++        }
++        svc_item_clear(&was);
++        if (goesOn) {
++            char fresh[37];
++
++            svc_new_uid(fresh);
++            [reminder _setUUID:[NSString stringWithUTF8String:fresh]];
++            [reminder setRecurrenceRules:nil];
++        }
++        return [self _writeItem:reminder span:EKSpanThisEvent];
++    }
++}
++
++- (BOOL)removeReminder:(EKReminder *)reminder commit:(BOOL)commit error:(NSError **)error
++{
++    if (error != NULL)
++        *error = nil;
++    if (reminder == nil || [reminder isNew]) // macOS says no without a word
++        return NO;
++    if ([reminder _store] != self)
++        return failed(error, EKErrorObjectBelongsToDifferentStore, @"That event does not belong to that event store.");
++    if (!_EKMayRead(EKEntityTypeReminder))
++        return failed(error, EKErrorEventStoreNotAuthorized, nil);
++    if (![[reminder calendar] allowsContentModifications])
++        return failed(error, EKErrorCalendarReadOnly, @"That calendar can not be changed.");
++    return [self _now:commit do:^BOOL {
++        return [self _removeItem:reminder span:EKSpanFutureEvents];
++    } error:error];
++}
++
++static _EKSearch *reminderSearch(NSArray *calendars, NSDate *start, NSDate *end)
++{
++    _EKSearch *search = [[[_EKSearch alloc] init] autorelease];
++
++    search->reminders = YES;
++    search->start = [start copy];
++    search->end = [end copy];
++    if (calendars != nil)
++        search->collections = [[NSSet alloc] initWithArray:[calendars valueForKey:@"calendarIdentifier"]];
++    return search;
++}
++
++- (NSPredicate *)predicateForRemindersInCalendars:(NSArray *)calendars
++{
++    return reminderSearch(calendars, nil, nil);
++}
++
++- (NSPredicate *)predicateForIncompleteRemindersWithDueDateStarting:(NSDate *)startDate ending:(NSDate *)endDate calendars:(NSArray *)calendars
++{
++    _EKSearch *search = reminderSearch(calendars, startDate, endDate);
++
++    search->incomplete = YES;
++    return search;
++}
++
++- (NSPredicate *)predicateForCompletedRemindersWithCompletionDateStarting:(NSDate *)startDate ending:(NSDate *)endDate calendars:(NSArray *)calendars
++{
++    _EKSearch *search = reminderSearch(calendars, startDate, endDate);
++
++    search->completed = YES;
++    return search;
++}
++
++- (NSArray *)_remindersFor:(_EKSearch *)search
++{
++    NSMutableArray *reminders = [NSMutableArray array];
++
++    @synchronized(_EKGate()) {
++        struct svc_store *files = _EKFiles();
++
++        for (int i = 0; files != NULL && i < svc_store_count(files); i++) {
++            const struct svc_collection *collection = svc_store_collection(files, i);
++            EKCalendar *calendar;
++
++            if (!collection->reminders || (search->collections != nil && ![search->collections containsObject:[NSString stringWithUTF8String:collection->id]]))
++                continue;
++            calendar = [EKCalendar _calendarWithCollection:collection store:self];
++            for (int n = 0, count = svc_store_objects(files, i); n < count; n++) {
++                EKReminder *reminder = [self _reminderOf:svc_store_object(files, i, n, NULL) calendar:calendar];
++                NSDate *date = nil;
++
++                if (reminder == nil || (search->incomplete && [reminder isCompleted]) || (search->completed && ![reminder isCompleted]))
++                    continue;
++                if (search->completed) {
++                    date = [reminder completionDate];
++                } else if (search->incomplete && [reminder dueDateComponents] != nil) {
++                    struct svc_item item = {0};
++
++                    [reminder _giveItem:&item];
++                    date = [NSDate dateWithTimeIntervalSince1970:_EKZones()->epoch(NULL, &item.end)];
++                    svc_item_clear(&item);
++                }
++                // Documented: with a date, only those that have one between the two; without, all of them.
++                if ((search->start != nil && (date == nil || [date compare:search->start] == NSOrderedAscending)) || (search->end != nil && (date == nil || [date compare:search->end] == NSOrderedDescending)))
++                    continue;
++                [reminders addObject:reminder];
++            }
++        }
++    }
++    return reminders;
++}
++
++- (id)fetchRemindersMatchingPredicate:(NSPredicate *)predicate completion:(void (^)(NSArray *))completion
++{
++    // Nobody looks at the predicate where nothing may be read
++    _EKSearch *search = _EKMayRead(EKEntityTypeReminder) ? checked(predicate) : nil;
++    NSMutableDictionary *ticket = [NSMutableDictionary dictionary];
++
++    if (search == nil || !search->reminders) {
++        // macOS 26: during the call
++        if (completion != nil)
++            completion([NSArray array]);
++        return ticket;
++    }
++    completion = [[completion copy] autorelease];
++    dispatch_async(dispatch_get_global_queue(0, 0), ^{
++        NSArray *reminders = [self _remindersFor:search];
++        BOOL wanted;
++
++        @synchronized(ticket) {
++            wanted = [ticket objectForKey:@"cancelled"] == nil;
++        }
++        if (wanted && completion != nil)
++            completion(reminders);
++    });
++    return ticket;
++}
++
++- (void)cancelFetchRequest:(id)fetchIdentifier
++{
++    if (![fetchIdentifier isKindOfClass:[NSMutableDictionary class]])
++        return;
++    @synchronized(fetchIdentifier) {
++        [fetchIdentifier setObject:[NSNumber numberWithBool:YES] forKey:@"cancelled"];
++    }
++}
++
++- (void)refreshSourcesIfNecessary
++{
++    BOOL changed = NO;
++
++    if (!_EKMayRead(EKEntityTypeEvent) && !_EKMayRead(EKEntityTypeReminder))
++        return;
++    @synchronized(_EKGate()) {
++        changed = _EKFiles() != NULL && svc_store_refresh(_EKFiles()) != 0;
++    }
++    if (changed)
++        tellOfChange();
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKObject.m
++++ b/src/frameworks/EventKit/src/EKObject.m
+@@ -1,45 +1,70 @@
+ /*
+- This file is part of Darling.
++This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++Copyright (C) 2026 Darling Developers
+ 
+- Darling is free software: you can redistribute it and/or modify
+- it under the terms of the GNU General Public License as published by
+- the Free Software Foundation, either version 3 of the License, or
+- (at your option) any later version.
+-
+- Darling is distributed in the hope that it will be useful,
+- but WITHOUT ANY WARRANTY; without even the implied warranty of
+- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- GNU General Public License for more details.
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
+ 
+- You should have received a copy of the GNU General Public License
+- along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKObject.h>
+-#import <darling-stub-forwarding.h>
++
++#import "EventKitStore.h"
+ 
+ @implementation EKObject
++@synthesize hasChanges = _hasChanges;
++@synthesize new = _new;
++
++- (void)dealloc
++{
++    [_store release];
++    [super dealloc];
++}
++
++- (EKEventStore *)_store
++{
++    return _store;
++}
++
++- (void)_setStore:(EKEventStore *)store
++{
++    [store retain];
++    [_store release];
++    _store = store;
++}
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)_setSaved
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    _hasChanges = NO;
++    _new = NO;
++    _refresh = YES;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++// Documented: whether the object is still there, with what the store has of it now.
++- (BOOL)refresh
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return _refresh;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)reset
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    _hasChanges = NO;
++    _new = NO;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)rollback
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if (!_new)
++        [self refresh];
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKParticipant.m
++++ b/src/frameworks/EventKit/src/EKParticipant.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,60 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKParticipant.h>
+-#import <darling-stub-forwarding.h>
++#import "EventKitStore.h"
+ 
+ @implementation EKParticipant
++@synthesize URL = _URL;
++@synthesize name = _name;
++@synthesize participantStatus = _participantStatus;
++@synthesize participantRole = _participantRole;
++@synthesize participantType = _participantType;
++@synthesize currentUser = _currentUser;
++@synthesize contactPredicate = _contactPredicate;
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (ABPerson *)ABPersonInAddressBook:(ABAddressBook *)addressBook
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    NSLog(@"Stub called: -[EKParticipant ABPersonInAddressBook:]");
++    return nil;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (id)copyWithZone:(NSZone *)zone
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    EKParticipant *copy = [[[self class] allocWithZone: zone] init];
++
++    copy->_URL = [_URL retain];
++    copy->_name = [_name retain];
++    copy->_participantStatus = _participantStatus;
++    copy->_participantRole = _participantRole;
++    copy->_participantType = _participantType;
++    copy->_currentUser = _currentUser;
++    copy->_contactPredicate = [_contactPredicate retain];
++    return copy;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (void)dealloc
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    [_URL release];
++    [_name release];
++    [_contactPredicate release];
++    [super dealloc];
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
+++ (EKParticipant *)_participantWithPerson:(const struct svc_person *)person
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    EKParticipant *made = [[[self alloc] init] autorelease];
++    NSString *address = _EKString(person->address);
++
++    if (address != nil && [address rangeOfString:@":"].location == NSNotFound)
++        address = [@"mailto:" stringByAppendingString:address];
++    made->_name = [_EKString(person->name) copy];
++    made->_URL = address != nil ? [[NSURL alloc] initWithString:address] : nil;
++    made->_participantRole = person->role;
++    made->_participantStatus = person->status;
++    made->_participantType = person->type;
++    made->_currentUser = person->is_self != 0;
++    [made _setSaved];
++    return made;
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKRecurrenceDayOfWeek.m
++++ b/src/frameworks/EventKit/src/EKRecurrenceDayOfWeek.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,76 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKRecurrenceDayOfWeek.h>
+-#import <darling-stub-forwarding.h>
++#import <EventKit/EventKit.h>
+ 
+ @implementation EKRecurrenceDayOfWeek
++@synthesize dayOfTheWeek = _dayOfTheWeek;
++@synthesize weekNumber = _weekNumber;
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+++ (instancetype)dayOfWeek:(EKWeekday)dayOfTheWeek
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return [[[self alloc] initWithDayOfTheWeek: dayOfTheWeek weekNumber: 0] autorelease];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+++ (instancetype)dayOfWeek:(EKWeekday)dayOfTheWeek weekNumber:(NSInteger)weekNumber
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [[[self alloc] initWithDayOfTheWeek: dayOfTheWeek weekNumber: weekNumber] autorelease];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (id)initWithDayOfTheWeek:(EKWeekday)dayOfTheWeek weekNumber:(NSInteger)weekNumber
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    self = [super init];
++    if (self != nil) {
++        _dayOfTheWeek = dayOfTheWeek;
++        _weekNumber = weekNumber;
++    }
++    return self;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (id)copyWithZone:(NSZone *)zone
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [self retain];
++}
++
+++ (BOOL)supportsSecureCoding
++{
++    return YES;
++}
++
++- (void)encodeWithCoder:(NSCoder *)coder
++{
++    [coder encodeInt64: _dayOfTheWeek forKey: @"dayOfTheWeek"];
++    [coder encodeInt64: _weekNumber forKey: @"weekNumber"];
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++    self = [super init];
++    if (self != nil) {
++        _dayOfTheWeek = (EKWeekday)[coder decodeInt64ForKey: @"dayOfTheWeek"];
++        _weekNumber = [coder decodeInt64ForKey: @"weekNumber"];
++    }
++    return self;
++}
++
++- (BOOL)isEqual:(id)object
++{
++    if (object == self) {
++        return YES;
++    }
++    if (![object isKindOfClass: [EKRecurrenceDayOfWeek class]]) {
++        return NO;
++    }
++
++    EKRecurrenceDayOfWeek *other = object;
++
++    return _dayOfTheWeek == other->_dayOfTheWeek
++        && _weekNumber == other->_weekNumber;
++}
++
++- (NSUInteger)hash
++{
++    return (NSUInteger)_dayOfTheWeek ^ (NSUInteger)_weekNumber;
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKRecurrenceEnd.m
++++ b/src/frameworks/EventKit/src/EKRecurrenceEnd.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,86 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKRecurrenceEnd.h>
+-#import <darling-stub-forwarding.h>
++#import <EventKit/EventKit.h>
++
++#include <math.h>
+ 
+ @implementation EKRecurrenceEnd
++@synthesize endDate = _endDate;
++@synthesize occurrenceCount = _occurrenceCount;
++
+++ (instancetype)recurrenceEndWithEndDate:(NSDate *)endDate
++{
++    if (endDate == nil) {
++        [NSException raise: NSInvalidArgumentException format: @"endDate is nil"];
++    }
++    EKRecurrenceEnd *made = [[[self alloc] init] autorelease];
++
++    // Whole seconds, as in the files
++    made->_endDate = [[NSDate alloc] initWithTimeIntervalSinceReferenceDate: floor([endDate timeIntervalSinceReferenceDate])];
++    return made;
++}
++
+++ (instancetype)recurrenceEndWithOccurrenceCount:(NSUInteger)occurrenceCount
++{
++    if (occurrenceCount == 0) {
++        [NSException raise: NSInvalidArgumentException format: @"occurrenceCount == 0"];
++    }
++    EKRecurrenceEnd *made = [[[self alloc] init] autorelease];
++
++    made->_occurrenceCount = occurrenceCount;
++    return made;
++}
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (id)copyWithZone:(NSZone *)zone
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return [self retain];
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+++ (BOOL)supportsSecureCoding
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return YES;
++}
++
++- (void)encodeWithCoder:(NSCoder *)coder
++{
++    [coder encodeObject: _endDate forKey: @"endDate"];
++    [coder encodeInt64: _occurrenceCount forKey: @"occurrenceCount"];
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++    self = [super init];
++    if (self != nil) {
++        _endDate = [[coder decodeObjectOfClass: [NSDate class] forKey: @"endDate"] retain];
++        _occurrenceCount = [coder decodeInt64ForKey: @"occurrenceCount"];
++    }
++    return self;
++}
++
++- (BOOL)isEqual:(id)object
++{
++    if (object == self) {
++        return YES;
++    }
++    if (![object isKindOfClass: [EKRecurrenceEnd class]]) {
++        return NO;
++    }
++
++    EKRecurrenceEnd *other = object;
++
++    return _occurrenceCount == other->_occurrenceCount && (_endDate == other->_endDate || [_endDate isEqual: other->_endDate]);
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (NSUInteger)hash
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return [_endDate hash] ^ _occurrenceCount;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)dealloc
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [_endDate release];
++    [super dealloc];
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKRecurrenceRule.m
++++ b/src/frameworks/EventKit/src/EKRecurrenceRule.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,108 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKRecurrenceRule.h>
+-#import <darling-stub-forwarding.h>
++#import <EventKit/EventKit.h>
+ 
+ @implementation EKRecurrenceRule
++@synthesize recurrenceEnd = _recurrenceEnd;
++@synthesize frequency = _frequency;
++@synthesize interval = _interval;
++@synthesize daysOfTheWeek = _daysOfTheWeek;
++@synthesize daysOfTheMonth = _daysOfTheMonth;
++@synthesize daysOfTheYear = _daysOfTheYear;
++@synthesize weeksOfTheYear = _weeksOfTheYear;
++@synthesize monthsOfTheYear = _monthsOfTheYear;
++@synthesize setPositions = _setPositions;
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (NSString *)calendarIdentifier
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return NSGregorianCalendar;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSInteger)firstDayOfTheWeek
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return 2;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)initRecurrenceWithFrequency:(EKRecurrenceFrequency)type interval:(NSInteger)interval end:(EKRecurrenceEnd *)endValue
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if (interval <= 0) {
++        [NSException raise: NSInvalidArgumentException format: @"-[%@ initRecurrenceWithFrequency:interval:end:]: interval must be more than 0", [self class]];
++    }
++    self = [super init];
++    if (self != nil) {
++        _recurrenceEnd = [endValue retain];
++        _frequency = type;
++        _interval = interval;
++        _hasChanges = YES;
++        _new = YES;
++        _refresh = NO;
++    }
++    return self;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (instancetype)initRecurrenceWithFrequency:(EKRecurrenceFrequency)type interval:(NSInteger)interval daysOfTheWeek:(NSArray *)days daysOfTheMonth:(NSArray *)monthDays monthsOfTheYear:(NSArray *)months weeksOfTheYear:(NSArray *)weeksOfTheYear daysOfTheYear:(NSArray *)daysOfTheYear setPositions:(NSArray *)setPositions end:(EKRecurrenceEnd *)endValue
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if (interval <= 0) {
++        [NSException raise: NSInvalidArgumentException format: @"-[%@ initRecurrenceWithFrequency:interval:daysOfTheWeek:daysOfTheMonth:monthsOfTheYear:weeksOfTheYear:daysOfTheYear:setPositions:end:]: interval must be more than 0", [self class]];
++    }
++    self = [super init];
++    if (self != nil) {
++        _recurrenceEnd = [endValue retain];
++        _frequency = type;
++        _interval = interval;
++        _daysOfTheWeek = [days copy];
++        _daysOfTheMonth = [monthDays copy];
++        _daysOfTheYear = [daysOfTheYear copy];
++        _weeksOfTheYear = [weeksOfTheYear copy];
++        _monthsOfTheYear = [months copy];
++        _setPositions = [setPositions copy];
++        _hasChanges = YES;
++        _new = YES;
++        _refresh = NO;
++    }
++    return self;
++}
++
++- (instancetype)init
++{
++    self = [super init];
++    if (self != nil) {
++        _frequency = EKRecurrenceFrequencyWeekly;
++        _interval = 1;
++        _hasChanges = YES;
++        _new = YES;
++        _refresh = NO;
++    }
++    return self;
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    EKRecurrenceRule *copy = [[[self class] allocWithZone: zone] init];
++
++    copy->_recurrenceEnd = [_recurrenceEnd copy];
++    copy->_frequency = _frequency;
++    copy->_interval = _interval;
++    copy->_daysOfTheWeek = [_daysOfTheWeek retain];
++    copy->_daysOfTheMonth = [_daysOfTheMonth retain];
++    copy->_daysOfTheYear = [_daysOfTheYear retain];
++    copy->_weeksOfTheYear = [_weeksOfTheYear retain];
++    copy->_monthsOfTheYear = [_monthsOfTheYear retain];
++    copy->_setPositions = [_setPositions retain];
++    return copy;
++}
++
++- (void)dealloc
++{
++    [_recurrenceEnd release];
++    [_daysOfTheWeek release];
++    [_daysOfTheMonth release];
++    [_daysOfTheYear release];
++    [_weeksOfTheYear release];
++    [_monthsOfTheYear release];
++    [_setPositions release];
++    [super dealloc];
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKReminder.m
++++ b/src/frameworks/EventKit/src/EKReminder.m
+@@ -1,45 +1,226 @@
+ /*
+- This file is part of Darling.
++This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++Copyright (C) 2026 Darling Developers
+ 
+- Darling is free software: you can redistribute it and/or modify
+- it under the terms of the GNU General Public License as published by
+- the Free Software Foundation, either version 3 of the License, or
+- (at your option) any later version.
+-
+- Darling is distributed in the hope that it will be useful,
+- but WITHOUT ANY WARRANTY; without even the implied warranty of
+- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- GNU General Public License for more details.
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
+ 
+- You should have received a copy of the GNU General Public License
+- along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKReminder.h>
+-#import <darling-stub-forwarding.h>
++
++#import "EventKitStore.h"
++#include <stdlib.h>
++#include <string.h>
+ 
+ @implementation EKReminder
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+++ (EKReminder *)reminderWithEventStore:(EKEventStore *)eventStore
++{
++    EKReminder *reminder;
++
++    if (eventStore == nil)
++        return nil;
++    reminder = [[[self alloc] _init] autorelease];
++    [reminder _setStore:eventStore];
++    reminder->_recurrenceRules = [[NSArray alloc] init];
++    return reminder;
++}
++
++// macOS 26
++- (instancetype)init
++{
++    [self release];
++    [NSException raise:NSInvalidArgumentException format:@"You must use [EKReminder reminderWithEventStore:] to create a reminder"];
++    return nil;
++}
++
++- (instancetype)_init
++{
++    return [super init];
++}
++
++- (void)dealloc
++{
++    [_startDateComponents release];
++    [_dueDateComponents release];
++    [_completionDate release];
++    [super dealloc];
++}
++
++static NSDateComponents *componentsOf(const struct svc_when *when)
++{
++    NSDateComponents *components = [[NSDateComponents alloc] init];
++
++    [components setCalendar:[[[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian] autorelease]];
++    [components setYear:when->year];
++    [components setMonth:when->month];
++    [components setDay:when->day];
++    if (!when->date_only) {
++        [components setHour:when->hour];
++        [components setMinute:when->minute];
++        [components setSecond:when->second];
++        if (when->zone[0] != 0)
++            [components setTimeZone:[NSTimeZone timeZoneWithName:_EKString(when->zone)]];
++    }
++    return components;
++}
++
++static BOOL whenOf(NSDateComponents *components, struct svc_when *when)
++{
++    memset(when, 0, sizeof *when);
++    if (components == nil || [components year] == NSDateComponentUndefined || [components month] == NSDateComponentUndefined || [components day] == NSDateComponentUndefined)
++        return NO;
++    when->year = (int)[components year];
++    when->month = (int)[components month];
++    when->day = (int)[components day];
++    when->date_only = [components hour] == NSDateComponentUndefined;
++    if (!when->date_only) {
++        NSTimeZone *zone = [components timeZone];
++
++        when->hour = (int)[components hour];
++        when->minute = [components minute] != NSDateComponentUndefined ? (int)[components minute] : 0;
++        when->second = [components second] != NSDateComponentUndefined ? (int)[components second] : 0;
++        if (zone != nil)
++            strlcpy(when->zone, [[zone name] isEqual:@"GMT"] ? "UTC" : [[zone name] UTF8String], sizeof when->zone);
++    }
++    return YES;
++}
++
++- (void)_takeItem:(const struct svc_item *)item occurrence:(const struct svc_when *)occurrence
++{
++    [super _takeItem:item occurrence:occurrence];
++    [_startDateComponents release];
++    _startDateComponents = item->has_start ? componentsOf(&item->start) : nil;
++    [_dueDateComponents release];
++    _dueDateComponents = item->has_end ? componentsOf(&item->end) : nil;
++    _completed = item->completed != 0;
++    [_completionDate release];
++    _completionDate = item->completed && item->completed_at != 0 ? [[NSDate alloc] initWithTimeIntervalSince1970:item->completed_at] : nil;
++    _priority = item->priority;
++    [_timeZone release];
++    _timeZone = [[(_dueDateComponents != nil ? _dueDateComponents : _startDateComponents) timeZone] retain];
++}
++
++- (void)_giveItem:(struct svc_item *)item
++{
++    [super _giveItem:item];
++    item->is_reminder = 1;
++    item->has_start = whenOf(_startDateComponents, &item->start);
++    item->has_end = whenOf(_dueDateComponents, &item->end);
++    item->completed = _completed;
++    item->completed_at = _completed ? (int64_t)[(_completionDate != nil ? _completionDate : [NSDate date]) timeIntervalSince1970] : 0;
++    item->priority = (int)_priority;
++    free(item->rule);
++    item->rule = NULL;
++    if ([_recurrenceRules count] != 0)
++        _EKSet(&item->rule, _EKTextOfRule([_recurrenceRules objectAtIndex:0], item->has_end && item->end.date_only));
++}
++
++- (NSDateComponents *)startDateComponents
++{
++    return [[_startDateComponents copy] autorelease];
++}
++
++// Documented: the date must be a complete one of the Gregorian calendar.
++static NSDateComponents *checked(EKReminder *self, SEL _cmd, NSDateComponents *components)
++{
++    struct svc_when when;
++
++    if (components != nil && !whenOf(components, &when))
++        [NSException raise:NSInvalidArgumentException format:@"-[%@ %@]: the date components need a year, a month and a day", [self class], NSStringFromSelector(_cmd)];
++    return [components copy];
++}
++
++- (void)setStartDateComponents:(NSDateComponents *)components
++{
++    components = checked(self, _cmd, components);
++    [_startDateComponents release];
++    _startDateComponents = components;
++    _hasChanges = YES;
++}
++
++- (NSDateComponents *)dueDateComponents
++{
++    return [[_dueDateComponents copy] autorelease];
++}
++
++- (void)setDueDateComponents:(NSDateComponents *)components
++{
++    components = checked(self, _cmd, components);
++    [_dueDateComponents release];
++    _dueDateComponents = components;
++    _hasChanges = YES;
++}
++
++- (BOOL)isCompleted
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return _completed;
++}
++
++- (void)setCompleted:(BOOL)completed
++{
++    [self setCompletionDate:completed ? [NSDate date] : nil];
++}
++
++- (NSDate *)completionDate
++{
++    return [[_completionDate retain] autorelease];
++}
++
++- (void)setCompletionDate:(NSDate *)completionDate
++{
++    completionDate = [completionDate copy];
++    [_completionDate release];
++    _completionDate = completionDate;
++    _completed = completionDate != nil;
++    _hasChanges = YES;
++}
++
++- (NSUInteger)priority
++{
++    return _priority;
++}
++
++- (void)setPriority:(NSUInteger)priority
++{
++    _priority = priority;
++    _hasChanges = YES;
++}
++
++- (BOOL)_reread
++{
++    EKReminder *now = (EKReminder *)[_store calendarItemWithIdentifier:_UUID];
++
++    if (![now isKindOfClass:[EKReminder class]])
++        return NO;
++    [self _takeItem:now->_saved occurrence:NULL];
++    [self _setCalendar:now->_calendar];
++    return YES;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (BOOL)refresh
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return _saved != NULL && [self _reread];
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (BOOL)isEqual:(id)object
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return object == self || ([object isKindOfClass:[EKReminder class]] && _saved != NULL && ((EKReminder *)object)->_saved != NULL && [_UUID isEqual:((EKReminder *)object)->_UUID]);
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSUInteger)hash
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return [_UUID hash];
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKSource.m
++++ b/src/frameworks/EventKit/src/EKSource.m
+@@ -1,45 +1,92 @@
+ /*
+- This file is part of Darling.
++This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++Copyright (C) 2026 Darling Developers
+ 
+- Darling is free software: you can redistribute it and/or modify
+- it under the terms of the GNU General Public License as published by
+- the Free Software Foundation, either version 3 of the License, or
+- (at your option) any later version.
+-
+- Darling is distributed in the hope that it will be useful,
+- but WITHOUT ANY WARRANTY; without even the implied warranty of
+- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- GNU General Public License for more details.
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
+ 
+- You should have received a copy of the GNU General Public License
+- along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKSource.h>
+-#import <darling-stub-forwarding.h>
++
++#import "EventKitStore.h"
++
++// There is one source: the folder with the desktop's calendars. That some of them are kept in step with a server is the
++// desktop's business and can't be told from them.
+ 
+ @implementation EKSource
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+++ (EKSource *)_sourceWithStore:(EKEventStore *)store
++{
++    EKSource *source = [[[self alloc] init] autorelease];
++
++    source->_identifier = @"org.darlinghq.calendars.local";
++    source->_title = @"On My Mac";
++    [source _setStore:store];
++    [source _setSaved];
++    return source;
++}
++
++- (instancetype)init
++{
++    if ((self = [super init]) != nil) {
++        _hasChanges = YES;
++        _new = YES;
++        _refresh = YES;
++    }
++    return self;
++}
++
++- (NSString *)sourceIdentifier
++{
++    return _identifier;
++}
++
++- (EKSourceType)sourceType
++{
++    return EKSourceTypeLocal;
++}
++
++- (NSString *)title
++{
++    return _title;
++}
++
++- (NSSet *)calendars
++{
++    NSMutableSet *calendars = [NSMutableSet setWithArray:[_store calendarsForEntityType:EKEntityTypeEvent]];
++
++    [calendars addObjectsFromArray:[_store calendarsForEntityType:EKEntityTypeReminder]];
++    return calendars;
++}
++
++- (NSSet *)calendarsForEntityType:(EKEntityType)entityType
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return _store != nil ? [NSSet setWithArray:[_store calendarsForEntityType:entityType]] : nil;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (BOOL)isDelegate
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return NO;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (BOOL)isEqual:(id)object
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return object == self || ([object isKindOfClass:[EKSource class]] && _identifier != nil && [_identifier isEqual:((EKSource *)object)->_identifier]);
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (NSUInteger)hash
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    return _identifier != nil ? [_identifier hash] : [super hash];
+ }
+ 
+ @end
+--- a/src/frameworks/EventKit/src/EKStructuredLocation.m
++++ b/src/frameworks/EventKit/src/EKStructuredLocation.m
+@@ -1,7 +1,7 @@
+ /*
+  This file is part of Darling.
+ 
+- Copyright (C) 2019 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,29 +17,76 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <EventKit/EKStructuredLocation.h>
+-#import <darling-stub-forwarding.h>
++#import <EventKit/EventKit.h>
+ 
+ @implementation EKStructuredLocation
++@synthesize geoLocation = _geoLocation;
++@synthesize radius = _radius;
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (NSString *)title
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    return _title;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)setTitle:(NSString *)title
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    if (_title != title) {
++        [_title release];
++        _title = [title copy];
++    }
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
++- (instancetype)init
+ {
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++    if ((self = [super init]) != nil) {
++        _hasChanges = YES;
++        _new = YES;
++    }
++    return self;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
++- (void)reset
+ {
+-    DarlingStubForwardInvocation(self, anInvocation);
++    [self rollback];
++    [super reset];
++}
++
++// It was never saved: nothing is what it goes back to
++- (void)rollback
++{
++    [self setTitle:nil];
++    [self setGeoLocation:nil];
++    [self setRadius:0];
++}
++
+++ (instancetype)locationWithTitle:(NSString *)title
++{
++    EKStructuredLocation *made = [[[self alloc] init] autorelease];
++
++    made->_title = [title copy];
++    return made;
++}
++
+++ (instancetype)locationWithMapItem:(MKMapItem *)mapItem
++{
++    return [[[self alloc] init] autorelease];
++}
++
++- (id)copyWithZone:(NSZone *)zone
++{
++    EKStructuredLocation *copy = [[[self class] allocWithZone: zone] init];
++
++    copy->_title = [_title retain];
++    copy->_geoLocation = [_geoLocation retain];
++    copy->_radius = _radius;
++    return copy;
++}
++
++- (void)dealloc
++{
++    [_title release];
++    [_geoLocation release];
++    [super dealloc];
+ }
+ 
+ @end
+--- /dev/null
++++ b/src/frameworks/EventKit/src/EKVirtualConferenceDescriptor.m
+@@ -0,0 +1,49 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <EventKit/EventKit.h>
++
++@implementation EKVirtualConferenceDescriptor
++@synthesize title = _title;
++@synthesize URLDescriptors = _URLDescriptors;
++@synthesize conferenceDetails = _conferenceDetails;
++
++- (instancetype)initWithTitle:(NSString *)title URLDescriptors:(NSArray *)URLDescriptors conferenceDetails:(NSString *)conferenceDetails
++{
++    if (URLDescriptors == nil) {
++        [NSException raise: NSInvalidArgumentException format: @"-[%@ initWithTitle:URLDescriptors:conferenceDetails:]: URLDescriptors must not be nil", [self class]];
++    }
++    self = [super init];
++    if (self != nil) {
++        _title = [title retain];
++        _URLDescriptors = URLDescriptors;
++        _conferenceDetails = [conferenceDetails retain];
++    }
++    return self;
++}
++
++- (void)dealloc
++{
++    [_title release];
++    [_URLDescriptors release];
++    [_conferenceDetails release];
++    [super dealloc];
++}
++
++@end
+--- /dev/null
++++ b/src/frameworks/EventKit/src/EKVirtualConferenceProvider.m
+@@ -0,0 +1,33 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <EventKit/EventKit.h>
++
++@implementation EKVirtualConferenceProvider
++- (void)fetchAvailableRoomTypesWithCompletionHandler:(void (^ )(NSArray<EKVirtualConferenceRoomTypeDescriptor *> * , NSError * ))completionHandler
++{
++    [NSException raise: NSInvalidArgumentException format: @"-[%@ fetchAvailableRoomTypesWithCompletionHandler:] can't be called", [self class]];
++}
++
++- (void)fetchVirtualConferenceForIdentifier:(EKVirtualConferenceRoomTypeIdentifier)identifier completionHandler:(void (^ )(EKVirtualConferenceDescriptor * , NSError * ))completionHandler
++{
++    [NSException raise: NSInvalidArgumentException format: @"-[%@ fetchVirtualConferenceForIdentifier:completionHandler:] can't be called", [self class]];
++}
++
++@end
+--- /dev/null
++++ b/src/frameworks/EventKit/src/EKVirtualConferenceRoomTypeDescriptor.m
+@@ -0,0 +1,49 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <EventKit/EventKit.h>
++
++@implementation EKVirtualConferenceRoomTypeDescriptor
++@synthesize title = _title;
++@synthesize identifier = _identifier;
++
++- (instancetype)initWithTitle:(NSString *)title identifier:(EKVirtualConferenceRoomTypeIdentifier)identifier
++{
++    if (title == nil) {
++        [NSException raise: NSInvalidArgumentException format: @"-[%@ initWithTitle:identifier:]: title must not be nil", [self class]];
++    }
++    if (identifier == nil) {
++        [NSException raise: NSInvalidArgumentException format: @"-[%@ initWithTitle:identifier:]: identifier must not be nil", [self class]];
++    }
++    self = [super init];
++    if (self != nil) {
++        _title = [title retain];
++        _identifier = [identifier retain];
++    }
++    return self;
++}
++
++- (void)dealloc
++{
++    [_title release];
++    [_identifier release];
++    [super dealloc];
++}
++
++@end
+--- /dev/null
++++ b/src/frameworks/EventKit/src/EKVirtualConferenceURLDescriptor.m
+@@ -0,0 +1,46 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <EventKit/EventKit.h>
++
++@implementation EKVirtualConferenceURLDescriptor
++@synthesize title = _title;
++@synthesize URL = _URL;
++
++- (instancetype)initWithTitle:(NSString *)title URL:(NSURL *)URL
++{
++    if (URL == nil) {
++        [NSException raise: NSInvalidArgumentException format: @"-[%@ initWithTitle:URL:]: URL must not be nil", [self class]];
++    }
++    self = [super init];
++    if (self != nil) {
++        _title = [title retain];
++        _URL = URL;
++    }
++    return self;
++}
++
++- (void)dealloc
++{
++    [_title release];
++    [_URL release];
++    [super dealloc];
++}
++
++@end
+--- /dev/null
++++ b/src/frameworks/EventKit/src/EventKitStore.h
+@@ -0,0 +1,82 @@
++/*
++This file is part of Darling.
++
++Copyright (C) 2026 Darling Developers
++
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++
++// What the classes of EventKit tell each other about the store behind them: the desktop's calendar files, read and written by
++// libdarlingservices (svc_store.c, svc_calendar.c). Every use of the store is made with _EKGate() held.
++
++#import <EventKit/EventKit.h>
++#include <svc_calendar.h>
++#include <svc_store.h>
++
++@interface EKObject (Store)
++- (EKEventStore *)_store;
++- (void)_setStore:(EKEventStore *)store;
++- (void)_setSaved;
++@end
++
++@interface EKSource (Store)
+++ (EKSource *)_sourceWithStore:(EKEventStore *)store;
++@end
++
++@interface EKCalendar (Store)
++- (instancetype)_init;
+++ (EKCalendar *)_calendarWithCollection:(const struct svc_collection *)collection store:(EKEventStore *)store;
++- (NSString *)_collection;
++- (void)_setCollection:(NSString *)collection;
++- (NSString *)_colorText;
++@end
++
++@interface EKParticipant (Store)
+++ (EKParticipant *)_participantWithPerson:(const struct svc_person *)person;
++@end
++
++@interface EKCalendarItem (Store)
++- (void)_setCalendar:(EKCalendar *)calendar;
++- (void)_takeItem:(const struct svc_item *)item occurrence:(const struct svc_when *)occurrence;
++- (void)_giveItem:(struct svc_item *)item; // an item that is its own, to be cleared by the caller
++- (const struct svc_when *)_occurrence;
++- (void)_setUUID:(NSString *)UUID;
++@end
++
++@interface EKReminder (Store)
++- (instancetype)_init;
++- (BOOL)_reread;
++@end
++
++@interface EKEvent (Store)
++- (instancetype)_init;
++- (void)_takeStart:(int64_t)start end:(int64_t)end detached:(BOOL)detached;
++- (void)_become:(EKEvent *)now;
++@end
++
++@interface EKEventStore (Store)
++- (EKCalendar *)_calendarOfCollection:(const char *)collection;
++- (EKEvent *)_eventWithIdentifier:(NSString *)identifier occurrence:(const struct svc_when *)occurrence;
++@end
++
++NSObject *_EKGate(void);
++struct svc_store *_EKFiles(void);           // NULL when there is no home to have them in
++const struct svc_zones *_EKZones(void);
++BOOL _EKMayRead(EKEntityType entityType);
++void _EKSet(char **text, NSString *string); // a new copy, or NULL
++NSString *_EKString(const char *text);      // nil for NULL
++void _EKWhen(struct svc_when *when, NSDate *date, NSTimeZone *zone, BOOL day);
++EKRecurrenceRule *_EKRuleOfText(const char *text);
++NSString *_EKTextOfRule(EKRecurrenceRule *rule, BOOL day);
+--- /dev/null
++++ b/src/frameworks/EventKit/src/EventKitStore.m
+@@ -0,0 +1,254 @@
++/*
++This file is part of Darling.
++
++Copyright (C) 2026 Darling Developers
++
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++
++// What stands between the classes and the C cores: the files, the time zones, the texts and the rules.
++
++#import "EventKitStore.h"
++#include <math.h>
++#include <stdlib.h>
++#include <string.h>
++#include <svc_consent.h>
++
++NSObject *_EKGate(void)
++{
++    static NSObject *gate;
++    static dispatch_once_t once;
++
++    dispatch_once(&once, ^{
++        gate = [[NSObject alloc] init];
++    });
++    return gate;
++}
++
++struct svc_store *_EKFiles(void)
++{
++    static struct svc_store *store;
++
++    if (store == NULL)
++        store = svc_store_open(SVC_CALENDARS, NULL, [svc_consent_linux_home() fileSystemRepresentation]);
++    return store;
++}
++
++BOOL _EKMayRead(EKEntityType entityType)
++{
++    return svc_consent_status(entityType == EKEntityTypeEvent ? @"calendars" : @"reminders") == SVC_CONSENT_YES;
++}
++
++void _EKSet(char **text, NSString *string)
++{
++    free(*text);
++    *text = [string length] != 0 ? strdup([string UTF8String]) : NULL;
++}
++
++NSString *_EKString(const char *text)
++{
++    return text != NULL ? [NSString stringWithUTF8String:text] : nil;
++}
++
++// The zones are Foundation's.
++
++static NSTimeZone *zoneNamed(const char *name)
++{
++    static NSMutableDictionary *known;
++    NSString *key;
++    NSTimeZone *zone;
++
++    if (name[0] == 0)
++        return [NSTimeZone localTimeZone];
++    if (strcmp(name, "UTC") == 0)
++        return [NSTimeZone timeZoneForSecondsFromGMT:0];
++    @synchronized(_EKGate()) {
++        if (known == nil)
++            known = [[NSMutableDictionary alloc] init];
++        key = [NSString stringWithUTF8String:name];
++        zone = [known objectForKey:key];
++        if (zone == nil) {
++            zone = [NSTimeZone timeZoneWithName:key];
++            if (zone == nil)
++                zone = [NSTimeZone localTimeZone]; // a name that only the other program knows
++            [known setObject:zone forKey:key];
++        }
++        return [[zone retain] autorelease];
++    }
++}
++
++static int64_t offsetAt(NSTimeZone *zone, int64_t epoch)
++{
++    return [zone secondsFromGMTForDate:[NSDate dateWithTimeIntervalSince1970:epoch]];
++}
++
++static int64_t epochOf(void *context, const struct svc_when *when)
++{
++    int64_t clock = svc_when_days(when->year, when->month, when->day) * 86400 + when->hour * 3600 + when->minute * 60 + when->second;
++    NSTimeZone *zone;
++    int64_t before, after;
++
++    if (strcmp(when->zone, "UTC") == 0)
++        return clock;
++    zone = zoneNamed(when->zone);
++    // The offsets a day before and a day after are the two that a change of the clocks can leave to choose from. Where both or neither
++    // fit, the first counts, as RFC 5545 has it: the earlier of two equal times, and a time that is left out as if nothing had changed.
++    before = offsetAt(zone, clock - offsetAt(zone, clock) - 86400);
++    after = offsetAt(zone, clock - offsetAt(zone, clock) + 86400);
++    if (offsetAt(zone, clock - before) == before || offsetAt(zone, clock - after) != after)
++        return clock - before;
++    return clock - after;
++}
++
++static void wallOf(void *context, int64_t epoch, const char *zone, struct svc_when *when)
++{
++    char name[sizeof when->zone];
++    int64_t clock = epoch + (strcmp(zone, "UTC") == 0 ? 0 : offsetAt(zoneNamed(zone), epoch)), days = clock / 86400, seconds = clock % 86400;
++
++    if (seconds < 0) {
++        seconds += 86400;
++        days--;
++    }
++    strlcpy(name, zone, sizeof name); // zone may be the one inside of when
++    svc_when_from_days(days, when);
++    when->hour = (int)(seconds / 3600);
++    when->minute = (int)(seconds / 60 % 60);
++    when->second = (int)(seconds % 60);
++    strlcpy(when->zone, name, sizeof when->zone);
++}
++
++const struct svc_zones *_EKZones(void)
++{
++    static const struct svc_zones zones = {epochOf, wallOf, NULL};
++
++    return &zones;
++}
++
++void _EKWhen(struct svc_when *when, NSDate *date, NSTimeZone *zone, BOOL day)
++{
++    NSString *name = [zone name];
++
++    memset(when, 0, sizeof *when);
++    // Without a zone the time is that of whatever clock is looked at. The computer's own zone goes by its name.
++    if (day || zone == nil)
++        name = @"";
++    else if ([zone secondsFromGMTForDate:date] == 0 && ([name isEqual:@"GMT"] || [name isEqual:@"UTC"]))
++        name = @"UTC";
++    wallOf(NULL, (int64_t)floor([date timeIntervalSince1970]), [name UTF8String], when);
++    when->date_only = day;
++    if (day)
++        when->hour = when->minute = when->second = 0;
++}
++
++// Rules, as RFC 5545 writes them.
++
++static NSString *const Frequencies[] = {@"DAILY", @"WEEKLY", @"MONTHLY", @"YEARLY"};
++static NSString *const Days[] = {@"SU", @"MO", @"TU", @"WE", @"TH", @"FR", @"SA"};
++
++static NSArray *numbersOf(NSString *text)
++{
++    NSMutableArray *numbers = [NSMutableArray array];
++
++    for (NSString *part in [text componentsSeparatedByString:@","])
++        [numbers addObject:[NSNumber numberWithInteger:[part integerValue]]];
++    return numbers;
++}
++
++EKRecurrenceRule *_EKRuleOfText(const char *text)
++{
++    NSMutableDictionary *parts = [NSMutableDictionary dictionary];
++    NSMutableArray *days = nil;
++    EKRecurrenceEnd *end = nil;
++    NSString *until, *count;
++    NSInteger interval;
++    int frequency;
++
++    for (NSString *part in [[_EKString(text) uppercaseString] componentsSeparatedByString:@";"]) {
++        NSRange equals = [part rangeOfString:@"="];
++
++        if (equals.location != NSNotFound)
++            [parts setObject:[part substringFromIndex:NSMaxRange(equals)] forKey:[part substringToIndex:equals.location]];
++    }
++    for (frequency = 0; frequency < 4 && ![Frequencies[frequency] isEqual:[parts objectForKey:@"FREQ"]]; frequency++) {}
++    if (frequency == 4)
++        return nil; // by the hour or less: EventKit has no word for it, and the item keeps the text
++    for (NSString *day in [[parts objectForKey:@"BYDAY"] componentsSeparatedByString:@","]) {
++        NSString *name = [day length] >= 2 ? [day substringFromIndex:[day length] - 2] : @"";
++
++        for (int i = 0; i < 7; i++) {
++            if (![Days[i] isEqual:name])
++                continue;
++            if (days == nil)
++                days = [NSMutableArray array];
++            [days addObject:[EKRecurrenceDayOfWeek dayOfWeek:i + 1 weekNumber:[[day substringToIndex:[day length] - 2] integerValue]]];
++        }
++    }
++    until = [parts objectForKey:@"UNTIL"];
++    count = [parts objectForKey:@"COUNT"];
++    if (count != nil && [count integerValue] > 0) {
++        end = [EKRecurrenceEnd recurrenceEndWithOccurrenceCount:[count integerValue]];
++    } else if ([until length] >= 8) {
++        struct svc_when when = {0};
++        int n = sscanf([until UTF8String], "%4d%2d%2dT%2d%2d%2d", &when.year, &when.month, &when.day, &when.hour, &when.minute, &when.second);
++
++        if ([until hasSuffix:@"Z"])
++            strcpy(when.zone, "UTC");
++        if (n >= 3)
++            end = [EKRecurrenceEnd recurrenceEndWithEndDate:[NSDate dateWithTimeIntervalSince1970:epochOf(NULL, &when)]];
++    }
++    interval = [[parts objectForKey:@"INTERVAL"] integerValue];
++#define NUMBERS(name) ([parts objectForKey:name] != nil ? numbersOf([parts objectForKey:name]) : nil)
++    return [[[EKRecurrenceRule alloc] initRecurrenceWithFrequency:frequency
++                                                         interval:interval > 0 ? interval : 1
++                                                    daysOfTheWeek:days
++                                                   daysOfTheMonth:NUMBERS(@"BYMONTHDAY")
++                                                  monthsOfTheYear:NUMBERS(@"BYMONTH")
++                                                   weeksOfTheYear:NUMBERS(@"BYWEEKNO")
++                                                    daysOfTheYear:NUMBERS(@"BYYEARDAY")
++                                                     setPositions:NUMBERS(@"BYSETPOS")
++                                                              end:end] autorelease];
++#undef NUMBERS
++}
++
++NSString *_EKTextOfRule(EKRecurrenceRule *rule, BOOL day)
++{
++    NSMutableString *text = [NSMutableString stringWithFormat:@"FREQ=%@", Frequencies[MIN((NSUInteger)[rule frequency], (NSUInteger)3)]];
++    NSMutableArray *days = [NSMutableArray array];
++    struct { NSString *name; NSArray *numbers; } lists[] = {
++        {@"BYMONTH", [rule monthsOfTheYear]}, {@"BYWEEKNO", [rule weeksOfTheYear]}, {@"BYYEARDAY", [rule daysOfTheYear]},
++        {@"BYMONTHDAY", [rule daysOfTheMonth]}, {@"BYDAY", days}, {@"BYSETPOS", [rule setPositions]},
++    };
++
++    if ([rule interval] > 1)
++        [text appendFormat:@";INTERVAL=%ld", (long)[rule interval]];
++    if ([[rule recurrenceEnd] occurrenceCount] != 0) {
++        [text appendFormat:@";COUNT=%lu", (unsigned long)[[rule recurrenceEnd] occurrenceCount]];
++    } else if ([[rule recurrenceEnd] endDate] != nil) {
++        struct svc_when when;
++
++        _EKWhen(&when, [[rule recurrenceEnd] endDate], day ? nil : [NSTimeZone timeZoneForSecondsFromGMT:0], day);
++        [text appendFormat:day ? @";UNTIL=%04d%02d%02d" : @";UNTIL=%04d%02d%02dT%02d%02d%02dZ", when.year, when.month, when.day, when.hour, when.minute, when.second];
++    }
++    for (EKRecurrenceDayOfWeek *one in [rule daysOfTheWeek]) {
++        NSString *name = Days[([one dayOfTheWeek] + 6) % 7];
++
++        [days addObject:[one weekNumber] != 0 ? [NSString stringWithFormat:@"%ld%@", (long)[one weekNumber], name] : name];
++    }
++    for (size_t i = 0; i < sizeof lists / sizeof lists[0]; i++) {
++        if ([lists[i].numbers count] != 0)
++            [text appendFormat:@";%@=%@", lists[i].name, [lists[i].numbers componentsJoinedByString:@","]];
++    }
++    return text;
++}
+--- /dev/null
++++ b/tests/src/eventkit_store.m
+@@ -0,0 +1,262 @@
++// EKEventStore on the desktop's calendar files, in a folder of the test's own.
++// What it answers before the person has allowed anything was observed on macOS 26 (black box, public API), like the errors with
++// a text and the exceptions for predicates; what saving, spans, identifiers, commits and predicates do is the public reference's.
++// Build: clang -framework Foundation -framework EventKit eventkit_store.m (no ARC)
++#import <EventKit/EventKit.h>
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { printf("FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++static NSCalendar *berlin;
++
++static NSDate *at(int year, int month, int day, int hour, int minute)
++{
++	NSDateComponents *c = [[[NSDateComponents alloc] init] autorelease];
++	[c setYear:year]; [c setMonth:month]; [c setDay:day]; [c setHour:hour]; [c setMinute:minute];
++	return [berlin dateFromComponents:c];
++}
++
++static NSString *raised(void (^code)(void))
++{
++	@try { code(); }
++	@catch (NSException *e) { return [e reason]; }
++	return nil;
++}
++
++static NSArray *titlesIn(EKEventStore *store, NSDate *from, NSDate *to, NSArray *calendars)
++{
++	return [[store eventsMatchingPredicate:[store predicateForEventsWithStartDate:from endDate:to calendars:calendars]] valueForKey:@"title"];
++}
++
++static NSArray *remindersOf(EKEventStore *store, NSPredicate *predicate)
++{
++	__block NSArray *found = nil;
++	dispatch_semaphore_t done = dispatch_semaphore_create(0);
++	[store fetchRemindersMatchingPredicate:predicate completion:^(NSArray *reminders) { found = [reminders retain]; dispatch_semaphore_signal(done); }];
++	CHECK(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC)) == 0);
++	return [found autorelease];
++}
++
++static void test_not_allowed(void)
++{
++	EKEventStore *store = [[[EKEventStore alloc] init] autorelease];
++	NSError *error = nil;
++	EKEvent *event = [EKEvent eventWithEventStore:store];
++	EKCalendar *calendar = [EKCalendar calendarForEntityType:EKEntityTypeEvent eventStore:store];
++	NSPredicate *all = [store predicateForEventsWithStartDate:at(2026, 1, 1, 0, 0) endDate:at(2027, 1, 1, 0, 0) calendars:nil];
++
++	CHECK([EKEventStore authorizationStatusForEntityType:EKEntityTypeEvent] == EKAuthorizationStatusNotDetermined);
++	CHECK([[store calendars] isEqual:@[]] && [[store sources] isEqual:@[]] && [store eventStoreIdentifier] == nil && [store delegateSources] == nil);
++	CHECK([store defaultCalendarForNewEvents] == nil && [store defaultCalendarForNewReminders] == nil && [store calendarWithIdentifier:@"x"] == nil);
++	CHECK([[store eventsMatchingPredicate:all] isEqual:@[]] && [store eventWithIdentifier:@"x"] == nil);
++	CHECK([raised(^{ [store eventsMatchingPredicate:nil]; }) isEqual:@"predicate is nil"]);
++	CHECK([raised(^{ [store eventsMatchingPredicate:[NSPredicate predicateWithFormat:@"1 = 1"]]; }) isEqual:@"predicate was not created with EKEventStore methods"]);
++	CHECK([[[store predicateForRemindersInCalendars:nil] description] isEqual:@"ReminderPredicate"] && [[all description] hasPrefix:@"CADEventPredicate start:"]);
++	CHECK(![store saveCalendar:nil commit:YES error:&error] && [error code] == 29 && [[error domain] isEqual:EKErrorDomain]);
++	CHECK(![store saveCalendar:calendar commit:YES error:&error] && [error code] == 14 && [[error localizedDescription] isEqual:@"Calendar has no source"]);
++	CHECK(![store saveEvent:nil span:EKSpanThisEvent error:&error] && error == nil);
++	CHECK(![store saveEvent:[EKEvent eventWithEventStore:nil] span:EKSpanThisEvent error:&error] && [error code] == 11);
++	CHECK(![store saveReminder:nil commit:YES error:&error] && [error code] == 11);
++	CHECK(![store commit:&error] && [error code] == 29);
++	__block BOOL called = NO;
++	[store fetchRemindersMatchingPredicate:[store predicateForRemindersInCalendars:nil] completion:^(NSArray *found) { called = [found isEqual:@[]]; }];
++	CHECK(called);
++
++	CHECK([event eventIdentifier] == nil && [[event title] isEqual:@""] && [event availability] == EKEventAvailabilityNotSupported && [[event timeZone] isEqual:[NSTimeZone defaultTimeZone]]);
++	CHECK([[event alarms] isEqual:@[]] && [event isNew] && [event hasChanges] && [event calendar] == nil && [event occurrenceDate] == nil && ![event refresh]);
++	CHECK([EKReminder reminderWithEventStore:nil] == nil && [[EKReminder reminderWithEventStore:store] alarms] == nil);
++	CHECK([[[EKAlarm alarmWithAbsoluteDate:[NSDate dateWithTimeIntervalSinceReferenceDate:1000.5]] absoluteDate] timeIntervalSinceReferenceDate] == 1000);
++
++	dispatch_semaphore_t done = dispatch_semaphore_create(0);
++	__block BOOL allowed = YES;
++	[store requestFullAccessToEventsWithCompletion:^(BOOL yes, NSError *e) { allowed = yes; dispatch_semaphore_signal(done); }];
++	CHECK(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC)) == 0 && !allowed); // no window and no reason given
++}
++
++static void test_events(EKEventStore *store)
++{
++	NSError *error = nil;
++	EKCalendar *work = [EKCalendar calendarForEntityType:EKEntityTypeEvent eventStore:store], *home;
++	NSDate *from = at(2026, 3, 1, 0, 0), *to = at(2026, 5, 1, 0, 0);
++
++	home = [store defaultCalendarForNewEvents];
++	CHECK([[home title] isEqual:@"Calendar"] && [[store calendars] count] == 1 && [[store sources] count] == 1);
++	[work setTitle:@"Work & more"];
++	[work setSource:[home source]];
++	CHECK([store saveCalendar:work commit:YES error:&error] && error == nil && ![work isNew] && ![work hasChanges]);
++	CHECK([[store calendars] count] == 2 && [[[store calendarWithIdentifier:[work calendarIdentifier]] title] isEqual:@"Work & more"]);
++	CHECK([[[[store sources] objectAtIndex:0] calendars] containsObject:work]);
++
++	// one event
++	EKEvent *event = [EKEvent eventWithEventStore:store];
++	[event setTitle:@"Dentist"];
++	CHECK(![store saveEvent:event span:EKSpanThisEvent error:&error] && [error code] == EKErrorNoCalendar);
++	[event setCalendar:home];
++	CHECK(![store saveEvent:event span:EKSpanThisEvent error:&error] && [error code] == EKErrorNoStartDate);
++	[event setTimeZone:[NSTimeZone timeZoneWithName:@"Europe/Berlin"]];
++	[event setStartDate:at(2026, 3, 10, 9, 30)];
++	CHECK(![store saveEvent:event span:EKSpanThisEvent error:&error] && [error code] == EKErrorNoEndDate);
++	[event setEndDate:at(2026, 3, 10, 9, 0)];
++	CHECK(![store saveEvent:event span:EKSpanThisEvent error:&error] && [error code] == EKErrorDatesInverted);
++	[event setEndDate:at(2026, 3, 10, 10, 0)];
++	[event setLocation:@"Main Street 1; second floor"];
++	[event setNotes:@"Bring the card,\nand the form"];
++	[event setURL:[NSURL URLWithString:@"https://example.org/x?y=1"]];
++	[event addAlarm:[EKAlarm alarmWithRelativeOffset:-900]];
++	CHECK([store saveEvent:event span:EKSpanThisEvent error:&error] && error == nil && [event eventIdentifier] != nil && ![event hasChanges] && ![event isNew]);
++	EKEvent *same = [store eventWithIdentifier:[event eventIdentifier]];
++	CHECK([same isEqual:event] && [[same title] isEqual:@"Dentist"] && [[same startDate] isEqual:at(2026, 3, 10, 9, 30)] && [[same endDate] isEqual:at(2026, 3, 10, 10, 0)]);
++	CHECK([[same location] isEqual:@"Main Street 1; second floor"] && [[same notes] isEqual:@"Bring the card,\nand the form"] && [[[same URL] absoluteString] isEqual:@"https://example.org/x?y=1"]);
++	CHECK([[same alarms] count] == 1 && [[[same alarms] objectAtIndex:0] relativeOffset] == -900 && [[[same timeZone] name] isEqual:@"Europe/Berlin"] && [same creationDate] != nil && ![same hasRecurrenceRules]);
++	CHECK([[[same calendar] calendarIdentifier] isEqual:[home calendarIdentifier]] && ![same isDetached] && [same availability] == EKEventAvailabilityBusy);
++
++	// changed, moved to the other calendar, and in another store too
++	[same setTitle:@"Dentist, moved"];
++	[same setCalendar:work];
++	CHECK([store saveEvent:same span:EKSpanThisEvent error:NULL]);
++	EKEventStore *other = [[[EKEventStore alloc] init] autorelease];
++	CHECK([titlesIn(other, from, to, nil) isEqual:@[@"Dentist, moved"]] && [titlesIn(other, from, to, @[home]) isEqual:@[]] && [titlesIn(other, from, to, @[work]) count] == 1);
++	CHECK([event refresh] && [[event title] isEqual:@"Dentist, moved"]);
++	CHECK(![other saveEvent:event span:EKSpanThisEvent error:&error] && [error code] == EKErrorObjectBelongsToDifferentStore);
++
++	// a series over the change to summer time
++	EKEvent *weekly = [EKEvent eventWithEventStore:store];
++	[weekly setTitle:@"Class"];
++	[weekly setCalendar:home];
++	[weekly setTimeZone:[NSTimeZone timeZoneWithName:@"Europe/Berlin"]];
++	[weekly setStartDate:at(2026, 3, 16, 18, 0)];
++	[weekly setEndDate:at(2026, 3, 16, 19, 30)];
++	[weekly addRecurrenceRule:[[[EKRecurrenceRule alloc] initRecurrenceWithFrequency:EKRecurrenceFrequencyWeekly interval:1 end:[EKRecurrenceEnd recurrenceEndWithOccurrenceCount:5]] autorelease]];
++	CHECK([store saveEvent:weekly span:EKSpanFutureEvents error:&error] && error == nil);
++	NSArray *days = [store eventsMatchingPredicate:[store predicateForEventsWithStartDate:from endDate:to calendars:@[home]]];
++	CHECK([days count] == 5 && [[[days objectAtIndex:2] startDate] isEqual:at(2026, 3, 30, 18, 0)] && [[[days objectAtIndex:4] endDate] isEqual:at(2026, 4, 13, 19, 30)]);
++	CHECK([[[days objectAtIndex:3] eventIdentifier] isEqual:[weekly eventIdentifier]] && ![[days objectAtIndex:3] isEqual:[days objectAtIndex:2]] && [[days objectAtIndex:3] hasRecurrenceRules]);
++	CHECK([[[[[days objectAtIndex:0] recurrenceRules] objectAtIndex:0] recurrenceEnd] occurrenceCount] == 5);
++	CHECK([[[store eventWithIdentifier:[weekly eventIdentifier]] startDate] isEqual:at(2026, 3, 16, 18, 0)]);
++
++	// one day of it at another time, one gone, and the rest under another title from the fourth on
++	EKEvent *second = [days objectAtIndex:1];
++	[second setStartDate:at(2026, 3, 24, 12, 0)];
++	[second setEndDate:at(2026, 3, 24, 13, 0)];
++	CHECK([store saveEvent:second span:EKSpanThisEvent error:&error] && [second isDetached] && [[second occurrenceDate] isEqual:at(2026, 3, 23, 18, 0)]);
++	CHECK([store removeEvent:[days objectAtIndex:2] span:EKSpanThisEvent error:&error] && ![[days objectAtIndex:2] refresh]);
++	EKEvent *fourth = [days objectAtIndex:3];
++	[fourth setTitle:@"Harder class"];
++	CHECK([store saveEvent:fourth span:EKSpanFutureEvents error:&error] && error == nil);
++	days = [store eventsMatchingPredicate:[store predicateForEventsWithStartDate:from endDate:to calendars:@[home]]];
++	CHECK([[days valueForKey:@"title"] isEqual:@[@"Class", @"Class", @"Harder class", @"Harder class"]]);
++	CHECK([[[days objectAtIndex:1] startDate] isEqual:at(2026, 3, 24, 12, 0)] && [[[days objectAtIndex:3] startDate] isEqual:at(2026, 4, 13, 18, 0)]);
++	CHECK([store removeEvent:[days objectAtIndex:2] span:EKSpanFutureEvents error:&error]);
++	CHECK([titlesIn(store, from, to, @[home]) isEqual:@[@"Class", @"Class"]]);
++
++	// whole days
++	EKEvent *trip = [EKEvent eventWithEventStore:store];
++	[trip setTitle:@"Trip"];
++	[trip setCalendar:work];
++	[trip setAllDay:YES];
++	NSCalendar *here = [NSCalendar currentCalendar];
++	NSDateComponents *first = [[[NSDateComponents alloc] init] autorelease];
++	[first setYear:2026]; [first setMonth:4]; [first setDay:20];
++	NSDate *morning = [here dateFromComponents:first];
++	[trip setStartDate:morning];
++	[trip setEndDate:[morning dateByAddingTimeInterval:2 * 86400 + 3600]];
++	CHECK([store saveEvent:trip span:EKSpanThisEvent error:&error]);
++	same = [store eventWithIdentifier:[trip eventIdentifier]];
++	CHECK([same isAllDay] && [[same startDate] isEqual:morning] && [[same endDate] timeIntervalSinceDate:morning] == 3 * 86400 - 1 && [same timeZone] == nil);
++
++	// Nothing is written before the commit.
++	EKEvent *later = [EKEvent eventWithEventStore:store];
++	[later setTitle:@"Later"];
++	[later setCalendar:work];
++	[later setStartDate:at(2026, 4, 28, 9, 0)];
++	[later setEndDate:at(2026, 4, 28, 9, 0)];
++	CHECK([store saveEvent:later span:EKSpanThisEvent commit:NO error:&error] && ![titlesIn(other, from, to, nil) containsObject:@"Later"]);
++	CHECK([store commit:&error] && error == nil && [titlesIn(other, from, to, nil) containsObject:@"Later"]);
++	CHECK([store saveEvent:later span:EKSpanThisEvent commit:NO error:&error]);
++	[store reset];
++	__block int seen = 0;
++	[store enumerateEventsMatchingPredicate:[store predicateForEventsWithStartDate:from endDate:to calendars:nil] usingBlock:^(EKEvent *e, BOOL *stop) { *stop = ++seen == 2; }];
++	CHECK(seen == 2);
++
++	CHECK([store removeCalendar:work commit:YES error:&error] && [[store calendars] count] == 1 && [store eventWithIdentifier:[trip eventIdentifier]] == nil);
++}
++
++static void test_reminders(EKEventStore *store)
++{
++	NSError *error = nil;
++	EKCalendar *list = [EKCalendar calendarForEntityType:EKEntityTypeReminder eventStore:store];
++	NSDateComponents *due = [[[NSDateComponents alloc] init] autorelease];
++
++	[list setTitle:@"Things to do"];
++	[list setSource:[[store sources] objectAtIndex:0]];
++	CHECK([store saveCalendar:list commit:YES error:&error] && [[store calendarsForEntityType:EKEntityTypeReminder] containsObject:list] && ![[store calendars] containsObject:list]);
++
++	EKReminder *milk = [EKReminder reminderWithEventStore:store], *rent = [EKReminder reminderWithEventStore:store];
++	[milk setTitle:@"Milk"];
++	[milk setCalendar:list];
++	[milk setPriority:1];
++	CHECK([store saveReminder:milk commit:YES error:&error] && error == nil && ![milk isNew]);
++	[rent setTitle:@"Rent"];
++	[rent setCalendar:list];
++	[rent addRecurrenceRule:[[[EKRecurrenceRule alloc] initRecurrenceWithFrequency:EKRecurrenceFrequencyMonthly interval:1 end:nil] autorelease]];
++	CHECK(![store saveReminder:rent commit:YES error:&error] && [error code] == EKErrorRecurringReminderRequiresDueDate);
++	[due setYear:2026]; [due setMonth:4]; [due setDay:1];
++	[rent setDueDateComponents:due];
++	CHECK([store saveReminder:rent commit:YES error:&error] && error == nil);
++	CHECK([remindersOf(store, [store predicateForRemindersInCalendars:nil]) count] == 2 && [remindersOf(store, [store predicateForRemindersInCalendars:@[]]) count] == 0);
++	NSArray *april = remindersOf(store, [store predicateForIncompleteRemindersWithDueDateStarting:at(2026, 3, 20, 0, 0) ending:at(2026, 4, 20, 0, 0) calendars:nil]);
++	CHECK([[april valueForKey:@"title"] isEqual:@[@"Rent"]] && [[[april lastObject] dueDateComponents] day] == 1 && [[[april lastObject] dueDateComponents] hour] == NSDateComponentUndefined);
++	CHECK([[(EKReminder *)[store calendarItemWithIdentifier:[milk calendarItemIdentifier]] title] isEqual:@"Milk"] && [(EKReminder *)[store calendarItemWithIdentifier:[milk calendarItemIdentifier]] priority] == 1);
++
++	[milk setCompleted:YES];
++	CHECK([milk completionDate] != nil && [store saveReminder:milk commit:YES error:NULL]);
++	NSArray *done = remindersOf(store, [store predicateForCompletedRemindersWithCompletionDateStarting:nil ending:nil calendars:@[list]]);
++	CHECK([[done valueForKey:@"title"] isEqual:@[@"Milk"]] && [[done lastObject] isCompleted]);
++
++	// A repeating one goes on with its next time when it is done.
++	[rent setCompleted:YES];
++	CHECK([store saveReminder:rent commit:YES error:&error] && [rent isCompleted]);
++	NSArray *open = remindersOf(store, [store predicateForIncompleteRemindersWithDueDateStarting:nil ending:nil calendars:nil]);
++	CHECK([open count] == 1 && [[[open lastObject] title] isEqual:@"Rent"] && [[[open lastObject] dueDateComponents] month] == 5 && [[open lastObject] hasRecurrenceRules]);
++	CHECK([store removeReminder:[open lastObject] commit:YES error:&error] && [remindersOf(store, [store predicateForRemindersInCalendars:nil]) count] == 2);
++	CHECK([raised(^{ [milk setDueDateComponents:[[[NSDateComponents alloc] init] autorelease]]; }) length] != 0);
++}
++
++int main(void)
++{
++	@autoreleasepool
++	{
++		NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"eventkit-%d", getpid()]];
++		berlin = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
++		[berlin setTimeZone:[NSTimeZone timeZoneWithName:@"Europe/Berlin"]];
++		setenv("DARLING_CALENDARS", [folder fileSystemRepresentation], 1);
++		unsetenv("DARLING_ALLOW");
++		test_not_allowed();
++
++		setenv("DARLING_ALLOW", "calendars reminders", 1);
++		EKEventStore *store = [[EKEventStore alloc] init];
++		__block int changes = 0;
++		id observer = [[NSNotificationCenter defaultCenter] addObserverForName:EKEventStoreChangedNotification object:nil queue:nil usingBlock:^(NSNotification *n) { changes++; }];
++		dispatch_semaphore_t done = dispatch_semaphore_create(0);
++		__block BOOL allowed = NO;
++		CHECK([EKEventStore authorizationStatusForEntityType:EKEntityTypeEvent] == EKAuthorizationStatusFullAccess);
++		[store requestAccessToEntityType:EKEntityTypeEvent completion:^(BOOL yes, NSError *e) { allowed = yes && e == nil; dispatch_semaphore_signal(done); }];
++		CHECK(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC)) == 0 && allowed);
++		test_events(store);
++		test_reminders(store);
++		[[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
++		CHECK(changes > 0);
++		[[NSNotificationCenter defaultCenter] removeObserver:observer];
++		[store release];
++		if (failures == 0)
++			[[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
++		else
++			printf("the files are in %s\n", [folder UTF8String]);
++	}
++	if (failures == 0)
++		printf("PASS\n");
++	return failures != 0;
++}

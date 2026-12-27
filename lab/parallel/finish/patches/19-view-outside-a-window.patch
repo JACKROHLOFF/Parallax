@@ -1,0 +1,60 @@
+Views: outside a window nothing needs display and nothing is prepared, and needsToDrawRect: asked outside of drawing says yes, so that a program that asks early leaves nothing out (macOS 27.3.1).
+What was marked before stays marked, so a view that comes into a window later is drawn. Out of fix-appkit-2's wip/07.
+Gate, recorded calls only (light test): work +26, near +2, far +5; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -4307,8 +4371,9 @@ static void addLayerFrames(NSView *view, NSView *root, LayerFrames *list) {
+     [self _updateLayerShadowFromView];
+ }
+ 
++// A view that is in no window needs no display (macOS 27.3.1).
+ - (BOOL) needsDisplay {
+-    return NS_EXTRA(NSView, self)->_needsDisplay;
++    return NS_EXTRA(NSView, self)->_needsDisplay && [self window] != nil;
+ }
+ 
+ /*
+@@ -4786,6 +4851,10 @@ static NSView *viewBeingPrinted = nil;
+ - (BOOL) needsToDrawRect: (NSRect) rect {
+     BOOL needsToDrawRect = NO;
+ 
++    // QUIRK: outside of drawing the answer is yes, so a program that asks early leaves nothing out. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++    if ([self window] == nil && NS_EXTRA(NSView, self)->_rectsBeingRedrawn == NULL)
++        return YES;
++
+     if (NSIntersectsRect(rect, NS_EXTRA(NSView, self)->_visibleRect)) {
+         const NSRect *rects;
+         NSInteger count;
+@@ -6520,7 +6677,8 @@ static CGFloat inheritedSafeAreaInset(CGFloat parentInset, CGFloat distanceInsid
+ }
+ 
+ - (NSRect) preparedContentRect {
+-    return NS_EXTRA(NSView, self)->_hasPreparedContentRect ? NS_EXTRA(NSView, self)->_preparedContentRect : [self visibleRect];
++    return NS_EXTRA(NSView, self)->_hasPreparedContentRect ? NS_EXTRA(NSView, self)->_preparedContentRect
++                                                                 : [self window] != nil ? [self visibleRect] : NSZeroRect; // nothing is prepared outside a window
+ }
+ 
+ - (void) setPreparedContentRect: (NSRect) rect {
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-view-outside-a-window.m
+@@ -0,0 +1,18 @@
++// A view in no window needs no display, and asked early it leaves nothing out of drawing.
++// Taken from macOS 27.3.1 (Darling's compat/calls). Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(10, 20, 200, 100)] autorelease];
++        CHECK(![view needsDisplay] && [view needsToDrawRect: NSMakeRect(0, 0, 50, 20)]);
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

@@ -1,0 +1,31 @@
+# macOS 27.3, arm64
+-- in a scroll view
+at first: frame 500 x 854, container 500 x 1e+07, inset 0 0, origin 0 0, told 0
+inset 50: frame 500 x 854, container 400 x 1e+07, inset 50 5, origin 50 5, told 0
+the same again: frame 500 x 854, container 400 x 1e+07, inset 50 5, origin 50 5, told 0
+inset 10: frame 500 x 854, container 480 x 1e+07, inset 10 5, origin 10 5, told 0
+after layout: frame 500 x 864, container 480 x 1e+07, inset 10 5, origin 10 5, told 1
+after sizeToFit: frame 500 x 864, container 480 x 1e+07, inset 10 5, origin 10 5, told 0
+narrower, with the text centered: frame 480 x 864, container 300 x 1e+07, inset 90 5, origin 90 5, told 1
+inset 20, with the text centered: frame 480 x 864, container 440 x 1e+07, inset 20 5, origin 20 5, told 0
+after layout: frame 480 x 1704, container 300 x 1e+07, inset 90 5, origin 90 5, told 1
+-- in a scroll view, horizontally resizable
+at first: frame 500 x 854, container 500 x 1e+07, inset 0 0, origin 0 0, told 0
+inset 50: frame 500 x 854, container 400 x 1e+07, inset 50 5, origin 50 5, told 0
+the same again: frame 500 x 854, container 400 x 1e+07, inset 50 5, origin 50 5, told 0
+inset 10: frame 500 x 854, container 480 x 1e+07, inset 10 5, origin 10 5, told 0
+after layout: frame 500 x 864, container 480 x 1e+07, inset 10 5, origin 10 5, told 1
+after sizeToFit: frame 500 x 864, container 480 x 1e+07, inset 10 5, origin 10 5, told 0
+narrower, with the text centered: frame 480 x 864, container 300 x 1e+07, inset 90 5, origin 90 5, told 1
+inset 20, with the text centered: frame 480 x 864, container 440 x 1e+07, inset 20 5, origin 20 5, told 0
+after layout: frame 480 x 1704, container 300 x 1e+07, inset 90 5, origin 90 5, told 1
+-- alone
+at first: frame 500 x 854, container 500 x 1e+07, inset 0 0, origin 0 0, told 0
+inset 50: frame 500 x 854, container 400 x 1e+07, inset 50 5, origin 50 5, told 0
+the same again: frame 500 x 854, container 400 x 1e+07, inset 50 5, origin 50 5, told 0
+inset 10: frame 500 x 854, container 480 x 1e+07, inset 10 5, origin 10 5, told 0
+after layout: frame 500 x 864, container 480 x 1e+07, inset 10 5, origin 10 5, told 2
+after sizeToFit: frame 500 x 864, container 480 x 1e+07, inset 10 5, origin 10 5, told 0
+narrower, with the text centered: frame 500 x 864, container 480 x 1e+07, inset 10 5, origin 10 5, told 0
+inset 20, with the text centered: frame 500 x 864, container 460 x 1e+07, inset 20 5, origin 20 5, told 0
+after layout: frame 500 x 1704, container 300 x 1e+07, inset 100 5, origin 100 5, told 2

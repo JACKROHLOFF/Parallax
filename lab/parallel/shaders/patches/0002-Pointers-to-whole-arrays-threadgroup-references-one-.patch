@@ -1,0 +1,472 @@
+From 21b4dcf05204f3bd1f55991ae745f3f9ff361533 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:19:35 +0000
+Subject: [PATCH] Pointers to whole arrays, threadgroup references: one form
+ for the emitter
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/ast.h                |   6 +
+ src/normalize.cpp        | 295 ++++++++++++++++++++++++++++++++++++++-
+ src/normalize.h          |   5 +-
+ src/parser/functions.cpp |  13 +-
+ src/parser/structs.cpp   |   5 +-
+ 5 files changed, 316 insertions(+), 8 deletions(-)
+
+diff --git a/src/ast.h b/src/ast.h
+index 77d46180..f9ec482a 100644
+--- a/src/ast.h
++++ b/src/ast.h
+@@ -387,6 +387,12 @@ struct Parameter {
+ 		return isReference && !type.isPointer && type.isStdArray && type.arrayLength
+ 			&& (type.addressSpace == AddressSpace::Device || type.addressSpace == AddressSpace::Threadgroup);
+ 	}
++
++	// "threadgroup T& r" of anything but an array or an atomic: normalize() makes it the pointer "threadgroup T* r".
++	bool isThreadgroupReference() const {
++		return isReference && !type.isPointer && !type.arrayLength && type.resource == ResourceKind::None
++			&& type.addressSpace == AddressSpace::Threadgroup;
++	}
+ };
+ 
+ struct Expression;
+diff --git a/src/normalize.cpp b/src/normalize.cpp
+index d09bc4de..c8349c27 100644
+--- a/src/normalize.cpp
++++ b/src/normalize.cpp
+@@ -143,6 +143,23 @@ void dropAddressOfDereference(ExpressionPtr& expression) {
+ 	}
+ }
+ 
++// "threadgroup array<T, N>*", whatever the address space.
++bool isArrayPointer(const Type& type) {
++	return type.isPointer && type.isStdArray && type.arrayLength && type.resource == ResourceKind::None;
++}
++
++ExpressionPtr dereference(ExpressionPtr pointer) {
++	auto expression = std::make_unique<Expression>();
++	expression->kind = ExpressionKind::Index;
++	expression->isDereference = true;
++	expression->line = pointer->line;
++	expression->left = std::move(pointer);
++	expression->arguments.push_back(std::make_unique<Expression>());
++	expression->arguments.back()->kind = ExpressionKind::IntLiteral;
++	expression->arguments.back()->line = expression->line;
++	return expression;
++}
++
+ std::vector<std::string> calledNames(const Expression& call) {
+ 	return call.left->overloadNames.empty() ? std::vector<std::string> { call.left->name } : call.left->overloadNames;
+ }
+@@ -156,6 +173,12 @@ public:
+ 		for (const StructDecl& decl: unit.structs) {
+ 			if (isResourceStruct(decl)) {
+ 				_structs[decl.name].decl = &decl;
++				continue;
++			}
++			for (const StructField& field: decl.fields) {
++				if (isArrayPointer(field.type)) {
++					refuseMember(decl, field);
++				}
+ 			}
+ 		}
+ 	}
+@@ -177,6 +200,13 @@ public:
+ 					entry.second.read.begin(), entry.second.read.end());
+ 			}
+ 		}
++		for (const auto& entry: _structs) {
++			for (const StructField& field: entry.second.decl->fields) {
++				if (entry.second.kept && isArrayPointer(field.type)) {
++					refuseMember(*entry.second.decl, field);
++				}
++			}
++		}
+ 		for (FunctionDecl& function: _unit.helpers) {
+ 			rewrite(function);
+ 		}
+@@ -210,7 +240,8 @@ private:
+ 		bool resource = false;
+ 		for (const StructField& field: decl.fields) {
+ 			const Type& type = field.type;
+-			if (type.arrayLength || field.unionId || (type.isPointer && type.resource != ResourceKind::None)) {
++			if ((type.arrayLength && !isArrayPointer(type)) || field.unionId
++					|| (type.isPointer && type.resource != ResourceKind::None)) {
+ 				return false;
+ 			}
+ 			resource = resource || type.isPointer || type.resource != ResourceKind::None;
+@@ -218,6 +249,11 @@ private:
+ 		return resource && !decl.hasConstructors && !decl.lambda && decl.classTemplate.empty();
+ 	}
+ 
++	[[noreturn]] static void refuseMember(const StructDecl& decl, const StructField& field) {
++		throw CompileError("the member \"" + field.name + "\" of \"" + decl.name
++			+ "\" is a pointer to array<T, N>, which is not lowered");
++	}
++
+ 	Struct* structOf(const Type& type) {
+ 		if (type.isPointer || type.arrayLength || type.namedType.empty()) {
+ 			return nullptr;
+@@ -502,7 +538,21 @@ private:
+ 
+ 		// A member of a local is another name for the variable it was given, when nothing else has that name and the
+ 		// variable is not assigned; for anything else it is a variable of its own.
++		// So is the address of a member or of an element at a constant place in such a variable, or in what a pointer
++		// parameter points to: "&(*data).lights[2]" is the same address wherever it is written.
++		const std::function<bool(const Expression&)> isFixedPlace = [&](const Expression& place) {
++			if (place.kind == ExpressionKind::Identifier) {
++				return !place.fileScope && (place.name.find('.') != std::string::npos
++					|| (names.once(place.name) && !names.assigned.count(place.name)));
++			}
++			return (place.kind == ExpressionKind::Member || (place.kind == ExpressionKind::Index
++					&& (place.isDereference || (place.arguments.size() == 1 && place.arguments[0]->kind == ExpressionKind::IntLiteral))))
++				&& isFixedPlace(*place.left);
++		};
+ 		const auto isName = [&](const Expression& value) {
++			if (isAddressOf(value) && value.left->kind != ExpressionKind::Identifier) {
++				return isFixedPlace(*value.left);
++			}
+ 			const Expression& named = isAddressOf(value) ? *value.left : value;
+ 			return named.kind == ExpressionKind::Identifier && !named.fileScope && (named.name.find('.') != std::string::npos
+ 				|| (names.once(named.name) && (&named != &value || !names.assigned.count(named.name))));
+@@ -548,6 +598,248 @@ private:
+ 	}
+ };
+ 
++// A parameter that points to a whole array, "threadgroup array<T, N>* p" of a helper, is the reference
++// "threadgroup array<T, N>& p" when it is only read through; and "threadgroup T& r" of a helper or of an entry point is
++// the pointer "threadgroup T* r". Both name the caller's memory either way, and the emitter has one of the two forms.
++// An entry point's "device array<T, N>* p" is a pointer to a struct whose only member is that array: the same layout.
++class Indirection {
++public:
++	explicit Indirection(TranslationUnit& unit) : _unit(unit) {
++		for (const VariableDeclaration& global: unit.globals) {
++			_globals.insert(global.name);
++		}
++	}
++
++	void run() {
++		for (const FunctionDecl& helper: _unit.helpers) {
++			for (size_t i = 0; i < helper.parameters.size(); ++i) {
++				const Form form = formOf(helper.parameters[i]);
++				if (form != Form::Kept) {
++					_taken[helper.name][i] = form;
++				}
++			}
++		}
++		bool any = !_taken.empty();
++		for (const FunctionDecl& function: _unit.functions) {
++			for (const Parameter& parameter: function.parameters) {
++				any = any || parameter.isThreadgroupReference() || isWholeArray(parameter);
++			}
++		}
++		if (!any) {
++			return;
++		}
++		// An argument is rewritten by the name of the function it is given to, so all of that name have to agree.
++		for (const FunctionDecl& helper: _unit.helpers) {
++			const auto found = _taken.find(helper.name);
++			for (size_t i = 0; found != _taken.end() && i < helper.parameters.size(); ++i) {
++				const auto form = found->second.find(i);
++				if (form != found->second.end() && form->second != formOf(helper.parameters[i])) {
++					refuse(helper, i);
++				}
++			}
++		}
++		for (FunctionDecl& helper: _unit.helpers) {
++			rewrite(helper, true);
++		}
++		for (FunctionDecl& function: _unit.functions) {
++			rewrite(function, false);
++		}
++	}
++
++private:
++	enum class Form { Kept, ArrayPointer, Reference, Whole, WholeReference };
++
++	TranslationUnit& _unit;
++	std::set<std::string> _globals;
++	std::map<std::string, std::map<size_t, Form>> _taken;
++	size_t _wholeArrays = 0;
++
++	static bool isWholeArray(const Parameter& parameter) {
++		return parameter.type.isStdArray && parameter.type.arrayLength && parameter.type.resource == ResourceKind::None
++			&& (parameter.type.isPointer || parameter.isReference);
++	}
++
++	// What a member function is called on, "this", is not written as an argument.
++	static Form formOf(const Parameter& parameter) {
++		if (parameter.name == "this") {
++			return Form::Kept;
++		}
++		return isArrayPointer(parameter.type) && !parameter.isReference ? Form::ArrayPointer
++			: parameter.isThreadgroupReference() ? Form::Reference : Form::Kept;
++	}
++
++	[[noreturn]] static void refuse(const FunctionDecl& function, size_t index) {
++		const Parameter& parameter = function.parameters[index];
++		if (function.stage != Stage::None) {
++			throw CompileError("parameter \"" + parameter.name + "\" of the entry point \"" + function.name
++				+ "\" is a pointer to a whole array<T, N> that is used in another way than through *, or a threadgroup "
++				"reference that another variable hides, which is not lowered");
++		}
++		const std::string what = "parameter \"" + parameter.name + "\" of helper function \"" + function.name + "\" ";
++		if (formOf(parameter) == Form::ArrayPointer) {
++			throw CompileError(what + "is a pointer to or an array of array<T, N>, which is not lowered");
++		}
++		throw CompileError(what + "is in the threadgroup address space, which a helper function does not take yet");
++	}
++
++	static constexpr const char* kElements = "elements";
++
++	// The struct that holds just this array.
++	std::string structAround(const Type& array) {
++		StructField field;
++		field.type = array;
++		field.type.isPointer = field.type.isPointerConst = field.type.isConst = field.type.coherent = false;
++		field.type.addressSpace = AddressSpace::None;
++		field.name = kElements;
++		StructDecl decl;
++		decl.name = "whole array " + std::to_string(_wholeArrays++);
++		decl.fields.push_back(std::move(field));
++		_unit.structs.push_back(std::move(decl));
++		return _unit.structs.back().name;
++	}
++
++	static ExpressionPtr elementsOf(ExpressionPtr pointer) {
++		auto expression = std::make_unique<Expression>();
++		expression->kind = ExpressionKind::Member;
++		expression->line = pointer->line;
++		expression->memberName = kElements;
++		expression->left = dereference(std::move(pointer));
++		return expression;
++	}
++
++	void rewrite(FunctionDecl& function, bool helper) {
++		const Names names(function, _globals);
++		std::map<std::string, Form> own;
++		for (size_t i = 0; i < function.parameters.size(); ++i) {
++			Parameter& parameter = function.parameters[i];
++			Form form = formOf(parameter);
++			if (!helper && isWholeArray(parameter)) {
++				form = parameter.isReference ? Form::WholeReference : Form::Whole;
++			}
++			if (form == Form::Kept) {
++				continue;
++			}
++			if (parameter.hasDefault || (!parameter.name.empty() && function.body && !names.once(parameter.name))
++					|| (form != Form::Reference && form != Form::WholeReference && names.assigned.count(parameter.name))) {
++				refuse(function, i);
++			}
++			if (!parameter.name.empty()) {
++				own[parameter.name] = form;
++			}
++		}
++
++		const auto isOwn = [&](const Expression& expression, Form form) {
++			if (expression.kind != ExpressionKind::Identifier || expression.fileScope) {
++				return false;
++			}
++			const auto found = own.find(expression.name);
++			return found != own.end() && found->second == form;
++		};
++		Visit visit = [&](ExpressionPtr& pointer) {
++			Expression& expression = *pointer;
++			if (expression.kind == ExpressionKind::Index && expression.isDereference && isOwn(*expression.left, Form::ArrayPointer)) {
++				ExpressionPtr place = std::move(expression.left);
++				pointer = std::move(place);
++				return;
++			}
++			if (expression.kind == ExpressionKind::Index && expression.isDereference && isOwn(*expression.left, Form::Whole)) {
++				pointer = elementsOf(std::move(expression.left));
++				return;
++			}
++			if (expression.kind == ExpressionKind::Identifier) {
++				if (isOwn(expression, Form::WholeReference)) {
++					pointer = elementsOf(std::move(pointer));
++					return;
++				}
++				if (isOwn(expression, Form::ArrayPointer) || isOwn(expression, Form::Whole)) {
++					for (size_t i = 0; i < function.parameters.size(); ++i) {
++						if (function.parameters[i].name == expression.name) {
++							refuse(function, i);
++						}
++					}
++				}
++				if (isOwn(expression, Form::Reference)) {
++					pointer = dereference(std::move(pointer));
++				}
++				return;
++			}
++			if (expression.kind == ExpressionKind::Call && expression.left->kind == ExpressionKind::Identifier) {
++				std::map<size_t, Form> wanted;
++				for (const std::string& name: calledNames(expression)) {
++					if (const auto found = _taken.find(name); found != _taken.end()) {
++						wanted.insert(found->second.begin(), found->second.end());
++					}
++				}
++				for (size_t i = 0; i < expression.arguments.size(); ++i) {
++					ExpressionPtr& argument = expression.arguments[i];
++					const auto form = wanted.find(i);
++					if (form == wanted.end()) {
++						visit(argument);
++					} else if (form->second == Form::ArrayPointer) {
++						if (isAddressOf(*argument)) {
++							ExpressionPtr place = std::move(argument->left);
++							argument = std::move(place);
++							visit(argument);
++						} else if (isOwn(*argument, Form::Whole)) {
++							argument = elementsOf(std::move(argument));
++						} else if (!isOwn(*argument, Form::ArrayPointer)) {
++							visit(argument);
++							argument = dereference(std::move(argument));
++						}
++					} else if (!isOwn(*argument, Form::Reference)) {
++						visit(argument);
++						if (argument->kind == ExpressionKind::Index && argument->isDereference) {
++							ExpressionPtr place = std::move(argument->left);
++							argument = std::move(place);
++							continue;
++						}
++						auto address = std::make_unique<Expression>();
++						address->kind = ExpressionKind::Unary;
++						address->unaryOperator = UnaryOperator::AddressOf;
++						address->line = argument->line;
++						address->left = std::move(argument);
++						argument = std::move(address);
++					}
++				}
++				return;
++			}
++			visitChildren(expression, visit);
++			if (isAddressOf(expression) && expression.left->kind == ExpressionKind::Index && expression.left->isDereference) {
++				ExpressionPtr inner = std::move(expression.left->left);
++				pointer = std::move(inner);
++				return;
++			}
++			dropAddressOfDereference(pointer);
++		};
++		BodyVisitor visitor;
++		visitor.expression = visit;
++		visitor.visitStatement(function.body, true);
++
++		for (Parameter& parameter: function.parameters) {
++			const Form form = formOf(parameter);
++			if (!helper && isWholeArray(parameter)) {
++				Type whole;
++				whole.scalar = ScalarKind::Void;
++				whole.namedType = structAround(parameter.type);
++				whole.isPointer = true;
++				whole.isConst = parameter.type.isConst;
++				whole.isPointerConst = parameter.type.isPointerConst;
++				whole.coherent = parameter.type.coherent;
++				whole.addressSpace = parameter.type.addressSpace;
++				parameter.type = std::move(whole);
++				parameter.isReference = false;
++			} else if (form == Form::ArrayPointer && helper) {
++				parameter.type.isPointer = parameter.type.isPointerConst = false;
++				parameter.isReference = true;
++				parameter.type.isConst = parameter.type.isConst || parameter.type.addressSpace == AddressSpace::Constant;
++			} else if (form == Form::Reference) {
++				parameter.type.isPointer = true;
++				parameter.isReference = false;
++			}
++		}
++	}
++};
++
+ // One element could also be a value of the struct itself, which is copied, so only a list of several is taken.
+ void addArrayBraces(TranslationUnit& unit) {
+ 	Visit add = [&](ExpressionPtr& pointer) {
+@@ -587,6 +879,7 @@ void addArrayBraces(TranslationUnit& unit) {
+ void normalize(TranslationUnit& unit) {
+ 	addArrayBraces(unit);
+ 	Unpacker(unit).run();
++	Indirection(unit).run();
+ }
+ 
+ }
+diff --git a/src/normalize.h b/src/normalize.h
+index 6a7933a1..81d7115b 100644
+--- a/src/normalize.h
++++ b/src/normalize.h
+@@ -4,13 +4,16 @@
+ 
+ namespace mslc {
+ 
+-// Rewrites two shapes that shader generators write into equivalent ones the emitter lowers, before it reads the unit.
++// Rewrites three shapes that shader generators write into equivalent ones the emitter lowers, before it reads the unit.
+ // Whatever does not have exactly such a shape is left as it is written.
+ //
+ // 1. A struct of pointers, textures and samplers that is passed to functions by value (Tint puts every resource of a
+ //    shader into one): the parameter becomes one parameter for each member the source reads, a local of the struct
+ //    becomes names for what it was initialised with, and a call passes the members.
+ // 2. S{a, b} for a struct whose only member is an array: it is S{{a, b}}, the braces that C++ lets one leave out.
++// 3. A helper's pointer to a whole array<T, N> is a reference to it, and a threadgroup reference to anything else is a
++//    pointer, so the emitter needs only one form of each. The parser leaves both to this; what is used in another way
++//    is refused here.
+ void normalize(TranslationUnit& unit);
+ 
+ }
+diff --git a/src/parser/functions.cpp b/src/parser/functions.cpp
+index 2d11ea1a..eaab3be9 100644
+--- a/src/parser/functions.cpp
++++ b/src/parser/functions.cpp
+@@ -198,7 +198,7 @@ Parameter Parser::parseParameter(const std::string& helperName, bool allowUnname
+ 			param.type.isPointer = true;
+ 			param.atomicReference = true;
+ 		}
+-		if (param.type.isStdArray && (param.type.isPointer || at(TokenKind::LBracket))) {
++		if (param.type.isStdArray && at(TokenKind::LBracket)) {
+ 			throw CompileError(what + "is a pointer to or an array of array<T, N>, which is not lowered");
+ 		}
+ 		// "float p[3]", "float p[]" and "float m[3][3]" decay to a thread pointer to the
+@@ -264,7 +264,8 @@ Parameter Parser::parseParameter(const std::string& helperName, bool allowUnname
+ 		if (!pending && param.type.addressSpace != AddressSpace::None && !constantReference && !bufferPointer
+ 			&& !deviceReference
+ 			&& !((param.isReference || threadPointer) && param.type.addressSpace == AddressSpace::Thread)
+-			&& !threadPointer && !isResourcePointer(param.type) && !param.isMemoryArrayReference()) {
++			&& !threadPointer && !isResourcePointer(param.type) && !param.isMemoryArrayReference()
++			&& !param.isThreadgroupReference()) {
+ 			throw CompileError(what + "is in the " + addressSpaceName(param.type.addressSpace)
+ 				+ " address space, which a helper function does not take yet");
+ 		}
+@@ -280,7 +281,11 @@ Parameter Parser::parseParameter(const std::string& helperName, bool allowUnname
+ 		return param;
+ 	}
+ 
+-	if (param.type.isStdArray && param.type.resource == ResourceKind::None) {
++	// "device array<T, N>* p" is left to normalize(), which gives the array a struct of its own.
++	const bool wholeArray = param.type.isStdArray && param.type.arrayLength && param.type.resource == ResourceKind::None
++		&& (param.type.isPointer || param.isReference) && (param.type.addressSpace == AddressSpace::Device
++			|| param.type.addressSpace == AddressSpace::Constant || param.type.addressSpace == AddressSpace::Threadgroup);
++	if (param.type.isStdArray && param.type.resource == ResourceKind::None && !wholeArray) {
+ 		throw CompileError("parameter \"" + param.name + "\" is an array<T, N> of an entry point, which is not "
+ 			"lowered; put the array in a struct, which a buffer holds");
+ 	}
+@@ -296,7 +301,7 @@ Parameter Parser::parseParameter(const std::string& helperName, bool allowUnname
+ 	}
+ 
+ 	// A named "float4[4] v", also through an alias, would be bound as one element and indexed by component.
+-	if (!unnamed && param.type.arrayLength && param.type.resource == ResourceKind::None) {
++	if (!unnamed && param.type.arrayLength && param.type.resource == ResourceKind::None && !wholeArray) {
+ 		throw CompileError("parameter \"" + param.name + "\" of an entry point has an array type, which is not "
+ 			"lowered; write a pointer to the element");
+ 	}
+diff --git a/src/parser/structs.cpp b/src/parser/structs.cpp
+index c460802a..10b9f893 100644
+--- a/src/parser/structs.cpp
++++ b/src/parser/structs.cpp
+@@ -348,9 +348,10 @@ void Parser::parseStructItem(StructDecl& decl, std::optional<LocalScope>& member
+ 			throw CompileError("the member \"" + field.name + "\" of \"" + decl.name
+ 				+ "\" is an array of array<T, N>, which is not lowered");
+ 		}
+-		if (field.type.isStdArray && field.type.isPointer) {
++		if (field.type.isStdArray && field.type.isPointer && at(TokenKind::LBracket)
++			&& lookahead().kind != TokenKind::LBracket) {
+ 			throw CompileError("the member \"" + field.name + "\" of \"" + decl.name
+-				+ "\" is a pointer to array<T, N>, which is not lowered");
++				+ "\" is an array of pointers to array<T, N>, which is not lowered");
+ 		}
+ 		if (field.type.isStdArray ? false : parseArrayDimensions(field.type)) {
+ 			throw CompileError("the array member \"" + field.name + "\" of \"" + decl.name

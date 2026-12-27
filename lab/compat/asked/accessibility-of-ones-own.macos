@@ -1,0 +1,63 @@
+macOS Version 27.3.1 (Build 26C91)
+trusted: 0
+window titled | role AXWindow | subrole AXStandardWindow | modal 0 | enabled 0 | actions [AXRaise]
+window titled closable | role AXWindow | subrole AXStandardWindow | modal 0 | enabled 0 | actions [AXRaise]
+window titled closable miniaturizable | role AXWindow | subrole AXStandardWindow | modal 0 | enabled 0 | actions [AXRaise]
+window titled resizable | role AXWindow | subrole AXStandardWindow | modal 0 | enabled 0 | actions [AXRaise]
+window titled closable resizable | role AXWindow | subrole AXStandardWindow | modal 0 | enabled 0 | actions [AXRaise]
+window all four | role AXWindow | subrole AXStandardWindow | modal 0 | enabled 0 | actions [AXRaise]
+window all four, floating level | role AXWindow | subrole AXStandardWindow | modal 0 | enabled 0 | actions [AXRaise]
+window borderless | role AXWindow | subrole AXUnknown | modal 0 | enabled 0 | actions [AXRaise]
+window borderless resizable | role AXWindow | subrole AXDialog | modal 0 | enabled 0 | actions [AXRaise]
+window borderless, floating level | role AXWindow | subrole AXUnknown | modal 0 | enabled 0 | actions [AXRaise]
+window borderless, pop-up menu level | role AXWindow | subrole AXUnknown | modal 0 | enabled 0 | actions [AXRaise]
+window full size content | role AXWindow | subrole AXStandardWindow | modal 0 | enabled 0 | actions [AXRaise]
+window textured | role AXWindow | subrole AXStandardWindow | modal 0 | enabled 0 | actions [AXRaise]
+window panel titled | role AXWindow | subrole AXDialog | modal 0 | enabled 0 | actions [AXRaise]
+window panel titled closable | role AXWindow | subrole AXDialog | modal 0 | enabled 0 | actions [AXRaise]
+window panel titled resizable | role AXWindow | subrole AXDialog | modal 0 | enabled 0 | actions [AXRaise]
+window panel all four | role AXWindow | subrole AXDialog | modal 0 | enabled 0 | actions [AXRaise]
+window panel borderless | role AXWindow | subrole AXUnknown | modal 0 | enabled 0 | actions [AXRaise]
+window utility panel | role AXWindow | subrole AXFloatingWindow | modal 0 | enabled 0 | actions [AXRaise]
+window utility panel closable | role AXWindow | subrole AXFloatingWindow | modal 0 | enabled 0 | actions [AXRaise]
+window utility panel all | role AXWindow | subrole AXFloatingWindow | modal 0 | enabled 0 | actions [AXRaise]
+window non-activating panel | role AXWindow | subrole AXSystemDialog | modal 0 | enabled 0 | actions [AXRaise]
+window HUD panel | role AXWindow | subrole AXFloatingWindow | modal 0 | enabled 0 | actions [AXRaise]
+window document-modal panel | role AXWindow | subrole AXDialog | modal 0 | enabled 0 | actions [AXRaise]
+control NSButton | element NSButtonCell | role AXButton | subrole nil | actions [AXPress] | label Push | title Push | value nil
+control NSButton | element NSButtonCell | role AXButton | subrole nil | actions [AXPress] | label No action | title No action | value nil
+control NSButton | element NSButtonCell | role AXCheckBox | subrole nil | actions [AXPress] | label Check | title Check | value 0
+control NSButton | element NSButtonCell | role AXRadioButton | subrole nil | actions [AXPress] | label Radio | title Radio | value 0
+control NSTextField | element NSTextFieldCell | role AXTextField | subrole nil | actions [AXShowMenu AXConfirm] | label nil | title nil | value field
+control NSTextField | element NSTextFieldCell | role AXStaticText | subrole nil | actions [] | label nil | title nil | value label
+control NSSlider | element NSSliderCell | role AXSlider | subrole nil | actions [AXIncrement AXDecrement] | label nil | title nil | value 0
+control NSPopUpButton | element NSPopUpButtonCell | role AXPopUpButton | subrole nil | actions [AXShowMenu AXPress] | label nil | title nil | value nil
+control NSStepper | element NSStepperCell | role AXIncrementor | subrole nil | actions [AXIncrement AXDecrement] | label nil | title nil | value 0
+control NSScrollView | element NSScrollView | role AXScrollArea | subrole nil | actions [AXScrollLeftByPage AXScrollRightByPage AXScrollUpByPage AXScrollDownByPage] | label nil | title nil | value nil
+control NSImageView | element NSImageCell | role AXImage | subrole nil | actions [] | label  | title nil | value nil
+control NSProgressIndicator | element NSProgressIndicator | role AXBusyIndicator | subrole nil | actions [] | label nil | title nil | value 0
+control NSView | element (null) | role nil | subrole nil | actions nil | label nil | title nil | value nil
+control NSSegmentedControl | element NSSegmentedCell | role AXRadioGroup | subrole nil | actions [] | label nil | title nil | value nil
+control NSComboBox | element NSComboBoxCell | role AXComboBox | subrole nil | actions [AXShowMenu AXConfirm] | label nil | title nil | value 
+control NSSearchField | element NSSearchFieldCell | role AXTextField | subrole AXSearchField | actions [AXShowMenu AXConfirm] | label nil | title nil | value 
+app's attribute names: error 0 [AXFunctionRowTopLevelElements AXFrame AXChildren AXFocusedUIElement AXFrontmost AXRole AXExtrasMenuBar AXMainWindow AXFocusedWindow AXTitle AXChildrenInNavigationOrder AXEnhancedUserInterface AXPreferredLanguage AXRoleDescription AXHidden AXMenuBar AXWindows AXSize AXPosition]
+app's windows: error 0, 1
+a window's attribute names: error 0 [AXFocused AXFullScreen AXTitle AXChildrenInNavigationOrder AXFrame AXPosition AXGrowArea AXMinimizeButton AXDocument AXSections AXCloseButton AXMain AXActivationPoint AXFullScreenButton AXProxy AXDefaultButton AXMinimized AXChildren AXRole AXParent AXTitleUIElement AXCancelButton AXModal AXSubrole AXZoomButton AXRoleDescription AXSize AXToolbarButton]
+AXSubrole AXStandardWindow
+an attribute that doesn't exist: error -25205
+an attribute that a window doesn't have: error -25205
+a parameterized attribute that doesn't exist: error -25213
+setting the role: error 0
+setting what doesn't exist: error -25205
+setting the place to a string: error -25200
+pressing a window: error -25206
+an action that doesn't exist: error -25205
+the count of the title: error -25201, 0
+some values of the title: error -25201
+children from 1000 on: error -25201, -1
+what raising is called: error 0 raise
+what a missing action is called: error -25206 nil
+no name: error -25201
+a process that has ended: error -25204
+a process without a user interface: error -25204 after 0.0 s
+launchd: error -25204 after 0.0 s

@@ -1,0 +1,69 @@
+NSApplication accepts changes of values that it doesn't know
+
+Chromium makes NSApp an observer of the workspace's voiceOverEnabled, with the value at once. In a program whose application class has no
+-observeValueForKeyPath:... NSObject's threw an exception and the program ended: CEF's own cefclient and cefsimple are such programs (public
+source), and they run on macOS. In the lab SDRmm and Motion ended there.
+
+NOT KNOWN: whether NSApplication does anything in it; what is known is that it doesn't throw.
+
+diff --git a/src/external/cocotron/AppKit/NSApplication.m b/src/external/cocotron/AppKit/NSApplication.m
+index d3bce3a..a1ce204 100644
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -2760,6 +2760,11 @@ static BOOL contextMenuWasNotShown;
+         [self _contextMenuWasNotShown];
+ }
+ 
++// The application object accepts changes of values that it doesn't know; NSObject throws an exception for them. Chromium makes NSApp an observer of
++// the workspace's voiceOverEnabled, also in programs whose application class has no such method (cefclient, cefsimple), and those run on macOS.
++- (void) observeValueForKeyPath: (NSString *) path ofObject: (id) object change: (NSDictionary *) change context: (void *) context {
++}
++
+ - (BOOL) sendAction: (SEL) action to: target from: sender {
+     // Choosing a menu item whose value is bound and that has no action toggles
+     // its state; the binding writes the new value to the bound object.
+diff --git a/src/external/cocotron/tests/appkit-application-observes.m b/src/external/cocotron/tests/appkit-application-observes.m
+new file mode 100644
+index 0000000..9fd5430
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-application-observes.m
+@@ -0,0 +1,39 @@
++// Copyright (C) 2026 Darling Developers
++//
++// The application object accepts the change of a value that it doesn't know: Chromium makes NSApp an observer of the workspace's
++// voiceOverEnabled, also in programs whose NSApplication subclass has no -observeValueForKeyPath:... (cefclient, cefsimple).
++// Any other object throws an exception.
++// Build: clang -framework AppKit appkit-application-observes.m (no ARC)
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++@interface Own : NSApplication
++@end
++@implementation Own
++@end
++
++int main(void) {
++    @autoreleasepool {
++        static int context;
++        NSApplication *app = [Own sharedApplication];
++        NSObject *plain = [[NSObject new] autorelease];
++        BOOL appThrew = NO, plainThrew = NO;
++        @try {
++            [[NSWorkspace sharedWorkspace] addObserver: app forKeyPath: @"voiceOverEnabled"
++                                               options: NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew context: &context];
++            [[NSWorkspace sharedWorkspace] removeObserver: app forKeyPath: @"voiceOverEnabled" context: &context];
++        } @catch (NSException *e) {
++            appThrew = YES;
++        }
++        @try {
++            [plain observeValueForKeyPath: @"voiceOverEnabled" ofObject: app change: [NSDictionary dictionary] context: &context];
++        } @catch (NSException *e) {
++            plainThrew = [[e name] isEqual: NSInternalInconsistencyException];
++        }
++        printf("the application %s, another object %s\n", appThrew ? "threw" : "accepted it", plainThrew ? "threw" : "accepted it");
++        if (appThrew || !plainThrew)
++            return 1;
++        printf("PASS appkit-application-observes\n");
++    }
++    return 0;
++}

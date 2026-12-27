@@ -1,0 +1,14 @@
+diff --git a/src/external/cocotron/AppKit/CMakeLists.txt b/src/external/cocotron/AppKit/CMakeLists.txt
+index 138d8fa..863d4ee 100644
+--- a/src/external/cocotron/AppKit/CMakeLists.txt
++++ b/src/external/cocotron/AppKit/CMakeLists.txt
+@@ -956,6 +956,9 @@ if (DARLING_PPC)
+ 	darling_ppc_merge(AppKit AppKit)
+ endif ()
+ 
++# the bridges to the services of the Linux desktop (src/libdarlingservices); an object library doesn't get their headers from what AppKit links to
++set_source_files_properties(NSSharingServiceDesktop.m NSSpeechSynthesizer.m PROPERTIES INCLUDE_DIRECTORIES
++	"${CMAKE_SOURCE_DIR}/src/libdarlingservices/include")
+ target_include_directories(AppKit_obj PRIVATE
+ 	private-include
+ 	# NSLayoutConstraintInternal.h, the view-facing SPI of CoreAutoLayout's constraint class

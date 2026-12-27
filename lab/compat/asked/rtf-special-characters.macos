@@ -1,0 +1,88 @@
+macOS 27.3
+writes a{b}c as a\{b\}c}, reads it as a{b}c
+writes a\b as a\\b}, reads it as a\b
+writes a~b as a~b}, reads it as a~b
+writes a_b as a_b}, reads it as a_b
+writes a-b as a-b}, reads it as a-b
+writes a|b as a|b}, reads it as a|b
+writes a:b as a:b}, reads it as a:b
+writes a*b as a*b}, reads it as a*b
+writes a<00a0>b as a\'a0b}, reads it as a<00a0>b
+writes a<00ad>b as a\'adb}, reads it as a<00ad>b
+writes a<2011>b as a\uc0\u8209 b}, reads it as a<2011>b
+writes a<0009>b as a<0009>b}, reads it as a<0009>b
+writes a<000a>b as a\<000a>b}, reads it as a<000a>b
+writes a<000d>b as a\<000a>b}, reads it as a<000a>b
+writes a<000d><000a>b as a<000d>\<000a>b}, reads it as a<000a>b
+writes a<2028>b as a\uc0\u8232 b}, reads it as a<2028>b
+writes a<2029>b as a\<000a>b}, reads it as a<000a>b
+writes a<000c>b as a\page b}, reads it as a<000c>b
+writes a<00e9>b as a\'e9b}, reads it as a<00e9>b
+writes a<20ac>b as a\'80b}, reads it as a<20ac>b
+writes a<2019>b as a\'92b}, reads it as a<2019>b
+writes a<2013>b as a\'96b}, reads it as a<2013>b
+writes a<2022>b as a\'95b}, reads it as a<2022>b
+writes a<4e2d>b as a\uc0\u20013 b}, reads it as a<4e2d>b
+writes a<d83d><de00>b as a\uc0\u55357 \u56832 b}, reads it as a<d83d><de00>b
+writes a<0001>b as a<0001>b}, reads it as a<0001>b
+writes a<007f>b as a<007f>b}, reads it as a<007f>b
+writes <00e9>1 as \'e91}, reads it as <00e9>1
+writes <4e2d>1 as \uc0\u20013 1}, reads it as <4e2d>1
+writes \'e9 as \\'e9}, reads it as \'e9
+writes a;b as a;b}, reads it as a;b
+reads a\{b\}c as a{b}c
+reads a\\b as a\b
+reads a\~b as a<00a0>b
+reads a\_b as a<2011>b
+reads a\-b as ab
+reads a\|b as ab
+reads a\:b as a:b
+reads a\*b as ab
+reads a\tab b as a<0009>b
+reads a\par b as a<000a>b
+reads a\par<000a>b as a<000a>b
+reads a\<000a>b as a<000a>b
+reads a\<000d>b as a<000a>b
+reads a\<000d><000a>b as a<000a>b
+reads a\line b as a<2028>b
+reads a\page b as a<000c>b
+reads a\softline b as ab
+reads a\sect b as ab
+reads a\bullet b as a<2022>b
+reads a\emdash b as a<2014>b
+reads a\endash b as a<2013>b
+reads a\lquote b as a<2018>b
+reads a\rquote b as a<2019>b
+reads a\ldblquote b as a<201c>b
+reads a\rdblquote b as a<201d>b
+reads a\emspace b as a<2003>b
+reads a\enspace b as a<2002>b
+reads a\qmspace b as ab
+reads a\cell b as ab
+reads a\row b as ab
+reads a\'e9b as a<00e9>b
+reads a\u233 ?b as a<00e9>b
+reads a\u233?b as a<00e9>b
+reads a\uc0\u233 b as a<00e9>b
+reads a\uc2\u233 ??b as a<00e9>b
+reads a\u-3913 ?b as a<f0b7>b
+reads a\u8364\'80b as a<20ac>b
+reads a\zwj b as a<200d>b
+reads a\zwnj b as a<200c>b
+reads a\ltrmark b as ab
+reads a\rtlmark b as ab
+reads a\zwbo b as ab
+reads a<000a>b as ab
+reads a<000d><000a>b as ab
+reads a<0009>b as a<0009>b
+reads a\+b as ab
+reads a\;b as ab
+reads a\/b as ab
+reads a\ b as ab
+reads {a}{b} as ab
+reads a{\*\nonsense x}b as ab
+reads a{\nonsense x}b as axb
+reads a\nonsense b as ab
+reads a\nonsense3 b as ab
+reads a\nonsense3b as ab
+reads a{\v hidden}b as ahiddenb

@@ -1,0 +1,212 @@
+Views: a converted rectangle or size is never negative, a turned view's rectangle is the one that encloses all four corners (two were used, which is wrong for any turn), rectangles are not converted between views that
+have nothing in common, centerScanRect: goes by whole pixels of the display, and the old "base" methods convert as those with a nil view do. Out of fix-appkit-2's wip/07, which held eight causes and didn't compile.
+Gate, recorded calls only (light test): work +12, near +1, far +11; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -129,6 +129,10 @@ const NSViewFullScreenModeOptionKey NSFullScreenModeWindowLevel =
+ @end
+ 
+ static CGFloat backingScaleFactor(NSView *view);
++static NSRect scaleRect(NSRect rect, CGFloat scale) {
++    return NSMakeRect(rect.origin.x * scale, rect.origin.y * scale,
++                      rect.size.width * scale, rect.size.height * scale);
++}
+ static void inheritScale(CALayer *layer, BOOL isBacking, NSWindow *window);
+ 
+ @interface NSView (NSView_forward)
+@@ -2217,6 +2221,11 @@ static NSSize convertSizeAcrossViews(NSView *source, NSView *target, NSSize size
+ 
+     if (target != nil && [target isFlipped])
+         result.height = -result.height;
++    // QUIRK: a size has no direction. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++    if (source != target) {
++        result.width = fabs(result.width);
++        result.height = fabs(result.height);
++    }
+     return result;
+ }
+ 
+@@ -2232,57 +2241,62 @@ static NSSize convertSizeAcrossViews(NSView *source, NSView *target, NSSize size
+     return convertSizeAcrossViews(self, toView, size);
+ }
+ 
+-- (NSRect) convertRect: (NSRect) rect fromView: (NSView *) viewOrNil {
+-    NSView *fromView =
+-            (viewOrNil != nil) ? viewOrNil : [[self window] _backgroundView];
+-    CGAffineTransform toWindow =
+-            (fromView != nil) ? [fromView transformToWindow] : CGAffineTransformIdentity;
+-    CGAffineTransform fromWindow = [self transformFromWindow];
+-    NSPoint point1 = rect.origin;
+-    NSPoint point2 = NSMakePoint(NSMaxX(rect), NSMaxY(rect));
++// The rectangle that encloses a rectangle taken from one view's coordinates to another's; its size is never negative.
++static NSRect convertRectAcross(NSRect rect, CGAffineTransform toWindow, CGAffineTransform fromWindow) {
++    CGFloat minX = INFINITY, minY = INFINITY, maxX = -INFINITY, maxY = -INFINITY;
++
++    // Without a turn two opposite corners are enough, as they were.
++    BOOL turned = toWindow.b != 0 || toWindow.c != 0 || fromWindow.b != 0 || fromWindow.c != 0;
++    for (int i = 0; i < (turned ? 4 : 2); i++) {
++        CGPoint corner = CGPointMake(i == 0 || i == 2 ? rect.origin.x : rect.origin.x + rect.size.width,
++                                     i == 0 || i == 3 ? rect.origin.y : rect.origin.y + rect.size.height);
+ 
+-    point1 = CGPointApplyAffineTransform(
+-            CGPointApplyAffineTransform(point1, toWindow), fromWindow);
+-    point2 = CGPointApplyAffineTransform(
+-            CGPointApplyAffineTransform(point2, toWindow), fromWindow);
+-    if (point2.y < point1.y) {
+-        CGFloat temp = point2.y;
+-        point2.y = point1.y;
+-        point1.y = temp;
++        corner = CGPointApplyAffineTransform(CGPointApplyAffineTransform(corner, toWindow), fromWindow);
++        minX = MIN(minX, corner.x);
++        minY = MIN(minY, corner.y);
++        maxX = MAX(maxX, corner.x);
++        maxY = MAX(maxY, corner.y);
+     }
++    return NSMakeRect(minX, minY, maxX - minX, maxY - minY);
++}
+ 
+-    return NSMakeRect(point1.x, point1.y, point2.x - point1.x,
+-                      point2.y - point1.y);
++// QUIRK: a rectangle is not converted between two views that have nothing in common, though a point is. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++static BOOL haveNothingInCommon(NSView *one, NSView *other) {
++    if (one == nil || other == nil || one == other || [one window] != nil || [other window] != nil)
++        return NO;
++    while ([one superview] != nil)
++        one = [one superview];
++    while ([other superview] != nil)
++        other = [other superview];
++    return one != other;
+ }
+ 
+-- (NSRect) convertRect: (NSRect) rect toView: (NSView *) viewOrNil {
+-    NSView *toView =
+-            (viewOrNil != nil) ? viewOrNil : [[self window] _backgroundView];
+-    CGAffineTransform toWindow = [self transformToWindow];
+-    CGAffineTransform fromWindow =
+-            (toView != nil) ? [toView transformFromWindow] : CGAffineTransformIdentity;
+-    NSPoint point1 = rect.origin;
+-    NSPoint point2 = NSMakePoint(NSMaxX(rect), NSMaxY(rect));
++- (NSRect) convertRect: (NSRect) rect fromView: (NSView *) viewOrNil {
++    NSView *fromView = viewOrNil != nil ? viewOrNil : [[self window] _backgroundView];
+ 
+-    point1 = CGPointApplyAffineTransform(
+-            CGPointApplyAffineTransform(point1, toWindow), fromWindow);
+-    point2 = CGPointApplyAffineTransform(
+-            CGPointApplyAffineTransform(point2, toWindow), fromWindow);
+-    if (point2.y < point1.y) {
+-        CGFloat temp = point2.y;
+-        point2.y = point1.y;
+-        point1.y = temp;
+-    }
++    if (haveNothingInCommon(self, viewOrNil))
++        return rect;
++    return convertRectAcross(rect, fromView != nil ? [fromView transformToWindow] : CGAffineTransformIdentity,
++                             [self transformFromWindow]);
++}
++
++- (NSRect) convertRect: (NSRect) rect toView: (NSView *) viewOrNil {
++    NSView *toView = viewOrNil != nil ? viewOrNil : [[self window] _backgroundView];
+ 
+-    return NSMakeRect(point1.x, point1.y, point2.x - point1.x,
+-                      point2.y - point1.y);
++    if (haveNothingInCommon(self, viewOrNil))
++        return rect;
++    return convertRectAcross(rect, [self transformToWindow],
++                             toView != nil ? [toView transformFromWindow] : CGAffineTransformIdentity);
+ }
+ 
+ - (NSRect) centerScanRect: (NSRect) rect {
+-    CGFloat minx = floor(NSMinX(rect) + 0.5);
+-    CGFloat miny = floor(NSMinY(rect) + 0.5);
+-    CGFloat maxx = floor(NSMaxX(rect) + 0.5);
+-    CGFloat maxy = floor(NSMaxY(rect) + 0.5);
++    CGFloat scale = backingScaleFactor(self); // whole pixels, which are half points on a display of twice the density
++
++    rect = CGRectStandardize(rect);
++    CGFloat minx = floor(NSMinX(rect) * scale + 0.5) / scale;
++    CGFloat miny = floor(NSMinY(rect) * scale + 0.5) / scale;
++    CGFloat maxx = floor(NSMaxX(rect) * scale + 0.5) / scale;
++    CGFloat maxy = floor(NSMaxY(rect) * scale + 0.5) / scale;
+ 
+     return NSMakeRect(minx, miny, maxx - minx, maxy - miny);
+ }
+@@ -5882,34 +5956,32 @@ static NSAttributedString *pageMark(NSString *string) {
+     return NO;
+ }
+ 
++// The base coordinates are those of the window on every Mac that AppKit still runs on: without a window, of the outermost view's
++// surroundings (macOS 27.3.1).
+ - (NSPoint) convertPointFromBase: (NSPoint) aPoint; {
+-    return aPoint;
++    return [self convertPoint: aPoint fromView: nil];
+ }
+ 
+ - (NSPoint) convertPointToBase: (NSPoint) aPoint; {
+-    return aPoint;
++    return [self convertPoint: aPoint toView: nil];
+ }
+ 
+ - (NSSize) convertSizeFromBase: (NSSize) aSize {
+-    return aSize;
++    return [self convertSize: aSize fromView: nil];
+ }
+ 
+ - (NSSize) convertSizeToBase: (NSSize) aSize {
+-    return aSize;
++    return [self convertSize: aSize toView: nil];
+ }
+ 
+ - (NSRect) convertRectFromBase: (NSRect) aRect {
+-    return aRect;
++    return [self convertRect: aRect fromView: nil];
+ }
+ 
+ - (NSRect) convertRectToBase: (NSRect) aRect {
+-    return aRect;
++    return [self convertRect: aRect toView: nil];
+ }
+ 
+-static NSRect scaleRect(NSRect rect, CGFloat scale) {
+-    return NSMakeRect(rect.origin.x * scale, rect.origin.y * scale,
+-                      rect.size.width * scale, rect.size.height * scale);
+-}
+ 
+ static CGFloat backingScaleFactor(NSView *view) {
+     NSWindow *window = [view window];
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-view-converts-rectangles.m
+@@ -0,0 +1,32 @@
++// A converted rectangle or size is never negative, a turned view's rectangle is the one that encloses it, and nothing is converted between views that have nothing in common.
++// Taken from macOS 27.3.1 (Darling's compat/calls); the turned view is geometry. Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++#define IS(rect, x, y, w, h) CHECK(NSEqualRects(rect, NSMakeRect(x, y, w, h)))
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(10, 20, 200, 100)] autorelease];
++        NSView *stranger = [[[NSView alloc] initWithFrame: NSMakeRect(1, 2, 30, 40)] autorelease];
++        IS([view convertRect: NSMakeRect(0, 0, 50, 20) fromView: stranger], 0, 0, 50, 20);
++        IS([view convertRect: NSMakeRect(10, 10, -5, 5) toView: nil], 15, 30, 5, 5);
++        CHECK(NSEqualSizes([view convertSize: NSMakeSize(-1, 5) toView: nil], NSMakeSize(1, 5)));
++        CHECK(NSEqualPoints([view convertPointToBase: NSMakePoint(15, 25)], NSMakePoint(25, 45)));
++
++        // a rectangle from a view that is turned: the one that encloses it
++        NSView *outer = [[[NSView alloc] initWithFrame: NSMakeRect(0, 0, 300, 300)] autorelease];
++        NSView *turned = [[[NSView alloc] initWithFrame: NSMakeRect(100, 100, 40, 20)] autorelease];
++        [outer addSubview: turned];
++        [turned setFrameRotation: 45];
++        NSRect around = [outer convertRect: [turned bounds] fromView: turned];
++        CHECK(fabs(around.size.width - 60 * M_SQRT1_2) < 0.01 && fabs(around.size.height - 60 * M_SQRT1_2) < 0.01);
++        CHECK(fabs(around.origin.x - (100 - 20 * M_SQRT1_2)) < 0.01 && fabs(around.origin.y - 100) < 0.01);
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

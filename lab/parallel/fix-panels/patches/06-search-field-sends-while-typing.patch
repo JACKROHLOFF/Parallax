@@ -1,0 +1,45 @@
+A search field never sent its action while the user types, only on Return: every list that filters by its search field's action stood still. Documented: with each letter (sendsSearchStringImmediately) or when the
+user pauses, and on Return alone with sendsWholeSearchString. Recorded on macOS 27.3.1 in the color panel: its list is filtered letter by letter. GUESS: the pause is 0.3 s.
+
+diff --git a/src/external/cocotron/AppKit/NSSearchField.m b/src/external/cocotron/AppKit/NSSearchField.m
+index 3994e20fd..6810dfc3b 100644
+--- a/src/external/cocotron/AppKit/NSSearchField.m
++++ b/src/external/cocotron/AppKit/NSSearchField.m
+@@ -172,12 +172,37 @@ static char centersPlaceholderKey;
+         [delegate performSelector: selector withObject: self];
+ }
+ 
++// A search field tells its target while the user types, unless it is to send the whole string: at once, or when he pauses. Return sends it in any case.
++// GUESS: how long the pause is; documented is only that there is one.
++// Test: tests/appkit-search-field-sends-while-typing.m
++- (void) _sendWhatIsTyped {
++    [self sendAction: [self action] to: [self target]];
++}
++
+ - (void) textDidChange: (NSNotification *) note {
+     [super textDidChange: note];
+     [self _searchTextDidChange];
++    [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(_sendWhatIsTyped) object: nil];
++    if ([self sendsWholeSearchString])
++        return;
++    if ([self sendsSearchStringImmediately])
++        [self _sendWhatIsTyped];
++    else
++        [self performSelector: @selector(_sendWhatIsTyped)
++                   withObject: nil
++                   afterDelay: 0.3
++                      inModes: [NSArray arrayWithObjects: NSDefaultRunLoopMode, NSModalPanelRunLoopMode, nil]];
++}
++
++- (void) textDidEndEditing: (NSNotification *) note {
++    // Return sends the action itself; what was typed before another field was chosen is still sent
++    if ([[[note userInfo] objectForKey: @"NSTextMovement"] integerValue] == NSReturnTextMovement)
++        [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(_sendWhatIsTyped) object: nil];
++    [super textDidEndEditing: note];
+ }
+ 
+ - (void) cancelOperation: (id) sender {
++    [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(_sendWhatIsTyped) object: nil];
+     if ([[self stringValue] length] > 0)
+         [[self _searchCell] _cancelSearchInView: self];
+     else

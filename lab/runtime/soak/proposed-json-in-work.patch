@@ -1,0 +1,25 @@
+--- a/src/external/foundation/src/NSJSONSerialization.m
++++ b/src/external/foundation/src/NSJSONSerialization.m
+@@ -157,7 +157,7 @@
+             data = [str dataUsingEncoding:NSUTF8StringEncoding];
+             [str release];
+         }
+-        return [self parseUTF8JSONData:data options:opts];
++        parsed = [self parseUTF8JSONData:data options:opts]; // ours: autoreleased below
+     }
+     return [parsed autorelease];
+ }
+@@ -387,11 +387,8 @@
+     }
+ 
+     for (NSUInteger idx = 0; idx < count; idx++) {
+-        if (keys != &stack_keys[0] && keys != NULL) {
+-            [keys[idx] release];
+-        } else if (keys == NULL) {
+-            [stack_keys[idx] release];
+-        }
++        // keys is stack_keys as long as there are few
++        [(keys != NULL ? keys : stack_keys)[idx] release];
+         if (values != NULL) {
+             [values[idx] release];
+         } else if (values == NULL) {

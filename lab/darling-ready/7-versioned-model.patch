@@ -1,0 +1,170 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 19:24:48 +0000
+Subject: [PATCH] NSPersistentContainer: load a model that has more than one
+ version
+
+-initWithName: only took a .momd folder with exactly one model in it. A folder with several has a VersionInfo.plist that names the current one, and -[NSManagedObjectModel initWithContentsOfURL:] can read it already.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ CoreData/NSPersistentContainer.m           |   6 +-
+ tests/coredata-container-versioned-model.m | 132 +++++++++++++++++++++
+ 2 files changed, 137 insertions(+), 1 deletion(-)
+ create mode 100644 tests/coredata-container-versioned-model.m
+
+diff --git a/CoreData/NSPersistentContainer.m b/CoreData/NSPersistentContainer.m
+index be602341..0e9759d4 100644
+--- a/CoreData/NSPersistentContainer.m
++++ b/CoreData/NSPersistentContainer.m
+@@ -40,7 +40,11 @@ NS_EXTRA_SYNTHESIZE_COPY(NSPersistentContainer, persistentStoreDescriptions, _pe
+         for (NSURL *URL in contents)
+             if ([[URL pathExtension] isEqual:@"mom"])
+                 [models addObject:URL];
+-        if ([models count] == 1)
++        // A versioned model has a file for each version, and VersionInfo.plist beside them names the current one. NSManagedObjectModel reads that.
++        // Test: tests/coredata-container-versioned-model.m
++        if ([[NSFileManager defaultManager] fileExistsAtPath:[[directory path] stringByAppendingPathComponent:@"VersionInfo.plist"]])
++            modelURL = directory;
++        else if ([models count] == 1)
+             modelURL = [models objectAtIndex:0];
+     }
+     NSManagedObjectModel *model = nil;
+diff --git a/tests/coredata-container-versioned-model.m b/tests/coredata-container-versioned-model.m
+new file mode 100644
+index 00000000..c48de89e
+--- /dev/null
++++ b/tests/coredata-container-versioned-model.m
+@@ -0,0 +1,132 @@
++// Copyright (C) 2026 Lubos Dolezel
++//
++// -[NSPersistentContainer initWithName:] with a model that was changed once: a folder (.momd) with a file for each version and VersionInfo.plist, which names the current
++// one. The test runs itself again inside a bundle that it makes, since the container looks for its model in the main bundle.
++#import <CoreData/CoreData.h>
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++#include <string.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++@interface ArchiveAttr : NSObject <NSCoding> {
++    NSString *_name;
++    NSAttributeType _type;
++    NSString *_valueClass;
++}
++- (instancetype)initWithName:(NSString *)name type:(NSAttributeType)type valueClass:(NSString *)vc;
++@end
++
++@implementation ArchiveAttr
++- (instancetype)initWithName:(NSString *)name type:(NSAttributeType)type valueClass:(NSString *)vc {
++    if ((self = [super init])) {
++        _name = [name copy];
++        _type = type;
++        _valueClass = [vc copy];
++    }
++    return self;
++}
++- (void)dealloc { [_name release]; [_valueClass release]; [super dealloc]; }
++- (instancetype)initWithCoder:(NSCoder *)c { (void)c; return [super init]; }
++- (void)encodeWithCoder:(NSCoder *)c {
++    [c encodeObject:_name forKey:@"NSPropertyName"];
++    [c encodeInt:(int)_type forKey:@"NSAttributeType"];
++    [c encodeObject:_valueClass forKey:@"NSAttributeValueClassName"];
++}
++@end
++
++@interface ArchiveEntity : NSObject <NSCoding> {
++    NSString *_name;
++    NSString *_className;
++    NSDictionary *_properties;
++}
++- (instancetype)initWithName:(NSString *)name attrName:(NSString *)attrName;
++@end
++
++@implementation ArchiveEntity
++- (instancetype)initWithName:(NSString *)name attrName:(NSString *)attrName {
++    if ((self = [super init])) {
++        _name = [name copy];
++        _className = @"NSManagedObject";
++        ArchiveAttr *a = [[[ArchiveAttr alloc] initWithName:attrName type:NSStringAttributeType valueClass:@"NSString"] autorelease];
++        _properties = [[NSDictionary alloc] initWithObjectsAndKeys:a, attrName, nil];
++    }
++    return self;
++}
++- (void)dealloc { [_name release]; [_properties release]; [super dealloc]; }
++- (instancetype)initWithCoder:(NSCoder *)c { (void)c; return [super init]; }
++- (void)encodeWithCoder:(NSCoder *)c {
++    [c encodeObject:_name forKey:@"NSEntityName"];
++    [c encodeObject:_className forKey:@"NSClassNameForEntity"];
++    [c encodeObject:_properties forKey:@"NSProperties"];
++}
++@end
++
++@interface ArchiveModel : NSObject <NSCoding> {
++    NSDictionary *_entities;
++}
++- (instancetype)initWithEntityName:(NSString *)entityName attrName:(NSString *)attrName;
++@end
++
++@implementation ArchiveModel
++- (instancetype)initWithEntityName:(NSString *)entityName attrName:(NSString *)attrName {
++    if ((self = [super init])) {
++        ArchiveEntity *e = [[[ArchiveEntity alloc] initWithName:entityName attrName:attrName] autorelease];
++        _entities = [[NSDictionary alloc] initWithObjectsAndKeys:e, entityName, nil];
++    }
++    return self;
++}
++- (void)dealloc { [_entities release]; [super dealloc]; }
++- (instancetype)initWithCoder:(NSCoder *)c { (void)c; return [super init]; }
++- (void)encodeWithCoder:(NSCoder *)c {
++    [c encodeObject:_entities forKey:@"NSEntities"];
++}
++@end
++
++static NSData *makeMomArchive(NSString *entityName, NSString *attrName) {
++    NSMutableData *data = [NSMutableData data];
++    NSKeyedArchiver *arch = [[NSKeyedArchiver alloc] initForWritingWithMutableData:data];
++    [arch setClassName:@"NSManagedObjectModel" forClass:[ArchiveModel class]];
++    [arch setClassName:@"NSEntityDescription" forClass:[ArchiveEntity class]];
++    [arch setClassName:@"NSAttributeDescription" forClass:[ArchiveAttr class]];
++    ArchiveModel *m = [[[ArchiveModel alloc] initWithEntityName:entityName attrName:attrName] autorelease];
++    [arch encodeObject:m forKey:@"root"];
++    [arch finishEncoding];
++    [arch release];
++    return data;
++}
++
++int main(int argc, char **argv) {
++    @autoreleasepool {
++        if (argc > 1 && strcmp(argv[1], "inside") == 0) {
++            NSPersistentContainer *container = [[NSPersistentContainer alloc] initWithName: @"Library"];
++            NSDictionary *entities = [[container managedObjectModel] entitiesByName];
++            EXPECT(container != nil);
++            EXPECT([entities objectForKey: @"Second"] != nil && [entities objectForKey: @"First"] == nil);
++            EXPECT([[container name] isEqual: @"Library"]);
++            NSPersistentContainer *single = [[NSPersistentContainer alloc] initWithName: @"Single"];
++            EXPECT([[[single managedObjectModel] entitiesByName] objectForKey: @"Only"] != nil);
++            return failures != 0;
++        }
++        NSFileManager *files = [NSFileManager defaultManager];
++        NSString *app = [NSTemporaryDirectory() stringByAppendingPathComponent: [NSString stringWithFormat: @"versions-%d.app", getpid()]];
++        NSString *inside = [app stringByAppendingPathComponent: @"Contents/MacOS"], *program = [inside stringByAppendingPathComponent: @"probe"];
++        NSString *model = [app stringByAppendingPathComponent: @"Contents/Resources/Library.momd"], *single = [app stringByAppendingPathComponent: @"Contents/Resources/Single.momd"];
++        for (NSString *folder in @[ inside, model, single ])
++            EXPECT([files createDirectoryAtPath: folder withIntermediateDirectories: YES attributes: nil error: NULL]);
++        EXPECT([files copyItemAtPath: [[NSProcessInfo processInfo] arguments][0] toPath: program error: NULL]);
++        NSDictionary *info = @{ @"CFBundleExecutable": @"probe", @"CFBundleIdentifier": @"org.darling.versions-test", @"CFBundlePackageType": @"APPL" };
++        EXPECT([info writeToFile: [app stringByAppendingPathComponent: @"Contents/Info.plist"] atomically: NO]);
++        EXPECT([makeMomArchive(@"First", @"name") writeToFile: [model stringByAppendingPathComponent: @"Library.mom"] atomically: NO]);
++        EXPECT([makeMomArchive(@"Second", @"name") writeToFile: [model stringByAppendingPathComponent: @"Library 2.mom"] atomically: NO]);
++        EXPECT([@{ @"NSManagedObjectModel_CurrentVersionName": @"Library 2" } writeToFile: [model stringByAppendingPathComponent: @"VersionInfo.plist"] atomically: NO]);
++        EXPECT([makeMomArchive(@"Only", @"name") writeToFile: [single stringByAppendingPathComponent: @"Single.mom"] atomically: NO]);
++        NSTask *task = [NSTask launchedTaskWithLaunchPath: program arguments: @[ @"inside" ]];
++        [task waitUntilExit];
++        EXPECT([task terminationStatus] == 0);
++        [files removeItemAtPath: app error: NULL];
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

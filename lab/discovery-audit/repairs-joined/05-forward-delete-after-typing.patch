@@ -1,0 +1,43 @@
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m
+index c4dac0c2a..a8dd53136 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m
+@@ -207,6 +207,9 @@ extern void objc_destroyWeak(id *location);
+             // Extending the replacement range - new text is just added
+             _replacementRange.length += replacementRange.length;
+             return YES;
++        } else if (NSMaxRange(affectedRange) != selectedRange.location) {
++            // Not what was just typed goes, but what lies behind it (Forward Delete): a step of its own. Taken for typed text, Undo lost the original letter.
++            return NO;
+         } else {
+             // First try to shorten the replacement range (we're deleting some
+             // chars previously inserted)
+diff --git a/src/external/cocotron/tests/appkit-text-forward-delete-after-typing.m b/src/external/cocotron/tests/appkit-text-forward-delete-after-typing.m
+new file mode 100644
+index 000000000..e2b3e2d31
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-text-forward-delete-after-typing.m
+@@ -0,0 +1,23 @@
++// Type a letter, press Forward Delete, undo everything: the text is as it was. Before, the letter behind the caret was lost and the typed one stayed.
++//   clang -o t appkit-text-forward-delete-after-typing.m -framework Cocoa && ./t
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++static int failed; static NSWindow *w; static NSTextView *t; static NSUndoManager *undo;
++static void is(const char *what, NSString *want) { NSString *got = [t string]; int good = [got isEqual: want]; printf("%s %s: \"%s\"\n", good ? "ok" : "FAIL", what, [got UTF8String]); failed += !good; }
++@interface Holder : NSObject <NSWindowDelegate> @end
++@implementation Holder - (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) x { return undo; } @end
++static void rest(void) { for (int i = 0; i < 20; i++) { NSEvent *e = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: [NSDate dateWithTimeIntervalSinceNow: i ? 0 : 0.005] inMode: NSDefaultRunLoopMode dequeue: YES]; if (e) [NSApp sendEvent: e]; } }
++static void key(int code, unichar c, NSUInteger flags) { NSString *s = [NSString stringWithCharacters: &c length: 1];
++    for (int up = 0; up < 2; up++) [NSApp postEvent: [NSEvent keyEventWithType: up ? NSKeyUp : NSKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [w windowNumber] context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code] atStart: NO]; rest(); }
++#define LEFT key(123, NSLeftArrowFunctionKey, NSFunctionKeyMask | NSNumericPadKeyMask)
++#define FORWARD key(117, NSDeleteFunctionKey, NSFunctionKeyMask)
++#define BACK key(51, 0x7f, 0)
++static void all(SEL s, SEL can) { for (int i = 0; i < 9 && [undo performSelector: can]; i++) { [undo performSelector: s]; rest(); } }
++static void begin(void) { [t setString: @"three"]; rest(); [t setSelectedRange: NSMakeRange(5, 0)]; [undo removeAllActions]; }
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; undo = [NSUndoManager new]; w = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 300, 200) styleMask: 1 backing: 2 defer: NO]; [w setDelegate: [Holder new]];
++    t = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 300, 200)]; [t setAllowsUndo: YES]; [[w contentView] addSubview: t]; [w makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [w makeFirstResponder: t]; rest();
++    begin(); LEFT; key(0, 'x', 0); FORWARD; is("typed, then Forward Delete", @"threx"); all(@selector(undo), @selector(canUndo)); is("undone", @"three"); all(@selector(redo), @selector(canRedo)); is("done again", @"threx");
++    begin(); LEFT; key(0, 'x', 0); BACK; BACK; is("typed, then two back", @"thre"); all(@selector(undo), @selector(canUndo)); is("undone", @"three");
++    begin(); LEFT; LEFT; key(0, 'x', 0); key(0, 'y', 0); FORWARD; FORWARD; BACK; is("typed, two forward, one back", @"thrx"); all(@selector(undo), @selector(canUndo)); is("undone", @"three");
++} return failed != 0; }

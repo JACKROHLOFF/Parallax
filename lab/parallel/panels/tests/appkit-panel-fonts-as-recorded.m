@@ -1,0 +1,287 @@
+// The Fonts panel: opens as on macOS 27.3 and does what it did there, step by step. The steps and what changed were recorded in clips-ide with no knowledge of Darling; written by make_tests.py (parallel/panels).
+// 11 of the 38 recorded steps aren't judged (NO): they depend on the machine's fonts, dictionaries or colour profiles, or came differently in the stand-in that these panels were tried in first.
+// Needs a window server.
+// ---- the player (parallel/panels/player.h) ----
+#import <AppKit/AppKit.h>
+#include <stdio.h>
+
+static NSMutableArray *outside; // what would have left the program
+static NSArray *watched;        // the windows that count
+static NSString *plain(NSString *s) { return s == nil ? @"" : [[s componentsSeparatedByCharactersInSet: [NSCharacterSet newlineCharacterSet]] componentsJoinedByString: @" "]; }
+
+static NSString *nameOfView(id v, NSString *text) {
+    if ([text length] > 0) return text;
+    NSString *s = [v respondsToSelector: @selector(accessibilityLabel)] ? [v accessibilityLabel] : nil;
+    if ([s length] == 0 && [v respondsToSelector: @selector(toolTip)]) s = [v toolTip];
+    if ([s length] == 0 && [v isKindOfClass: [NSTextField class]]) s = [[v cell] placeholderString];
+    return plain(s);
+}
+
+// One thing: kind, text, name, view, on, value, rows, action, items
+static void look(NSView *v, NSMutableArray *out) {
+    NSString *kind = nil, *text = @""; NSMutableDictionary *d = [NSMutableDictionary dictionary]; BOOL inner = YES; id c = v;
+    if ([v isHidden]) return;
+    if ([v isKindOfClass: [NSTextView class]]) { if (![c isFieldEditor]) { kind = [c isEditable] ? @"editor" : @"text"; text = [c string]; } inner = NO; }
+    else if ([v isKindOfClass: [NSTextField class]]) { kind = [c isEditable] ? @"field" : @"text"; text = [c currentEditor] ? [[c currentEditor] string] : [c stringValue]; inner = NO; }
+    else if ([v isKindOfClass: [NSPopUpButton class]]) { kind = @"choice"; text = [c titleOfSelectedItem]; [d setObject: [c itemTitles] forKey: @"items"]; [d setObject: [NSNumber numberWithInteger: [c indexOfSelectedItem]] forKey: @"value"]; inner = NO; }
+    else if ([v isKindOfClass: [NSButton class]]) { kind = @"button"; text = [c imagePosition] == NSImageOnly ? @"" : [c title]; if ([[c cell] showsStateBy]) [d setObject: [NSNumber numberWithInteger: [c state]] forKey: @"value"]; inner = NO; }
+    else if ([v isKindOfClass: [NSSegmentedControl class]]) {
+        NSMutableArray *a = [NSMutableArray array]; for (NSInteger i = 0; i < [c segmentCount]; i++) [a addObject: [c labelForSegment: i] ?: @""];
+        kind = @"segments"; text = [a componentsJoinedByString: @"|"]; inner = NO; }
+    else if ([v isKindOfClass: [NSTableView class]]) { kind = [v isKindOfClass: [NSOutlineView class]] ? @"outline" : @"table"; [d setObject: [NSNumber numberWithInteger: [c numberOfRows]] forKey: @"rows"]; [d setObject: [NSNumber numberWithInteger: [c selectedRow]] forKey: @"value"]; }
+    else if ([v isKindOfClass: [NSCollectionView class]]) kind = @"collection";
+    else if ([v isKindOfClass: [NSImageView class]]) { kind = @"picture"; inner = NO; }
+    else if ([v isKindOfClass: [NSScroller class]]) inner = NO;
+    else if ([v isKindOfClass: [NSSlider class]]) { kind = @"slider"; inner = NO; }
+    else if ([v isKindOfClass: [NSColorWell class]]) { kind = @"colour"; inner = NO; }
+    if (kind != nil) {
+        [d setObject: kind forKey: @"kind"]; [d setObject: plain(text) forKey: @"text"]; [d setObject: nameOfView(v, plain(text)) forKey: @"name"]; [d setObject: v forKey: @"view"];
+        if ([v isKindOfClass: [NSControl class]]) { [d setObject: [NSNumber numberWithBool: [c isEnabled]] forKey: @"on"]; if ([c action]) [d setObject: NSStringFromSelector([c action]) forKey: @"action"]; }
+        if (!([kind isEqual: @"picture"] && [[d objectForKey: @"name"] length] == 0)) [out addObject: d];
+    }
+    if (inner) for (NSView *sub in [[[v subviews] copy] autorelease]) look(sub, out);
+}
+
+static NSArray *thingsOf(NSWindow *w) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSToolbarItem *i in [[w toolbar] items]) {
+        NSNumber *on = [NSNumber numberWithBool: ![[[w toolbar] delegate] respondsToSelector: @selector(validateToolbarItem:)] || [(id) [[w toolbar] delegate] validateToolbarItem: i]];
+        [out addObject: [NSDictionary dictionaryWithObjectsAndKeys: @"tool", @"kind", [i label], @"text", [i label], @"name", i, @"view", on, @"on", NSStringFromSelector([i action]), @"action", nil]];
+    }
+    look([w contentView], out);
+    return out;
+}
+
+static NSString *shown(NSDictionary *t) {
+    NSString *text = [[t objectForKey: @"text"] length] ? [t objectForKey: @"text"] : [t objectForKey: @"name"];
+    return [NSString stringWithFormat: @"%@ '%@'%@", [t objectForKey: @"kind"], text, [t objectForKey: @"on"] && ![[t objectForKey: @"on"] boolValue] ? @" off" : @""];
+}
+
+// What a field was called when it came: the recorder lists the ways from there and calls the field so for as long as it stays
+static NSMutableDictionary *called;
+static NSString *calledFirst(NSDictionary *t) { return [called objectForKey: [NSValue valueWithNonretainedObject: [t objectForKey: @"view"]]] ?: [t objectForKey: @"name"]; }
+static void remember(NSDictionary *seen) {
+    NSMutableDictionary *now = [NSMutableDictionary dictionary];
+    for (NSArray *things in [seen allValues]) for (NSDictionary *t in things) [now setObject: calledFirst(t) forKey: [NSValue valueWithNonretainedObject: [t objectForKey: @"view"]]];
+    [called release]; called = [now retain];
+}
+
+static NSArray *visibleWindows(void) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSWindow *w in [NSApp windows]) if ([w isVisible] && [w isKindOfClass: [NSPanel class]] && ![NSStringFromClass([w class]) hasPrefix: @"NSMenu"] && ![NSStringFromClass([w class]) hasPrefix: @"NSToolTip"]) [out addObject: w];
+    return out;
+}
+
+static NSDictionary *lookAll(void) {
+    NSMutableDictionary *d = [NSMutableDictionary dictionary];
+    for (NSWindow *w in visibleWindows()) [d setObject: thingsOf(w) forKey: [NSValue valueWithNonretainedObject: w]];
+    return d;
+}
+
+static NSDictionary *thingFor(NSArray *things, id view) { for (NSDictionary *t in things) if ([t objectForKey: @"view"] == view) return t; return nil; }
+
+static NSArray *difference(NSDictionary *a, NSDictionary *b) {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSValue *w in b) {
+        NSArray *was = [a objectForKey: w], *is = [b objectForKey: w]; NSWindow *window = [w nonretainedObjectValue];
+        if (was == nil) {
+            NSMutableArray *names = [NSMutableArray array]; for (NSDictionary *t in is) [names addObject: shown(t)];
+            [out addObject: [NSString stringWithFormat: @"window comes: %@: %@", [window title], [names componentsJoinedByString: @", "]]]; continue; }
+        for (NSDictionary *t in is) {
+            NSDictionary *before = thingFor(was, [t objectForKey: @"view"]);
+            if (before == nil) { [out addObject: [NSString stringWithFormat: @"+: %@", shown(t)]]; continue; }
+            NSString *what = [NSString stringWithFormat: @"%@ '%@'", [t objectForKey: @"kind"], [before objectForKey: @"name"]];
+            if (![[before objectForKey: @"text"] isEqual: [t objectForKey: @"text"]]) [out addObject: [NSString stringWithFormat: @"text: %@ = %@", what, [t objectForKey: @"text"]]];
+            if ([t objectForKey: @"on"] && ![[before objectForKey: @"on"] isEqual: [t objectForKey: @"on"]]) [out addObject: [NSString stringWithFormat: @"on: %@ = %@", what, [[t objectForKey: @"on"] boolValue] ? @"true" : @"false"]];
+            for (NSString *k in [NSArray arrayWithObjects: @"value", @"rows", nil])
+                if ([t objectForKey: k] && ![[before objectForKey: k] isEqual: [t objectForKey: k]]) [out addObject: [NSString stringWithFormat: @"%@: %@ = %@", k, what, [t objectForKey: k]]];
+        }
+        for (NSDictionary *t in was) if (thingFor(is, [t objectForKey: @"view"]) == nil) [out addObject: [NSString stringWithFormat: @"-: %@", shown(t)]];
+    }
+    for (NSValue *w in a) if ([b objectForKey: w] == nil) [out addObject: [NSString stringWithFormat: @"window goes: %@", [[w nonretainedObjectValue] title]]];
+    for (NSString *s in outside) [out addObject: [@"outside: " stringByAppendingString: s]];
+    return out;
+}
+
+static void settle(void) {
+    for (NSWindow *w in visibleWindows()) [w update];
+}
+
+// One step as the recorder names it: "button 'Guess' [_guess:]", "choice 'CMYK Sliders'", "table row 1 [selectColor:]", "field '0%' [adjustControls:] #2", "segment 0 '' [...]", "tool 'Pencils' [...]", "right click on table"
+static int at = -1; // the field meant is the one with this number, when its name is not the recorded one
+static BOOL again; // walking a way once more: what is chosen already may be chosen
+static BOOL step(NSString *way) {
+    NSArray *windows = watched; NSString *kind = [[way componentsSeparatedByString: @" "] objectAtIndex: 0], *label = @""; int nth = 1, index = 0, naming = 1;
+    NSRange open = [way rangeOfString: @"'"], hash = [way rangeOfString: @" #" options: NSBackwardsSearch], close;
+    if (hash.location != NSNotFound && [way length] - hash.location < 5) { nth = [[way substringFromIndex: hash.location + 2] intValue]; way = [way substringToIndex: hash.location]; }
+    NSRange action = [way rangeOfString: @" [" options: NSBackwardsSearch]; NSString *selector = action.location == NSNotFound ? nil : [way substringWithRange: NSMakeRange(action.location + 2, [way length] - action.location - 3)];
+    if (action.location != NSNotFound) way = [way substringToIndex: action.location];
+    close = [way rangeOfString: @"'" options: NSBackwardsSearch];
+    if (open.location != NSNotFound && close.location > open.location) label = [way substringWithRange: NSMakeRange(NSMaxRange(open), close.location - NSMaxRange(open))];
+    if ([way hasPrefix: @"outline row "]) { index = [[way substringFromIndex: 12] intValue]; kind = @"outline"; }
+    if ([way hasPrefix: @"table row "]) { index = [[way substringFromIndex: 10] intValue]; kind = @"table"; }
+    if ([way hasPrefix: @"segment "]) { index = [[way substringFromIndex: 8] intValue]; kind = @"segments"; }
+    BOOL right = [way hasPrefix: @"right click on "]; if (right) kind = [way substringFromIndex: 15];
+    if ([kind isEqual: @"field"]) { // by the name it has had; failing that by the one it has; failing that by what it does
+        int byFirst = 0, byName = 0;
+        for (NSWindow *w in windows) if ([w isVisible]) for (NSDictionary *t in thingsOf(w)) if ([[t objectForKey: @"kind"] isEqual: kind] && (selector == nil || [[t objectForKey: @"action"] isEqual: selector])) { byFirst += [calledFirst(t) isEqual: label]; byName += [[t objectForKey: @"name"] isEqual: label]; }
+        naming = byFirst >= nth ? 0 : byName >= nth ? 1 : 2;
+        if (at >= 0) { naming = 2; nth = at + 1; at = -1; }
+    }
+    for (NSWindow *w in windows) if ([w isVisible]) for (NSDictionary *t in thingsOf(w)) {
+        id v = [t objectForKey: @"view"]; BOOL on = ![t objectForKey: @"on"] || [[t objectForKey: @"on"] boolValue], choice = [kind isEqual: @"choice"];
+        if (![[t objectForKey: @"kind"] isEqual: kind] || !on) continue;
+        if (selector != nil && ![[t objectForKey: @"action"] isEqual: selector]) continue;
+        if (choice) { if (![[t objectForKey: @"items"] containsObject: label] || (!again && [[t objectForKey: @"text"] isEqual: label])) continue; }
+        else if (![kind isEqual: @"colour"] && ![kind isEqual: @"table"] && ![kind isEqual: @"outline"] && ![kind isEqual: @"segments"] && !right && naming < 2 && ![(naming ? [t objectForKey: @"name"] : calledFirst(t)) isEqual: label]) continue;
+        if (--nth > 0) continue;
+        if (right) {
+            NSEvent *e = [NSEvent mouseEventWithType: NSRightMouseDown location: [v convertPoint: NSMakePoint(5, 5) toView: nil] modifierFlags: 0 timestamp: 0 windowNumber: [w windowNumber] context: nil eventNumber: 1 clickCount: 1 pressure: 1];
+            NSMutableArray *names = [NSMutableArray array]; for (NSMenuItem *i in [[v menuForEvent: e] itemArray]) if (![i isSeparatorItem]) [names addObject: [i title]];
+            [outside addObject: [names count] ? [@"its menu: " stringByAppendingString: [names componentsJoinedByString: @" | "]] : @"no menu"];
+        } else if ([kind isEqual: @"tool"]) [NSApp sendAction: [v action] to: [v target] from: v];
+        else if (choice) {
+            NSMenuItem *item = [v itemWithTitle: label]; // one that is off changes nothing
+            if (![item isEnabled] || ([item action] && [[item target] respondsToSelector: @selector(validateMenuItem:)] && ![[item target] validateMenuItem: item])) return YES;
+            [v selectItem: item];
+            if ([item action] && [item target]) [NSApp sendAction: [item action] to: [item target] from: item];
+            else [NSApp sendAction: [v action] to: [v target] from: v];
+        } else if ([kind isEqual: @"segments"]) { [v setSelectedSegment: index]; [NSApp sendAction: [v action] to: [v target] from: v]; }
+        else if ([kind isEqual: @"table"] || [kind isEqual: @"outline"]) { if (index >= [v numberOfRows]) return YES; [v selectRowIndexes: [NSIndexSet indexSetWithIndex: index] byExtendingSelection: NO]; [NSApp sendAction: [v action] to: [v target] from: v]; }
+        else if ([kind isEqual: @"field"]) {
+            if ([v currentEditor] == nil) [w makeFirstResponder: v];
+            NSText *editor = [v currentEditor]; NSString *had = [editor string]; [editor setSelectedRange: [had hasPrefix: @"Unnamed"] ? NSMakeRange(6, 0) : NSMakeRange(0, [had length])]; // a field that is entered has all of it chosen
+            for (int i = 0; i < 6; i++) [(NSTextView *) [v currentEditor] insertText: [@"quartz" substringWithRange: NSMakeRange(i, 1)]];
+        } else {
+            NSPoint middle = [v convertPoint: NSMakePoint(NSMidX([v bounds]), NSMidY([v bounds])) toView: [[w contentView] superview]];
+            id hit = [[w contentView] hitTest: middle];
+            if (hit != nil && hit != v && ![hit isDescendantOf: v] && ![v isDescendantOf: hit]) { [outside addObject: [@"under it lies " stringByAppendingString: NSStringFromClass([hit class])]]; v = hit; }
+            if ([v isKindOfClass: [NSButton class]]) [v performClick: nil];
+            else if ([v isKindOfClass: [NSControl class]]) [NSApp sendAction: [v action] to: [v target] from: v];
+        }
+        return YES;
+    }
+    return NO;
+}
+
+// The ways from TITLE's window, one after another in the recorder's order; a way's last step is what is looked at. Lines on OUT: "WAY <way>", "LACKS", "DID <change>".
+static NSMutableArray *kept; // what is said goes in here when there is one
+static void say(FILE *out, NSString *line) { if (kept != nil) [kept addObject: line]; else fprintf(out, "%s\n", [line UTF8String]); }
+
+static NSString *opener; // the way that brought a second window; whoever doesn't go on in it leaves it first
+static void go(FILE *out, NSString *way) {
+    if (opener != nil && ![way hasPrefix: [opener stringByAppendingString: @" / "]]) {
+        for (NSWindow *w in visibleWindows()) for (NSDictionary *t in thingsOf(w)) if ([[t objectForKey: @"name"] isEqual: @"Cancel"]) { [[t objectForKey: @"view"] performClick: nil]; break; }
+        [opener release]; opener = nil;
+    }
+    NSArray *steps = [way componentsSeparatedByString: @" / "]; NSString *last = [steps lastObject]; NSRange inOther = [last rangeOfString: @"window '' > "];
+    if (inOther.location == 0) last = [last substringFromIndex: 12];
+    watched = visibleWindows(); [outside removeAllObjects]; settle();
+    NSDictionary *before = lookAll(); remember(before); say(out, [@"WAY " stringByAppendingString: way]);
+    if (!step(last)) { // the recorder went on from where it was; when that is closed by now, the way there is walked again
+        again = YES; for (NSUInteger i = 0; i + 1 < [steps count]; i++) step([steps objectAtIndex: i]);
+        again = NO;
+        settle(); [outside removeAllObjects]; watched = visibleWindows(); before = lookAll(); remember(before);
+        if ([steps count] == 1 || !step(last)) { say(out, @"LACKS"); return; }
+    }
+    settle();
+    NSDictionary *after = lookAll(); remember(after);
+    if ([after count] > [before count]) { [opener release]; opener = [way copy]; }
+    for (NSString *line in difference(before, after)) say(out, [@"DID " stringByAppendingString: line]);
+}
+// ---- the walk ----
+
+static int failures;
+static const struct { const char *way; int at; BOOL judged; const char *did[24]; } steps[] = {
+    {"choice 'All Fonts' [_onCollectionsButtonChange:]", -1, YES, {"text: choice 'English' = All Fonts", "value: choice 'English' = 1", NULL}},
+    {"choice 'English' [_onCollectionsButtonChange:]", -1, YES, {"text: choice 'All Fonts' = English", "value: choice 'All Fonts' = 2", NULL}},
+    {"choice 'Favorites' [_onCollectionsButtonChange:]", -1, YES, {"text: choice 'English' = Favorites", "value: choice 'English' = 3", NULL}},
+    {"field '11'", -1, YES, {"text: field '11' = quartz", NULL}},
+    {"choice 'Bold' [onSelectionChange:]", -1, NO, {NULL}},
+    {"choice 'Italic' [onSelectionChange:]", -1, YES, {"text: choice 'Bold' = Italic", "value: choice 'Bold' = 2", NULL}},
+    {"choice 'Underline' [onSelectionChange:]", -1, YES, {"text: choice 'Italic' = Underline", "value: choice 'Italic' = 4", NULL}},
+    {"tool 'Typography Panel' [_toggleTypographyPanel:]", -1, YES, {"window comes: Typography:", NULL}},
+    {"table row 0 [updateSelectedFontName]", -1, YES, {NULL}},
+    {"table row 1 [updateSelectedFontName]", -1, YES, {NULL}},
+    {"table row 2 [updateSelectedFontName]", -1, YES, {NULL}},
+    {"right click on table [updateSelectedFontName]", -1, YES, {"outside: no menu", NULL}},
+    {"outline row 0 [updateSelectedFamilyName]", -1, YES, {NULL}},
+    {"outline row 1 [updateSelectedFamilyName]", -1, YES, {NULL}},
+    {"outline row 2 [updateSelectedFamilyName]", -1, YES, {NULL}},
+    {"right click on outline [updateSelectedFamilyName]", -1, YES, {"outside: no menu", NULL}},
+    {"choice 'Favorites' [_onCollectionsButtonChange:]", -1, NO, {NULL}},
+    {"choice 'All Fonts' [_onCollectionsButtonChange:]", -1, YES, {"text: choice 'Favorites' = All Fonts", "value: choice 'Favorites' = 1", NULL}},
+    {"choice 'All Fonts' [_onCollectionsButtonChange:] / table row 0 [updateSelectedFontName]", -1, YES, {NULL}},
+    {"choice 'All Fonts' [_onCollectionsButtonChange:] / table row 1 [updateSelectedFontName]", -1, YES, {NULL}},
+    {"choice 'All Fonts' [_onCollectionsButtonChange:] / table row 2 [updateSelectedFontName]", -1, YES, {NULL}},
+    {"choice 'All Fonts' [_onCollectionsButtonChange:] / button 'Add to Favorites' [toggleFavorite]", -1, NO, {NULL}},
+    {"choice 'All Fonts' [_onCollectionsButtonChange:] / outline row 0 [updateSelectedFamilyName]", -1, YES, {NULL}},
+    {"choice 'All Fonts' [_onCollectionsButtonChange:] / outline row 1 [updateSelectedFamilyName]", -1, YES, {NULL}},
+    {"choice 'All Fonts' [_onCollectionsButtonChange:] / outline row 2 [updateSelectedFamilyName]", -1, YES, {NULL}},
+    {"choice 'English' [_onCollectionsButtonChange:]", -1, YES, {"text: choice 'All Fonts' = English", "value: choice 'All Fonts' = 2", NULL}},
+    {"choice 'English' [_onCollectionsButtonChange:] / button 'Add to Favorites' [toggleFavorite]", -1, NO, {NULL}},
+    {"field '11'", -1, NO, {NULL}},
+    {"choice ' ' [onSelectionChange:]", -1, YES, {"text: choice 'Underline' =", "value: choice 'Underline' = 0", NULL}},
+    {"choice 'Bold' [onSelectionChange:]", -1, NO, {NULL}},
+    {"choice 'Bold' [onSelectionChange:] / button 'Add to Favorites' [toggleFavorite]", -1, NO, {NULL}},
+    {"choice 'Bold' [onSelectionChange:] / button 'Remove from Favorites' [toggleFavorite]", -1, NO, {NULL}},
+    {"choice 'Italic' [onSelectionChange:]", -1, YES, {"text: choice 'Bold' = Italic", "value: choice 'Bold' = 2", NULL}},
+    {"choice 'Italic' [onSelectionChange:] / button 'Add to Favorites' [toggleFavorite]", -1, NO, {NULL}},
+    {"choice 'Italic' [onSelectionChange:] / button 'Remove from Favorites' [toggleFavorite]", -1, NO, {NULL}},
+    {"tool 'Typography Panel' [_toggleTypographyPanel:]", -1, NO, {NULL}},
+    {"right click on table [updateSelectedFontName]", -1, YES, {"outside: no menu", NULL}},
+    {"right click on outline [updateSelectedFamilyName]", -1, YES, {"outside: no menu", NULL}},
+};
+static const char *const opening[] = {"choice 'English'", "choice ' '", "tool 'Typography Panel'", "tool 'Search'", "table ''", "outline ''", NULL};
+
+@implementation NSWorkspace (Hears)
+- (BOOL) openURL: (NSURL *) url { [outside addObject: [@"opens " stringByAppendingString: [url absoluteString]]]; return YES; }
+@end
+@implementation NSOpenPanel (Hears)
+- (NSInteger) runModal { [outside addObject: [@"asks for a file: " stringByAppendingString: [self title]]]; return NSCancelButton; }
+@end
+
+static BOOL counts(NSString *line) {
+    for (NSString *s in [NSArray arrayWithObjects: @"text: ", @"value: ", @"on: ", @"rows: ", @"+: ", @"-: ", @"window comes: ", @"window goes: ", @"outside: ", nil]) if ([line hasPrefix: s]) return YES;
+    return NO;
+}
+static NSString *trimmed(NSString *s) { while ([s hasSuffix: @" "]) s = [s substringToIndex: [s length] - 1]; return s; }
+
+int main(void) { @autoreleasepool {
+    NSArray *before; NSPanel *panel = nil;
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    outside = [[NSMutableArray alloc] init];
+    [NSApplication sharedApplication];
+    NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 400, 200) styleMask: NSTitledWindowMask backing: NSBackingStoreBuffered defer: NO];
+    NSTextView *text = [[NSTextView alloc] initWithFrame: [[window contentView] bounds]];
+    [text setString: @"quartz"]; [[window contentView] addSubview: text]; [NSApp activateIgnoringOtherApps: YES]; [window makeKeyAndOrderFront: nil]; [window makeMainWindow]; [window makeFirstResponder: text];
+    [[NSFontManager sharedFontManager] setSelectedFont: [NSFont userFontOfSize: 11] isMultiple: NO];
+
+    before = visibleWindows();
+    @try { [NSApp sendAction: @selector(orderFrontFontPanel:) to: nil from: nil]; } @catch (NSException *e) { printf("FAIL: raises %s\n", [[e description] UTF8String]); return 1; }
+    settle();
+    for (NSWindow *w in visibleWindows()) if (![before containsObject: w]) panel = (NSPanel *) w;
+    if (panel == nil) { printf("FAIL: no panel comes\n"); return 1; }
+    if (![[panel title] isEqual: @"Fonts"]) { printf("FAIL: its title is %s\n", [[panel title] UTF8String]); failures++; }
+    NSMutableArray *names = [NSMutableArray array];
+    for (NSDictionary *t in thingsOf(panel)) if (![[t objectForKey: @"kind"] isEqual: @"colour"]) [names addObject: shown(t)];
+    for (int i = 0; opening[i] != NULL; i++) {
+        NSUInteger at = [names indexOfObject: [NSString stringWithUTF8String: opening[i]]];
+        if (at == NSNotFound) { printf("FAIL: opens without %s\n", opening[i]); failures++; } else [names removeObjectAtIndex: at];
+    }
+    kept = [[NSMutableArray alloc] init];
+    for (unsigned i = 0; i < sizeof(steps) / sizeof(*steps); i++) { @autoreleasepool {
+        NSString *way = [NSString stringWithUTF8String: steps[i].way]; NSMutableArray *did = [NSMutableArray array];
+        at = steps[i].at; [kept removeAllObjects];
+        @try { go(stdout, way); } @catch (NSException *e) { [kept addObject: [@"RAISES " stringByAppendingString: [e description]]]; }
+        for (NSString *line in kept) if (![line hasPrefix: @"WAY "]) [did addObject: trimmed([line hasPrefix: @"DID "] ? [line substringFromIndex: 4] : line)];
+        for (int k = 0; steps[i].did[k] != NULL; k++) {
+            NSString *wanted = [NSString stringWithUTF8String: steps[i].did[k]]; NSUInteger found = [did indexOfObject: wanted];
+            if (found == NSNotFound) { printf("FAIL: %s\n      on macOS: %s\n      here: %s\n", steps[i].way, steps[i].did[k], [[did componentsJoinedByString: @"; "] UTF8String]); failures++; } else [did removeObjectAtIndex: found];
+        }
+        if (steps[i].judged && [did containsObject: @"LACKS"]) { printf("FAIL: not there: %s\n", steps[i].way); failures++; }
+    } }
+
+    printf("%d steps, %s\n", (int) (sizeof(steps) / sizeof(*steps)), failures ? "FAIL" : "PASS");
+    return failures != 0;
+} }

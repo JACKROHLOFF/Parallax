@@ -1,0 +1,901 @@
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/conversion/process/priority.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/conversion/process/priority.h
+index d0a1b43..b7ae693 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/conversion/process/priority.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/conversion/process/priority.h
+@@ -16,6 +16,7 @@
+ // Unique to Darwin
+ #define	PRIO_DARWIN_THREAD	3
+ #define	PRIO_DARWIN_PROCESS	4
++#define	PRIO_DARWIN_ROLE	6
+ 
+ // Same on BSD and Linux
+ #define	PRIO_MIN	-20
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/helper/network/sockopt_extra.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/helper/network/sockopt_extra.h
+index f29aeec..8d207b3 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/helper/network/sockopt_extra.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/helper/network/sockopt_extra.h
+@@ -32,6 +32,13 @@ int sockopt_extra_pktinfo_user(int fd);
+ void sockopt_extra_note_v6only(int fd);
+ int sockopt_extra_v6only_hidden(int fd);
+ 
++// Options of a TCP socket whose value or unit differs from Linux's, and hints for the socket layer that Linux follows
++// anyway or cannot follow. They return 1 if they are not about this option.
++long sockopt_extra_set_other(int fd, int level, int optname, const void* optval, int optlen);
++long sockopt_extra_get_other(int fd, int level, int optname, void* optval, int* optlen);
++// LOCAL_PEERCRED, LOCAL_PEERPID, LOCAL_PEEREPID and LOCAL_PEERTOKEN of a Unix socket; 1 as above
++long sockopt_extra_get_peer(int fd, int optname, void* optval, int* optlen);
++
+ void sockopt_extra_closed(int fd);
+ 
+ #endif // DARLING_NETWORK_SOCKOPT_EXTRA_H
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/getpriority.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/getpriority.h
+index 990d063..e19d995 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/getpriority.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/getpriority.h
+@@ -3,6 +3,6 @@
+ 
+ #include <darling/emulation/conversion/process/priority.h>
+ 
+-int sys_getpriority(int which, id_t who);
++long sys_getpriority(int which, id_t who);
+ 
+ #endif // LINUX_GETPRIORITY_H
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/setpriority.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/setpriority.h
+index b4dbb78..eb96e29 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/setpriority.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/process/setpriority.h
+@@ -3,6 +3,6 @@
+ 
+ #include <darling/emulation/conversion/process/priority.h>
+ 
+-int sys_setpriority(int which, int who, int prio);
++long sys_setpriority(int which, int who, int prio);
+ 
+ #endif // LINUX_SETPRIORITY_H
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/unistd/fchownat.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/unistd/fchownat.h
+index 81be90e..bdc6066 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/unistd/fchownat.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/unistd/fchownat.h
+@@ -2,5 +2,7 @@
+ #define LINUX_FCHOWNAT_H
+ 
+ long sys_fchownat(int fd, const char* path, int uid, int gid, int flag);
++// what is wrong with the path of a chown(): a BSD error, or 0
++long chown_check(int dfd, const char* path, int vchroot_flags);
+ 
+ #endif // LINUX_FCHOWNAT_H
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/conversion/network/getsockopt.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/conversion/network/getsockopt.c
+index 0d55c0e..ffe1e3a 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/conversion/network/getsockopt.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/conversion/network/getsockopt.c
+@@ -2,22 +2,9 @@
+ 
+ #include <stddef.h>
+ #include <sys/errno.h>
+-#include <sys/ucred.h>
+-#include <sys/un.h>
+-
+-extern void* memset(void*, int, __SIZE_TYPE__);
+ 
+ int sockopt_bsd_to_linux(int* level, int* optname, void** optval, void* optbuf)
+ {
+-	/* TCP_NODELAY and LOCAL_PEERCRED both have values of 1 */
+-	if (*optname == LOCAL_PEERCRED && *level == XNU_IPPROTO_IP)
+-	{
+-		struct xucred* c = (struct xucred*) optbuf;
+-		// Simulate euid 0
+-		memset(c, 0, sizeof(*c));
+-		*optname = 0;
+-		return 0;
+-	}
+ 	if (*level == BSD_SOL_SOCKET)
+ 	{
+ 		*level = LINUX_SOL_SOCKET;
+@@ -38,8 +25,6 @@ int sockopt_bsd_to_linux(int* level, int* optname, void** optval, void* optbuf)
+ 				*optname = LINUX_SO_BROADCAST; break;
+ 			case BSD_SO_TIMESTAMP:
+ 				*optname = LINUX_SO_TIMESTAMP; break;
+-			case BSD_SO_USELOOPBACK:
+-				return -ENOTSUP;
+ 			case BSD_SO_LINGER_TICKS:
+ 			{
+ 				if (optval != NULL)
+@@ -80,7 +65,7 @@ int sockopt_bsd_to_linux(int* level, int* optname, void** optval, void* optbuf)
+ 			// BSD_SO_NOSIGPIPE has no Linux option: sys_setsockopt() and
+ 			// sys_getsockopt() keep it per descriptor (nosigpipe.c).
+ 			default:
+-				return -EINVAL;
++				return -ENOPROTOOPT;
+ 		}
+ 	}
+ 	else if (*level == XNU_IPPROTO_TCP)
+@@ -97,7 +82,7 @@ int sockopt_bsd_to_linux(int* level, int* optname, void** optval, void* optbuf)
+ 			case BSD_TCP_KEEPCNT:
+ 				*optname = LINUX_TCP_KEEPCNT; break;
+ 			default:
+-				return -ENOTSUP;
++				return -ENOPROTOOPT;
+ 		}
+ 	}
+ 	else if (*level == XNU_IPPROTO_IP)
+@@ -138,7 +123,7 @@ int sockopt_bsd_to_linux(int* level, int* optname, void** optval, void* optbuf)
+ 			case BSD_IP_RECVTOS:
+ 				*optname = LINUX_IP_RECVTOS; break;
+ 			default:
+-				return -ENOTSUP;
++				return -ENOPROTOOPT;
+ 		}
+ 	}
+ 	else if (*level == XNU_IPPROTO_IPV6)
+@@ -183,7 +168,7 @@ int sockopt_bsd_to_linux(int* level, int* optname, void** optval, void* optbuf)
+ 				*level = LINUX_SOL_SOCKET;
+ 				*optname = LINUX_SO_BINDTOIFINDEX; break;
+ 			default:
+-				return -ENOTSUP;
++				return -ENOPROTOOPT;
+ 		}
+ 	}
+ 	
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/network/sockopt_extra.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/network/sockopt_extra.c
+index 755dca9..c726157 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/network/sockopt_extra.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/network/sockopt_extra.c
+@@ -2,9 +2,15 @@
+ 
+ #include <stddef.h>
+ #include <sys/errno.h>
++#include <stdbool.h>
++#include <sys/types.h>
++#include <sys/ucred.h>
++#include <sys/un.h>
+ 
+ #include <darling/emulation/common/base.h>
+ #include <darling/emulation/conversion/errno.h>
++#include <darling/emulation/conversion/network/getsockopt.h>
++#include <darling/emulation/xnu_syscall/bsd/helper/misc/sysctl_proc.h>
+ #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
+ 
+ extern void* memcpy(void* dest, const void* src, __SIZE_TYPE__ n);
+@@ -271,6 +277,258 @@ long sockopt_extra_get_flag(int fd, int level, int optname, void* optval, int* o
+ 	return tc_option_value(v, optval, optlen);
+ }
+ 
++// the bytes of a value, as many as the caller has room for
++static long out_bytes(const void* value, int size, void* optval, int* optlen)
++{
++	if (optlen == NULL)
++		return -EFAULT;
++	if (*optlen < 0)
++		return -EINVAL;
++	if (optval == NULL)
++		*optlen = 0;
++	else if (*optlen > size)
++		*optlen = size;
++	memcpy(optval, value, *optlen);
++	return 0;
++}
++
++#define L_SOL_TCP 6
++#define L_SO_PEERCRED 17
++#define L_AF_UNIX 1
++#define L_TCP_CORK 3
++#define L_TCP_SYNCNT 7
++#define L_TCP_INFO 11
++#define L_TCP_USER_TIMEOUT 18
++#define L_TCP_NOTSENT_LOWAT 25
++
++// <netinet/tcp.h>
++#define BSD_TCP_NOPUSH 0x04
++#define BSD_TCP_NOOPT 0x08
++#define BSD_TCP_CONNECTIONTIMEOUT 0x20
++#define BSD_TCP_RXT_CONNDROPTIME 0x80
++#define BSD_TCP_RXT_FINDROP 0x100
++#define BSD_TCP_SENDMOREACKS 0x103
++#define BSD_TCP_ENABLE_ECN 0x104
++#define BSD_TCP_CONNECTION_INFO 0x106
++#define BSD_TCP_NOTSENT_LOWAT 0x201
++
++// Hints: set and read back, and nothing follows from them here. Linux always picks a random port (SO_RANDOMPORT) and
++// decides itself about acknowledgements and ECN; the others steer messages of XNU's own network layer.
++static const struct { int level, optname; } hints[] = {
++	{ BSD_SOL_SOCKET, 0x0080 }, // SO_USELOOPBACK
++	{ BSD_SOL_SOCKET, 0x1023 }, // SO_NOADDRERR
++	{ BSD_SOL_SOCKET, 0x1025 }, // SO_REUSESHAREUID
++	{ BSD_SOL_SOCKET, 0x1026 }, // SO_NOTIFYCONFLICT
++	{ BSD_SOL_SOCKET, 0x1027 }, // SO_UPCALLCLOSEWAIT
++	{ BSD_SOL_SOCKET, 0x1082 }, // SO_RANDOMPORT
++	{ BSD_SOL_SOCKET, 0x8000 }, // SO_WANTOOBFLAG
++	{ L_SOL_TCP, BSD_TCP_NOOPT },
++	{ L_SOL_TCP, BSD_TCP_RXT_FINDROP },
++	{ L_SOL_TCP, BSD_TCP_SENDMOREACKS },
++	{ L_SOL_TCP, BSD_TCP_ENABLE_ECN },
++};
++static unsigned short hint_bits[EXTRA_FDS];
++static unsigned short connect_seconds[EXTRA_FDS];
++
++static int hint_of(int level, int optname)
++{
++	for (unsigned int i = 0; i < sizeof(hints) / sizeof(hints[0]); i++)
++		if (hints[i].level == level && hints[i].optname == optname)
++			return (int) i;
++	return -1;
++}
++
++static bool tcp_name(int level, int optname, int* linux_name)
++{
++	if (level != L_SOL_TCP)
++		return false;
++	switch (optname)
++	{
++		case BSD_TCP_NOPUSH: *linux_name = L_TCP_CORK; return true;
++		case BSD_TCP_NOTSENT_LOWAT: *linux_name = L_TCP_NOTSENT_LOWAT; return true;
++		case BSD_TCP_RXT_CONNDROPTIME: *linux_name = L_TCP_USER_TIMEOUT; return true;
++		case BSD_TCP_CONNECTIONTIMEOUT: *linux_name = L_TCP_SYNCNT; return true;
++	}
++	return false;
++}
++
++long sockopt_extra_set_other(int fd, int level, int optname, const void* optval, int optlen)
++{
++	int hint = hint_of(level, optname), linux_name;
++	if (hint < 0 && !tcp_name(level, optname, &linux_name))
++		return 1;
++
++	int domain = l_domain(fd);
++	if (domain < 0)
++		return -ENOTSOCK;
++	if (optlen < (int) sizeof(int))
++		return -EINVAL;
++	if (optval == NULL)
++		return -EFAULT;
++	int value = *(const int*) optval;
++
++	if (hint >= 0)
++	{
++		if (fd < EXTRA_FDS)
++			hint_bits[fd] = (hint_bits[fd] & ~(1u << hint)) | ((value != 0) << hint);
++		return 0;
++	}
++	if (value < 0)
++		return -EINVAL;
++	if (optname == BSD_TCP_RXT_CONNDROPTIME)
++		value = value > __INT_MAX__ / 1000 ? __INT_MAX__ : value * 1000; // Linux takes milliseconds
++	else if (optname == BSD_TCP_CONNECTIONTIMEOUT)
++	{
++		// Linux limits the number of further attempts, after 1, 3, 7, 15 ... seconds, and with it only connect().
++		// (Its option for a time in seconds would end the finished connection too.)
++		int seconds = value > 0xffff ? 0xffff : value;
++		if (value == 0) // XNU: back to its own 75 seconds
++			value = 6;
++		else
++			for (value = 1; value < 8 && (2 << value) - 1 < seconds; value++)
++				;
++		if (fd < EXTRA_FDS)
++			connect_seconds[fd] = (unsigned short) seconds;
++	}
++	long r = l_setsockopt(fd, L_SOL_TCP, linux_name, &value, sizeof(value));
++	return r < 0 ? errno_linux_to_bsd(r) : 0;
++}
++
++// struct tcp_connection_info of <netinet/tcp.h>
++struct bsd_tcp_connection_info
++{
++	unsigned char state, snd_wscale, rcv_wscale, pad1;
++	unsigned int options, flags, rto, maxseg, snd_ssthresh, snd_cwnd, snd_wnd, snd_sbbytes, rcv_wnd, rttcur, srtt,
++		rttvar, tfo;
++	unsigned long long txpackets __attribute__((aligned(8))), txbytes, txretransmitbytes, rxpackets, rxbytes,
++		rxoutoforderbytes, txretransmitpackets;
++};
++
++static long tcp_connection_info(int fd, void* optval, int* optlen)
++{
++	// struct tcp_info of Linux; what an older kernel does not fill stays 0
++	struct
++	{
++		unsigned char state, ca_state, retransmits, probes, backoff, options, wscale, limited;
++		unsigned int rto, ato, snd_mss, rcv_mss, unacked, sacked, lost, retrans, fackets, last_data_sent,
++			last_ack_sent, last_data_recv, last_ack_recv, pmtu, rcv_ssthresh, rtt, rttvar, snd_ssthresh, snd_cwnd,
++			advmss, reordering, rcv_rtt, rcv_space, total_retrans;
++		unsigned long long pacing_rate __attribute__((aligned(8))), max_pacing_rate, bytes_acked, bytes_received;
++		unsigned int segs_out, segs_in, notsent_bytes, min_rtt, data_segs_in, data_segs_out;
++		unsigned long long delivery_rate __attribute__((aligned(8))), busy_time, rwnd_limited, sndbuf_limited;
++		unsigned int delivered, delivered_ce;
++		unsigned long long bytes_sent __attribute__((aligned(8))), bytes_retrans;
++		unsigned int dsack_dups, reord_seen, rcv_ooopack, snd_wnd, rcv_wnd, rehash;
++	} from;
++	// TCP_ESTABLISHED (1) ... TCP_CLOSING (11) of Linux as TCPS_* of <netinet/tcp_fsm.h>
++	static const unsigned char state[12] = { 0, 4, 2, 3, 6, 9, 10, 0, 5, 8, 1, 7 };
++	struct bsd_tcp_connection_info to;
++	unsigned int len = sizeof(from);
++
++	memset(&from, 0, sizeof(from));
++	memset(&to, 0, sizeof(to));
++	long r = l_getsockopt(fd, L_SOL_TCP, L_TCP_INFO, &from, &len);
++	if (r < 0)
++		return errno_linux_to_bsd(r);
++	to.state = from.state < 12 ? state[from.state] : 0;
++	to.snd_wscale = from.wscale & 15;
++	to.rcv_wscale = from.wscale >> 4;
++	to.options = from.options & 15; // timestamps, SACK, window scale, ECN: the same bits
++	to.flags = from.ca_state >= 3; // TCPCI_FLAG_LOSSRECOVERY
++	to.rto = from.rto / 1000; // microseconds there, milliseconds here
++	to.maxseg = from.snd_mss;
++	to.snd_ssthresh = from.snd_ssthresh > 0xffffffffu / (from.snd_mss ? from.snd_mss : 1)
++		? 0xffffffffu : from.snd_ssthresh * from.snd_mss; // packets there, bytes here
++	to.snd_cwnd = from.snd_cwnd * from.snd_mss;
++	to.snd_wnd = from.snd_wnd;
++	to.snd_sbbytes = from.notsent_bytes + from.unacked * from.snd_mss;
++	to.rcv_wnd = from.rcv_wnd ? from.rcv_wnd : from.rcv_space;
++	to.rttcur = to.srtt = from.rtt / 1000;
++	to.rttvar = from.rttvar / 1000;
++	to.txpackets = from.data_segs_out;
++	to.txbytes = from.bytes_sent;
++	to.txretransmitbytes = from.bytes_retrans;
++	to.txretransmitpackets = from.total_retrans;
++	to.rxpackets = from.data_segs_in;
++	to.rxbytes = from.bytes_received;
++	return out_bytes(&to, sizeof(to), optval, optlen);
++}
++
++long sockopt_extra_get_other(int fd, int level, int optname, void* optval, int* optlen)
++{
++	if (level == L_SOL_TCP && optname == BSD_TCP_CONNECTION_INFO)
++		return tcp_connection_info(fd, optval, optlen);
++
++	int hint = hint_of(level, optname), linux_name, value = 0;
++	if (hint < 0 && !tcp_name(level, optname, &linux_name))
++		return 1;
++	int domain = l_domain(fd);
++	if (domain < 0)
++		return -ENOTSOCK;
++	if (hint >= 0)
++	{
++		if (fd < EXTRA_FDS)
++			value = (hint_bits[fd] >> hint) & 1;
++	}
++	else if (optname == BSD_TCP_CONNECTIONTIMEOUT)
++		value = fd < EXTRA_FDS ? connect_seconds[fd] : 0;
++	else
++	{
++		unsigned int len = sizeof(value);
++		long r = l_getsockopt(fd, L_SOL_TCP, linux_name, &value, &len);
++		if (r < 0)
++			return errno_linux_to_bsd(r);
++		if (optname == BSD_TCP_RXT_CONNDROPTIME)
++			value /= 1000;
++	}
++	return out_bytes(&value, sizeof(value), optval, optlen);
++}
++
++long sockopt_extra_get_peer(int fd, int optname, void* optval, int* optlen)
++{
++	// LOCAL_PEERCRED is IP_OPTIONS and so on: only a Unix socket is meant
++	if (optname < LOCAL_PEERCRED || optname > LOCAL_PEERTOKEN || l_domain(fd) != L_AF_UNIX)
++		return 1;
++
++	struct { int pid; unsigned int uid, gid; } peer;
++	unsigned int len = sizeof(peer);
++	long r = l_getsockopt(fd, L_SOL_SOCKET, L_SO_PEERCRED, &peer, &len);
++	if (r < 0)
++		return errno_linux_to_bsd(r);
++	if (peer.pid == 0 && peer.uid == 0xffffffffu)
++		return -ENOTCONN;
++
++	// The user is the one the peer has inside; every process of the guest is the same user on the host. A peer
++	// outside the guest (its pid is 0 here) keeps root, as it has always been told.
++	int uid = 0, gid = 0;
++	if (peer.pid != 0)
++		darling_process_uidgid(peer.pid, &uid, &gid);
++
++	switch (optname)
++	{
++		case LOCAL_PEERCRED:
++		{
++			struct xucred c;
++			memset(&c, 0, sizeof(c));
++			c.cr_version = XUCRED_VERSION;
++			c.cr_uid = uid;
++			c.cr_ngroups = 1;
++			c.cr_groups[0] = gid;
++			return out_bytes(&c, sizeof(c), optval, optlen);
++		}
++		case LOCAL_PEERPID:
++		case LOCAL_PEEREPID:
++			return out_bytes(&peer.pid, sizeof(peer.pid), optval, optlen);
++		case LOCAL_PEERTOKEN:
++		{
++			// audit_token_t: audit user, effective user and group, real user and group, process, session, version
++			unsigned int token[8] = { uid, uid, gid, uid, gid, peer.pid, 0, 0 };
++			return out_bytes(token, sizeof(token), optval, optlen);
++		}
++	}
++	return -ENOPROTOOPT; // LOCAL_PEERUUID, LOCAL_PEEREUUID
++}
++
+ void sockopt_extra_closed(int fd)
+ {
+ 	setbit_(anyif_flags, fd, 0);
+@@ -281,6 +539,8 @@ void sockopt_extra_closed(int fd)
+ 	if (fd >= 0 && fd < EXTRA_FDS)
+ 	{
+ 		tc_class[fd] = 0;
++		hint_bits[fd] = 0;
++		connect_seconds[fd] = 0;
+ 		tc_recv[fd / 8] &= (unsigned char)~(1 << (fd % 8));
+ 		tc_svc_set[fd / 8] &= (unsigned char)~(1 << (fd % 8));
+ 	}
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/fcntl/openat.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/fcntl/openat.c
+index 3272151..a9b00f8 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/fcntl/openat.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/fcntl/openat.c
+@@ -133,6 +133,27 @@ static int check_exec_only(int pfd, int flags)
+ 	return pfd;
+ }
+ 
++// O_EXLOCK and O_SHLOCK: open() and flock() in one; with O_NONBLOCK a file that is locked is EAGAIN.
++static long lock_opened(int fd, int flags, bool cancelable)
++{
++	int operation = (flags & BSD_O_EXLOCK) ? 2 /* LOCK_EX */ : 1 /* LOCK_SH */;
++	if (flags & BSD_O_NONBLOCK)
++		operation |= 4; // LOCK_NB
++	long ret = LINUX_SYSCALL_C(cancelable, __NR_flock, fd, operation);
++	if (ret == 0 && (flags & BSD_O_TRUNC))
++	{
++		ret = LINUX_SYSCALL(__NR_ftruncate, fd, 0);
++		if (ret == -LINUX_EINVAL) // no regular file: nothing to empty
++			ret = 0;
++	}
++	if (ret < 0)
++	{
++		LINUX_SYSCALL(__NR_close, fd);
++		return errno_linux_to_bsd(ret);
++	}
++	return fd;
++}
++
+ long sys_openat(int fd, const char* filename, int flags, unsigned int mode)
+ {
+ 	CANCELATION_POINT();
+@@ -197,6 +218,9 @@ long sys_openat_common(int fd, const char* filename, int flags, unsigned int mod
+ 	}
+ 
+ 	linux_flags = oflags_bsd_to_linux(flags);
++	// a file that is being locked is emptied once it is locked (XNU's open1()), not under the holder of the lock
++	if ((flags & (BSD_O_EXLOCK | BSD_O_SHLOCK)) && !(flags & BSD_O_EXEC))
++		linux_flags &= ~LINUX_O_TRUNC;
+ 	// O_PATH first: the object's type and permission are checked before anything is opened for reading
+ 	if (flags & BSD_O_EXEC)
+ 		linux_flags |= LINUX_O_PATH;
+@@ -280,5 +304,8 @@ lookup:
+ 	else if (linux_flags & LINUX_O_PATH)
+ 		ret = reopen_non_symlink(ret, linux_flags);
+ 
+-	return nofile_limit_check_new(ret);
++	ret = nofile_limit_check_new(ret);
++	if (ret >= 0 && (flags & (BSD_O_EXLOCK | BSD_O_SHLOCK)))
++		ret = lock_opened(ret, flags, cancelable);
++	return ret;
+ }
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/getentropy.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/getentropy.c
+index 19954d7..760a7ee 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/getentropy.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/getentropy.c
+@@ -1,5 +1,7 @@
+ #include <darling/emulation/xnu_syscall/bsd/impl/misc/getentropy.h>
+ 
++#include <sys/errno.h>
++
+ #include <darling/emulation/common/base.h>
+ #include <darling/emulation/conversion/errno.h>
+ #include <darling/emulation/conversion/duct_errno.h>
+@@ -9,6 +11,9 @@
+ 
+ long sys_getentropy(void* buf, unsigned long size)
+ {
++	if (size > 256) // getentropy(2)
++		return -EINVAL;
++
+ 	long ret = LINUX_SYSCALL(__NR_getrandom, buf, size, 0);
+ 
+ 	// ret is a count or a negative errno: test the sign before comparing with the unsigned size.
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/msync.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/msync.c
+index 80fc5c4..57bbb91 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/msync.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/msync.c
+@@ -1,5 +1,7 @@
+ #include <darling/emulation/xnu_syscall/bsd/impl/mman/msync.h>
+ 
++#include <sys/errno.h>
++
+ #include <darling/emulation/conversion/mman/duct_mman.h>
+ #include <darling/emulation/conversion/mman/msync.h>
+ #include <darling/emulation/conversion/errno.h>
+@@ -31,6 +33,10 @@ long sys_msync_nocancel(void* addr, unsigned long len, int flags)
+ {
+ 	int ret;
+ 
++	// as XNU: no pages, or both ways at once, is a mistake of the caller; Linux takes the first
++	if (len == 0 || (flags & (BSD_MS_ASYNC | BSD_MS_SYNC)) == (BSD_MS_ASYNC | BSD_MS_SYNC))
++		return -EINVAL;
++
+ 	ret = LINUX_SYSCALL(__NR_msync, addr, len, msync_flags_bsd_to_linux(flags));
+ 	if (ret < 0)
+ 		ret = errno_linux_to_bsd(ret);
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/network/getsockopt.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/network/getsockopt.c
+index 161c60f..abe747d 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/network/getsockopt.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/network/getsockopt.c
+@@ -101,6 +101,16 @@ long sys_getsockopt(int fd, int level, int optname, void* optval, int* optlen)
+ 		(level == 0 && (optname == BSD_IP_RECVIF || optname == BSD_IP_RECVDSTADDR_OPT)))
+ 		return sockopt_extra_get_flag(fd, level, optname, optval, optlen);
+ 
++	if (level == XNU_IPPROTO_IP)
++	{
++		ret = sockopt_extra_get_peer(fd, optname, optval, optlen);
++		if (ret != 1)
++			return ret;
++	}
++	ret = sockopt_extra_get_other(fd, level, optname, optval, optlen);
++	if (ret != 1)
++		return ret;
++
+ 	linux_level = level;
+ 	linux_optname = optname;
+ 	
+@@ -133,6 +143,11 @@ long sys_getsockopt(int fd, int level, int optname, void* optval, int* optlen)
+ 				struct xnu_linger* l = (struct xnu_linger*) optval;
+ 				l->l_linger *= LINGER_TICKS_PER_SEC;
+ 			}
++			else if ((optname == BSD_SO_RCVBUF || optname == BSD_SO_SNDBUF) && optval && optlen && *optlen == sizeof(int))
++			{
++				// Linux sets aside, and reports, twice what was asked for; the other half is for its own use
++				*(int*) optval /= 2;
++			}
+ 			else if (optname == BSD_SO_ERROR)
+ 			{
+ 				int* err = (int*) optval;
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/network/setsockopt.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/network/setsockopt.c
+index 982dc0e..a899301 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/network/setsockopt.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/network/setsockopt.c
+@@ -130,6 +130,10 @@ long sys_setsockopt(int fd, int level, int optname, const void* optval, int optl
+ 		return 0;
+ 	}
+ 
++	ret = sockopt_extra_set_other(fd, level, optname, optval, optlen);
++	if (ret != 1)
++		return ret;
++
+ 	linux_level = level;
+ 	linux_optname = optname;
+ 	
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/getpriority.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/getpriority.c
+index a02f1e4..9279ce0 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/getpriority.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/getpriority.c
+@@ -1,7 +1,46 @@
+ #include <darling/emulation/xnu_syscall/bsd/impl/process/getpriority.h>
+ 
+-int sys_getpriority(int which, id_t who) {
+-	return LINUX_SYSCALL(__NR_getpriority, which, who);
++#include <sys/errno.h>
+ 
+-	// TODO: Errors
++// IOPRIO_PRIO_CLASS(): the class of a Linux I/O priority
++#define LINUX_IOPRIO_WHO_PROCESS 1
++#define LINUX_IOPRIO_CLASS(prio) ((prio) >> 13)
++#define LINUX_IOPRIO_CLASS_IDLE 3
++
++long sys_getpriority(int which, id_t who) {
++	long ret;
++
++	switch (which) {
++		case PRIO_PROCESS:
++		case PRIO_PGRP:
++		case PRIO_USER:
++			// Linux keeps a nice value per thread; a process has the one of its main thread
++			if (which == PRIO_PROCESS && who == 0)
++				who = LINUX_SYSCALL(__NR_getpid);
++			ret = LINUX_SYSCALL(__NR_getpriority, which, who);
++			if (ret < 0)
++				return errno_linux_to_bsd(ret);
++			// The Linux system call answers 20 - nice (1..40), so that it is never an error number. A negative nice
++			// value cannot leave here for the same reason. No program in a rootless guest can set one, but the whole
++			// guest may have been started with one: that is what it takes for normal.
++			return ret >= 20 ? 0 : 20 - ret;
++
++		case PRIO_DARWIN_THREAD: // the calling thread only, as on XNU
++			if (who != 0)
++				return -EINVAL;
++			ret = LINUX_SYSCALL(__NR_ioprio_get, LINUX_IOPRIO_WHO_PROCESS, 0);
++			return ret >= 0 && LINUX_IOPRIO_CLASS(ret) == LINUX_IOPRIO_CLASS_IDLE;
++
++		case PRIO_DARWIN_PROCESS:
++			if (who == 0)
++				who = LINUX_SYSCALL(__NR_getpid);
++			ret = LINUX_SYSCALL(__NR_ioprio_get, LINUX_IOPRIO_WHO_PROCESS, who);
++			if (ret < 0)
++				return errno_linux_to_bsd(ret);
++			return LINUX_IOPRIO_CLASS(ret) == LINUX_IOPRIO_CLASS_IDLE;
++
++		case PRIO_DARWIN_ROLE: // PRIO_DARWIN_ROLE_DEFAULT
++			return 0;
++	}
++	return -EINVAL;
+ }
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/setpriority.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/setpriority.c
+index ccac110..f118b6d 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/setpriority.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/setpriority.c
+@@ -1,7 +1,90 @@
+ #include <darling/emulation/xnu_syscall/bsd/impl/process/setpriority.h>
+ 
+-int sys_setpriority(int which, int who, int prio) {
+-	return LINUX_SYSCALL(__NR_setpriority, which, who, prio);
++#include <sys/errno.h>
+ 
+-	// TODO: Errors
++#include <darling/emulation/common/simple.h>
++#include <darling/emulation/conversion/common_at.h>
++#include <darling/emulation/conversion/fcntl/open.h>
++
++#define LINUX_IOPRIO_WHO_PROCESS 1
++#define LINUX_IOPRIO_IDLE (3 << 13)
++
++struct linux_dirent64_header {
++	unsigned long long d_ino;
++	long long d_off;
++	unsigned short d_reclen;
++	unsigned char d_type;
++	char d_name[];
++} __attribute__((packed));
++
++static long set_one(int which, int who, int prio)
++{
++	if (which == PRIO_PROCESS)
++		return LINUX_SYSCALL(__NR_setpriority, PRIO_PROCESS, who, prio);
++	// a background thread or process gives way to every other one for the disk; Linux keeps this per thread and it can
++	// be taken back without privileges (unlike a nice value)
++	return LINUX_SYSCALL(__NR_ioprio_set, LINUX_IOPRIO_WHO_PROCESS, who, prio ? LINUX_IOPRIO_IDLE : 0);
++}
++
++// Linux sets both kinds of priority for one thread, XNU for all threads of the process.
++static long set_for_all_threads(int which, int who, int prio)
++{
++	char path[40];
++	char entries[512];
++	long ret, length;
++
++	if (who == 0)
++		who = LINUX_SYSCALL(__NR_getpid);
++	ret = set_one(which, who, prio);
++	if (ret < 0)
++		return errno_linux_to_bsd(ret);
++
++	__simple_sprintf(path, "/proc/%d/task", who);
++	int fd = LINUX_SYSCALL(__NR_openat, LINUX_AT_FDCWD, path, LINUX_O_RDONLY | LINUX_O_DIRECTORY | LINUX_O_CLOEXEC, 0);
++	if (fd < 0)
++		return 0;
++	while ((length = LINUX_SYSCALL(__NR_getdents64, fd, entries, sizeof(entries))) > 0) {
++		for (long at = 0; at < length;) {
++			const struct linux_dirent64_header* entry = (const void*) (entries + at);
++			int thread = __simple_atoi(entry->d_name, NULL);
++			if (thread > 0 && thread != who)
++				set_one(which, thread, prio); // a thread that ended meanwhile is no error
++			at += entry->d_reclen;
++		}
++	}
++	LINUX_SYSCALL(__NR_close, fd);
++	return 0;
++}
++
++long sys_setpriority(int which, int who, int prio) {
++	long ret;
++
++	switch (which) {
++		case PRIO_PROCESS:
++			return set_for_all_threads(which, who, prio);
++
++		case PRIO_PGRP:
++		case PRIO_USER:
++			ret = LINUX_SYSCALL(__NR_setpriority, which, who, prio);
++			return ret < 0 ? errno_linux_to_bsd(ret) : 0;
++
++		case PRIO_DARWIN_THREAD:
++			if (who != 0)
++				return -EINVAL;
++			// fall through
++		case PRIO_DARWIN_PROCESS:
++			if (prio != 0 && prio != PRIO_DARWIN_BG && prio != PRIO_DARWIN_NONUI)
++				return -EINVAL;
++			// PRIO_DARWIN_NONUI only keeps the graphics processor away: nothing to do here
++			if (prio == PRIO_DARWIN_NONUI)
++				return 0;
++			if (which == PRIO_DARWIN_PROCESS)
++				return set_for_all_threads(which, who, prio);
++			ret = set_one(which, 0, prio);
++			return ret < 0 ? errno_linux_to_bsd(ret) : 0;
++
++		case PRIO_DARWIN_ROLE: // which app is in front: Linux has nothing that takes it
++			return 0;
++	}
++	return -EINVAL;
+ }
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/waitid.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/waitid.c
+index a0da8ae..0aa11bb 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/waitid.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/waitid.c
+@@ -56,7 +56,9 @@ static void siginfo_linux_to_bsd(const linux_siginfo_t* linux_si, siginfo_t* si)
+ 	si->si_code = linux_si->si_code;
+ 	si->si_pid = linux_si->linux_si_pid;
+ 	si->si_uid = linux_si->linux_si_uid;
+-	si->si_status = linux_si->linux_si_status;
++	// the exit code, or for every other CLD_* reason the number of a signal
++	si->si_status = linux_si->si_code == CLD_EXITED ? linux_si->linux_si_status
++		: signum_linux_to_bsd(linux_si->linux_si_status);
+ 	si->si_addr = linux_si->linux_si_addr;
+ 	si->si_value = linux_si->linux_si_value;
+ 	si->si_band = linux_si->linux_si_band;
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/chmod_extended.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/chmod_extended.c
+index c686163..93440b9 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/chmod_extended.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/chmod_extended.c
+@@ -1,4 +1,6 @@
+ #include <sys/errno.h>
++#include <sys/types.h>
++#include <sys/kauth.h>
+ 
+ #include <darling/emulation/xnu_syscall/bsd/impl/unistd/chmod_extended.h>
+ 
+@@ -23,6 +25,9 @@ long sys_chmod_extended(const char* path, int uid, int gid, int mode, void* xsec
+ 	if (ret < 0)
+ 		return errno_linux_to_bsd(ret);
+ 
++	// a part that is "none" stays as it is (chmodx_np(3)); setting only an access list gives all three that way
++	if (mode != -1)
++	{
+ 	#if defined(__NR_chmod)
+ 		ret = LINUX_SYSCALL(__NR_chmod, vc.path, mode);
+ 	#else
+@@ -30,6 +35,14 @@ long sys_chmod_extended(const char* path, int uid, int gid, int mode, void* xsec
+ 	#endif
+ 	if (ret < 0)
+ 		return errno_linux_to_bsd(ret);
++	}
++
++	if (uid == (int) KAUTH_UID_NONE)
++		uid = -1;
++	if (gid == (int) KAUTH_GID_NONE)
++		gid = -1;
++	if (uid == -1 && gid == -1)
++		return 0;
+ 
+ 	#if defined(__NR_chown)
+ 		ret = LINUX_SYSCALL(__NR_chown, vc.path, uid, gid);
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchmod_extended.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchmod_extended.c
+index 87f0d90..0b0d13f 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchmod_extended.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchmod_extended.c
+@@ -11,15 +11,19 @@ long sys_fchmod_extended(int fd, int uid, int gid, int mode, void* xsec)
+ {
+ 	int ret;
+ 
+-	// apparently, these are supposed to go through successfully
+-	if (uid == KAUTH_UID_NONE || gid == KAUTH_GID_NONE || mode == -1) {
+-		return 0;
++	// a part that is "none" stays as it is (fchmodx_np(3))
++	if (mode != -1) {
++		ret = LINUX_SYSCALL2(__NR_fchmod, fd, mode);
++		if (ret < 0)
++			return errno_linux_to_bsd(ret);
+ 	}
+ 
+-	ret = LINUX_SYSCALL2(__NR_fchmod, fd, mode);
+-	if (ret < 0)
+-		return errno_linux_to_bsd(ret);
+-	
++	if (uid == (int) KAUTH_UID_NONE)
++		uid = -1;
++	if (gid == (int) KAUTH_GID_NONE)
++		gid = -1;
++	if (uid == -1 && gid == -1 && mode != -1)
++		return 0;
+ 	ret = LINUX_SYSCALL(__NR_fchown, fd, uid, gid);
+ 	if (ret < 0)
+ 		return errno_linux_to_bsd(ret);
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchown.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchown.c
+index 1abab55..2106593 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchown.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchown.c
+@@ -2,6 +2,7 @@
+ 
+ #include <darling/emulation/common/base.h>
+ #include <darling/emulation/conversion/errno.h>
++#include <darling/emulation/conversion/duct_errno.h>
+ #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
+ 
+ long sys_fchown(int fd, int uid, int gid)
+@@ -19,6 +20,9 @@ long sys_fchown(int fd, int uid, int gid)
+ 
+ 	return ret;
+ #else
+-	return 0;
++	// A guest without privileges on the host cannot give a file away, and installers count on it: the change is taken
++	// and forgotten. What is wrong with the call itself is still reported.
++	int ret = LINUX_SYSCALL(__NR_fchown, fd, -1, -1);
++	return ret == -LINUX_EBADF ? errno_linux_to_bsd(ret) : 0;
+ #endif
+ }
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchownat.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchownat.c
+index 50281c8..bf2e920 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchownat.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/fchownat.c
+@@ -5,6 +5,8 @@
+ #include <darling/emulation/other/mach/lkm.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/unistd/chown.h>
+ #include <darling/emulation/common/base.h>
++#include <darling/emulation/common/simple.h>
++#include <darling/emulation/conversion/duct_errno.h>
+ #include <darling/emulation/conversion/errno.h>
+ #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
+ #include <darling/emulation/conversion/common_at.h>
+@@ -12,6 +14,30 @@
+ 
+ extern char* strcpy(char* dst, const char* src);
+ 
++long chown_check(int dfd, const char* path, int vchroot_flags)
++{
++	struct vchroot_expand_args vc;
++
++	// a path that can't be read: the kernel looks at it first, reading it here would end the program
++	if (LINUX_SYSCALL(__NR_faccessat, LINUX_AT_FDCWD, path, 0) == -LINUX_EFAULT)
++		return -EFAULT;
++	if (__simple_strlen(path) >= sizeof(vc.path))
++		return -ENAMETOOLONG;
++	vc.flags = vchroot_flags;
++	vc.dfd = dfd;
++	strcpy(vc.path, path);
++	int ret = vchroot_expand(&vc);
++	if (ret >= 0)
++		ret = LINUX_SYSCALL(__NR_faccessat, vc.dfd, vc.path, 0 /* F_OK */);
++	// a link itself is there even if what it names is not, and so is the last part of a path that the lookup did not
++	// follow: only its folders have to be right
++	if (ret == -LINUX_ENOENT && !(vchroot_flags & VCHROOT_FOLLOW)) {
++		char byte;
++		ret = LINUX_SYSCALL(__NR_readlinkat, vc.dfd, vc.path, &byte, 1);
++	}
++	return ret < 0 ? errno_linux_to_bsd(ret) : 0;
++}
++
+ long sys_fchownat(int fd, const char* path, int uid, int gid, int flag)
+ {
+ #if 0
+@@ -39,6 +65,7 @@ long sys_fchownat(int fd, const char* path, int uid, int gid, int flag)
+ 
+ 	return ret;
+ #else
+-	return 0;
++	// see fchown.c
++	return chown_check(atfd(fd), path, (flag & BSD_AT_SYMLINK_NOFOLLOW) ? 0 : VCHROOT_FOLLOW);
+ #endif
+ }
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/lchown.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/lchown.c
+index ad5b120..02292d5 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/lchown.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/unistd/lchown.c
+@@ -1,6 +1,7 @@
+ #include <darling/emulation/xnu_syscall/bsd/impl/unistd/lchown.h>
+ 
+ #include <darling/emulation/other/mach/lkm.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/unistd/fchownat.h>
+ #include <darling/emulation/common/base.h>
+ #include <darling/emulation/conversion/errno.h>
+ #include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
+@@ -32,6 +33,6 @@ long sys_lchown(const char* path, int uid, int gid)
+ 
+ 	return ret;
+ #else
+-	return 0;
++	return chown_check(get_perthread_wd(), path, 0); // see fchown.c
+ #endif
+ }

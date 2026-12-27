@@ -1,0 +1,25 @@
+# macOS 27.3, arm64
+properties: AVAsset.duration | AVAsset.playable | AVAssetTrack.naturalSize
+tone.wav
+ before: not yet | Not yet loaded
+ duration 22050/44100 1
+ after: loaded not yet not yet
+ playable true identity true rate 1.0
+ readable true exportable true protected false metadata 0
+ tracks ["soun 1"]
+  size 0.0x0.0 from 0/1 1 for 22050/44100 1 rate 0.0 scale 44100 on true formats 1 volume 1.0 data rate 0.0
+ of kind 1 0
+text.wav
+ before: not yet | Not yet loaded
+ duration: AVFoundationErrorDomain -11800
+ after: failed AVFoundationErrorDomain -11800 not yet not yet
+ three: AVFoundationErrorDomain -11800
+ more: AVFoundationErrorDomain -11800
+ tracks: AVFoundationErrorDomain -11800
+missing.wav
+ before: not yet | Not yet loaded
+ duration: AVFoundationErrorDomain -11800
+ after: failed AVFoundationErrorDomain -11800 failed AVFoundationErrorDomain -11800 not yet
+ three: AVFoundationErrorDomain -11800
+ more: AVFoundationErrorDomain -11800
+ tracks: AVFoundationErrorDomain -11800

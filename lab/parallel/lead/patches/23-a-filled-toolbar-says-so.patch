@@ -1,0 +1,85 @@
+A toolbar that is filled tells its delegate that the item will be inserted.
+It said NO, which means "only for the palette", for every item of every toolbar; applications take another path then. FSNotes gives the tabs of its settings their names only with YES.
+Evidence: YES in every call that 37 recorded applications got on macOS 27.3. Found by laying the calls of one function in Darling beside macOS's at the same places of the app's code.
+
+diff --git a/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbar.m b/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbar.m
+index 4e95e0b..6310271 100644
+--- a/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbar.m
++++ b/src/external/cocotron/AppKit/NSToolbar.subproj/NSToolbar.m
+@@ -343,12 +343,18 @@ static BOOL isDuplicateStandardItemIdentifier(NSString *identifier) {
+     return newItem;
+ }
+ 
++// The delegate is told whether the item goes into the toolbar or is only shown in the palette. Applications give it another face for either: FSNotes pads the names of its
++// settings' tabs in the toolbar alone. Evidence: the flag is YES in every call that 37 recorded applications got on macOS 27.3. Test: tests/appkit-toolbar-will-be-inserted.m
+ - (NSArray *) _itemsWithIdentifiers: (NSArray *) identifiers {
++    return [self _itemsWithIdentifiers: identifiers willBeInsertedIntoToolbar: YES];
++}
++
++- (NSArray *) _itemsWithIdentifiers: (NSArray *) identifiers willBeInsertedIntoToolbar: (BOOL) intoToolbar {
+     NSMutableArray *result = [NSMutableArray array];
+ 
+     for (NSToolbarItemIdentifier identifier in identifiers) {
+         NSToolbarItem *item = [self _itemForItemIdentifier: identifier
+-                                 willBeInsertedIntoToolbar: NO];
++                                 willBeInsertedIntoToolbar: intoToolbar];
+ 
+         if (item != nil)
+             [result addObject: item];
+@@ -826,8 +832,8 @@ static BOOL isDuplicateStandardItemIdentifier(NSString *identifier) {
+ 
+     if ([_delegate
+                 respondsToSelector: @selector(toolbarAllowedItemIdentifiers:)])
+-        result = [self _itemsWithIdentifiers:
+-                               [_delegate toolbarAllowedItemIdentifiers: self]];
++        result = [self _itemsWithIdentifiers: [_delegate toolbarAllowedItemIdentifiers: self]
++                   willBeInsertedIntoToolbar: NO];
+ 
+     if (result == nil)
+         result = _allowedItems;
+diff --git a/src/external/cocotron/tests/appkit-toolbar-will-be-inserted.m b/src/external/cocotron/tests/appkit-toolbar-will-be-inserted.m
+new file mode 100644
+index 0000000..8508893
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-toolbar-will-be-inserted.m
+@@ -0,0 +1,40 @@
++// Copyright (C) 2026 Darling Developers
++//
++// A toolbar that is filled tells its delegate that the item will be inserted. Seen on macOS 27.3 in every call of 37 recorded applications.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++static int asked, inserted;
++
++@interface Filler : NSObject <NSToolbarDelegate>
++@end
++@implementation Filler
++- (NSArray *) toolbarDefaultItemIdentifiers: (NSToolbar *) toolbar { return @[ @"one", @"two" ]; }
++- (NSArray *) toolbarAllowedItemIdentifiers: (NSToolbar *) toolbar { return @[ @"one", @"two", @"three" ]; }
++- (NSToolbarItem *) toolbar: (NSToolbar *) toolbar itemForItemIdentifier: (NSString *) identifier willBeInsertedIntoToolbar: (BOOL) flag {
++    asked++;
++    inserted += flag;
++    NSToolbarItem *item = [[[NSToolbarItem alloc] initWithItemIdentifier: identifier] autorelease];
++    [item setLabel: flag ? @"inserted" : @"palette"];
++    return item;
++}
++@end
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 400, 200) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
++        NSToolbar *toolbar = [[[NSToolbar alloc] initWithIdentifier: @"test"] autorelease];
++        [toolbar setDelegate: [[Filler alloc] init]];
++        [window setToolbar: toolbar];
++        EXPECT([[toolbar items] count] == 2 && asked == 2 && inserted == 2);
++        [toolbar insertItemWithItemIdentifier: @"three" atIndex: 2];
++        EXPECT([[toolbar items] count] == 3 && asked == 3 && inserted == 3);
++        for (NSToolbarItem *item in [toolbar items]) EXPECT([[item label] isEqual: @"inserted"]);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

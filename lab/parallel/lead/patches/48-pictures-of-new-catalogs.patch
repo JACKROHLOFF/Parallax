@@ -1,0 +1,254 @@
+Asset catalogs: color images of newer Xcode versions have the right colors, and two more kinds of image are read
+
+- In a row that is predicted from the average of the left and the upper pixel the first pixel follows the upper one alone. Darling took the
+  average with nothing there, and from that pixel on every following one was off, up to 253 of 255. Established with the pixels of our own
+  images, compiled by Xcode (Assets-deepmap2-predicted.car): of 2,240 pixels none is off any more by more than the loss of the format.
+- Form 1: the pixels as they are, for small images (the same catalog, image "Tiny").
+- Compression 10, "deepmap": the older kind of the same (Chai's mug).
+
+The test for the colors was there and failed, but nobody had seen it: it needs the catalog's path, didn't get it, and said "usage". So had three
+others, which pass. The catalog of our own encoder had the wrong rule built in and is written anew.
+
+diff --git a/src/external/cocotron/AppKit/NSAssetCatalog.m b/src/external/cocotron/AppKit/NSAssetCatalog.m
+index d1f5bc3..38c3548 100644
+--- a/src/external/cocotron/AppKit/NSAssetCatalog.m
++++ b/src/external/cocotron/AppKit/NSAssetCatalog.m
+@@ -46,12 +46,15 @@
+ //    runs, and the runs: a word count, with the top bit set for a run of one
+ //    pixel value repeated, clear for that many pixel values.
+ //    Compression 2 is gzip.
++//  - Compression 10 ("deepmap") is the older kind of the next one: the same four words, "dmap", the form, 1, 10 and the kind
++//    of the pixels, and then the image as one strip. Established from an application's catalog (gray images, form 2).
+ //  - Compression 11 ("deepmap2" in assetutil's report) is what actool writes for recent deployment targets. The
+ //    data (of the record, or of each "KCBC" chunk) starts with four words (1, the kind of the pixels, the length
+ //    of the rest, 0) and "dmp2", then bytes: the form, 1, 10, the kind of the pixels (the number of components,
+ //    plus 16 for half floats), the width and the rows of a strip as 16 bit numbers. Strips follow, each a length and a
+ //    compressed stream: LZFSE, or a bare LZVN stream when it does not start with "bvx". What the streams unpack to
+ //    is padded to a multiple of 16 bytes and depends on the form:
++//      1: the pixels as they are, right after the header, not compressed and without strips (small images);
+ //      3: the pixels as they are;
+ //      4: an index of one byte for each pixel; the palette (a count, the size of an entry, the entries) comes
+ //         before the first strip's length;
+@@ -60,7 +63,7 @@
+ //         number is a magnitude times two plus the sign. It is the difference to: nothing (0); the left or the
+ //         upper pixel, the left one if the first component differs no more between the upper and the upper left
+ //         pixel than between the left and the upper left (1); the left pixel (2); the upper one (3); half of
+-//         their sum plus one, rounded towards zero (4). Three components are y, o and g of the colour a, b, c in the
++//         their sum plus one, rounded towards zero, and the upper one for the first pixel of a row (4). Three components are y, o and g of the colour a, b, c in the
+ //         order of the pixel's bytes: t = y - g, a = t + o, b = y + g, c = t - o; 512 is 1.0 in half float images.
+ //    Established from the numbers themselves: from the catalog that actool made of our own images (tests/fixtures/
+ //    assetcatalog/Assets-deepmap2.car, whose pixels are known) and from the images of catalogs that open source
+@@ -92,6 +95,7 @@ enum {
+     CompressionRunLength = 1,
+     CompressionGZip = 2,
+     CompressionLZFSE = 4,
++    CompressionDeepmap = 10,
+     CompressionDeepmap2 = 11,
+     PixelFormatARGB = 0x41524742,
+     PixelFormatGA8 = 0x47413820,
+@@ -682,7 +686,7 @@ static BOOL deepmap2Predicted(const uint8_t *raw, uint8_t *out, size_t width, si
+             for (size_t i = 0; i < colors; i++) {
+                 unsigned code = *high++ << 8 | *low++;
+                 int difference = code & 1 ? -(int) (code >> 1) : (int) (code >> 1);
+-                int predicted = kind == 0 ? 0 : fromLeft ? left[i] : kind == 4 ? (left[i] + above[i] + 1) / 2 : above[i];
++                int predicted = kind == 0 ? 0 : fromLeft ? left[i] : kind == 4 && column > 0 ? (left[i] + above[i] + 1) / 2 : above[i];
+                 // Wraps like the 16 bit numbers it is stored as, so that no data can overflow.
+                 pixel[i] = (int16_t) (predicted + difference);
+             }
+@@ -713,17 +717,25 @@ static BOOL deepmap2Predicted(const uint8_t *raw, uint8_t *out, size_t width, si
+ 
+ // Adds the pixels of deepmap2 data of the given size, rows of width * pixelSize bytes.
+ static BOOL appendDeepmap2(NSMutableData *output, Span data, size_t pixelSize, uint32_t width, uint32_t height) {
+-    if (data.length < 32 || memcmp(data.bytes + 16, "dmp2", 4) != 0)
++    BOOL older = data.length >= 28 && memcmp(data.bytes + 16, "dmap", 4) == 0;
++    if (!older && (data.length < 32 || memcmp(data.bytes + 16, "dmp2", 4) != 0))
+         return NO;
+     uint8_t form = data.bytes[20], kind = data.bytes[23];
+     size_t components = kind & 0x0f;
+     BOOL half = (kind & 0x10) != 0;
+-    uint32_t stripRows = le16(data.bytes + 26);
++    uint32_t stripRows = older ? height : le16(data.bytes + 26);
+     if ((kind & 0xe0) != 0 || (components != 2 && components != 4) || components * (half ? 2 : 1) != pixelSize ||
+-        le16(data.bytes + 24) != width || stripRows == 0)
++        (!older && le16(data.bytes + 24) != width) || (older && form == 4) || stripRows == 0)
+         return NO;
+ 
+-    size_t position = 28;
++    size_t position = older ? 24 : 28;
++    if (form == 1) {
++        Span plain;
++        if (older || !spanWithin(data, position, (size_t) width * height * pixelSize, &plain))
++            return NO;
++        [output appendBytes: plain.bytes length: plain.length];
++        return YES;
++    }
+     Span palette = {NULL, 0};
+     if (form == 4) {
+         if (le16(data.bytes + 30) != pixelSize || !spanWithin(data, 32, le16(data.bytes + 28) * pixelSize, &palette))
+@@ -781,7 +793,7 @@ static NSData *decodeBitmapPixels(Span rendition, size_t *strideOut) {
+     if (compression == CompressionRunLength) {
+         pixels = decodeRunLength(body, pixelSize, width, height);
+     } else if (compression == CompressionLZFSE || compression == CompressionNone || compression == CompressionGZip ||
+-               compression == CompressionDeepmap2) {
++               compression == CompressionDeepmap || compression == CompressionDeepmap2) {
+         BOOL inChunks = body.length >= 4 && memcmp(body.bytes, "KCBC", 4) == 0;
+         size_t position = 0;
+         pixels = [NSMutableData data];
+diff --git a/src/external/cocotron/tests/appkit-asset-catalog-deepmap.m b/src/external/cocotron/tests/appkit-asset-catalog-deepmap.m
+new file mode 100644
+index 0000000..1664c4a
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-asset-catalog-deepmap.m
+@@ -0,0 +1,130 @@
++// Copyright (C) 2026 Darling Developers
++//
++// Images of a compiled asset catalog in compression 10 ("deepmap"), the older kind of compression 11. No Xcode at hand writes it
++// any more, so the test turns images of Assets-deepmap2-predicted.car (our own, see appkit-asset-catalog-deepmap2-predicted.m) into it:
++// "dmap" for "dmp2", without the width and the rows of a strip. The form was read off the gray images of an application's catalog;
++// that colour images have the same form is an assumption.
++// Usage: appkit-asset-catalog-deepmap <path of Assets-deepmap2-predicted.car>
++// Build: clang -framework AppKit appkit-asset-catalog-deepmap.m (no ARC)
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++
++static int failures;
++#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++static uint32_t word(const uint8_t *p) {
++    return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t) p[3] << 24;
++}
++
++// Turns every image of one strip in form 2 into the older kind; the number of them.
++static int rewrite(NSMutableData *catalog) {
++    static const uint8_t predicted[8] = {'d', 'm', 'p', '2', 2, 1, 10, 0};
++    uint8_t *bytes = [catalog mutableBytes];
++    int count = 0;
++    for (size_t i = 0; i + 64 < [catalog length]; i++) {
++        uint8_t *p = bytes + i;
++        if (memcmp(p, "MLEC", 4) != 0 || word(p + 8) != 11 || memcmp(p + 32, predicted, 7) != 0)
++            continue;
++        uint32_t length = word(p + 12) - 4, rest = word(p + 24) - 4;
++        p[8] = 10;
++        memcpy(p + 12, &length, 4);
++        memcpy(p + 24, &rest, 4);
++        memcpy(p + 32, "dmap", 4);
++        memmove(p + 40, p + 44, length - 24);
++        count++;
++    }
++    return count;
++}
++
++static NSString *makeBundle(const char *car) {
++    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:
++            [NSString stringWithFormat: @"CatalogDeepmap-%d.bundle", getpid()]];
++    NSFileManager *fm = [NSFileManager defaultManager];
++    [fm createDirectoryAtPath: [dir stringByAppendingPathComponent: @"Contents/Resources"] withIntermediateDirectories: YES
++                   attributes: nil error: NULL];
++    NSMutableData *catalog = [NSMutableData dataWithContentsOfFile: [NSString stringWithUTF8String: car]];
++    CHECK(rewrite(catalog) == 3);
++    [catalog writeToFile: [dir stringByAppendingPathComponent: @"Contents/Resources/Assets.car"] atomically: YES];
++    NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:
++            @"org.darlinghq.test.assetcatalog.deepmap", @"CFBundleIdentifier", @"CatalogDeepmap", @"CFBundleName",
++            @"BNDL", @"CFBundlePackageType", nil];
++    [info writeToFile: [dir stringByAppendingPathComponent: @"Contents/Info.plist"] atomically: YES];
++    return dir;
++}
++
++// The pixel formulas of make-xcassets-deepmap2-predicted.py: r, g, b, a of pixel (x, y), not premultiplied.
++static uint32_t hashOf(int k, int x, int y) {
++    return ((uint32_t) x * 73856093u) ^ ((uint32_t) y * 19349663u) ^ ((uint32_t) k * 83492791u);
++}
++
++static void softPixel(int x, int y, int *p) {
++    uint32_t h = hashOf(1, x, y);
++    p[0] = (x * 4 + (h & 255) % 5) & 255;
++    p[1] = (y * 4 + ((h >> 8) & 255) % 5) & 255;
++    p[2] = (x * 2 + y * 2 + ((h >> 16) & 255) % 5) & 255;
++    p[3] = 200 + (x + y) % 50;
++}
++
++static void greyPixel(int x, int y, int *p) {
++    p[0] = p[1] = p[2] = (x * 3 + y * 2 + (hashOf(3, x, y) & 255) % 4) & 255;
++    p[3] = (x * 5 + y) & 255;
++}
++
++static void checkImage(NSBundle *bundle, NSString *name, int w, int h, int scale, void (*expected)(int, int, int *)) {
++    NSImage *image = [bundle imageForResource: name];
++    CHECK(image != nil);
++    if (image == nil) {
++        fprintf(stderr, "  %s is missing\n", [name UTF8String]);
++        return;
++    }
++    CHECK(fabs([image size].width - (CGFloat) w / scale) < 0.01 && fabs([image size].height - (CGFloat) h / scale) < 0.01);
++    NSBitmapImageRep *rep = [[[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL pixelsWide: w pixelsHigh: h
++            bitsPerSample: 8 samplesPerPixel: 4 hasAlpha: YES isPlanar: NO colorSpaceName: NSDeviceRGBColorSpace
++            bytesPerRow: w * 4 bitsPerPixel: 32] autorelease];
++    [NSGraphicsContext saveGraphicsState];
++    [NSGraphicsContext setCurrentContext: [NSGraphicsContext graphicsContextWithBitmapImageRep: rep]];
++    [[NSGraphicsContext currentContext] setImageInterpolation: NSImageInterpolationNone];
++    [image drawInRect: NSMakeRect(0, 0, w, h) fromRect: NSZeroRect operation: NSCompositingOperationCopy fraction: 1];
++    [NSGraphicsContext restoreGraphicsState];
++
++    int bad = 0, worst = 0;
++    for (int y = 0; y < h; y++)
++        for (int x = 0; x < w; x++) {
++            int p[4];
++            expected(x, y, p);
++            const unsigned char *got = [rep bitmapData] + y * [rep bytesPerRow] + x * 4;
++            int off = 0;
++            for (int k = 0; k < 4; k++) {
++                int want = k == 3 ? p[3] : (p[k] * p[3] + 127) / 255;
++                off = MAX(off, abs(got[k] - want));
++            }
++            worst = MAX(worst, off);
++            if (off > 3 && bad++ == 0)
++                fprintf(stderr, "  %s (%d, %d) is %d,%d,%d,%d\n", [name UTF8String], x, y, got[0], got[1], got[2], got[3]);
++        }
++    printf("%s: largest difference %d\n", [name UTF8String], worst);
++    CHECK(bad == 0);
++}
++
++int main(int argc, char **argv) {
++    NSAutoreleasePool *pool = [NSAutoreleasePool new];
++    [NSApplication sharedApplication];
++    if (argc < 2) {
++        fprintf(stderr, "usage: appkit-asset-catalog-deepmap <Assets-deepmap2-predicted.car>\n");
++        return 2;
++    }
++    NSString *dir = makeBundle(argv[1]);
++    NSBundle *bundle = [NSBundle bundleWithPath: dir];
++
++    checkImage(bundle, @"Soft", 40, 28, 1, softPixel);
++    checkImage(bundle, @"Grey", 40, 28, 1, greyPixel);
++
++    [[NSFileManager defaultManager] removeItemAtPath: dir error: NULL];
++    if (failures == 0)
++        printf("PASS appkit-asset-catalog-deepmap\n");
++    [pool drain];
++    return failures != 0;
++}
+diff --git a/src/external/cocotron/tests/fixtures/assetcatalog/Assets-deepmap2-forms.car b/src/external/cocotron/tests/fixtures/assetcatalog/Assets-deepmap2-forms.car
+index bbf6b49b43e5622dbf630030740a5fb476ee2527..2cee6fbaa32ffdd2ebfc6e9df895ed315c32a10d 100644
+GIT binary patch
+delta 34
+ocmeC5!Pq~8al>1AW-bAN$%zUglUWpE7`cF~B1W#wR}`$Z0lhy89smFU
+
+delta 34
+ocmeC5!Pq~8al>1AW(fg-$%zUglUWpE7>$6eB1W&xR}`$Z0m1JIlmGw#
+
+diff --git a/src/external/cocotron/tests/fixtures/assetcatalog/make-deepmap2-forms-car.py b/src/external/cocotron/tests/fixtures/assetcatalog/make-deepmap2-forms-car.py
+index e2fda5d..18a01c3 100644
+--- a/src/external/cocotron/tests/fixtures/assetcatalog/make-deepmap2-forms-car.py
++++ b/src/external/cocotron/tests/fixtures/assetcatalog/make-deepmap2-forms-car.py
+@@ -86,7 +86,7 @@ def predicted(pixels, width):
+             left, up, corner = line[x], above[x + 1], above[x]
+             from_left = kind == 2 or (kind == 1 and abs(up[0] - corner[0]) <= abs(left[0] - corner[0]))
+             for i, value in enumerate(line[-1]):
+-                guess = 0 if kind == 0 else left[i] if from_left else halved(left[i] + up[i] + 1) if kind == 4 else up[i]
++                guess = 0 if kind == 0 else left[i] if from_left else halved(left[i] + up[i] + 1) if kind == 4 and x > 0 else up[i]
+                 difference = value - guess
+                 codes.append(abs(difference) << 1 | (difference < 0))
+         above = line

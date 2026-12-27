@@ -1,0 +1,236 @@
+Short strings in pointers: what relied on them having an address of their own
+
+Since a short string sits in its pointer, equal strings are the same object, and CFStringGetCStringPtr has no pointer for them.
+
+- CFDateFormatter compared the format with the last one by address, to know whether it was set by the program: a program that
+  asks for "h:mm" twice looked like one that asked for nothing, and got the 24-hour clock wrong ("10:13 PM" for "22:13").
+- PlistBuddy, the audio components, the component manager, iokitd, DebugSymbols and fluidsynth took the direct pointer without a
+  way out when there is none; they copy the characters now.
+- appkit-colorspace-extended-srgb released a color that it doesn't own.
+
+All 2,630 test programs: nothing is lost against the version before the short strings (one test is unsteady in both).
+
+diff --git a/src/CoreAudio/AudioToolbox/AudioComponent.mm b/src/CoreAudio/AudioToolbox/AudioComponent.mm
+index 32c64e1..d6b3b91 100644
+--- a/src/CoreAudio/AudioToolbox/AudioComponent.mm
++++ b/src/CoreAudio/AudioToolbox/AudioComponent.mm
+@@ -33,8 +33,7 @@ AudioComponent AudioComponentRegister(const AudioComponentDescription *inDesc, C
+ 	if (!inDesc || !inName || !inFactory)
+ 		return nullptr;
+ 
+-	const char* name = CFStringGetCStringPtr(inName, kCFStringEncodingUTF8);
+-	return AudioComponentManager::instance()->registerComponent(inDesc, name, inVersion, inFactory);
++	return AudioComponentManager::instance()->registerComponent(inDesc, utf8(inName).c_str(), inVersion, inFactory);
+ }
+ 
+ // iOS's I/O unit, RemoteIO, is the HAL output unit here: output on element 0, input on element 1
+diff --git a/src/CoreAudio/AudioToolbox/AudioComponentManager.h b/src/CoreAudio/AudioToolbox/AudioComponentManager.h
+index a4f9fd6..6bb904a 100644
+--- a/src/CoreAudio/AudioToolbox/AudioComponentManager.h
++++ b/src/CoreAudio/AudioToolbox/AudioComponentManager.h
+@@ -21,6 +21,7 @@ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ #define _AT_AUDIO_COMPONENT_MANAGER_H
+ #include <AudioToolbox/AudioComponent.h>
+ #include <CoreFoundation/CFBundle.h>
++#include <cstring>
+ #include <mutex>
+ #include <unordered_map>
+ #include <stdint.h>
+@@ -28,6 +29,20 @@ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ #include <memory>
+ #include <vector>
+ 
++// The bytes of a string can't always be had directly (a short string is in its pointer), so they are copied.
++static inline std::string utf8(CFStringRef string)
++{
++	if (!string)
++		return std::string();
++
++	std::string bytes(CFStringGetMaximumSizeForEncoding(CFStringGetLength(string), kCFStringEncodingUTF8) + 1, '\0');
++	if (!CFStringGetCString(string, &bytes[0], bytes.size(), kCFStringEncodingUTF8))
++		return std::string();
++
++	bytes.resize(strlen(bytes.c_str()));
++	return bytes;
++}
++
+ class __attribute__((visibility("hidden"))) AudioComponentManager
+ {
+ private:
+diff --git a/src/CoreAudio/AudioToolbox/AudioComponentManager.mm b/src/CoreAudio/AudioToolbox/AudioComponentManager.mm
+index 62b285b..9ae2ac3 100644
+--- a/src/CoreAudio/AudioToolbox/AudioComponentManager.mm
++++ b/src/CoreAudio/AudioToolbox/AudioComponentManager.mm
+@@ -149,9 +149,7 @@ void AudioComponentManager::analyzeComponent(CFBundleRef bundle)
+ 		if (version)
+ 			CFNumberGetValue(version, kCFNumberSInt32Type, &versionValue);
+ 
+-		registerComponent(&desc, CFStringGetCStringPtr(name, kCFStringEncodingUTF8), versionValue,
+-			CFStringGetCStringPtr(bundlePath, kCFStringEncodingUTF8), CFStringGetCStringPtr(factoryFunction, kCFStringEncodingUTF8),
+-			flags);
++		registerComponent(&desc, utf8(name).c_str(), versionValue, utf8(bundlePath).c_str(), utf8(factoryFunction).c_str(), flags);
+ 
+ 		CFRelease(bundlePath);
+ 	}
+diff --git a/src/PlistBuddy/PlistBuddy.c b/src/PlistBuddy/PlistBuddy.c
+index 3b15d4d..c1420b4 100644
+--- a/src/PlistBuddy/PlistBuddy.c
++++ b/src/PlistBuddy/PlistBuddy.c
+@@ -946,8 +946,13 @@ void prettyPrintPlist(CFPropertyListRef what, int indentNum)
+ 
+ 	if (typeId == CFStringGetTypeID())
+ 	{
+-		const char* str = CFStringGetCStringPtr((CFStringRef) what, kCFStringEncodingUTF8);
+-		printf("%s", str);
++		// The bytes can't always be had directly (a short string is in its pointer), so they are copied
++		CFIndex size = CFStringGetMaximumSizeForEncoding(CFStringGetLength((CFStringRef) what), kCFStringEncodingUTF8) + 1;
++		char* str = malloc(size);
++
++		if (str && CFStringGetCString((CFStringRef) what, str, size, kCFStringEncodingUTF8))
++			printf("%s", str);
++		free(str);
+ 	}
+ 	else if (typeId == CFArrayGetTypeID())
+ 	{
+diff --git a/src/external/cocotron/tests/appkit-colorspace-extended-srgb.m b/src/external/cocotron/tests/appkit-colorspace-extended-srgb.m
+index 2d42dad..3546a95 100644
+--- a/src/external/cocotron/tests/appkit-colorspace-extended-srgb.m
++++ b/src/external/cocotron/tests/appkit-colorspace-extended-srgb.m
+@@ -49,7 +49,6 @@ int main(void)
+         const CGFloat *out = CGColorGetComponents(roundTrip);
+         for (unsigned i = 0; i < 4; ++i)
+             expect(closeEnough(out[i], in[i]), @"component or alpha changed in round trip");
+-        CGColorRelease(roundTrip);
+ 
+         NSLog(@"PASS");
+     }
+diff --git a/src/external/corefoundation/CFDateFormatter.c b/src/external/corefoundation/CFDateFormatter.c
+index 1fbe327..47dd038 100644
+--- a/src/external/corefoundation/CFDateFormatter.c
++++ b/src/external/corefoundation/CFDateFormatter.c
+@@ -789,7 +789,8 @@ static void __ResetUDateFormat(CFDateFormatterRef df, Boolean goingToHaveCustomF
+             CFStringRef formatString = __CFDateFormatterCreateForcedString(df, newFormat);
+             CFIndex cnt = CFStringGetLength(formatString);
+             CFAssert1(cnt <= 1024, __kCFLogAssertion, "%s(): format string too long", __PRETTY_FUNCTION__);
+-            if (df->_format != formatString && cnt <= 1024) {
++            // The pattern is ICU's own again here, so it is always put in. Whether the text is another object than the one before says nothing: two short strings with the same text are the same object.
++            if (cnt <= 1024) {
+                 STACK_BUFFER_DECL(UChar, ubuffer, cnt);
+                 const UChar *ustr = (UChar *)CFStringGetCharactersPtr((CFStringRef)formatString);
+                 if (NULL == ustr) {
+diff --git a/src/external/fluidsynth/src/drivers/fluid_coremidi.c b/src/external/fluidsynth/src/drivers/fluid_coremidi.c
+index eb7c7ac..e4e5f61 100644
+--- a/src/external/fluidsynth/src/drivers/fluid_coremidi.c
++++ b/src/external/fluidsynth/src/drivers/fluid_coremidi.c
+@@ -81,10 +81,14 @@ static void fluid_coremidi_autoconnect(fluid_coremidi_driver_t *dev, MIDIPortRef
+     {
+         MIDIEndpointRef source = MIDIGetSource(i);
+ 
+-        CFStringRef externalName;
++        CFStringRef externalName = NULL;
+         OSStatus result = MIDIObjectGetStringProperty(source, kMIDIPropertyName, &externalName);
+-        const char *source_name = CFStringGetCStringPtr(externalName, kCFStringEncodingASCII);
+-        CFRelease(externalName);
++        char source_name[256] = "?";
++        if(result == noErr && externalName != NULL)
++        {
++            CFStringGetCString(externalName, source_name, sizeof(source_name), kCFStringEncodingUTF8);
++            CFRelease(externalName);
++        }
+ 
+         result = MIDIPortConnectSource(input_port, source, NULL);
+         if(result != noErr)
+diff --git a/src/external/iokitd/src/iokitd.cpp b/src/external/iokitd/src/iokitd.cpp
+index 85aa034..cfda721 100644
+--- a/src/external/iokitd/src/iokitd.cpp
++++ b/src/external/iokitd/src/iokitd.cpp
+@@ -42,7 +42,11 @@ void throwCFStringException(CFStringRef format, ...)
+ 
+ 	va_end(ap);
+ 
+-	std::string str = CFStringGetCStringPtr(text, kCFStringEncodingASCII);
++	// The bytes can't always be had directly (a short string is in its pointer), so they are copied
++	std::string str(CFStringGetMaximumSizeForEncoding(CFStringGetLength(text), kCFStringEncodingUTF8) + 1, '\0');
++	if (!CFStringGetCString(text, &str[0], str.size(), kCFStringEncodingUTF8))
++		str[0] = '\0';
++	str.resize(strlen(str.c_str()));
+ 	CFRelease(text);
+ 
+ 	throw std::runtime_error(str);
+diff --git a/src/frameworks/CoreServices/src/CarbonCore/ComponentManager.cpp b/src/frameworks/CoreServices/src/CarbonCore/ComponentManager.cpp
+index 293a6f9..52ed144 100644
+--- a/src/frameworks/CoreServices/src/CarbonCore/ComponentManager.cpp
++++ b/src/frameworks/CoreServices/src/CarbonCore/ComponentManager.cpp
+@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License
+ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
++#include <climits>
+ #include <cstddef>
+ #include <cstring>
+ #include "ComponentManager.h"
+@@ -317,7 +318,9 @@ void ComponentManager::analyzeComponent(CFBundleRef bundle, ResFileRefNum resFil
+ 
+ 				CFRelease(url);
+ 
+-				const char* path = CFStringGetCStringPtr(cfpath, kCFStringEncodingUTF8);
++				char path[PATH_MAX];
++				if (!CFStringGetFileSystemRepresentation(cfpath, path, sizeof(path)))
++					path[0] = '\0';
+ 				registerComponent(&cd, thng.RegistrationFlags, path, entryPoint.c_str(), name.c_str(), info.c_str(), nullptr);
+ 				CFRelease(cfpath);
+ 			}
+diff --git a/src/private-frameworks/DebugSymbols/DebugSymbols.c b/src/private-frameworks/DebugSymbols/DebugSymbols.c
+index 0c1f38d..434d972 100644
+--- a/src/private-frameworks/DebugSymbols/DebugSymbols.c
++++ b/src/private-frameworks/DebugSymbols/DebugSymbols.c
+@@ -1,9 +1,14 @@
+ #include <DebugSymbols/DebugSymbols.h>
++#include <limits.h>
++#include <stdio.h>
++#include <unistd.h>
+ 
+ const char* SYSTEM_DSYMS_DIR = "/System/Library/Caches/dsym/uuid";
+ 
+ CFURLRef DBGCopyFullDSYMURLForUUID(CFUUIDRef uuid, CFURLRef exec_url)
+ {
++	char path[PATH_MAX];
++
+ 	// Look up by UUID
+ 	if (uuid != NULL)
+ 	{
+@@ -12,15 +17,15 @@ CFURLRef DBGCopyFullDSYMURLForUUID(CFUUIDRef uuid, CFURLRef exec_url)
+ 
+ 		CFRelease(uuidString);
+ 
+-		if (access(CFStringGetCStringPtr(dsymPath, kCFStringEncodingUTF8), F_OK) == 0)
++		if (CFStringGetFileSystemRepresentation(dsymPath, path, sizeof(path)) && access(path, F_OK) == 0)
+ 		{
+-			// printf("Found debug symbols: %s\n", CFStringGetCStringPtr(dsymPath, kCFStringEncodingUTF8));
++			// printf("Found debug symbols: %s\n", path);
+ 			CFURLRef url = CFURLCreateWithFileSystemPath(NULL, dsymPath, kCFURLPOSIXPathStyle, false);
+ 			CFRelease(dsymPath);
+ 			return url;
+ 		}
+ 
+-		fprintf(stderr, "Didn't find debug symbols at %s based on UUID\n",CFStringGetCStringPtr(dsymPath, kCFStringEncodingUTF8));
++		fprintf(stderr, "Didn't find debug symbols at %s based on UUID\n",path);
+ 		CFRelease(dsymPath);
+ 	}
+ 
+@@ -32,13 +37,13 @@ CFURLRef DBGCopyFullDSYMURLForUUID(CFUUIDRef uuid, CFURLRef exec_url)
+ 		CFStringRef dsymPath = CFStringCreateWithFormat(NULL, NULL, CFSTR("%@.dSYM"), exec_path);
+ 		CFRelease(exec_path);
+ 
+-		if (access(CFStringGetCStringPtr(dsymPath, kCFStringEncodingUTF8), F_OK) == 0)
++		if (CFStringGetFileSystemRepresentation(dsymPath, path, sizeof(path)) && access(path, F_OK) == 0)
+ 		{
+ 			CFURLRef url = CFURLCreateWithFileSystemPath(NULL, dsymPath, kCFURLPOSIXPathStyle, false);
+ 			CFRelease(dsymPath);
+ 			return url;
+ 		}
+-		fprintf(stderr, "Debug symbols not found at %s\n", CFStringGetCStringPtr(dsymPath, kCFStringEncodingUTF8));
++		fprintf(stderr, "Debug symbols not found at %s\n", path);
+ 
+ 		CFRelease(dsymPath);
+ 	}

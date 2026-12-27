@@ -1,0 +1,58 @@
+Files: a URL that is no file's has no promised item. macOS 27.3.1: checkPromisedItemIsReachableAndReturnError: says NO with Cocoa's error 262 (unsupported scheme), and
+promisedItemResourceValuesForKeys: leaves keys without a value out instead of failing as a whole. Out of fix-foundation's wip/07.
+Gate, recorded calls only (light test): work +3, near +0, far +8; lost 0 (of the calls with values no app gives: +3 -1).
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/corefoundation/NSURL.m
++++ b/src/external/corefoundation/NSURL.m
+@@ -3063,6 +3077,14 @@ static void CFURLReturnError(CFErrorRef cfError, NSError **error)
+ // item is present or absent, so reachability and the resource values are those of the item.
+ - (BOOL)checkPromisedItemIsReachableAndReturnError:(NSError **)error
+ {
++    if (![self isFileURL])
++    {
++        if (error != NULL)
++        {
++            *error = [objc_getClass("NSError") errorWithDomain:(NSString *)CFSTR("NSCocoaErrorDomain") code:262 userInfo:nil]; // NSFileReadUnsupportedSchemeError
++        }
++        return NO;
++    }
+     return CFURLResourceIsReachable([self _cfurl], (CFErrorRef *)error);
+ }
+ 
+@@ -3077,9 +3099,14 @@ static void CFURLReturnError(CFErrorRef cfError, NSError **error)
+ 
+ - (NSDictionary *)promisedItemResourceValuesForKeys:(NSArray *)keys error:(NSError **)error
+ {
+-    if (![self checkPromisedItemIsReachableAndReturnError:error])
++    // Keys without a value are left out; only a value that has to be read makes a missing item an error.
++    if (error != NULL)
+     {
+-        return nil;
++        *error = nil;
++    }
++    if (keys == nil)
++    {
++        return [objc_getClass("NSDictionary") dictionary];
+     }
+     return [self resourceValuesForKeys:keys error:error];
+ }
+--- /dev/null
++++ b/src/external/foundation/tests/nsurl-promised-items.m
+@@ -0,0 +1,16 @@
++// Promised items of a URL that is no file's: not reachable, with an error; keys nobody knows are left out. Asked of macOS 27.3.1: compat/calls.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++static int failures;
++#define EXPECT(c, what) do { if (!(c)) { printf("FAIL %s\n", what); failures++; } } while (0)
++int main(void)
++{
++    @autoreleasepool {
++        NSURL *web = [NSURL URLWithString:@"http://x.com/"];
++        NSError *error = nil;
++        EXPECT([[web promisedItemResourceValuesForKeys:@[@"NoSuchKey"] error:&error] count] == 0 && !error, "promised values of keys nobody knows");
++        EXPECT(![web checkPromisedItemIsReachableAndReturnError:&error] && [error code] == 262, "a promised item is a file");
++    }
++    if (!failures) printf("ok\n");
++    return failures != 0;
++}

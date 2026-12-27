@@ -1,0 +1,75 @@
+-[NSDocument initWithType:error:] and -initWithContentsOfURL:ofType:error: go on with the object that -init returned.
+They threw the result away; where -init gives back another object, they filled in and returned one that was freed. Seen in RuntimeViewer (gravestone NSDocument, freed in -init, used in initWithType:error:), whose end is not steady: some runs pass without the repair.
+Found by hand after the machine had named the place; no repair loop took part.
+
+diff --git a/src/external/cocotron/AppKit/NSDocument.m b/src/external/cocotron/AppKit/NSDocument.m
+index b390c5e..28d477c 100644
+--- a/src/external/cocotron/AppKit/NSDocument.m
++++ b/src/external/cocotron/AppKit/NSDocument.m
+@@ -122,8 +122,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     return self;
+ }
+ 
++// What -init returns counts: a subclass may give back another object than the one it was sent to, which it has freed. Test: tests/appkit-document-init-other-object.m
+ - (instancetype) initWithType: (NSString *) type error: (NSError **) error {
+-    [self init];
++    self = [self init];
+     [self setFileType: type];
+     return self;
+ }
+@@ -147,7 +148,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+         if ([self initWithContentsOfFile: [url path] ofType: type] == nil)
+             return nil;
+     } else {
+-        [self init];
++        self = [self init];
+         [self setFileURL: url];
+         [self setFileType: type];
+         if (![self readFromURL: url ofType: type error: error]) {
+diff --git a/src/external/cocotron/tests/appkit-document-init-other-object.m b/src/external/cocotron/tests/appkit-document-init-other-object.m
+new file mode 100644
+index 0000000..c0fce83
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-document-init-other-object.m
+@@ -0,0 +1,41 @@
++// Copyright (C) 2026 Darling Developers
++//
++// -init of a document class may give back another object than the one it was sent to. What the designated initializers of NSDocument then fill in and return is that one.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++@interface Exchanged : NSDocument { @public BOOL second; }
++@end
++@implementation Exchanged
++- (id) init {
++    static BOOL inside;
++    if (inside) { inside = NO; if ((self = [super init]) != nil) second = YES; return self; }
++    inside = YES;
++    Exchanged *other = [[Exchanged alloc] init];
++    [super init];
++    [self release];
++    return other;
++}
++- (BOOL) readFromURL: (NSURL *) url ofType: (NSString *) type error: (NSError **) error { return YES; }
++@end
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        Exchanged *made = [[Exchanged alloc] initWithType: @"kind" error: NULL];
++        EXPECT(made != nil && made->second);
++        EXPECT([[made fileType] isEqual: @"kind"]);
++        NSURL *url = [NSURL fileURLWithPath: [NSTemporaryDirectory() stringByAppendingPathComponent: @"exchanged.txt"]];
++        [@"text" writeToURL: url atomically: NO encoding: NSUTF8StringEncoding error: NULL];
++        Exchanged *read = [[Exchanged alloc] initWithContentsOfURL: url ofType: @"kind" error: NULL];
++        EXPECT(read != nil && read->second);
++        EXPECT([[read fileType] isEqual: @"kind"]);
++        [made release];
++        [read release];
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

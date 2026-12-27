@@ -1,0 +1,133 @@
+macOS Version 27.3.1 (Build 26C91)
+== names
+SCStreamFrameInfoStatus = "SCStreamUpdateFrameStatus"
+SCStreamFrameInfoDisplayTime = "SCStreamUpdateFrameDisplayTime"
+SCStreamFrameInfoScaleFactor = "SCStreamUpdateFrameDisplayResolution"
+SCStreamFrameInfoContentScale = "SCStreamUpdateFrameContentScale"
+SCStreamFrameInfoContentRect = "SCStreamUpdateFrameContentRect"
+SCStreamFrameInfoBoundingRect = "SCStreamUpdateFrameBoundingRect"
+SCStreamFrameInfoScreenRect = "SCStreamUpdateFrameScreenRect"
+SCStreamFrameInfoDirtyRects = "SCStreamUpdateFrameDirtyRect"
+SCStreamFrameInfoPresenterOverlayContentRect = "SCStreamUpdateFramePresenterOverlayContentRect"
+SCStreamErrorDomain = "com.apple.ScreenCaptureKit.SCStreamErrorDomain"
+a new configuration: 1920 x 1080, interval 1/60, format 0x34323076, fits 0, cursor 1, queue 8, resolution 0
+== addresses
+data:text/plain;base64,aGVsbG8=: 5 bytes, NSURLResponse, type text/plain, encoding -, expected 5, name Unknown.txt, error - 0 under - 0
+data:,hello: 5 bytes, NSURLResponse, type text/plain, encoding -, expected 5, name Unknown.txt, error - 0 under - 0
+data:text/plain: -1 bytes, no response, type -, encoding -, expected 0, name -, error kCFErrorDomainCFNetwork -10 under - 0
+data:: -1 bytes, no response, type -, encoding -, expected 0, name -, error kCFErrorDomainCFNetwork -10 under - 0
+data:text/html;charset=utf-8,%3Cb%3E: 3 bytes, NSURLResponse, type text/html, encoding utf-8, expected 3, name Unknown.html, error - 0 under - 0
+data:;base64,!!!: -1 bytes, no response, type -, encoding -, expected 0, name -, error kCFErrorDomainCFNetwork -10 under - 0
+data:text/plain;base64,aGVsbG8: -1 bytes, no response, type -, encoding -, expected 0, name -, error kCFErrorDomainCFNetwork -10 under - 0
+data:TEXT/Plain;charset="utf-8",a%20b%zz: 6 bytes, NSURLResponse, type text/plain, encoding "utf-8", expected 6, name Unknown.txt, error - 0 under - 0
+file:///no/such/file: -1 bytes, no response, type -, encoding -, expected 0, name -, error NSURLErrorDomain -1100 under kCFErrorDomainCFNetwork -1100
+file:///: -1 bytes, no response, type -, encoding -, expected 0, name -, error NSURLErrorDomain -1101 under kCFErrorDomainCFNetwork -1101
+file:///etc: -1 bytes, no response, type -, encoding -, expected 0, name -, error NSURLErrorDomain -1101 under kCFErrorDomainCFNetwork -1101
+about:blank: 0 bytes, NSURLResponse, type text/html, encoding -, expected 0, name Unknown.html, error - 0 under - 0
+nonsense:thing: -1 bytes, no response, type -, encoding -, expected 0, name -, error NSURLErrorDomain -1002 under kCFErrorDomainCFNetwork -1002
+== codes
+CIQRCodeGenerator "https://example.org/?a=1", drawn at 100 50 108 108: 1 found, error 0
+  VNBarcodeSymbologyQR "https://example.org/?a=1" confidence 1 at 104.0 54.0 100.0 100.0 corners {0.13, 0.25666666666666665} {0.255, 0.25666666666666665} {0.255, 0.089999999999999997} {0.13, 0.089999999999999997}
+  payloadData {length = 28, bytes = 0x41868747 470733a2 f2f65786 16d706c6 ... 72f3f613 d310ec11 }
+  descriptor CIQRCodeDescriptor version 2 mask 2 level 77 payload {length = 28, bytes = 0x41868747 470733a2 f2f65786 16d706c6 ... 72f3f613 d310ec11 }
+CIQRCodeGenerator "12345", drawn at 100 50 92 92: 1 found, error 0
+  VNBarcodeSymbologyQR "12345" confidence 1 at 104.0 54.0 84.0 84.0 corners {0.13, 0.23000000000000001} {0.23499999999999999, 0.23000000000000001} {0.23499999999999999, 0.089999999999999997} {0.13, 0.089999999999999997}
+  payloadData {length = 16, bytes = 0x10147b5a00ec11ec11ec11ec11ec11ec}
+  descriptor CIQRCodeDescriptor version 1 mask 4 level 77 payload {length = 16, bytes = 0x10147b5a00ec11ec11ec11ec11ec11ec}
+CIQRCodeGenerator "grün", drawn at 100 50 92 92: 1 found, error 0
+  VNBarcodeSymbologyQR "grün" confidence 1 at 104.0 54.0 84.0 84.0 corners {0.13, 0.23000000000000001} {0.23499999999999999, 0.23000000000000001} {0.23499999999999999, 0.089999999999999997} {0.13, 0.089999999999999997}
+  payloadData {length = 16, bytes = 0x4046772fc6e0ec11ec11ec11ec11ec11}
+  descriptor CIQRCodeDescriptor version 1 mask 6 level 77 payload {length = 16, bytes = 0x4046772fc6e0ec11ec11ec11ec11ec11}
+CICode128BarcodeGenerator "ABC-1234", drawn at 100 50 572 208: 1 found, error 0
+  VNBarcodeSymbologyCode128 "ABC-1234" confidence 0.969584 at 138.8 89.3 494.1 128.5 corners {0.17344038009643556, 0.36293807983398435} {0.79102142333984371, 0.36293807983398435} {0.79102142333984371, 0.14878667195638021} {0.17344038009643556, 0.14878667195638021}
+  payloadData {length = 11, bytes = 0x682122230d11121314186a}
+  descriptor nil
+CICode128BarcodeGenerator "123456", drawn at 100 50 352 208: 1 found, error 0
+  VNBarcodeSymbologyCode128 "123456" confidence 0.973839 at 140.0 89.3 272.0 129.1 corners {0.17499999999999999, 0.36389801025390622} {0.51500003814697271, 0.36389801025390622} {0.51500003814697271, 0.14879130045572916} {0.17499999999999999, 0.14879130045572916}
+  payloadData {length = 6, bytes = 0x690c22382c6a}
+  descriptor nil
+CIAztecCodeGenerator "Aztec 77", drawn at 100 50 76 76: 1 found, error 0
+  VNBarcodeSymbologyAztec "Aztec 77" confidence 1 at 108.0 58.0 60.0 60.0 corners {0.13500000000000001, 0.19666666666666666} {0.20999999999999999, 0.19666666666666666} {0.20999999999999999, 0.096666666666666665} {0.13500000000000001, 0.096666666666666665}
+  payloadData {length = 8, bytes = 0x17375313c3330000}
+  descriptor CIAztecCodeDescriptor
+CIPDF417BarcodeGenerator "Boarding pass 12A", drawn at 100 50 428 136: 1 found, error 0
+  VNBarcodeSymbologyPDF417 "Boarding pass 12A" confidence 1 at 95.0 58.0 433.0 121.0 corners {0.12, 0.29833333333333334} {0.66000000000000003, 0.29833333333333334} {0.66000000000000003, 0.096666666666666665} {0.11874999999999999, 0.096666666666666665}
+  payloadData {length = 40, bytes = 0x0c003900 a4010102 fd00ce00 c2012e02 ... 05003b00 2a039c01 }
+  descriptor CIPDF417CodeDescriptor
+== text
+text, level 0, languages : 1, error - 0 ""
+  "The quick brown fox jumps" confidence 1, observation 1, at 40.0 190.0 216.0 18.0
+  "Invoice 2024-117" confidence 1, observation 1, at 36.0 150.0 184.0 20.0
+  "xq7 Zv00 1I1|" confidence 0.5, observation 0.5, at 38.0 106.0 86.0 14.0
+  "Total: 42.50 EUR" confidence 1, observation 1, at 40.0 24.0 96.0 12.0
+text, level 0, languages en-US: 1, error - 0 ""
+  "The quick brown fox jumps" confidence 1, observation 1, at 40.0 190.0 216.0 18.0
+  "Invoice 2024-117" confidence 1, observation 1, at 36.0 150.0 184.0 20.0
+  "xq7 Zv00 1I1|" confidence 0.5, observation 0.5, at 38.0 106.0 86.0 14.0
+  "Total: 42.50 EUR" confidence 1, observation 1, at 40.0 24.0 96.0 12.0
+text, level 0, languages th-TH: 1, error - 0 ""
+  "The quick brown fox jumps" confidence 0.5, observation 0.5, at 40.0 190.0 216.0 18.0
+  "Invoice 2024-117" confidence 1, observation 1, at 36.0 150.0 184.0 20.0
+  "xq7 ZVOO 111|" confidence 0.5, observation 0.5, at 38.0 106.0 89.2 14.0
+  "wootonne" confidence 0.3, observation 0.3, at 40.0 66.0 74.0 4.0
+  "Total: 42.50 EUR" confidence 1, observation 1, at 40.0 24.0 96.0 12.0
+text, level 0, languages xx-XX: 1, error - 0 ""
+  "The quick brown fox jumps" confidence 1, observation 1, at 40.0 190.0 216.0 18.0
+  "Invoice 2024-117" confidence 1, observation 1, at 36.0 150.0 184.0 20.0
+  "xq7 Zv00 1I1|" confidence 0.5, observation 0.5, at 38.0 106.0 86.0 14.0
+  "Total: 42.50 EUR" confidence 1, observation 1, at 40.0 24.0 96.0 12.0
+text, level 0, languages de-DE en-US: 1, error - 0 ""
+  "The quick brown fox jumps" confidence 1, observation 1, at 40.0 190.0 216.0 18.0
+  "Invoice 2024-117" confidence 1, observation 1, at 36.0 150.0 184.0 20.0
+  "xq7 Zv00 1I1|" confidence 1, observation 1, at 38.0 106.0 86.0 14.0
+  "Total: 42.50 EUR" confidence 1, observation 1, at 40.0 24.0 96.0 12.0
+text, level 1, languages : 1, error - 0 ""
+  "The quick brown foxjumps" confidence 0.5, observation 0.5, at 40.0 191.0 215.0 17.0
+  "Invoice 2024-117" confidence 0.5, observation 0.5, at 41.0 153.0 177.0 18.0
+  "xq7 ZvOO1111" confidence 0.3, observation 0.3, at 40.0 106.0 82.0 14.0
+  "Total.. 42.50 EUR" confidence 0.5, observation 0.5, at 40.0 25.0 94.0 9.0
+text, level 1, languages en-US: 1, error - 0 ""
+  "The quick brown foxjumps" confidence 0.5, observation 0.5, at 40.0 191.0 215.0 17.0
+  "Invoice 2024-117" confidence 0.5, observation 0.5, at 41.0 153.0 177.0 18.0
+  "xq7 ZvOO1111" confidence 0.3, observation 0.3, at 40.0 106.0 82.0 14.0
+  "Total.. 42.50 EUR" confidence 0.5, observation 0.5, at 40.0 25.0 94.0 9.0
+text, level 1, languages th-TH: 1, error - 0 ""
+  "The quick brown foxjumps" confidence 0.5, observation 0.5, at 40.0 191.0 215.0 17.0
+  "Invoice 2024-117" confidence 0.5, observation 0.5, at 41.0 153.0 177.0 18.0
+  "xq7 ZvOO1111" confidence 0.3, observation 0.3, at 40.0 106.0 82.0 14.0
+  "Total.. 42.50 EUR" confidence 0.5, observation 0.5, at 40.0 25.0 94.0 9.0
+text, level 1, languages xx-XX: 1, error - 0 ""
+  "The quick brown foxjumps" confidence 0.5, observation 0.5, at 40.0 191.0 215.0 17.0
+  "Invoice 2024-117" confidence 0.5, observation 0.5, at 41.0 153.0 177.0 18.0
+  "xq7 ZvOO1111" confidence 0.3, observation 0.3, at 40.0 106.0 82.0 14.0
+  "Total.. 42.50 EUR" confidence 0.5, observation 0.5, at 40.0 25.0 94.0 9.0
+text, level 1, languages de-DE en-US: 1, error - 0 ""
+  "The quick brown foxjumps" confidence 0.5, observation 0.5, at 40.0 191.0 215.0 17.0
+  "Invoice 2024-117" confidence 0.5, observation 0.5, at 41.0 153.0 177.0 18.0
+  "xq7 ZvOO1111" confidence 0.3, observation 0.3, at 40.0 106.0 82.0 14.0
+  "Total.. 42.50 EUR" confidence 0.5, observation 0.5, at 40.0 25.0 94.0 9.0
+an observation made by hand: confidence 1, revision 0, a copy is the same object
+VNRequest: current revision 1, supported <NSIndexSet: 0x93ebfa5028ce9e5f>[number of indexes: 1 (in 1 ranges), indexes: (1)]
+a file that says it is upside down, handler told nothing: "Upside down again" at 27.8 27.4 170.5 24.0
+a file that says it is upside down, handler told it is upright: "Upside down again" at 200.0 28.0 168.0 22.0
+== network
+port before the start: 0
+  without a connection handler: state 3, error domain 1 code 22, port 0
+  without a connection handler: state 4, error domain 0 code 0, port 0
+a port that contradicts the local endpoint: NULL
+port "": NULL
+port "0": a listener
+port "http": a listener
+port "70000": NULL
+port "-1": NULL
+port "nonsense": NULL
+== browser
+  browser state 1, error 0
+  advertising: state 2, error domain 0 code 0, port known
+  listener: advertised
+  browser: old 0 new 1 changes 0x2 complete 1, on 1 interfaces
+the descriptor is taken away
+  listener: withdrawn
+  browser: old 1 new 0 changes 0x4 complete 1, on 0 interfaces
+the listener ends
+  advertising: state 4, error domain 0 code 0, port known

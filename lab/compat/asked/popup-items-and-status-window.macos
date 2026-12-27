@@ -1,0 +1,90 @@
+pop-up, pulls down 0
+  fresh: title 'first' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  fresh: title 'one' action _popUpItemAction: target NSPopUpButtonCell state 1 enabled 1 tag 0
+  fresh: title 'two' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  fresh: title 'three' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  fresh: title 'by menu' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  fresh: title 'own' action item: target T state 0 enabled 1 tag 0
+  fresh: title '' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 0 tag 0
+  with action: title 'first' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  with action: title 'one' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  with action: title 'two' action _popUpItemAction: target NSPopUpButtonCell state 1 enabled 1 tag 0
+  with action: title 'three' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  with action: title 'by menu' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  with action: title 'own' action item: target T state 0 enabled 1 tag 0
+  with action: title '' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 0 tag 0
+  perform 1
+  hit by NSPopUpButton
+  selected 1 'one'
+  perform 2
+  hit by NSPopUpButton
+  selected 2 'two'
+  perform 3
+  hit by NSPopUpButton
+  selected 3 'three'
+  perform 4
+  hit by NSPopUpButton
+  selected 4 'by menu'
+  perform 5
+  item by NSMenuItem
+  selected 5 'own'
+  action taken away: title 'one' action <null selector> target NSPopUpButtonCell state 0 enabled 1 tag 0
+  a menu given: title 'new' action _popUpItemAction: target NSPopUpButtonCell state 1 enabled 1 tag 0
+  no longer in it: title 'NSMenuItem' action <null selector> target nil state 0 enabled 1 tag 0
+pop-up, pulls down 1
+  fresh: title 'first' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  fresh: title 'one' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  fresh: title 'two' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  fresh: title 'three' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  fresh: title 'by menu' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  fresh: title 'own' action item: target T state 0 enabled 1 tag 0
+  fresh: title '' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 0 tag 0
+  with action: title 'first' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  with action: title 'one' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  with action: title 'two' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  with action: title 'three' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  with action: title 'by menu' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  with action: title 'own' action item: target T state 0 enabled 1 tag 0
+  with action: title '' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 0 tag 0
+  perform 1
+  hit by NSPopUpButton
+  selected 1 'first'
+  perform 2
+  hit by NSPopUpButton
+  selected 2 'first'
+  perform 3
+  hit by NSPopUpButton
+  selected 3 'first'
+  perform 4
+  hit by NSPopUpButton
+  selected 4 'first'
+  perform 5
+  item by NSMenuItem
+  selected 5 'first'
+  action taken away: title 'one' action <null selector> target NSPopUpButtonCell state 0 enabled 1 tag 0
+  a menu given: title 'new' action _popUpItemAction: target NSPopUpButtonCell state 0 enabled 1 tag 0
+  no longer in it: title 'NSMenuItem' action <null selector> target nil state 0 enabled 1 tag 0
+-init: title 'NSMenuItem' action <null selector> target nil state 0 enabled 1 tag 0
+separator: title '' action <null selector> target nil state 0 enabled 0 tag 0
+titled: title 'x' action <null selector> target nil state 0 enabled 1 tag 0
+headers (null)
+after the method <CFBasicHash 0x78bd2953c0 [0x1f4bf99f0]>{type = mutable dict, count = 0,
+entries =>
+}
+
+after a body <CFBasicHash 0x78bd295440 [0x1f4bf99f0]>{type = mutable dict, count = 0,
+entries =>
+}
+
+after cookies (null)
+after a nil value <CFBasicHash 0x78bd2954c0 [0x1f4bf99f0]>{type = mutable dict, count = 0,
+entries =>
+}
+
+timeout, policy <CFBasicHash 0x78bd295500 [0x1f4bf99f0]>{type = mutable dict, count = 0,
+entries =>
+}
+
+only timeout and policy (null)
+status window NSStatusBarWindow style 17180917760 behaviour 256 level 25 key 0 main 0 opaque 0 shadow 1 title 'Item-0' height 0
+ended 0

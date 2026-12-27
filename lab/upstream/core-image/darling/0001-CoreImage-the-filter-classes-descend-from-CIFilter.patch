@@ -1,0 +1,3038 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 02:03:52 +0000
+Subject: [PATCH 1/2] CoreImage: the filter classes descend from CIFilter
+
+---
+ .../CoreImage/include/CoreImage/CIAccordionFoldTransition.h   | 4 ++--
+ .../CoreImage/include/CoreImage/CIAdditionCompositing.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIAffineClamp.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIAffineTile.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CIAffineTransform.h           | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIAreaAverage.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIAreaHistogram.h  | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIAreaMaximum.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIAreaMaximumAlpha.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIAreaMinimum.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIAreaMinimumAlpha.h          | 4 ++--
+ .../include/CoreImage/CIAttributedTextImageGenerator.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIAztecCodeDescriptor.h       | 3 ++-
+ .../CoreImage/include/CoreImage/CIAztecCodeGenerator.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIBarsSwipeTransition.h       | 4 ++--
+ .../CoreImage/include/CoreImage/CIBicubicScaleTransform.h     | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIBlendKernel.h    | 3 ++-
+ .../CoreImage/include/CoreImage/CIBlendWithAlphaMask.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIBlendWithBlueMask.h         | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIBlendWithMask.h  | 4 ++--
+ .../CoreImage/include/CoreImage/CIBlendWithRedMask.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIBloom.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIBokehBlur.h      | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIBoxBlur.h        | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIBumpDistortion.h | 4 ++--
+ .../CoreImage/include/CoreImage/CIBumpDistortionLinear.h      | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CICMYKHalftone.h   | 4 ++--
+ .../CoreImage/include/CoreImage/CICheckerboardGenerator.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CICircleSplashDistortion.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CICircularScreen.h | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CICircularWrap.h   | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIClamp.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CICode128BarcodeGenerator.h   | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIColorBlendMode.h | 4 ++--
+ .../CoreImage/include/CoreImage/CIColorBurnBlendMode.h        | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIColorClamp.h     | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIColorControls.h  | 4 ++--
+ .../CoreImage/include/CoreImage/CIColorCrossPolynomial.h      | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIColorCube.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CIColorCubeWithColorSpace.h   | 4 ++--
+ .../CoreImage/include/CoreImage/CIColorDodgeBlendMode.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIColorInvert.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIColorKernel.h    | 3 ++-
+ src/frameworks/CoreImage/include/CoreImage/CIColorMap.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIColorMatrix.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIColorMonochrome.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CIColorPolynomial.h           | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIColorPosterize.h | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIColumnAverage.h  | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIComicEffect.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIConstantColorGenerator.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIConvolution3X3.h | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIConvolution5X5.h | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIConvolution7X7.h | 4 ++--
+ .../CoreImage/include/CoreImage/CIConvolution9Horizontal.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIConvolution9Vertical.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CICopyMachineTransition.h     | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CICrop.h           | 2 +-
+ src/frameworks/CoreImage/include/CoreImage/CICrystallize.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIDarkenBlendMode.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CIDataMatrixCodeDescriptor.h  | 3 ++-
+ src/frameworks/CoreImage/include/CoreImage/CIDepthOfField.h   | 4 ++--
+ .../CoreImage/include/CoreImage/CIDifferenceBlendMode.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIDiscBlur.h       | 4 ++--
+ .../include/CoreImage/CIDisintegrateWithMaskTransition.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CIDisplacementDistortion.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIDissolveTransition.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIDivideBlendMode.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CIDocumentEnhancer.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIDotScreen.h      | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIDroste.h         | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIEdgeWork.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIEdges.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CIEightfoldReflectedTile.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIExclusionBlendMode.h        | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIFaceFeature.h    | 3 ++-
+ src/frameworks/CoreImage/include/CoreImage/CIFalseColor.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CIFlashTransition.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CIFourfoldReflectedTile.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CIFourfoldRotatedTile.h       | 4 ++--
+ .../CoreImage/include/CoreImage/CIFourfoldTranslatedTile.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIGammaAdjust.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIGaussianBlur.h   | 4 ++--
+ .../CoreImage/include/CoreImage/CIGaussianGradient.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CIGlassDistortion.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CIGlideReflectedTile.h        | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIGloom.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CIHardLightBlendMode.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIHardMixBlendMode.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIHatchedScreen.h  | 4 ++--
+ .../CoreImage/include/CoreImage/CIHeightFieldFromMask.h       | 4 ++--
+ .../CoreImage/include/CoreImage/CIHexagonalPixellate.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIHighlightShadowAdjust.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CIHistogramDisplayFilter.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIHoleDistortion.h | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIHueAdjust.h      | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIHueBlendMode.h   | 4 ++--
+ .../include/CoreImage/CIHueSaturationValueGradient.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIKaleidoscope.h   | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CILightTunnel.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CILightenBlendMode.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CILineOverlay.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CILineScreen.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CILinearBurnBlendMode.h       | 4 ++--
+ .../CoreImage/include/CoreImage/CILinearDodgeBlendMode.h      | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CILinearGradient.h | 4 ++--
+ .../CoreImage/include/CoreImage/CILinearLightBlendMode.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CILinearToSRGBToneCurve.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CILuminosityBlendMode.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIMaskToAlpha.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIMaskedVariableBlur.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIMaximumComponent.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CIMaximumCompositing.h        | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIMedianFilter.h   | 4 ++--
+ .../CoreImage/include/CoreImage/CIMinimumComponent.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CIMinimumCompositing.h        | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIModTransition.h  | 4 ++--
+ .../CoreImage/include/CoreImage/CIMorphologyGradient.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIMorphologyMaximum.h         | 4 ++--
+ .../CoreImage/include/CoreImage/CIMorphologyMinimum.h         | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIMotionBlur.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CIMultiplyBlendMode.h         | 4 ++--
+ .../CoreImage/include/CoreImage/CIMultiplyCompositing.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CINoiseReduction.h | 4 ++--
+ .../CoreImage/include/CoreImage/CIOverlayBlendMode.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CIPDF417BarcodeGenerator.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIPDF417CodeDescriptor.h      | 3 ++-
+ .../CoreImage/include/CoreImage/CIPageCurlTransition.h        | 4 ++--
+ .../include/CoreImage/CIPageCurlWithShadowTransition.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIParallelogramTile.h         | 4 ++--
+ .../CoreImage/include/CoreImage/CIPerspectiveCorrection.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CIPerspectiveTransform.h      | 4 ++--
+ .../include/CoreImage/CIPerspectiveTransformWithExtent.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CIPhotoEffectChrome.h         | 4 ++--
+ .../CoreImage/include/CoreImage/CIPhotoEffectFade.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CIPhotoEffectInstant.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIPhotoEffectMono.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CIPhotoEffectNoir.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CIPhotoEffectProcess.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CIPhotoEffectTonal.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CIPhotoEffectTransfer.h       | 4 ++--
+ .../CoreImage/include/CoreImage/CIPinLightBlendMode.h         | 4 ++--
+ .../CoreImage/include/CoreImage/CIPinchDistortion.h           | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIPixellate.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CIPlusDarkerCompositing.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CIPlusLighterCompositing.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIPointillize.h    | 4 ++--
+ .../CoreImage/include/CoreImage/CIQRCodeGenerator.h           | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIRadialGradient.h | 4 ++--
+ .../CoreImage/include/CoreImage/CIRandomGenerator.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CIRectangleFeature.h          | 3 ++-
+ .../CoreImage/include/CoreImage/CIRippleTransition.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIRowAverage.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CISRGBToneCurveToLinear.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CISaturationBlendMode.h       | 4 ++--
+ .../CoreImage/include/CoreImage/CIScreenBlendMode.h           | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CISepiaTone.h      | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIShadedMaterial.h | 4 ++--
+ .../CoreImage/include/CoreImage/CISharpenLuminance.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CISixfoldReflectedTile.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CISixfoldRotatedTile.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CISmoothLinearGradient.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CISoftLightBlendMode.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CISourceAtopCompositing.h     | 4 ++--
+ .../CoreImage/include/CoreImage/CISourceInCompositing.h       | 4 ++--
+ .../CoreImage/include/CoreImage/CISourceOutCompositing.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CISourceOverCompositing.h     | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CISpotLight.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CIStraightenFilter.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CIStripesGenerator.h          | 4 ++--
+ .../CoreImage/include/CoreImage/CISubtractBlendMode.h         | 4 ++--
+ .../CoreImage/include/CoreImage/CISwipeTransition.h           | 4 ++--
+ .../CoreImage/include/CoreImage/CITemperatureAndTint.h        | 4 ++--
+ .../CoreImage/include/CoreImage/CITextImageGenerator.h        | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIThermal.h        | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIToneCurve.h      | 4 ++--
+ .../CoreImage/include/CoreImage/CITorusLensDistortion.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CITriangleTile.h   | 4 ++--
+ .../CoreImage/include/CoreImage/CITwelvefoldReflectedTile.h   | 4 ++--
+ .../CoreImage/include/CoreImage/CITwirlDistortion.h           | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIUnsharpMask.h    | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIVibrance.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIVignette.h       | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIVignetteEffect.h | 4 ++--
+ .../CoreImage/include/CoreImage/CIVividLightBlendMode.h       | 4 ++--
+ .../CoreImage/include/CoreImage/CIVortexDistortion.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIWarpKernel.h     | 3 ++-
+ .../CoreImage/include/CoreImage/CIWhitePointAdjust.h          | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIXRay.h           | 4 ++--
+ src/frameworks/CoreImage/include/CoreImage/CIZoomBlur.h       | 4 ++--
+ 190 files changed, 379 insertions(+), 371 deletions(-)
+
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAccordionFoldTransition.h b/src/frameworks/CoreImage/include/CoreImage/CIAccordionFoldTransition.h
+index 8c0641414..e1f4bb350 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAccordionFoldTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAccordionFoldTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAccordionFoldTransition : NSObject
++@interface CIAccordionFoldTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAdditionCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CIAdditionCompositing.h
+index 7457ac342..e36421964 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAdditionCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAdditionCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAdditionCompositing : NSObject
++@interface CIAdditionCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAffineClamp.h b/src/frameworks/CoreImage/include/CoreImage/CIAffineClamp.h
+index 0827eca5d..0ff23b3d2 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAffineClamp.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAffineClamp.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAffineClamp : NSObject
++@interface CIAffineClamp : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAffineTile.h b/src/frameworks/CoreImage/include/CoreImage/CIAffineTile.h
+index 3b8690c12..8f4896921 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAffineTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAffineTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAffineTile : NSObject
++@interface CIAffineTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAffineTransform.h b/src/frameworks/CoreImage/include/CoreImage/CIAffineTransform.h
+index 3282bfe40..6896a0abb 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAffineTransform.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAffineTransform.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAffineTransform : NSObject
++@interface CIAffineTransform : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAreaAverage.h b/src/frameworks/CoreImage/include/CoreImage/CIAreaAverage.h
+index f99f73928..cc3685711 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAreaAverage.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAreaAverage.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAreaAverage : NSObject
++@interface CIAreaAverage : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAreaHistogram.h b/src/frameworks/CoreImage/include/CoreImage/CIAreaHistogram.h
+index b156f117d..466af298a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAreaHistogram.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAreaHistogram.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAreaHistogram : NSObject
++@interface CIAreaHistogram : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAreaMaximum.h b/src/frameworks/CoreImage/include/CoreImage/CIAreaMaximum.h
+index 93685f885..c175355e6 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAreaMaximum.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAreaMaximum.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAreaMaximum : NSObject
++@interface CIAreaMaximum : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAreaMaximumAlpha.h b/src/frameworks/CoreImage/include/CoreImage/CIAreaMaximumAlpha.h
+index 073bf0efa..493b5023b 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAreaMaximumAlpha.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAreaMaximumAlpha.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAreaMaximumAlpha : NSObject
++@interface CIAreaMaximumAlpha : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAreaMinimum.h b/src/frameworks/CoreImage/include/CoreImage/CIAreaMinimum.h
+index 28979d349..0898e56e5 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAreaMinimum.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAreaMinimum.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAreaMinimum : NSObject
++@interface CIAreaMinimum : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAreaMinimumAlpha.h b/src/frameworks/CoreImage/include/CoreImage/CIAreaMinimumAlpha.h
+index e82ed7a1e..56d8d06c4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAreaMinimumAlpha.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAreaMinimumAlpha.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAreaMinimumAlpha : NSObject
++@interface CIAreaMinimumAlpha : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAttributedTextImageGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CIAttributedTextImageGenerator.h
+index afab4de58..df56bf2cc 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAttributedTextImageGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAttributedTextImageGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAttributedTextImageGenerator : NSObject
++@interface CIAttributedTextImageGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAztecCodeDescriptor.h b/src/frameworks/CoreImage/include/CoreImage/CIAztecCodeDescriptor.h
+index b7ea17f55..a446a6526 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAztecCodeDescriptor.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAztecCodeDescriptor.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <CoreImage/CIBarcodeDescriptor.h>
+ 
+-@interface CIAztecCodeDescriptor : NSObject
++@interface CIAztecCodeDescriptor : CIBarcodeDescriptor
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIAztecCodeGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CIAztecCodeGenerator.h
+index ee46ded54..a8b8ab6c1 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIAztecCodeGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIAztecCodeGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIAztecCodeGenerator : NSObject
++@interface CIAztecCodeGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBarsSwipeTransition.h b/src/frameworks/CoreImage/include/CoreImage/CIBarsSwipeTransition.h
+index e27407ad3..1d13b6d35 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBarsSwipeTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBarsSwipeTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBarsSwipeTransition : NSObject
++@interface CIBarsSwipeTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBicubicScaleTransform.h b/src/frameworks/CoreImage/include/CoreImage/CIBicubicScaleTransform.h
+index 6c241c032..634d00cbb 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBicubicScaleTransform.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBicubicScaleTransform.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBicubicScaleTransform : NSObject
++@interface CIBicubicScaleTransform : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBlendKernel.h b/src/frameworks/CoreImage/include/CoreImage/CIBlendKernel.h
+index f9a860e1d..0afafa195 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBlendKernel.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBlendKernel.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <CoreImage/CIColorKernel.h>
+ 
+-@interface CIBlendKernel : NSObject
++@interface CIBlendKernel : CIColorKernel
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBlendWithAlphaMask.h b/src/frameworks/CoreImage/include/CoreImage/CIBlendWithAlphaMask.h
+index 1fd1be3e8..7f8506ea7 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBlendWithAlphaMask.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBlendWithAlphaMask.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBlendWithAlphaMask : NSObject
++@interface CIBlendWithAlphaMask : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBlendWithBlueMask.h b/src/frameworks/CoreImage/include/CoreImage/CIBlendWithBlueMask.h
+index 96b43f172..5fa7caaac 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBlendWithBlueMask.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBlendWithBlueMask.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBlendWithBlueMask : NSObject
++@interface CIBlendWithBlueMask : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBlendWithMask.h b/src/frameworks/CoreImage/include/CoreImage/CIBlendWithMask.h
+index 4fb3d4e70..2b8c0464a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBlendWithMask.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBlendWithMask.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBlendWithMask : NSObject
++@interface CIBlendWithMask : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBlendWithRedMask.h b/src/frameworks/CoreImage/include/CoreImage/CIBlendWithRedMask.h
+index a0bbac08d..856c912c4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBlendWithRedMask.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBlendWithRedMask.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBlendWithRedMask : NSObject
++@interface CIBlendWithRedMask : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBloom.h b/src/frameworks/CoreImage/include/CoreImage/CIBloom.h
+index fda06b470..76d55c790 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBloom.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBloom.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBloom : NSObject
++@interface CIBloom : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBokehBlur.h b/src/frameworks/CoreImage/include/CoreImage/CIBokehBlur.h
+index 2236aeb4c..0d841e5d5 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBokehBlur.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBokehBlur.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBokehBlur : NSObject
++@interface CIBokehBlur : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBoxBlur.h b/src/frameworks/CoreImage/include/CoreImage/CIBoxBlur.h
+index 224f0a1ad..688d87682 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBoxBlur.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBoxBlur.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBoxBlur : NSObject
++@interface CIBoxBlur : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBumpDistortion.h b/src/frameworks/CoreImage/include/CoreImage/CIBumpDistortion.h
+index 009bc1a0e..0c6b7fef9 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBumpDistortion.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBumpDistortion.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBumpDistortion : NSObject
++@interface CIBumpDistortion : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIBumpDistortionLinear.h b/src/frameworks/CoreImage/include/CoreImage/CIBumpDistortionLinear.h
+index f221df0ef..039702638 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIBumpDistortionLinear.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIBumpDistortionLinear.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIBumpDistortionLinear : NSObject
++@interface CIBumpDistortionLinear : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CICMYKHalftone.h b/src/frameworks/CoreImage/include/CoreImage/CICMYKHalftone.h
+index c5170e05e..63c937869 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CICMYKHalftone.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CICMYKHalftone.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CICMYKHalftone : NSObject
++@interface CICMYKHalftone : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CICheckerboardGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CICheckerboardGenerator.h
+index e59c5cccb..af60ff71a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CICheckerboardGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CICheckerboardGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CICheckerboardGenerator : NSObject
++@interface CICheckerboardGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CICircleSplashDistortion.h b/src/frameworks/CoreImage/include/CoreImage/CICircleSplashDistortion.h
+index 7aff7a4a7..06ce1afb4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CICircleSplashDistortion.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CICircleSplashDistortion.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CICircleSplashDistortion : NSObject
++@interface CICircleSplashDistortion : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CICircularScreen.h b/src/frameworks/CoreImage/include/CoreImage/CICircularScreen.h
+index 20a9ba479..d2aef1bf4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CICircularScreen.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CICircularScreen.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CICircularScreen : NSObject
++@interface CICircularScreen : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CICircularWrap.h b/src/frameworks/CoreImage/include/CoreImage/CICircularWrap.h
+index cba8362a9..4aa742e61 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CICircularWrap.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CICircularWrap.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CICircularWrap : NSObject
++@interface CICircularWrap : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIClamp.h b/src/frameworks/CoreImage/include/CoreImage/CIClamp.h
+index 3f716900b..f14691c6d 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIClamp.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIClamp.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIClamp : NSObject
++@interface CIClamp : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CICode128BarcodeGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CICode128BarcodeGenerator.h
+index cfaaa5f25..9a584511e 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CICode128BarcodeGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CICode128BarcodeGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CICode128BarcodeGenerator : NSObject
++@interface CICode128BarcodeGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIColorBlendMode.h
+index 40d37af1b..09efbdfd4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorBlendMode : NSObject
++@interface CIColorBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorBurnBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIColorBurnBlendMode.h
+index ba2e49833..5637ceda2 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorBurnBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorBurnBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorBurnBlendMode : NSObject
++@interface CIColorBurnBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorClamp.h b/src/frameworks/CoreImage/include/CoreImage/CIColorClamp.h
+index 1ff60091d..ddef96e25 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorClamp.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorClamp.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorClamp : NSObject
++@interface CIColorClamp : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorControls.h b/src/frameworks/CoreImage/include/CoreImage/CIColorControls.h
+index 6caaacf36..61ed8af9e 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorControls.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorControls.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorControls : NSObject
++@interface CIColorControls : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorCrossPolynomial.h b/src/frameworks/CoreImage/include/CoreImage/CIColorCrossPolynomial.h
+index 861951b69..d954e2ab9 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorCrossPolynomial.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorCrossPolynomial.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorCrossPolynomial : NSObject
++@interface CIColorCrossPolynomial : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorCube.h b/src/frameworks/CoreImage/include/CoreImage/CIColorCube.h
+index ad742d02e..a2fdfd0b5 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorCube.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorCube.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorCube : NSObject
++@interface CIColorCube : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorCubeWithColorSpace.h b/src/frameworks/CoreImage/include/CoreImage/CIColorCubeWithColorSpace.h
+index 8c7e06ab0..bcfbc8fda 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorCubeWithColorSpace.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorCubeWithColorSpace.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorCubeWithColorSpace : NSObject
++@interface CIColorCubeWithColorSpace : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorDodgeBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIColorDodgeBlendMode.h
+index 865689483..c43bf00e4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorDodgeBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorDodgeBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorDodgeBlendMode : NSObject
++@interface CIColorDodgeBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorInvert.h b/src/frameworks/CoreImage/include/CoreImage/CIColorInvert.h
+index e72ea55c9..31233fa37 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorInvert.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorInvert.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorInvert : NSObject
++@interface CIColorInvert : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorKernel.h b/src/frameworks/CoreImage/include/CoreImage/CIColorKernel.h
+index 49c786cbf..4c17f632a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorKernel.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorKernel.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <CoreImage/CIKernel.h>
+ 
+-@interface CIColorKernel : NSObject
++@interface CIColorKernel : CIKernel
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorMap.h b/src/frameworks/CoreImage/include/CoreImage/CIColorMap.h
+index 1dd23b800..bc9b070ba 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorMap.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorMap.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorMap : NSObject
++@interface CIColorMap : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorMatrix.h b/src/frameworks/CoreImage/include/CoreImage/CIColorMatrix.h
+index 051b03df8..05396a8e8 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorMatrix.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorMatrix.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorMatrix : NSObject
++@interface CIColorMatrix : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorMonochrome.h b/src/frameworks/CoreImage/include/CoreImage/CIColorMonochrome.h
+index a2ae0ade1..501916df3 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorMonochrome.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorMonochrome.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorMonochrome : NSObject
++@interface CIColorMonochrome : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorPolynomial.h b/src/frameworks/CoreImage/include/CoreImage/CIColorPolynomial.h
+index 850a8b963..0e2be35ca 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorPolynomial.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorPolynomial.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorPolynomial : NSObject
++@interface CIColorPolynomial : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColorPosterize.h b/src/frameworks/CoreImage/include/CoreImage/CIColorPosterize.h
+index 28842fe42..9ffa8cdd1 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColorPosterize.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColorPosterize.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColorPosterize : NSObject
++@interface CIColorPosterize : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIColumnAverage.h b/src/frameworks/CoreImage/include/CoreImage/CIColumnAverage.h
+index b7d984e83..24c630ed6 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIColumnAverage.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIColumnAverage.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIColumnAverage : NSObject
++@interface CIColumnAverage : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIComicEffect.h b/src/frameworks/CoreImage/include/CoreImage/CIComicEffect.h
+index 503fc4024..9783433a5 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIComicEffect.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIComicEffect.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIComicEffect : NSObject
++@interface CIComicEffect : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIConstantColorGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CIConstantColorGenerator.h
+index 3401f7260..bbce9b7c6 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIConstantColorGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIConstantColorGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIConstantColorGenerator : NSObject
++@interface CIConstantColorGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIConvolution3X3.h b/src/frameworks/CoreImage/include/CoreImage/CIConvolution3X3.h
+index 17a5104f0..e7a225b75 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIConvolution3X3.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIConvolution3X3.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIConvolution3X3 : NSObject
++@interface CIConvolution3X3 : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIConvolution5X5.h b/src/frameworks/CoreImage/include/CoreImage/CIConvolution5X5.h
+index da2fc8d5c..fe9a70fd4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIConvolution5X5.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIConvolution5X5.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIConvolution5X5 : NSObject
++@interface CIConvolution5X5 : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIConvolution7X7.h b/src/frameworks/CoreImage/include/CoreImage/CIConvolution7X7.h
+index 605ef8f0c..babedcda4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIConvolution7X7.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIConvolution7X7.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIConvolution7X7 : NSObject
++@interface CIConvolution7X7 : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIConvolution9Horizontal.h b/src/frameworks/CoreImage/include/CoreImage/CIConvolution9Horizontal.h
+index 5ae468e8e..cf0b636dc 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIConvolution9Horizontal.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIConvolution9Horizontal.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIConvolution9Horizontal : NSObject
++@interface CIConvolution9Horizontal : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIConvolution9Vertical.h b/src/frameworks/CoreImage/include/CoreImage/CIConvolution9Vertical.h
+index 5ca962f89..ff0bd663e 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIConvolution9Vertical.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIConvolution9Vertical.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIConvolution9Vertical : NSObject
++@interface CIConvolution9Vertical : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CICopyMachineTransition.h b/src/frameworks/CoreImage/include/CoreImage/CICopyMachineTransition.h
+index 61c40c86e..eadfb7955 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CICopyMachineTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CICopyMachineTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CICopyMachineTransition : NSObject
++@interface CICopyMachineTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CICrop.h b/src/frameworks/CoreImage/include/CoreImage/CICrop.h
+index 796e5fae3..fdf628008 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CICrop.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CICrop.h
+@@ -17,7 +17,7 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ #import <CoreImage/CIFilter.h>
+ 
+ @class CIImage;
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CICrystallize.h b/src/frameworks/CoreImage/include/CoreImage/CICrystallize.h
+index a8db7679e..a5bc0581b 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CICrystallize.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CICrystallize.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CICrystallize : NSObject
++@interface CICrystallize : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDarkenBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIDarkenBlendMode.h
+index 4c88ed78f..6ef17905b 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDarkenBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDarkenBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDarkenBlendMode : NSObject
++@interface CIDarkenBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDataMatrixCodeDescriptor.h b/src/frameworks/CoreImage/include/CoreImage/CIDataMatrixCodeDescriptor.h
+index 0c87eabe5..045032be8 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDataMatrixCodeDescriptor.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDataMatrixCodeDescriptor.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <CoreImage/CIBarcodeDescriptor.h>
+ 
+-@interface CIDataMatrixCodeDescriptor : NSObject
++@interface CIDataMatrixCodeDescriptor : CIBarcodeDescriptor
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDepthOfField.h b/src/frameworks/CoreImage/include/CoreImage/CIDepthOfField.h
+index 9b75a3329..249abf2dd 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDepthOfField.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDepthOfField.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDepthOfField : NSObject
++@interface CIDepthOfField : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDifferenceBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIDifferenceBlendMode.h
+index e48d12d18..be7128392 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDifferenceBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDifferenceBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDifferenceBlendMode : NSObject
++@interface CIDifferenceBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDiscBlur.h b/src/frameworks/CoreImage/include/CoreImage/CIDiscBlur.h
+index afd77fb99..1ef5c76fc 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDiscBlur.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDiscBlur.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDiscBlur : NSObject
++@interface CIDiscBlur : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDisintegrateWithMaskTransition.h b/src/frameworks/CoreImage/include/CoreImage/CIDisintegrateWithMaskTransition.h
+index f1ee378e3..deb2d53a8 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDisintegrateWithMaskTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDisintegrateWithMaskTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDisintegrateWithMaskTransition : NSObject
++@interface CIDisintegrateWithMaskTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDisplacementDistortion.h b/src/frameworks/CoreImage/include/CoreImage/CIDisplacementDistortion.h
+index 33d127fe3..9da06c9de 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDisplacementDistortion.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDisplacementDistortion.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDisplacementDistortion : NSObject
++@interface CIDisplacementDistortion : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDissolveTransition.h b/src/frameworks/CoreImage/include/CoreImage/CIDissolveTransition.h
+index f76a0ac2d..3c4c58c48 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDissolveTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDissolveTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDissolveTransition : NSObject
++@interface CIDissolveTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDivideBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIDivideBlendMode.h
+index 6e81399e5..c2fcad27a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDivideBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDivideBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDivideBlendMode : NSObject
++@interface CIDivideBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDocumentEnhancer.h b/src/frameworks/CoreImage/include/CoreImage/CIDocumentEnhancer.h
+index 801e26694..4b0ee6cd6 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDocumentEnhancer.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDocumentEnhancer.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDocumentEnhancer : NSObject
++@interface CIDocumentEnhancer : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDotScreen.h b/src/frameworks/CoreImage/include/CoreImage/CIDotScreen.h
+index da3e5f0e6..dd7c1024e 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDotScreen.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDotScreen.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDotScreen : NSObject
++@interface CIDotScreen : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIDroste.h b/src/frameworks/CoreImage/include/CoreImage/CIDroste.h
+index d3ef583f3..23a10f683 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIDroste.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIDroste.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIDroste : NSObject
++@interface CIDroste : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIEdgeWork.h b/src/frameworks/CoreImage/include/CoreImage/CIEdgeWork.h
+index 6c56a9b68..d2b416779 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIEdgeWork.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIEdgeWork.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIEdgeWork : NSObject
++@interface CIEdgeWork : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIEdges.h b/src/frameworks/CoreImage/include/CoreImage/CIEdges.h
+index 44314ac36..1111695f3 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIEdges.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIEdges.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIEdges : NSObject
++@interface CIEdges : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIEightfoldReflectedTile.h b/src/frameworks/CoreImage/include/CoreImage/CIEightfoldReflectedTile.h
+index e8cd583d8..83ec96abc 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIEightfoldReflectedTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIEightfoldReflectedTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIEightfoldReflectedTile : NSObject
++@interface CIEightfoldReflectedTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIExclusionBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIExclusionBlendMode.h
+index 56a0341c4..96b28cffe 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIExclusionBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIExclusionBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIExclusionBlendMode : NSObject
++@interface CIExclusionBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIFaceFeature.h b/src/frameworks/CoreImage/include/CoreImage/CIFaceFeature.h
+index 4f6d15f15..2c59ae9fa 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIFaceFeature.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIFaceFeature.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <CoreImage/CIFeature.h>
+ 
+-@interface CIFaceFeature : NSObject
++@interface CIFaceFeature : CIFeature
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIFalseColor.h b/src/frameworks/CoreImage/include/CoreImage/CIFalseColor.h
+index 7ee082878..d3335375c 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIFalseColor.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIFalseColor.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIFalseColor : NSObject
++@interface CIFalseColor : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIFlashTransition.h b/src/frameworks/CoreImage/include/CoreImage/CIFlashTransition.h
+index dd83a2f2b..4cc0ddf42 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIFlashTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIFlashTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIFlashTransition : NSObject
++@interface CIFlashTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIFourfoldReflectedTile.h b/src/frameworks/CoreImage/include/CoreImage/CIFourfoldReflectedTile.h
+index 497bcc19c..bda31606c 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIFourfoldReflectedTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIFourfoldReflectedTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIFourfoldReflectedTile : NSObject
++@interface CIFourfoldReflectedTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIFourfoldRotatedTile.h b/src/frameworks/CoreImage/include/CoreImage/CIFourfoldRotatedTile.h
+index e8d4e7fa0..d235a658c 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIFourfoldRotatedTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIFourfoldRotatedTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIFourfoldRotatedTile : NSObject
++@interface CIFourfoldRotatedTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIFourfoldTranslatedTile.h b/src/frameworks/CoreImage/include/CoreImage/CIFourfoldTranslatedTile.h
+index 8d487ab36..553d2ad71 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIFourfoldTranslatedTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIFourfoldTranslatedTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIFourfoldTranslatedTile : NSObject
++@interface CIFourfoldTranslatedTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIGammaAdjust.h b/src/frameworks/CoreImage/include/CoreImage/CIGammaAdjust.h
+index 476994ed1..8dc851059 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIGammaAdjust.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIGammaAdjust.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIGammaAdjust : NSObject
++@interface CIGammaAdjust : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIGaussianBlur.h b/src/frameworks/CoreImage/include/CoreImage/CIGaussianBlur.h
+index dde5b7861..f3a91570d 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIGaussianBlur.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIGaussianBlur.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIGaussianBlur : NSObject
++@interface CIGaussianBlur : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIGaussianGradient.h b/src/frameworks/CoreImage/include/CoreImage/CIGaussianGradient.h
+index 6ac6ce7a2..b14cbb798 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIGaussianGradient.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIGaussianGradient.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIGaussianGradient : NSObject
++@interface CIGaussianGradient : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIGlassDistortion.h b/src/frameworks/CoreImage/include/CoreImage/CIGlassDistortion.h
+index 3b3eefe15..6d9ca5be4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIGlassDistortion.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIGlassDistortion.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIGlassDistortion : NSObject
++@interface CIGlassDistortion : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIGlideReflectedTile.h b/src/frameworks/CoreImage/include/CoreImage/CIGlideReflectedTile.h
+index fff186db4..f5ae9fe6f 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIGlideReflectedTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIGlideReflectedTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIGlideReflectedTile : NSObject
++@interface CIGlideReflectedTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIGloom.h b/src/frameworks/CoreImage/include/CoreImage/CIGloom.h
+index dbd1f33f7..90c16535a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIGloom.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIGloom.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIGloom : NSObject
++@interface CIGloom : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHardLightBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIHardLightBlendMode.h
+index 262c55ca1..88c32aef1 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHardLightBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHardLightBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHardLightBlendMode : NSObject
++@interface CIHardLightBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHardMixBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIHardMixBlendMode.h
+index 8d1f738a3..16b6de60e 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHardMixBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHardMixBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHardMixBlendMode : NSObject
++@interface CIHardMixBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHatchedScreen.h b/src/frameworks/CoreImage/include/CoreImage/CIHatchedScreen.h
+index 496ed9ebc..832ad2471 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHatchedScreen.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHatchedScreen.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHatchedScreen : NSObject
++@interface CIHatchedScreen : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHeightFieldFromMask.h b/src/frameworks/CoreImage/include/CoreImage/CIHeightFieldFromMask.h
+index d5e9ed58c..a4a37887a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHeightFieldFromMask.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHeightFieldFromMask.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHeightFieldFromMask : NSObject
++@interface CIHeightFieldFromMask : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHexagonalPixellate.h b/src/frameworks/CoreImage/include/CoreImage/CIHexagonalPixellate.h
+index 5306622ba..32461f95a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHexagonalPixellate.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHexagonalPixellate.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHexagonalPixellate : NSObject
++@interface CIHexagonalPixellate : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHighlightShadowAdjust.h b/src/frameworks/CoreImage/include/CoreImage/CIHighlightShadowAdjust.h
+index 31ee7d757..210efdcda 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHighlightShadowAdjust.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHighlightShadowAdjust.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHighlightShadowAdjust : NSObject
++@interface CIHighlightShadowAdjust : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHistogramDisplayFilter.h b/src/frameworks/CoreImage/include/CoreImage/CIHistogramDisplayFilter.h
+index 8c2a40f5b..e541d833c 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHistogramDisplayFilter.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHistogramDisplayFilter.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHistogramDisplayFilter : NSObject
++@interface CIHistogramDisplayFilter : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHoleDistortion.h b/src/frameworks/CoreImage/include/CoreImage/CIHoleDistortion.h
+index 78584a88e..8d0bcd9b0 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHoleDistortion.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHoleDistortion.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHoleDistortion : NSObject
++@interface CIHoleDistortion : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHueAdjust.h b/src/frameworks/CoreImage/include/CoreImage/CIHueAdjust.h
+index 658405755..27e098e0f 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHueAdjust.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHueAdjust.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHueAdjust : NSObject
++@interface CIHueAdjust : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHueBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIHueBlendMode.h
+index 1d3d989f8..fd1842afb 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHueBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHueBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHueBlendMode : NSObject
++@interface CIHueBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIHueSaturationValueGradient.h b/src/frameworks/CoreImage/include/CoreImage/CIHueSaturationValueGradient.h
+index 8629fb1ce..17fdf6e18 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIHueSaturationValueGradient.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIHueSaturationValueGradient.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIHueSaturationValueGradient : NSObject
++@interface CIHueSaturationValueGradient : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIKaleidoscope.h b/src/frameworks/CoreImage/include/CoreImage/CIKaleidoscope.h
+index 0f0a7bb02..f2a43cddc 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIKaleidoscope.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIKaleidoscope.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIKaleidoscope : NSObject
++@interface CIKaleidoscope : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILightTunnel.h b/src/frameworks/CoreImage/include/CoreImage/CILightTunnel.h
+index 200cff251..3cde662bc 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILightTunnel.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILightTunnel.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILightTunnel : NSObject
++@interface CILightTunnel : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILightenBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CILightenBlendMode.h
+index be744e71b..81b4c1f92 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILightenBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILightenBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILightenBlendMode : NSObject
++@interface CILightenBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILineOverlay.h b/src/frameworks/CoreImage/include/CoreImage/CILineOverlay.h
+index e8f92e220..f024bd1cd 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILineOverlay.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILineOverlay.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILineOverlay : NSObject
++@interface CILineOverlay : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILineScreen.h b/src/frameworks/CoreImage/include/CoreImage/CILineScreen.h
+index 8f70419f2..7d6e475f3 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILineScreen.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILineScreen.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILineScreen : NSObject
++@interface CILineScreen : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILinearBurnBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CILinearBurnBlendMode.h
+index aca9bdd09..62aea11bd 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILinearBurnBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILinearBurnBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILinearBurnBlendMode : NSObject
++@interface CILinearBurnBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILinearDodgeBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CILinearDodgeBlendMode.h
+index f8bc77157..1be1f9f3a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILinearDodgeBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILinearDodgeBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILinearDodgeBlendMode : NSObject
++@interface CILinearDodgeBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILinearGradient.h b/src/frameworks/CoreImage/include/CoreImage/CILinearGradient.h
+index a1ff11067..b030e1f76 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILinearGradient.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILinearGradient.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILinearGradient : NSObject
++@interface CILinearGradient : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILinearLightBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CILinearLightBlendMode.h
+index 9931e9817..34753bfec 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILinearLightBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILinearLightBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILinearLightBlendMode : NSObject
++@interface CILinearLightBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILinearToSRGBToneCurve.h b/src/frameworks/CoreImage/include/CoreImage/CILinearToSRGBToneCurve.h
+index 44249dcb0..0ee7f9ac4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILinearToSRGBToneCurve.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILinearToSRGBToneCurve.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILinearToSRGBToneCurve : NSObject
++@interface CILinearToSRGBToneCurve : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CILuminosityBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CILuminosityBlendMode.h
+index be5c63047..3c0a62086 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CILuminosityBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CILuminosityBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CILuminosityBlendMode : NSObject
++@interface CILuminosityBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMaskToAlpha.h b/src/frameworks/CoreImage/include/CoreImage/CIMaskToAlpha.h
+index 80ecdb231..6ab828fe6 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMaskToAlpha.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMaskToAlpha.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMaskToAlpha : NSObject
++@interface CIMaskToAlpha : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMaskedVariableBlur.h b/src/frameworks/CoreImage/include/CoreImage/CIMaskedVariableBlur.h
+index 6e5a7475d..ad3a2e869 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMaskedVariableBlur.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMaskedVariableBlur.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMaskedVariableBlur : NSObject
++@interface CIMaskedVariableBlur : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMaximumComponent.h b/src/frameworks/CoreImage/include/CoreImage/CIMaximumComponent.h
+index 573a0b891..7bd9cbc9c 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMaximumComponent.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMaximumComponent.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMaximumComponent : NSObject
++@interface CIMaximumComponent : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMaximumCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CIMaximumCompositing.h
+index 0684266ab..828ef199e 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMaximumCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMaximumCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMaximumCompositing : NSObject
++@interface CIMaximumCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMedianFilter.h b/src/frameworks/CoreImage/include/CoreImage/CIMedianFilter.h
+index 89abc7b68..d7eb18cfa 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMedianFilter.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMedianFilter.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMedianFilter : NSObject
++@interface CIMedianFilter : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMinimumComponent.h b/src/frameworks/CoreImage/include/CoreImage/CIMinimumComponent.h
+index 625ec6e13..8b146e13b 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMinimumComponent.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMinimumComponent.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMinimumComponent : NSObject
++@interface CIMinimumComponent : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMinimumCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CIMinimumCompositing.h
+index ee395b279..dddd7307a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMinimumCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMinimumCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMinimumCompositing : NSObject
++@interface CIMinimumCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIModTransition.h b/src/frameworks/CoreImage/include/CoreImage/CIModTransition.h
+index d92ac9938..7acd0425b 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIModTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIModTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIModTransition : NSObject
++@interface CIModTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMorphologyGradient.h b/src/frameworks/CoreImage/include/CoreImage/CIMorphologyGradient.h
+index d3275a3d5..481057b72 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMorphologyGradient.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMorphologyGradient.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMorphologyGradient : NSObject
++@interface CIMorphologyGradient : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMorphologyMaximum.h b/src/frameworks/CoreImage/include/CoreImage/CIMorphologyMaximum.h
+index 6bc322f10..15aa4c530 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMorphologyMaximum.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMorphologyMaximum.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMorphologyMaximum : NSObject
++@interface CIMorphologyMaximum : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMorphologyMinimum.h b/src/frameworks/CoreImage/include/CoreImage/CIMorphologyMinimum.h
+index 529de3e51..afc297213 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMorphologyMinimum.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMorphologyMinimum.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMorphologyMinimum : NSObject
++@interface CIMorphologyMinimum : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMotionBlur.h b/src/frameworks/CoreImage/include/CoreImage/CIMotionBlur.h
+index 8a8308483..fce38a842 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMotionBlur.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMotionBlur.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMotionBlur : NSObject
++@interface CIMotionBlur : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMultiplyBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIMultiplyBlendMode.h
+index f37a93c5f..efb90fd71 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMultiplyBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMultiplyBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMultiplyBlendMode : NSObject
++@interface CIMultiplyBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIMultiplyCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CIMultiplyCompositing.h
+index 7b91e49f5..a22a8deaa 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIMultiplyCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIMultiplyCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIMultiplyCompositing : NSObject
++@interface CIMultiplyCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CINoiseReduction.h b/src/frameworks/CoreImage/include/CoreImage/CINoiseReduction.h
+index 9808a9d77..aa24fcd53 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CINoiseReduction.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CINoiseReduction.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CINoiseReduction : NSObject
++@interface CINoiseReduction : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIOverlayBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIOverlayBlendMode.h
+index 2dbdd6ce5..0c77e553c 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIOverlayBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIOverlayBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIOverlayBlendMode : NSObject
++@interface CIOverlayBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPDF417BarcodeGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CIPDF417BarcodeGenerator.h
+index 65459cb63..4ddd6f686 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPDF417BarcodeGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPDF417BarcodeGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPDF417BarcodeGenerator : NSObject
++@interface CIPDF417BarcodeGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPDF417CodeDescriptor.h b/src/frameworks/CoreImage/include/CoreImage/CIPDF417CodeDescriptor.h
+index ca36d532c..87ac08d72 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPDF417CodeDescriptor.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPDF417CodeDescriptor.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <CoreImage/CIBarcodeDescriptor.h>
+ 
+-@interface CIPDF417CodeDescriptor : NSObject
++@interface CIPDF417CodeDescriptor : CIBarcodeDescriptor
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPageCurlTransition.h b/src/frameworks/CoreImage/include/CoreImage/CIPageCurlTransition.h
+index 8b94ce78d..230fb43bf 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPageCurlTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPageCurlTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPageCurlTransition : NSObject
++@interface CIPageCurlTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPageCurlWithShadowTransition.h b/src/frameworks/CoreImage/include/CoreImage/CIPageCurlWithShadowTransition.h
+index 78044ae85..a386b5941 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPageCurlWithShadowTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPageCurlWithShadowTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPageCurlWithShadowTransition : NSObject
++@interface CIPageCurlWithShadowTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIParallelogramTile.h b/src/frameworks/CoreImage/include/CoreImage/CIParallelogramTile.h
+index adf5fdf2d..54b7269cb 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIParallelogramTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIParallelogramTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIParallelogramTile : NSObject
++@interface CIParallelogramTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveCorrection.h b/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveCorrection.h
+index 9ad508c18..1756deea8 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveCorrection.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveCorrection.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPerspectiveCorrection : NSObject
++@interface CIPerspectiveCorrection : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveTransform.h b/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveTransform.h
+index 3864e8cb5..351c7e1bf 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveTransform.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveTransform.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPerspectiveTransform : NSObject
++@interface CIPerspectiveTransform : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveTransformWithExtent.h b/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveTransformWithExtent.h
+index 101a35bcd..30a9869b0 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveTransformWithExtent.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPerspectiveTransformWithExtent.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPerspectiveTransformWithExtent : NSObject
++@interface CIPerspectiveTransformWithExtent : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectChrome.h b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectChrome.h
+index a7f6d8bb7..7bf0d0084 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectChrome.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectChrome.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPhotoEffectChrome : NSObject
++@interface CIPhotoEffectChrome : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectFade.h b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectFade.h
+index e4acb4a2f..d063774c2 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectFade.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectFade.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPhotoEffectFade : NSObject
++@interface CIPhotoEffectFade : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectInstant.h b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectInstant.h
+index 93950192d..72e495aa4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectInstant.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectInstant.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPhotoEffectInstant : NSObject
++@interface CIPhotoEffectInstant : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectMono.h b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectMono.h
+index bbdc300d4..f4a3e85e1 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectMono.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectMono.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPhotoEffectMono : NSObject
++@interface CIPhotoEffectMono : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectNoir.h b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectNoir.h
+index 2ccee5665..d6ddbc08f 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectNoir.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectNoir.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPhotoEffectNoir : NSObject
++@interface CIPhotoEffectNoir : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectProcess.h b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectProcess.h
+index fe41c7be5..176ea7035 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectProcess.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectProcess.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPhotoEffectProcess : NSObject
++@interface CIPhotoEffectProcess : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectTonal.h b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectTonal.h
+index b91dfb2d5..607fa09cb 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectTonal.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectTonal.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPhotoEffectTonal : NSObject
++@interface CIPhotoEffectTonal : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectTransfer.h b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectTransfer.h
+index 803540bad..1cda00840 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectTransfer.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPhotoEffectTransfer.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPhotoEffectTransfer : NSObject
++@interface CIPhotoEffectTransfer : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPinLightBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIPinLightBlendMode.h
+index 38cd8cc7e..ae932782f 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPinLightBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPinLightBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPinLightBlendMode : NSObject
++@interface CIPinLightBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPinchDistortion.h b/src/frameworks/CoreImage/include/CoreImage/CIPinchDistortion.h
+index aae99f15e..427ccaea8 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPinchDistortion.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPinchDistortion.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPinchDistortion : NSObject
++@interface CIPinchDistortion : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPixellate.h b/src/frameworks/CoreImage/include/CoreImage/CIPixellate.h
+index 8a300acb3..70e1d2765 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPixellate.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPixellate.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPixellate : NSObject
++@interface CIPixellate : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPlusDarkerCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CIPlusDarkerCompositing.h
+index f295bb836..2b76f1b0a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPlusDarkerCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPlusDarkerCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPlusDarkerCompositing : NSObject
++@interface CIPlusDarkerCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPlusLighterCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CIPlusLighterCompositing.h
+index 1b12ef544..6ed73e21e 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPlusLighterCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPlusLighterCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPlusLighterCompositing : NSObject
++@interface CIPlusLighterCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIPointillize.h b/src/frameworks/CoreImage/include/CoreImage/CIPointillize.h
+index bea131b1e..ea096d339 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIPointillize.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIPointillize.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIPointillize : NSObject
++@interface CIPointillize : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIQRCodeGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CIQRCodeGenerator.h
+index a59edcc50..23e9c61b7 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIQRCodeGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIQRCodeGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIQRCodeGenerator : NSObject
++@interface CIQRCodeGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIRadialGradient.h b/src/frameworks/CoreImage/include/CoreImage/CIRadialGradient.h
+index fd2cfe6f5..c134e8b43 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIRadialGradient.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIRadialGradient.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIRadialGradient : NSObject
++@interface CIRadialGradient : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIRandomGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CIRandomGenerator.h
+index f181e7d0e..667c87ef4 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIRandomGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIRandomGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIRandomGenerator : NSObject
++@interface CIRandomGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIRectangleFeature.h b/src/frameworks/CoreImage/include/CoreImage/CIRectangleFeature.h
+index 413acae87..4e70497fd 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIRectangleFeature.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIRectangleFeature.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <CoreImage/CIFeature.h>
+ 
+-@interface CIRectangleFeature : NSObject
++@interface CIRectangleFeature : CIFeature
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIRippleTransition.h b/src/frameworks/CoreImage/include/CoreImage/CIRippleTransition.h
+index bfa5f4eb0..a35c9ceb0 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIRippleTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIRippleTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIRippleTransition : NSObject
++@interface CIRippleTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIRowAverage.h b/src/frameworks/CoreImage/include/CoreImage/CIRowAverage.h
+index b4947fa32..9864b4a09 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIRowAverage.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIRowAverage.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIRowAverage : NSObject
++@interface CIRowAverage : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISRGBToneCurveToLinear.h b/src/frameworks/CoreImage/include/CoreImage/CISRGBToneCurveToLinear.h
+index 4601a9158..85e1ab195 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISRGBToneCurveToLinear.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISRGBToneCurveToLinear.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISRGBToneCurveToLinear : NSObject
++@interface CISRGBToneCurveToLinear : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISaturationBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CISaturationBlendMode.h
+index 2c48a446c..f389c4d73 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISaturationBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISaturationBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISaturationBlendMode : NSObject
++@interface CISaturationBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIScreenBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIScreenBlendMode.h
+index f9764fbf7..be94af723 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIScreenBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIScreenBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIScreenBlendMode : NSObject
++@interface CIScreenBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISepiaTone.h b/src/frameworks/CoreImage/include/CoreImage/CISepiaTone.h
+index 96cd76fd8..662c186df 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISepiaTone.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISepiaTone.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISepiaTone : NSObject
++@interface CISepiaTone : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIShadedMaterial.h b/src/frameworks/CoreImage/include/CoreImage/CIShadedMaterial.h
+index b7fefe7ae..aa1484068 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIShadedMaterial.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIShadedMaterial.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIShadedMaterial : NSObject
++@interface CIShadedMaterial : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISharpenLuminance.h b/src/frameworks/CoreImage/include/CoreImage/CISharpenLuminance.h
+index ff7d83b14..c1a46eadf 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISharpenLuminance.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISharpenLuminance.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISharpenLuminance : NSObject
++@interface CISharpenLuminance : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISixfoldReflectedTile.h b/src/frameworks/CoreImage/include/CoreImage/CISixfoldReflectedTile.h
+index 3e72a461d..8b4b8c99c 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISixfoldReflectedTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISixfoldReflectedTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISixfoldReflectedTile : NSObject
++@interface CISixfoldReflectedTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISixfoldRotatedTile.h b/src/frameworks/CoreImage/include/CoreImage/CISixfoldRotatedTile.h
+index d056bb9bd..70e2f0f31 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISixfoldRotatedTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISixfoldRotatedTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISixfoldRotatedTile : NSObject
++@interface CISixfoldRotatedTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISmoothLinearGradient.h b/src/frameworks/CoreImage/include/CoreImage/CISmoothLinearGradient.h
+index 0a58a524d..30147f493 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISmoothLinearGradient.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISmoothLinearGradient.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISmoothLinearGradient : NSObject
++@interface CISmoothLinearGradient : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISoftLightBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CISoftLightBlendMode.h
+index 88674a209..855825f2c 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISoftLightBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISoftLightBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISoftLightBlendMode : NSObject
++@interface CISoftLightBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISourceAtopCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CISourceAtopCompositing.h
+index ca29fd865..8a7125ae8 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISourceAtopCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISourceAtopCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISourceAtopCompositing : NSObject
++@interface CISourceAtopCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISourceInCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CISourceInCompositing.h
+index 09b3e6c60..08d588d0d 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISourceInCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISourceInCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISourceInCompositing : NSObject
++@interface CISourceInCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISourceOutCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CISourceOutCompositing.h
+index 5ab93b189..287c1c96b 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISourceOutCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISourceOutCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISourceOutCompositing : NSObject
++@interface CISourceOutCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISourceOverCompositing.h b/src/frameworks/CoreImage/include/CoreImage/CISourceOverCompositing.h
+index 9a937f2dd..8912bf5a2 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISourceOverCompositing.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISourceOverCompositing.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISourceOverCompositing : NSObject
++@interface CISourceOverCompositing : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISpotLight.h b/src/frameworks/CoreImage/include/CoreImage/CISpotLight.h
+index 075febf51..172f3b89e 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISpotLight.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISpotLight.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISpotLight : NSObject
++@interface CISpotLight : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIStraightenFilter.h b/src/frameworks/CoreImage/include/CoreImage/CIStraightenFilter.h
+index 2b934790f..ec352531b 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIStraightenFilter.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIStraightenFilter.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIStraightenFilter : NSObject
++@interface CIStraightenFilter : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIStripesGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CIStripesGenerator.h
+index 7d6ecfae4..00dedaa74 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIStripesGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIStripesGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIStripesGenerator : NSObject
++@interface CIStripesGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISubtractBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CISubtractBlendMode.h
+index 112bbd666..b0ade6823 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISubtractBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISubtractBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISubtractBlendMode : NSObject
++@interface CISubtractBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CISwipeTransition.h b/src/frameworks/CoreImage/include/CoreImage/CISwipeTransition.h
+index 61adf6db0..7778268bf 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CISwipeTransition.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CISwipeTransition.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CISwipeTransition : NSObject
++@interface CISwipeTransition : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CITemperatureAndTint.h b/src/frameworks/CoreImage/include/CoreImage/CITemperatureAndTint.h
+index 006734271..876768246 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CITemperatureAndTint.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CITemperatureAndTint.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CITemperatureAndTint : NSObject
++@interface CITemperatureAndTint : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CITextImageGenerator.h b/src/frameworks/CoreImage/include/CoreImage/CITextImageGenerator.h
+index 50a8fb53b..e62455f55 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CITextImageGenerator.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CITextImageGenerator.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CITextImageGenerator : NSObject
++@interface CITextImageGenerator : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIThermal.h b/src/frameworks/CoreImage/include/CoreImage/CIThermal.h
+index a21c54e21..23a1bf53a 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIThermal.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIThermal.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIThermal : NSObject
++@interface CIThermal : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIToneCurve.h b/src/frameworks/CoreImage/include/CoreImage/CIToneCurve.h
+index e968c6a5e..f1f45e5ff 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIToneCurve.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIToneCurve.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIToneCurve : NSObject
++@interface CIToneCurve : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CITorusLensDistortion.h b/src/frameworks/CoreImage/include/CoreImage/CITorusLensDistortion.h
+index 4a1680786..4eff4273d 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CITorusLensDistortion.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CITorusLensDistortion.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CITorusLensDistortion : NSObject
++@interface CITorusLensDistortion : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CITriangleTile.h b/src/frameworks/CoreImage/include/CoreImage/CITriangleTile.h
+index 2ba04d044..3925172c8 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CITriangleTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CITriangleTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CITriangleTile : NSObject
++@interface CITriangleTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CITwelvefoldReflectedTile.h b/src/frameworks/CoreImage/include/CoreImage/CITwelvefoldReflectedTile.h
+index d803f7d9e..d4ef14e6e 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CITwelvefoldReflectedTile.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CITwelvefoldReflectedTile.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CITwelvefoldReflectedTile : NSObject
++@interface CITwelvefoldReflectedTile : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CITwirlDistortion.h b/src/frameworks/CoreImage/include/CoreImage/CITwirlDistortion.h
+index 36fae84d7..bb80dc13f 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CITwirlDistortion.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CITwirlDistortion.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CITwirlDistortion : NSObject
++@interface CITwirlDistortion : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIUnsharpMask.h b/src/frameworks/CoreImage/include/CoreImage/CIUnsharpMask.h
+index ab9577a2e..69e69048d 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIUnsharpMask.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIUnsharpMask.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIUnsharpMask : NSObject
++@interface CIUnsharpMask : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIVibrance.h b/src/frameworks/CoreImage/include/CoreImage/CIVibrance.h
+index 7bafefa6f..de865fa4d 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIVibrance.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIVibrance.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIVibrance : NSObject
++@interface CIVibrance : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIVignette.h b/src/frameworks/CoreImage/include/CoreImage/CIVignette.h
+index 629eb3b8d..fef928bbc 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIVignette.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIVignette.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIVignette : NSObject
++@interface CIVignette : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIVignetteEffect.h b/src/frameworks/CoreImage/include/CoreImage/CIVignetteEffect.h
+index 33e3be04c..b76ff9529 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIVignetteEffect.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIVignetteEffect.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIVignetteEffect : NSObject
++@interface CIVignetteEffect : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIVividLightBlendMode.h b/src/frameworks/CoreImage/include/CoreImage/CIVividLightBlendMode.h
+index 096d1b1dc..7bb5d7add 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIVividLightBlendMode.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIVividLightBlendMode.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIVividLightBlendMode : NSObject
++@interface CIVividLightBlendMode : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIVortexDistortion.h b/src/frameworks/CoreImage/include/CoreImage/CIVortexDistortion.h
+index b134c641d..01c5d8185 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIVortexDistortion.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIVortexDistortion.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIVortexDistortion : NSObject
++@interface CIVortexDistortion : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIWarpKernel.h b/src/frameworks/CoreImage/include/CoreImage/CIWarpKernel.h
+index 4a4cc406e..4ca3e0dd5 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIWarpKernel.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIWarpKernel.h
+@@ -18,7 +18,8 @@
+ */
+ 
+ #include <Foundation/Foundation.h>
++#import <CoreImage/CIKernel.h>
+ 
+-@interface CIWarpKernel : NSObject
++@interface CIWarpKernel : CIKernel
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIWhitePointAdjust.h b/src/frameworks/CoreImage/include/CoreImage/CIWhitePointAdjust.h
+index 550be4c99..d1c1ac892 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIWhitePointAdjust.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIWhitePointAdjust.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIWhitePointAdjust : NSObject
++@interface CIWhitePointAdjust : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIXRay.h b/src/frameworks/CoreImage/include/CoreImage/CIXRay.h
+index 8df21759b..d1d542675 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIXRay.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIXRay.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIXRay : NSObject
++@interface CIXRay : CIFilter
+ 
+ @end
+diff --git a/src/frameworks/CoreImage/include/CoreImage/CIZoomBlur.h b/src/frameworks/CoreImage/include/CoreImage/CIZoomBlur.h
+index f892e0d11..be0468e65 100644
+--- a/src/frameworks/CoreImage/include/CoreImage/CIZoomBlur.h
++++ b/src/frameworks/CoreImage/include/CoreImage/CIZoomBlur.h
+@@ -17,8 +17,8 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <CoreImage/CIFilter.h>
+ 
+-@interface CIZoomBlur : NSObject
++@interface CIZoomBlur : CIFilter
+ 
+ @end

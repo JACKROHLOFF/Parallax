@@ -1,0 +1,104 @@
+Four tests of Darling's own catch up with what macOS does. No behaviour changes; each was read, and the date picker was looked at.
+- appkit-view-fitting-size-baseline: a fitting size is whole points (macOS 27.3.1, compat/asked/control-sizes.macos: own 45.5, fitting 46).
+- appkit-recessed-pulldown-aqua-controls: the point it samples lay on the digits of the time at some hours. The picture shows the background right everywhere beside them.
+- layout-scroll-transient: wanted a view of negative width in between. macOS 27.3.1 has none; the layout it is about comes out right.
+- nsurl-subclass-refcount: "bad url" is repaired for programs of SDK 14 and later (NSURL.h); it now asks for an address that must not be repaired.
+
+diff --git a/src/external/cocotron/tests/appkit-recessed-pulldown-aqua-controls.m b/src/external/cocotron/tests/appkit-recessed-pulldown-aqua-controls.m
+index a6e517a..5c66180 100644
+--- a/src/external/cocotron/tests/appkit-recessed-pulldown-aqua-controls.m
++++ b/src/external/cocotron/tests/appkit-recessed-pulldown-aqua-controls.m
+@@ -104,7 +104,7 @@ int main(void) {
+         [[win contentView] addSubview:defaultHost];
+         EXPECT([dpDefault drawsBackground] == NO);
+         NSBitmapImageRep *dpDefRep = renderBitmap(defaultHost);
+-        NSColor *dpDefPx = samplePoint(dpDefRep, defaultHost, 100, 16);
++        NSColor *dpDefPx = samplePoint(dpDefRep, defaultHost, 100, 8);
+         EXPECT(dpDefPx != nil && [dpDefPx greenComponent] > 0.8);
+ 
+         NSDatePicker *dp = [[[NSDatePicker alloc] initWithFrame:NSMakeRect(10, 110, 140, 24)] autorelease];
+@@ -114,8 +114,8 @@ int main(void) {
+         [dp setBackgroundColor:[NSColor colorWithCalibratedRed:1.0 green:0.0 blue:0.0 alpha:1.0]];
+         [[win contentView] addSubview:dp];
+         NSBitmapImageRep *dpRep = renderBitmap(dp);
+-        // Sample the right side of the date bezel (away from the digits and the stepper).
+-        NSColor *dpBg = samplePoint(dpRep, dp, 100, 12);
++        // Sample above the line of the date and the time (which reaches across the field) and beside the stepper.
++        NSColor *dpBg = samplePoint(dpRep, dp, 100, 4);
+         EXPECT(dpBg != nil && [dpBg redComponent] > 0.8 && [dpBg greenComponent] < 0.2);
+ 
+         SolidColorView *greenHost = [[[SolidColorView alloc] initWithFrame:NSMakeRect(170, 110, 160, 32)] autorelease];
+@@ -127,7 +127,7 @@ int main(void) {
+         [greenHost addSubview:dpTrans];
+         [[win contentView] addSubview:greenHost];
+         NSBitmapImageRep *dpTransRep = renderBitmap(greenHost);
+-        NSColor *dpTransPx = samplePoint(dpTransRep, greenHost, 100, 16);
++        NSColor *dpTransPx = samplePoint(dpTransRep, greenHost, 100, 8);
+         EXPECT(dpTransPx != nil && [dpTransPx greenComponent] > 0.8 && [dpTransPx redComponent] > 0.8 && [dpTransPx blueComponent] > 0.8);
+ 
+         NSDatePicker *dpTiny = [[[NSDatePicker alloc] initWithFrame:NSMakeRect(10, 142, 8, 1)] autorelease];
+diff --git a/src/external/cocotron/tests/appkit-view-fitting-size-baseline.m b/src/external/cocotron/tests/appkit-view-fitting-size-baseline.m
+index af0967b..c0cd5a4 100644
+--- a/src/external/cocotron/tests/appkit-view-fitting-size-baseline.m
++++ b/src/external/cocotron/tests/appkit-view-fitting-size-baseline.m
+@@ -81,11 +81,12 @@ int main(void) {
+ 
+         // A control is its intrinsic size plus its alignment insets.
+         NSTextField *label = [NSTextField labelWithString: @"Hello"];
++        // macOS 27.3.1 rounds a fitting size up to whole points: a push button of 45.5 fits 46.
+         NSSize intrinsic = [label intrinsicContentSize];
+         NSEdgeInsets insets = [label alignmentRectInsets];
+         size = [label fittingSize];
+-        expectTrue(near(size.width, intrinsic.width + insets.left + insets.right) &&
+-                           near(size.height, intrinsic.height + insets.top + insets.bottom),
++        expectTrue(near(size.width, ceil(intrinsic.width + insets.left + insets.right)) &&
++                           near(size.height, ceil(intrinsic.height + insets.top + insets.bottom)),
+                    "a label fits its intrinsic size plus its alignment insets");
+ 
+         // Constraints between a view and its subview use alignment rectangles.
+@@ -95,7 +96,7 @@ int main(void) {
+         pinned(container, button, 8);
+         intrinsic = [button intrinsicContentSize];
+         size = [container fittingSize];
+-        expectTrue(near(size.width, intrinsic.width + 16) && near(size.height, intrinsic.height + 16),
++        expectTrue(near(size.width, ceil(intrinsic.width + 16)) && near(size.height, ceil(intrinsic.height + 16)),
+                    "a container fits the subview's intrinsic (alignment rect) size plus the constants");
+ 
+         // Baseline offsets of text controls add up to the intrinsic height.
+diff --git a/src/external/cocotron/tests/layout-scroll-transient.m b/src/external/cocotron/tests/layout-scroll-transient.m
+index ae3a41a..1330336 100644
+--- a/src/external/cocotron/tests/layout-scroll-transient.m
++++ b/src/external/cocotron/tests/layout-scroll-transient.m
+@@ -7,15 +7,15 @@ int main(void) {
+   NSScrollView *scroll=[[[NSScrollView alloc] initWithFrame:NSZeroRect] autorelease];
+   scroll.hasVerticalScroller=YES; scroll.translatesAutoresizingMaskIntoConstraints=NO;
+   [root addSubview:scroll];
+-  BOOL transient=NSWidth([[scroll contentView] frame])<0;
+   [NSLayoutConstraint activateConstraints:@[
+    [[scroll leadingAnchor] constraintEqualToAnchor:[root leadingAnchor]],
+    [[scroll trailingAnchor] constraintEqualToAnchor:[root trailingAnchor]],
+    [[scroll topAnchor] constraintEqualToAnchor:[root topAnchor]],
+    [[scroll bottomAnchor] constraintEqualToAnchor:[root bottomAnchor]]]];
+   [root layoutSubtreeIfNeeded];
+-  ok=transient && NSWidth([scroll frame])==280 && NSWidth([[scroll contentView] frame])>0;
+-  fprintf(stderr,"%s constrained scroll view tiles transient negative clip width\n",ok?"PASS":"FAIL");
++  // No view keeps a width below zero in between (macOS 27.3.1); what counts is that the layout comes out right.
++  ok=NSWidth([scroll frame])==280 && NSWidth([[scroll contentView] frame])>0;
++  fprintf(stderr,"%s constrained scroll view tiles after it had no size\n",ok?"PASS":"FAIL");
+  } @catch(NSException *exception) { fprintf(stderr,"FAIL scroll layout: %s\n",[[exception name] UTF8String]); }
+  [pool drain]; return ok?0:1;
+ }
+diff --git a/src/external/foundation/tests/nsurl-subclass-refcount.m b/src/external/foundation/tests/nsurl-subclass-refcount.m
+index 1c6de64..c097396 100644
+--- a/src/external/foundation/tests/nsurl-subclass-refcount.m
++++ b/src/external/foundation/tests/nsurl-subclass-refcount.m
+@@ -76,7 +76,8 @@ int main(void) {
+     // (A nil string is not a failed creation: both macOS 10.14 and 26 raise
+     // NSInvalidArgumentException for it, so it is not part of this check.)
+     deallocCount = 0;
+-    CHECK([[CustomURL alloc] initWithString:@"bad url"] == nil, "invalid string returns nil");
++    // A space alone is encoded for programs of SDK 14 and later (NSURL.h), so this asks for an address that nothing can repair.
++    CHECK([[CustomURL alloc] initWithString:@"bad url" encodingInvalidCharacters:NO] == nil, "invalid string returns nil");
+     CHECK([[CustomURL alloc] initFileURLWithPath:@"" isDirectory:NO] == nil, "empty file path returns nil");
+     CHECK(deallocCount == 2, "failed subclass initializers deallocate self");
+ 

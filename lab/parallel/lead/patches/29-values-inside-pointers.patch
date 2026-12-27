@@ -1,0 +1,238 @@
+Values inside pointers work, and dates are such values.
+
+Two faults, one behind the other. (1) On x86_64 the mark of a tagged pointer is its lowest bit. Our clang takes for granted
+that `this` is aligned, so it knew that bit to be 0 and dropped every question for it in the runtime's C++ part: object_getClass,
+retain, release, weak references and associated objects all read such a pointer as an address. Nobody noticed, because (2) no
+class of Darling ever made one. On macOS nearly every date is one (__NSTaggedDate, macOS 27.3.1, compat/asked/url-keys.macos),
+so releasing a date once too often harms nobody there. OpenJDK's event loop (LWCToolkit_doAWTRunLoopImpl) does exactly that:
+Java programs with a window died here as soon as they drained the pool.
+
+The layout of the 60 bits is LLDB's open source's (Plugins/Language/ObjC/Cocoa.cpp) as KSCrash quotes it.
+Test: corefoundation/tests/dates-in-pointers.m, dies before, passes after. Not yet run on macOS.
+Seen: Freeplane died in 3 of 3 runs before, in 0 of 2 after. Its window is still wrong (all red), which is another fault.
+
+diff --git a/src/external/corefoundation/NSDate.m b/src/external/corefoundation/NSDate.m
+index 5758d8d..8dbc71a 100644
+--- a/src/external/corefoundation/NSDate.m
++++ b/src/external/corefoundation/NSDate.m
+@@ -13,6 +13,7 @@
+ NSString *const NSSystemClockDidChangeNotification = @"NSSystemClockDidChangeNotification";
+ #import "ForFoundationOnly.h"
+ #import <sys/time.h>
++#import <objc/objc-internal.h>
+ 
+ CF_PRIVATE
+ @interface __NSPlaceholderDate : NSDate
+@@ -25,6 +26,54 @@ CF_PRIVATE
+ }
+ @end
+ 
++#if OBJC_HAVE_TAGGED_POINTERS
++#define DATES_IN_POINTERS 1
++#endif
++
++#if DATES_IN_POINTERS
++/* Nearly every date is no object in memory but a value inside the pointer, of the class __NSTaggedDate (macOS 27.3.1 names
++   it for the dates of files). Nobody can release such a date once too often, and programs do: OpenJDK's event loop
++   (LWCToolkit_doAWTRunLoopImpl) releases dates that aren't its own, unnoticed on macOS. The 60 bits are laid out as LLDB's
++   open source reads them (lldb/source/Plugins/Language/ObjC/Cocoa.cpp), since crash reporters inside programs read them the
++   same way: 52 of fraction, 7 of exponent (signed, from 0x3ef), 1 of sign; no bit at all is 0. */
++CF_PRIVATE
++@interface __NSTaggedDate : NSDate
++@end
++
++typedef union {
++    NSTimeInterval time;
++    struct { uint64_t fraction : 52, exponent : 11, sign : 1; } bits;
++} DateBits;
++
++#define DATE_EXPONENT_BASE 0x3ef
++
++/* nil if this time doesn't fit into a pointer. */
++static id dateInPointer(NSTimeInterval time)
++{
++    if (!_objc_taggedPointersEnabled()) return nil;
++    DateBits date = { .time = time };
++    uintptr_t payload = 0;
++    if (time != 0 || date.bits.sign)
++    {
++        int exponent = (int)date.bits.exponent - DATE_EXPONENT_BASE;
++        if (exponent < -64 || exponent > 63) return nil;
++        payload = (uintptr_t)date.bits.fraction | (uintptr_t)(exponent & 0x7f) << 52 | (uintptr_t)date.bits.sign << 59;
++        if (payload == 0) return nil;       // would read as 0
++    }
++    return (id)_objc_makeTaggedPointer(OBJC_TAG_NSDate, payload);
++}
++
++static NSTimeInterval timeInPointer(id pointer)
++{
++    uintptr_t payload = _objc_getTaggedPointerValue((const void *)pointer);
++    if (payload == 0) return 0;
++    int exponent = (int)(payload >> 52 & 0x7f);
++    if (exponent > 63) exponent -= 128;
++    DateBits date = { .bits = { .fraction = payload & ((1ULL << 52) - 1), .exponent = (uint64_t)(exponent + DATE_EXPONENT_BASE), .sign = payload >> 59 & 1 } };
++    return date.time;
++}
++#endif
++
+ #define NSTimeInterval1970 978307200.0
+ #define NSTimeIntervalDistantFuture 63113904000.0
+ #define NSTimeIntervalDistantPast (-63114076800.0)
+@@ -364,6 +413,32 @@ CF_PRIVATE
+ 
+ @end
+ 
++#if DATES_IN_POINTERS
++@implementation __NSTaggedDate
++
+++ (void)load
++{
++    if (_objc_taggedPointersEnabled()) _objc_registerTaggedPointerClass(OBJC_TAG_NSDate, self);
++}
++
+++ (id)allocWithZone:(NSZone *)zone
++{
++    return [__NSPlaceholderDate immutablePlaceholder];
++}
++
+++ (BOOL)automaticallyNotifiesObserversForKey:(NSString *)key
++{
++    return NO;
++}
++
++- (NSTimeInterval)timeIntervalSinceReferenceDate
++{
++    return timeInPointer(self);
++}
++
++@end
++#endif
++
+ @implementation __NSPlaceholderDate
+ 
+ + (id)immutablePlaceholder
+@@ -390,6 +465,10 @@ SINGLETON_RR()
+ 
+ - (id)initWithTimeIntervalSinceReferenceDate:(NSTimeInterval)t
+ {
++#if DATES_IN_POINTERS
++    id date = dateInPointer(t);
++    if (date != nil) return date;
++#endif
+     return (id)[__NSDate __new:t];
+ }
+ 
+diff --git a/src/external/corefoundation/tests/dates-in-pointers.m b/src/external/corefoundation/tests/dates-in-pointers.m
+new file mode 100644
+index 0000000..06fa0bd
+--- /dev/null
++++ b/src/external/corefoundation/tests/dates-in-pointers.m
+@@ -0,0 +1,54 @@
++// Dates are values inside their pointers (__NSTaggedDate), as on macOS: they keep their time to the last bit, and releasing
++// one too often harms nobody. OpenJDK's event loop does that, and every Java program with a window relies on it.
++#import <Foundation/Foundation.h>
++
++static int wrong;
++#define CHECK(what, ...) do { if (!(what)) { wrong++; printf("wrong: " __VA_ARGS__); printf("\n"); } } while (0)
++
++static uint64_t bits(double d) { uint64_t b; memcpy(&b, &d, 8); return b; }
++
++static void there_and_back(double time) {
++    NSDate *date = [[NSDate alloc] initWithTimeIntervalSinceReferenceDate:time];
++    CHECK(bits(date.timeIntervalSinceReferenceDate) == bits(time), "%a became %a", time, date.timeIntervalSinceReferenceDate);
++    CHECK(bits(CFDateGetAbsoluteTime((CFDateRef)date)) == bits(time), "%a became %a for CoreFoundation", time, CFDateGetAbsoluteTime((CFDateRef)date));
++    [date release];
++}
++
++int main(void) {
++    @autoreleasepool {
++        double times[] = { 0, -0.0, 1, -1, 0.1, 63113904000.0, -63114076800.0, 819878400.123456, -978307200, 1e-300, 1e300, 0x1p-16, -0x1p-16, 0x1p-80, 0x1.8p-80,
++            0x1p-81, 0x1p47, 0x1p48, 0x1.fffffffffffffp47, INFINITY, -INFINITY, 5e-324 };
++        for (size_t i = 0; i < sizeof times / sizeof *times; i++) there_and_back(times[i]);
++        srandom(7);
++        for (int i = 0; i < 200000; i++) {
++            uint64_t b = (uint64_t)random() << 42 ^ (uint64_t)random() << 21 ^ (uint64_t)random(); double d; memcpy(&d, &b, 8);
++            if (d == d) there_and_back(d);
++            there_and_back((random() - 1e9) / 977.0);
++        }
++
++        NSDate *now = [NSDate date], *same = [NSDate dateWithTimeIntervalSinceReferenceDate:now.timeIntervalSinceReferenceDate], *later = [now dateByAddingTimeInterval:2];
++        CHECK([NSStringFromClass(object_getClass(now)) isEqual:@"__NSTaggedDate"], "the class of a date is %s", object_getClassName(now));
++        CHECK([now isKindOfClass:[NSDate class]], "not a date");
++        CHECK([now isEqual:same] && now.hash == same.hash && CFEqual(now, same) && CFHash(now) == CFHash(same), "equal dates differ");
++        CHECK([now compare:later] == NSOrderedAscending && [later timeIntervalSinceDate:now] == 2 && [now earlierDate:later] == now, "the order of dates");
++        CHECK(CFGetTypeID(now) == CFDateGetTypeID(), "the type of a date");
++        CHECK([[NSDate dateWithTimeIntervalSinceReferenceDate:0].description isEqual:@"2001-01-01 00:00:00 +0000"], "describes itself as %s", [NSDate dateWithTimeIntervalSinceReferenceDate:0].description.UTF8String);
++
++        NSDictionary *plist = @{@"when": [NSDate dateWithTimeIntervalSinceReferenceDate:819878400]};
++        for (NSNumber *format in @[@(NSPropertyListXMLFormat_v1_0), @(NSPropertyListBinaryFormat_v1_0)]) {
++            NSData *data = [NSPropertyListSerialization dataWithPropertyList:plist format:format.unsignedIntegerValue options:0 error:NULL];
++            CHECK([[NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL] isEqual:plist], "a property list of format %s", format.description.UTF8String);
++        }
++        NSData *archive = [NSKeyedArchiver archivedDataWithRootObject:now requiringSecureCoding:YES error:NULL];
++        CHECK([[NSKeyedUnarchiver unarchivedObjectOfClass:[NSDate class] fromData:archive error:NULL] isEqual:now], "archived and read back");
++        NSArray *several = [NSArray arrayWithObjects:now, same, later, nil];
++        CHECK([[[NSDictionary dictionaryWithObject:@1 forKey:now] objectForKey:same] isEqual:@1] && [[NSSet setWithArray:several] count] == 2, "as a key");
++        id kept = now; CHECK([[[now copy] autorelease] isEqual:kept], "a copy");
++
++        for (int i = 0; i < 100; i++) { NSDate *mine = [NSDate dateWithTimeIntervalSinceNow:i]; [mine release]; [mine release]; CFRelease(mine); }
++        @autoreleasepool { for (int i = 0; i < 1000; i++) [[NSDate dateWithTimeIntervalSinceNow:i] release]; }
++        [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
++    }
++    printf(wrong ? "%d wrong\n" : "dates in pointers: ok\n", wrong);
++    return wrong != 0;
++}
+diff --git a/src/external/objc4/runtime/objc-object.h b/src/external/objc4/runtime/objc-object.h
+index 111800d..60a8f92 100644
+--- a/src/external/objc4/runtime/objc-object.h
++++ b/src/external/objc4/runtime/objc-object.h
+@@ -73,13 +73,23 @@ objc_object::isClass()
+ 
+ #if SUPPORT_TAGGED_POINTERS
+ 
++// The compiler may take for granted that `this` is aligned as an object in memory is, and a tagged pointer isn't: where the
++// tag is the lowest bit (x86_64), clang knows that bit to be 0 and drops every question whether it is set. So its knowledge
++// about the pointer has to end before the pointer is looked at.
++static ALWAYS_INLINE const void *
++withoutAlignment(const void *pointer)
++{
++    asm("" : "+r" (pointer));
++    return pointer;
++}
++
+ inline Class
+ objc_object::getIsa() 
+ {
+     if (fastpath(!isTaggedPointer())) return ISA();
+ 
+     extern objc_class OBJC_CLASS_$___NSUnrecognizedTaggedPointer;
+-    uintptr_t slot, ptr = (uintptr_t)this;
++    uintptr_t slot, ptr = (uintptr_t)withoutAlignment(this);
+     Class cls;
+ 
+     slot = (ptr >> _OBJC_TAG_SLOT_SHIFT) & _OBJC_TAG_SLOT_MASK;
+@@ -100,13 +110,13 @@ objc_object::isaBits() const
+ inline bool 
+ objc_object::isTaggedPointer() 
+ {
+-    return _objc_isTaggedPointer(this);
++    return _objc_isTaggedPointer(withoutAlignment(this));
+ }
+ 
+ inline bool
+ objc_object::isTaggedPointerOrNil()
+ {
+-    return _objc_isTaggedPointerOrNil(this);
++    return _objc_isTaggedPointerOrNil(withoutAlignment(this));
+ }
+ 
+ inline bool 
+@@ -118,7 +128,7 @@ objc_object::isBasicTaggedPointer()
+ inline bool 
+ objc_object::isExtTaggedPointer() 
+ {
+-    uintptr_t ptr = _objc_decodeTaggedPointer(this);
++    uintptr_t ptr = _objc_decodeTaggedPointer(withoutAlignment(this));
+     return (ptr & _OBJC_TAG_EXT_MASK) == _OBJC_TAG_EXT_MASK;
+ }
+ 

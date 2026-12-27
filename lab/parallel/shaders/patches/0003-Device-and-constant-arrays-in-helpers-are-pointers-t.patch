@@ -1,0 +1,212 @@
+From 82ac72351fd67bef1d5a88bd421b9ee302f96ea8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:21:28 +0000
+Subject: [PATCH] Device and constant arrays in helpers are pointers to a
+ struct around them
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/normalize.cpp | 97 +++++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 77 insertions(+), 20 deletions(-)
+
+diff --git a/src/normalize.cpp b/src/normalize.cpp
+index c8349c27..5f876ccb 100644
+--- a/src/normalize.cpp
++++ b/src/normalize.cpp
+@@ -1,6 +1,7 @@
+ #include "normalize.h"
+ 
+ #include <algorithm>
++#include <deque>
+ #include <functional>
+ #include <map>
+ #include <set>
+@@ -615,7 +616,8 @@ public:
+ 			for (size_t i = 0; i < helper.parameters.size(); ++i) {
+ 				const Form form = formOf(helper.parameters[i]);
+ 				if (form != Form::Kept) {
+-					_taken[helper.name][i] = form;
++					_written.push_back(helper.parameters[i].type);
++					_taken[helper.name][i] = { form, &_written.back() };
+ 				}
+ 			}
+ 		}
+@@ -633,7 +635,8 @@ public:
+ 			const auto found = _taken.find(helper.name);
+ 			for (size_t i = 0; found != _taken.end() && i < helper.parameters.size(); ++i) {
+ 				const auto form = found->second.find(i);
+-				if (form != found->second.end() && form->second != formOf(helper.parameters[i])) {
++				if (form != found->second.end() && (form->second.first != formOf(helper.parameters[i])
++						|| (form->second.first == Form::Whole && !sameArray(*form->second.second, helper.parameters[i].type)))) {
+ 					refuse(helper, i);
+ 				}
+ 			}
+@@ -651,8 +654,10 @@ private:
+ 
+ 	TranslationUnit& _unit;
+ 	std::set<std::string> _globals;
+-	std::map<std::string, std::map<size_t, Form>> _taken;
+-	size_t _wholeArrays = 0;
++	// By a helper's name and a parameter's place: what the parameter becomes, and the type it was written with.
++	std::map<std::string, std::map<size_t, std::pair<Form, const Type*>>> _taken;
++	std::deque<Type> _written;
++	std::vector<std::pair<Type, std::string>> _wholeArrays;
+ 
+ 	static bool isWholeArray(const Parameter& parameter) {
+ 		return parameter.type.isStdArray && parameter.type.arrayLength && parameter.type.resource == ResourceKind::None
+@@ -664,8 +669,11 @@ private:
+ 		if (parameter.name == "this") {
+ 			return Form::Kept;
+ 		}
+-		return isArrayPointer(parameter.type) && !parameter.isReference ? Form::ArrayPointer
+-			: parameter.isThreadgroupReference() ? Form::Reference : Form::Kept;
++		if (isArrayPointer(parameter.type) && !parameter.isReference) {
++			return parameter.type.addressSpace == AddressSpace::Device || parameter.type.addressSpace == AddressSpace::Constant
++				? Form::Whole : Form::ArrayPointer;
++		}
++		return parameter.isThreadgroupReference() ? Form::Reference : Form::Kept;
+ 	}
+ 
+ 	[[noreturn]] static void refuse(const FunctionDecl& function, size_t index) {
+@@ -676,7 +684,7 @@ private:
+ 				"reference that another variable hides, which is not lowered");
+ 		}
+ 		const std::string what = "parameter \"" + parameter.name + "\" of helper function \"" + function.name + "\" ";
+-		if (formOf(parameter) == Form::ArrayPointer) {
++		if (formOf(parameter) != Form::Reference) {
+ 			throw CompileError(what + "is a pointer to or an array of array<T, N>, which is not lowered");
+ 		}
+ 		throw CompileError(what + "is in the threadgroup address space, which a helper function does not take yet");
+@@ -684,20 +692,44 @@ private:
+ 
+ 	static constexpr const char* kElements = "elements";
+ 
++	static bool sameArray(const Type& one, const Type& other) {
++		return one.arrayLength == other.arrayLength && one.innerArrayLengths == other.innerArrayLengths
++			&& one.scalar == other.scalar && one.vectorWidth == other.vectorWidth && one.matrixColumns == other.matrixColumns
++			&& one.isPacked == other.isPacked && one.namedType == other.namedType && one.isAtomic == other.isAtomic
++			&& one.enumName == other.enumName && one.aligned == other.aligned;
++	}
++
+ 	// The struct that holds just this array.
+ 	std::string structAround(const Type& array) {
++		for (const auto& entry: _wholeArrays) {
++			if (sameArray(entry.first, array)) {
++				return entry.second;
++			}
++		}
+ 		StructField field;
+ 		field.type = array;
+ 		field.type.isPointer = field.type.isPointerConst = field.type.isConst = field.type.coherent = false;
+ 		field.type.addressSpace = AddressSpace::None;
+ 		field.name = kElements;
+ 		StructDecl decl;
+-		decl.name = "whole array " + std::to_string(_wholeArrays++);
++		decl.name = "whole array " + std::to_string(_wholeArrays.size());
+ 		decl.fields.push_back(std::move(field));
++		_wholeArrays.emplace_back(array, decl.name);
+ 		_unit.structs.push_back(std::move(decl));
+ 		return _unit.structs.back().name;
+ 	}
+ 
++	Type pointerAround(const Type& array) {
++		Type whole;
++		whole.namedType = structAround(array);
++		whole.isPointer = true;
++		whole.isConst = array.isConst;
++		whole.isPointerConst = array.isPointerConst;
++		whole.coherent = array.coherent;
++		whole.addressSpace = array.addressSpace;
++		return whole;
++	}
++
+ 	static ExpressionPtr elementsOf(ExpressionPtr pointer) {
+ 		auto expression = std::make_unique<Expression>();
+ 		expression->kind = ExpressionKind::Member;
+@@ -707,9 +739,37 @@ private:
+ 		return expression;
+ 	}
+ 
++	// The address of an array in device or constant memory as a pointer to the struct around it.
++	ExpressionPtr wholeAt(ExpressionPtr pointer, const Type& array, const Visit& visit) {
++		ExpressionPtr place;
++		if (isAddressOf(*pointer)) {
++			place = std::move(pointer->left);
++		} else {
++			place = dereference(std::move(pointer));
++		}
++		visit(place);
++		const size_t line = place->line;
++		auto first = dereference(std::move(place)); // the first element, which has an address
++		first->isDereference = false;
++		auto address = std::make_unique<Expression>();
++		address->kind = ExpressionKind::Unary;
++		address->unaryOperator = UnaryOperator::AddressOf;
++		address->line = line;
++		address->left = std::move(first);
++		auto cast = std::make_unique<Expression>();
++		cast->kind = ExpressionKind::Construct;
++		cast->isPointerCast = true;
++		cast->line = line;
++		cast->constructType = pointerAround(array);
++		cast->constructType->isPointerConst = false;
++		cast->arguments.push_back(std::move(address));
++		return cast;
++	}
++
+ 	void rewrite(FunctionDecl& function, bool helper) {
+ 		const Names names(function, _globals);
+ 		std::map<std::string, Form> own;
++		std::map<std::string, const Type*> whole;
+ 		for (size_t i = 0; i < function.parameters.size(); ++i) {
+ 			Parameter& parameter = function.parameters[i];
+ 			Form form = formOf(parameter);
+@@ -725,6 +785,7 @@ private:
+ 			}
+ 			if (!parameter.name.empty()) {
+ 				own[parameter.name] = form;
++				whole[parameter.name] = &parameter.type;
+ 			}
+ 		}
+ 
+@@ -764,7 +825,7 @@ private:
+ 				return;
+ 			}
+ 			if (expression.kind == ExpressionKind::Call && expression.left->kind == ExpressionKind::Identifier) {
+-				std::map<size_t, Form> wanted;
++				std::map<size_t, std::pair<Form, const Type*>> wanted;
+ 				for (const std::string& name: calledNames(expression)) {
+ 					if (const auto found = _taken.find(name); found != _taken.end()) {
+ 						wanted.insert(found->second.begin(), found->second.end());
+@@ -775,7 +836,11 @@ private:
+ 					const auto form = wanted.find(i);
+ 					if (form == wanted.end()) {
+ 						visit(argument);
+-					} else if (form->second == Form::ArrayPointer) {
++					} else if (form->second.first == Form::Whole) {
++						if (!isOwn(*argument, Form::Whole) || !sameArray(*form->second.second, *whole[argument->name])) {
++							argument = wholeAt(std::move(argument), *form->second.second, visit);
++						}
++					} else if (form->second.first == Form::ArrayPointer) {
+ 						if (isAddressOf(*argument)) {
+ 							ExpressionPtr place = std::move(argument->left);
+ 							argument = std::move(place);
+@@ -817,16 +882,8 @@ private:
+ 
+ 		for (Parameter& parameter: function.parameters) {
+ 			const Form form = formOf(parameter);
+-			if (!helper && isWholeArray(parameter)) {
+-				Type whole;
+-				whole.scalar = ScalarKind::Void;
+-				whole.namedType = structAround(parameter.type);
+-				whole.isPointer = true;
+-				whole.isConst = parameter.type.isConst;
+-				whole.isPointerConst = parameter.type.isPointerConst;
+-				whole.coherent = parameter.type.coherent;
+-				whole.addressSpace = parameter.type.addressSpace;
+-				parameter.type = std::move(whole);
++			if (form == Form::Whole || (!helper && isWholeArray(parameter))) {
++				parameter.type = pointerAround(parameter.type);
+ 				parameter.isReference = false;
+ 			} else if (form == Form::ArrayPointer && helper) {
+ 				parameter.type.isPointer = parameter.type.isPointerConst = false;

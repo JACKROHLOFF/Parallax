@@ -1,0 +1,230 @@
+Paths: links, tilde and /private
+
+stringByResolvingSymlinksInPath was realpath(): it gave back a path untouched when anything in it was missing, made relative paths absolute,
+and answered /private/tmp for /tmp. Now as the public reference says (tilde, links, "." and "..", the missing rest only tidied, /private
+goes if the rest names a file); stringByStandardizingPath leaves /private out too, and "~name" isn't taken for the own home folder.
+macOS 27.3.1: "~/x//y/../z.tar.gz" gives HOME/x/z.tar.gz (compat/calls). Test: tests/nsstring-resolving-symlinks.m
+
+diff --git a/src/external/foundation/src/NSPathStore.h b/src/external/foundation/src/NSPathStore.h
+index 9ba588995..eb993ebea 100644
+--- a/src/external/foundation/src/NSPathStore.h
++++ b/src/external/foundation/src/NSPathStore.h
+@@ -6,6 +6,7 @@
+ #import <dispatch/dispatch.h>
+ #endif
+ #import <alloca.h>
++#import <sys/stat.h>
+ 
+ #define BUG_COMPLIANT_PATH_MAX 1024
+ 
+@@ -89,6 +90,10 @@ static inline NSUInteger _NSExpandTildeInPath(unichar *buffer, NSUInteger length
+     {
+         return length;
+     }
++    if (length > 1 && buffer[1] != PATH_SEP)
++    {
++        return length; // "~name" is another user's home folder; NSString's own method looks that up
++    }
+     NSString *homeDir = NSHomeDirectory();
+     NSUInteger homeLen = [homeDir length];
+     memmove(&buffer[homeLen - 1], buffer, length * sizeof(unichar)); // chop off the ~
+@@ -96,6 +101,22 @@ static inline NSUInteger _NSExpandTildeInPath(unichar *buffer, NSUInteger length
+     return homeLen + length - 1;
+ }
+ 
++// Public reference of stringByStandardizingPath and stringByResolvingSymlinksInPath: an initial /private goes "if the result still
++// indicates an existing file or directory", so that /private/tmp and /tmp are the same path.
++static NSString *_NSPathWithoutPrivate(NSString *path)
++{
++    if ([path hasPrefix:@"/private/"])
++    {
++        NSString *shorter = [path substringFromIndex:8];
++        struct stat info;
++        if (lstat([shorter UTF8String], &info) == 0)
++        {
++            return shorter;
++        }
++    }
++    return path;
++}
++
+ static NSString *_NSStandardizePathUsingCache(NSString *self, BOOL useCache)
+ {
+     static NSCache *standardizedPathCache = nil;
+@@ -110,7 +131,7 @@ static NSString *_NSStandardizePathUsingCache(NSString *self, BOOL useCache)
+         result = [standardizedPathCache objectForKey:self];
+         if (result != nil)
+         {
+-            return result;
++            return _NSPathWithoutPrivate(result);
+         }
+     }
+     NSUInteger capacity = MAX([self length], BUG_COMPLIANT_PATH_MAX);
+@@ -151,7 +172,7 @@ static NSString *_NSStandardizePathUsingCache(NSString *self, BOOL useCache)
+         [standardizedPathCache setObject:result forKey:key cost:length];
+         [key release];
+     }
+-    return result;
++    return _NSPathWithoutPrivate(result); // asked each time: a file can come and go
+ }
+ 
+ #pragma clang diagnostic pop
+diff --git a/src/external/foundation/src/NSString.m b/src/external/foundation/src/NSString.m
+index d2f1c3c05..b70fb5416 100644
+--- a/src/external/foundation/src/NSString.m
++++ b/src/external/foundation/src/NSString.m
+@@ -30,6 +30,9 @@
+ #import "CFStringTokenizer.h"
+ #import "NSBOMEncoding.h"
+ #import "NSRangeCheck.h"
++#import "NSPathStore.h"
++#import <sys/param.h>
++#import <unistd.h>
+ #import "ForFoundationOnly.h"
+ 
+ #if !DARLING_NO_LIBDISPATCH
+@@ -1383,19 +1386,82 @@ SINGLETON_RR()
+     return self;
+ }
+ 
++// Public reference: expands an initial tilde, follows every symbolic link and takes out "." and "..", "if possible": what doesn't exist is
++// only tidied, and a relative path stays one. An initial /private goes when the rest names a file, so /tmp stays /tmp.
++// macOS 27.3.1: "~/x//y/../z.tar.gz", of which nothing exists, gives the home folder and "/x/z.tar.gz" (compat/calls).
++// Test: tests/nsstring-resolving-symlinks.m
+ - (NSString *)stringByResolvingSymlinksInPath
+ {
+-    NSString* rv;
+-    const char* path = [self UTF8String];
+-    char* resolved = realpath(path, NULL);
+-
+-    if (resolved == NULL)
+-        return self;
+-
+-    rv = [NSString stringWithUTF8String: resolved];
+-    free(resolved);
++    NSString *start = [self stringByExpandingTildeInPath];
++    if ([start length] == 0)
++    {
++        return @"";
++    }
++    NSMutableArray *left = [NSMutableArray array]; // what is still to be walked, the next one last
++    for (NSString *part in [[start componentsSeparatedByString:@"/"] reverseObjectEnumerator])
++    {
++        [left addObject:part];
++    }
++    BOOL absolute = [start hasPrefix:@"/"];
++    NSMutableString *done = [NSMutableString stringWithString:absolute ? @"/" : @""];
++    int links = 0;
++    while ([left count] > 0)
++    {
++        NSString *part = [[[left lastObject] retain] autorelease];
++        [left removeLastObject];
++        if ([part length] == 0 || [part isEqualToString:@"."])
++        {
++            continue;
++        }
++        NSUInteger length = [done length];
++        if ([part isEqualToString:@".."])
++        {
++            NSRange slash = [done rangeOfString:@"/" options:NSBackwardsSearch];
++            NSString *last = slash.location == NSNotFound ? done : [done substringFromIndex:slash.location + 1];
++            if (absolute || (length > 0 && ![last isEqualToString:@".."]))
++            {
++                NSUInteger keep = slash.location == NSNotFound ? 0 : MAX(slash.location, absolute ? 1 : 0);
++                [done deleteCharactersInRange:NSMakeRange(keep, length - keep)];
++                continue;
++            }
++        }
++        if (length > 0 && ![done hasSuffix:@"/"])
++        {
++            [done appendString:@"/"];
++        }
++        [done appendString:part];
+ 
+-    return rv ?: self;
++        char target[PATH_MAX];
++        ssize_t size = readlink([done UTF8String], target, sizeof(target) - 1);
++        if (size <= 0)
++        {
++            continue; // no link, or nothing there
++        }
++        target[size] = '\0';
++        NSString *to = [NSString stringWithUTF8String:target];
++        if (to == nil || ++links > MAXSYMLINKS)
++        {
++            return self;
++        }
++        if ([to hasPrefix:@"/"])
++        {
++            absolute = YES;
++            [done setString:@"/"];
++        }
++        else
++        {
++            [done deleteCharactersInRange:NSMakeRange(length, [done length] - length)];
++        }
++        for (NSString *next in [[to componentsSeparatedByString:@"/"] reverseObjectEnumerator])
++        {
++            [left addObject:next];
++        }
++    }
++    if ([done length] == 0)
++    {
++        return @".";
++    }
++    return _NSPathWithoutPrivate([NSString stringWithString:done]);
+ }
+ 
+ - (NSString *)stringByAppendingString:(NSString *)str
+diff --git a/src/external/foundation/tests/nsstring-resolving-symlinks.m b/src/external/foundation/tests/nsstring-resolving-symlinks.m
+new file mode 100644
+index 000000000..fb2153437
+--- /dev/null
++++ b/src/external/foundation/tests/nsstring-resolving-symlinks.m
+@@ -0,0 +1,46 @@
++// stringByResolvingSymlinksInPath and stringByStandardizingPath (public reference: a tilde is expanded, links are followed, "." and ".." go,
++// what doesn't exist is only tidied, /private goes if the rest names a file). Same output on macOS and here.
++#import <Foundation/Foundation.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++static int failed;
++static void expect(NSString *path, NSString *wanted, NSString *got)
++{
++    if (![got isEqual:wanted]) { failed++; printf("FAIL: %s gives %s, not %s\n", path.UTF8String, got.UTF8String, wanted.UTF8String); }
++}
++
++int main(void)
++{
++    @autoreleasepool
++    {
++        char folder[] = "/tmp/resolve-XXXXXX";
++        if (mkdtemp(folder) == NULL) { perror("mkdtemp"); return 1; }
++        NSString *top = @(folder);
++        NSString *(^in)(NSString *) = ^(NSString *name) { return [top stringByAppendingFormat:@"/%@", name]; };
++        mkdir(in(@"real").UTF8String, 0755);
++        mkdir(in(@"real/sub").UTF8String, 0755);
++        symlink("real/sub", in(@"relative").UTF8String);
++        symlink(in(@"real").UTF8String, in(@"absolute").UTF8String);
++        symlink("again", in(@"again").UTF8String);
++        [@"x" writeToFile:in(@"real/file") atomically:NO encoding:NSUTF8StringEncoding error:NULL];
++        NSDictionary *resolved = @{
++            in(@"real/file"): in(@"real/file"),
++            in(@"absolute/file"): in(@"real/file"),
++            in(@"relative"): in(@"real/sub"),
++            in(@"relative/../file"): in(@"real/file"),
++            in(@"absolute/./sub//"): in(@"real/sub"),
++            in(@"again"): in(@"again"),
++            [@"/private" stringByAppendingString:in(@"absolute")]: in(@"real"),
++            @"/": @"/", @"": @"", @"/nowhere//at/../all/": @"/nowhere/all", @"nowhere/at/../all": @"nowhere/all",
++            @"~/x-nowhere//y/../z": [NSHomeDirectory() stringByAppendingString:@"/x-nowhere/z"],
++            @"/private/x-nowhere": @"/private/x-nowhere",
++        };
++        for (NSString *path in resolved) expect(path, resolved[path], path.stringByResolvingSymlinksInPath);
++        NSDictionary *standard = @{ in(@"absolute/a/../file"): in(@"absolute/file"), [@"/private" stringByAppendingString:top]: top, @"/private/x-nowhere": @"/private/x-nowhere" };
++        for (NSString *path in standard) expect(path, standard[path], path.stringByStandardizingPath);
++        [NSFileManager.defaultManager removeItemAtPath:top error:NULL];
++    }
++    puts(failed ? "FAILED" : "PASS");
++    return failed != 0;
++}

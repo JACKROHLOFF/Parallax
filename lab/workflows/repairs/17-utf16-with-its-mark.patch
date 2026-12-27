@@ -1,0 +1,63 @@
+diff --git a/src/external/foundation/src/NSString.m b/src/external/foundation/src/NSString.m
+index ac1af284e..53077108e 100644
+--- a/src/external/foundation/src/NSString.m
++++ b/src/external/foundation/src/NSString.m
+@@ -1905,14 +1905,17 @@ CF_INLINE Boolean isALineSeparatorTypeCharacter(UniChar ch, Boolean includeLineE
+     NSUInteger length = [self length];
+     CFStringEncoding enc = cfEncodingOf(encoding);
+     CFIndex byteLength = 0;
+-    CFIndex converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, false, enc, lossy ? lossByteFor(encoding) : 0, NULL, 0, &byteLength);
++    // The documentation: an external representation, "with a byte order marker, if necessary, to indicate endianness", so that it can be written to a file safely. Without it a text saved as UTF-16 is garbled when it is opened again.
++    // Test: tests/nsstring-data-byte-order-mark.m
++    Boolean external = enc == kCFStringEncodingUTF16 || enc == kCFStringEncodingUTF32;
++    CFIndex converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, external, enc, lossy ? lossByteFor(encoding) : 0, NULL, 0, &byteLength);
+     if (converted != length)
+     {
+         return nil;
+     }
+ 
+     NSMutableData *data = [[NSMutableData alloc] initWithLength:byteLength];
+-    converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, false, enc, lossy ? lossByteFor(encoding) : 0, [data mutableBytes], byteLength, NULL);
++    converted = __CFStringEncodeByteStream((CFStringRef)self, 0, length, external, enc, lossy ? lossByteFor(encoding) : 0, [data mutableBytes], byteLength, NULL);
+     if (converted != length)
+     {
+         [NSException raise:NSInternalInconsistencyException format:@"Unable to convert all of the characters expected"];
+diff --git a/src/external/foundation/tests/nsstring-data-byte-order-mark.m b/src/external/foundation/tests/nsstring-data-byte-order-mark.m
+new file mode 100644
+index 000000000..e6bf64bcb
+--- /dev/null
++++ b/src/external/foundation/tests/nsstring-data-byte-order-mark.m
+@@ -0,0 +1,33 @@
++// data-byte-order-mark.m: a string as data in UTF-16 or UTF-32 without a named order starts with the mark that says which it is, as NSString documents; the kinds that name their order, and UTF-8, have none; and it reads back as it was, also through a file.
++//   clang -o t data-byte-order-mark.m -framework Foundation && ./t
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++int main(void) { @autoreleasepool { NSString *s = @"Z\u00e9\U0001F600"; struct { NSStringEncoding e; const char *name; int mark; size_t all; } k[] = { { NSUTF16StringEncoding, "UTF-16", 2, 10 }, { NSUTF32StringEncoding, "UTF-32", 4, 16 }, { NSUTF16LittleEndianStringEncoding, "UTF-16, small end first", 0, 8 }, { NSUTF16BigEndianStringEncoding, "UTF-16, big end first", 0, 8 }, { NSUTF8StringEncoding, "UTF-8", 0, 7 } };
++  for (int i = 0; i < 5; i++) for (int lossy = 0; lossy < 2; lossy++) { NSData *d = [s dataUsingEncoding: k[i].e allowLossyConversion: lossy]; const unsigned char *b = [d bytes]; expect([d length] == k[i].all, k[i].name, "%lu bytes, expected %zu", (unsigned long)[d length], k[i].all); if (k[i].mark && [d length] > 4) { unsigned short m; memcpy(&m, b, 2); expect(m == 0xFEFF, "  with its mark", "%02x %02x", b[0], b[1]); } NSString *r = [[[NSString alloc] initWithData: d encoding: k[i].e] autorelease]; expect([r isEqual: s], "  and back", "\"%s\"", [r UTF8String]); }
++  expect([s lengthOfBytesUsingEncoding: NSUTF16StringEncoding] == 8, "the length asked for is without a mark", "%lu", (unsigned long)[s lengthOfBytesUsingEncoding: NSUTF16StringEncoding]);
++  NSString *p = [scratch() stringByAppendingPathComponent: @"u"]; [s writeToFile: p atomically: YES encoding: NSUTF16StringEncoding error: NULL]; NSStringEncoding e = 0; NSString *r = [NSString stringWithContentsOfFile: p usedEncoding: &e error: NULL]; expect([r isEqual: s], "written to a file and read without saying how", "\"%s\", %lx", [r UTF8String], (unsigned long)e); [[NSFileManager defaultManager] removeItemAtPath: scratch() error: NULL];
++} return finish(); }

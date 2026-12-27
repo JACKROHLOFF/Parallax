@@ -1,0 +1,805 @@
+# macOS 27.3, arm64
+CAST(a, NSString): string (     3,     1,     2,     2 )
+CAST(a, NSMutableString): string (     3,     1,     2,     2 )
+CAST(a, NSNumber): NSInternalInconsistencyException: Don't know how to cast ((     3,     1,     2,     2 )) into type "NSNumber"
+CAST(a, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast ((     3,     1,     2,     2 )) into type "NSDecimalNumber"
+CAST(a, NSDate): NSInternalInconsistencyException: Don't know how to cast ((     3,     1,     2,     2 )) into type "NSDate"
+CAST(a, Class): NSInternalInconsistencyException: Cannot cast non string value "(     3,     1,     2,     2 )"
+CAST(a, NSUUID): NSInternalInconsistencyException: Don't know how to cast ((     3,     1,     2,     2 )) into type "NSUUID"
+CAST(a, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(a, NSData): NSInternalInconsistencyException: Don't know how to cast ((     3,     1,     2,     2 )) into type "NSData"
+CAST(a, NSArray): NSInternalInconsistencyException: Don't know how to cast ((     3,     1,     2,     2 )) into type "NSArray"
+CAST(a, NSSet): NSInternalInconsistencyException: Don't know how to cast ((     3,     1,     2,     2 )) into type "NSSet"
+CAST(a, NSObject): NSInternalInconsistencyException: Don't know how to cast ((     3,     1,     2,     2 )) into type "NSObject"
+CAST(a, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(b, NSString): string 1
+CAST(b, NSMutableString): string 1
+CAST(b, NSNumber): bool 1
+CAST(b, NSDecimalNumber): decimal 1
+CAST(b, NSDate): date 1
+CAST(b, Class): NSInternalInconsistencyException: Cannot cast non string value "1"
+CAST(b, NSUUID): NSInternalInconsistencyException: Don't know how to cast (1) into type "NSUUID"
+CAST(b, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(b, NSData): NSInternalInconsistencyException: Don't know how to cast (1) into type "NSData"
+CAST(b, NSArray): NSInternalInconsistencyException: Don't know how to cast (1) into type "NSArray"
+CAST(b, NSSet): NSInternalInconsistencyException: Don't know how to cast (1) into type "NSSet"
+CAST(b, NSObject): NSInternalInconsistencyException: Don't know how to cast (1) into type "NSObject"
+CAST(b, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(c, NSString): string É à ß
+CAST(c, NSMutableString): string É à ß
+CAST(c, NSNumber): NSInternalInconsistencyException: Don't know how to cast (É à ß) into type "NSNumber"
+CAST(c, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast (É à ß) into type "NSDecimalNumber"
+CAST(c, NSDate): nil 
+CAST(c, Class): nil 
+CAST(c, NSUUID): NSInternalInconsistencyException: Don't know how to cast (É à ß) into type "NSUUID"
+CAST(c, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(c, NSData): NSInternalInconsistencyException: Don't know how to cast (É à ß) into type "NSData"
+CAST(c, NSArray): NSInternalInconsistencyException: Don't know how to cast (É à ß) into type "NSArray"
+CAST(c, NSSet): NSInternalInconsistencyException: Don't know how to cast (É à ß) into type "NSSet"
+CAST(c, NSObject): NSInternalInconsistencyException: Don't know how to cast (É à ß) into type "NSObject"
+CAST(c, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(d, NSString): string 2001-01-01 00:00:03 +0000
+CAST(d, NSMutableString): string 2001-01-01 00:00:03 +0000
+CAST(d, NSNumber): real 3.5
+CAST(d, NSDecimalNumber): decimal 2001
+CAST(d, NSDate): date 3.5
+CAST(d, Class): NSInternalInconsistencyException: Cannot cast non string value "2001-01-01 00:00:03 +0000"
+CAST(d, NSUUID): NSInternalInconsistencyException: Don't know how to cast (2001-01-01 00:00:03 +0000) into type "NSUUID"
+CAST(d, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(d, NSData): NSInternalInconsistencyException: Don't know how to cast (2001-01-01 00:00:03 +0000) into type "NSData"
+CAST(d, NSArray): NSInternalInconsistencyException: Don't know how to cast (2001-01-01 00:00:03 +0000) into type "NSArray"
+CAST(d, NSSet): NSInternalInconsistencyException: Don't know how to cast (2001-01-01 00:00:03 +0000) into type "NSSet"
+CAST(d, NSObject): NSInternalInconsistencyException: Don't know how to cast (2001-01-01 00:00:03 +0000) into type "NSObject"
+CAST(d, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(dn, NSString): string 9.25
+CAST(dn, NSMutableString): string 9.25
+CAST(dn, NSNumber): decimal 9.25
+CAST(dn, NSDecimalNumber): decimal 9.25
+CAST(dn, NSDate): date 9.25
+CAST(dn, Class): NSInternalInconsistencyException: Cannot cast non string value "9.25"
+CAST(dn, NSUUID): NSInternalInconsistencyException: Don't know how to cast (9.25) into type "NSUUID"
+CAST(dn, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(dn, NSData): NSInternalInconsistencyException: Don't know how to cast (9.25) into type "NSData"
+CAST(dn, NSArray): NSInternalInconsistencyException: Don't know how to cast (9.25) into type "NSArray"
+CAST(dn, NSSet): NSInternalInconsistencyException: Don't know how to cast (9.25) into type "NSSet"
+CAST(dn, NSObject): NSInternalInconsistencyException: Don't know how to cast (9.25) into type "NSObject"
+CAST(dn, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(e, NSString): string 
+CAST(e, NSMutableString): string 
+CAST(e, NSNumber): NSInternalInconsistencyException: Don't know how to cast () into type "NSNumber"
+CAST(e, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast () into type "NSDecimalNumber"
+CAST(e, NSDate): nil 
+CAST(e, Class): nil 
+CAST(e, NSUUID): NSInternalInconsistencyException: Don't know how to cast () into type "NSUUID"
+CAST(e, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(e, NSData): NSInternalInconsistencyException: Don't know how to cast () into type "NSData"
+CAST(e, NSArray): NSInternalInconsistencyException: Don't know how to cast () into type "NSArray"
+CAST(e, NSSet): NSInternalInconsistencyException: Don't know how to cast () into type "NSSet"
+CAST(e, NSObject): NSInternalInconsistencyException: Don't know how to cast () into type "NSObject"
+CAST(e, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(f, NSString): string 1.5
+CAST(f, NSMutableString): string 1.5
+CAST(f, NSNumber): real 1.5
+CAST(f, NSDecimalNumber): decimal 1.5
+CAST(f, NSDate): date 789336000
+CAST(f, Class): nil 
+CAST(f, NSUUID): NSInternalInconsistencyException: Don't know how to cast (1.5) into type "NSUUID"
+CAST(f, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(f, NSData): NSInternalInconsistencyException: Don't know how to cast (1.5) into type "NSData"
+CAST(f, NSArray): NSInternalInconsistencyException: Don't know how to cast (1.5) into type "NSArray"
+CAST(f, NSSet): NSInternalInconsistencyException: Don't know how to cast (1.5) into type "NSSet"
+CAST(f, NSObject): NSInternalInconsistencyException: Don't know how to cast (1.5) into type "NSObject"
+CAST(f, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(g, NSString): string {(     4 )}
+CAST(g, NSMutableString): string {(     4 )}
+CAST(g, NSNumber): NSInternalInconsistencyException: Don't know how to cast ({(     4 )}) into type "NSNumber"
+CAST(g, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast ({(     4 )}) into type "NSDecimalNumber"
+CAST(g, NSDate): NSInternalInconsistencyException: Don't know how to cast ({(     4 )}) into type "NSDate"
+CAST(g, Class): NSInternalInconsistencyException: Cannot cast non string value "{(     4 )}"
+CAST(g, NSUUID): NSInternalInconsistencyException: Don't know how to cast ({(     4 )}) into type "NSUUID"
+CAST(g, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(g, NSData): NSInternalInconsistencyException: Don't know how to cast ({(     4 )}) into type "NSData"
+CAST(g, NSArray): NSInternalInconsistencyException: Don't know how to cast ({(     4 )}) into type "NSArray"
+CAST(g, NSSet): NSInternalInconsistencyException: Don't know how to cast ({(     4 )}) into type "NSSet"
+CAST(g, NSObject): NSInternalInconsistencyException: Don't know how to cast ({(     4 )}) into type "NSObject"
+CAST(g, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(k, NSString): string {     p = 1; }
+CAST(k, NSMutableString): string {     p = 1; }
+CAST(k, NSNumber): NSInternalInconsistencyException: Don't know how to cast ({     p = 1; }) into type "NSNumber"
+CAST(k, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast ({     p = 1; }) into type "NSDecimalNumber"
+CAST(k, NSDate): NSInternalInconsistencyException: Don't know how to cast ({     p = 1; }) into type "NSDate"
+CAST(k, Class): NSInternalInconsistencyException: Cannot cast non string value "{     p = 1; }"
+CAST(k, NSUUID): NSInternalInconsistencyException: Don't know how to cast ({     p = 1; }) into type "NSUUID"
+CAST(k, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(k, NSData): NSInternalInconsistencyException: Don't know how to cast ({     p = 1; }) into type "NSData"
+CAST(k, NSArray): NSInternalInconsistencyException: Don't know how to cast ({     p = 1; }) into type "NSArray"
+CAST(k, NSSet): NSInternalInconsistencyException: Don't know how to cast ({     p = 1; }) into type "NSSet"
+CAST(k, NSObject): NSInternalInconsistencyException: Don't know how to cast ({     p = 1; }) into type "NSObject"
+CAST(k, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(l, NSString): string http://x/
+CAST(l, NSMutableString): string http://x/
+CAST(l, NSNumber): NSInternalInconsistencyException: Don't know how to cast (http://x/) into type "NSNumber"
+CAST(l, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast (http://x/) into type "NSDecimalNumber"
+CAST(l, NSDate): NSInternalInconsistencyException: Don't know how to cast (http://x/) into type "NSDate"
+CAST(l, Class): NSInternalInconsistencyException: Cannot cast non string value "http://x/"
+CAST(l, NSUUID): NSInternalInconsistencyException: Don't know how to cast (http://x/) into type "NSUUID"
+CAST(l, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(l, NSData): NSInternalInconsistencyException: Don't know how to cast (http://x/) into type "NSData"
+CAST(l, NSArray): NSInternalInconsistencyException: Don't know how to cast (http://x/) into type "NSArray"
+CAST(l, NSSet): NSInternalInconsistencyException: Don't know how to cast (http://x/) into type "NSSet"
+CAST(l, NSObject): NSInternalInconsistencyException: Don't know how to cast (http://x/) into type "NSObject"
+CAST(l, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(m, NSString): string -3.7
+CAST(m, NSMutableString): string -3.7
+CAST(m, NSNumber): real -3.7
+CAST(m, NSDecimalNumber): decimal -3.7
+CAST(m, NSDate): date -3.7
+CAST(m, Class): NSInternalInconsistencyException: Cannot cast non string value "-3.7"
+CAST(m, NSUUID): NSInternalInconsistencyException: Don't know how to cast (-3.7) into type "NSUUID"
+CAST(m, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(m, NSData): NSInternalInconsistencyException: Don't know how to cast (-3.7) into type "NSData"
+CAST(m, NSArray): NSInternalInconsistencyException: Don't know how to cast (-3.7) into type "NSArray"
+CAST(m, NSSet): NSInternalInconsistencyException: Don't know how to cast (-3.7) into type "NSSet"
+CAST(m, NSObject): NSInternalInconsistencyException: Don't know how to cast (-3.7) into type "NSObject"
+CAST(m, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(n, NSString): string 7
+CAST(n, NSMutableString): string 7
+CAST(n, NSNumber): int 7
+CAST(n, NSDecimalNumber): decimal 7
+CAST(n, NSDate): date 7
+CAST(n, Class): NSInternalInconsistencyException: Cannot cast non string value "7"
+CAST(n, NSUUID): NSInternalInconsistencyException: Don't know how to cast (7) into type "NSUUID"
+CAST(n, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(n, NSData): NSInternalInconsistencyException: Don't know how to cast (7) into type "NSData"
+CAST(n, NSArray): NSInternalInconsistencyException: Don't know how to cast (7) into type "NSArray"
+CAST(n, NSSet): NSInternalInconsistencyException: Don't know how to cast (7) into type "NSSet"
+CAST(n, NSObject): NSInternalInconsistencyException: Don't know how to cast (7) into type "NSObject"
+CAST(n, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(nothing, NSString): nil 
+CAST(nothing, NSMutableString): nil 
+CAST(nothing, NSNumber): NSInternalInconsistencyException: Don't know how to cast ((null)) into type "NSNumber"
+CAST(nothing, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast ((null)) into type "NSDecimalNumber"
+CAST(nothing, NSDate): NSInternalInconsistencyException: Don't know how to cast ((null)) into type "NSDate"
+CAST(nothing, Class): NSInternalInconsistencyException: Cannot cast non string value "(null)"
+CAST(nothing, NSUUID): NSInternalInconsistencyException: Don't know how to cast ((null)) into type "NSUUID"
+CAST(nothing, NSURL): NSInvalidArgumentException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: nil string parameter
+CAST(nothing, NSData): NSInternalInconsistencyException: Don't know how to cast ((null)) into type "NSData"
+CAST(nothing, NSArray): NSInternalInconsistencyException: Don't know how to cast ((null)) into type "NSArray"
+CAST(nothing, NSSet): NSInternalInconsistencyException: Don't know how to cast ((null)) into type "NSSet"
+CAST(nothing, NSObject): NSInternalInconsistencyException: Don't know how to cast ((null)) into type "NSObject"
+CAST(nothing, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(q, NSString): string {length = 2, bytes = 0x6162}
+CAST(q, NSMutableString): string {length = 2, bytes = 0x6162}
+CAST(q, NSNumber): NSInternalInconsistencyException: Don't know how to cast ({length = 2, bytes =
+CAST(q, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast ({length = 2, bytes =
+CAST(q, NSDate): NSInternalInconsistencyException: Don't know how to cast ({length = 2, bytes =
+CAST(q, Class): NSInternalInconsistencyException: Cannot cast non string value "{length = 2, bytes =
+CAST(q, NSUUID): NSInternalInconsistencyException: Don't know how to cast ({length = 2, bytes =
+CAST(q, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(q, NSData): NSInternalInconsistencyException: Don't know how to cast ({length = 2, bytes =
+CAST(q, NSArray): NSInternalInconsistencyException: Don't know how to cast ({length = 2, bytes =
+CAST(q, NSSet): NSInternalInconsistencyException: Don't know how to cast ({length = 2, bytes =
+CAST(q, NSObject): NSInternalInconsistencyException: Don't know how to cast ({length = 2, bytes =
+CAST(q, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(r, NSString): string 2.5
+CAST(r, NSMutableString): string 2.5
+CAST(r, NSNumber): real 2.5
+CAST(r, NSDecimalNumber): decimal 2.5
+CAST(r, NSDate): date 2.5
+CAST(r, Class): NSInternalInconsistencyException: Cannot cast non string value "2.5"
+CAST(r, NSUUID): NSInternalInconsistencyException: Don't know how to cast (2.5) into type "NSUUID"
+CAST(r, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(r, NSData): NSInternalInconsistencyException: Don't know how to cast (2.5) into type "NSData"
+CAST(r, NSArray): NSInternalInconsistencyException: Don't know how to cast (2.5) into type "NSArray"
+CAST(r, NSSet): NSInternalInconsistencyException: Don't know how to cast (2.5) into type "NSSet"
+CAST(r, NSObject): NSInternalInconsistencyException: Don't know how to cast (2.5) into type "NSObject"
+CAST(r, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(s, NSString): string 12
+CAST(s, NSMutableString): string 12
+CAST(s, NSNumber): int 12
+CAST(s, NSDecimalNumber): decimal 12
+CAST(s, NSDate): date 818798400
+CAST(s, Class): nil 
+CAST(s, NSUUID): NSInternalInconsistencyException: Don't know how to cast (12) into type "NSUUID"
+CAST(s, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(s, NSData): NSInternalInconsistencyException: Don't know how to cast (12) into type "NSData"
+CAST(s, NSArray): NSInternalInconsistencyException: Don't know how to cast (12) into type "NSArray"
+CAST(s, NSSet): NSInternalInconsistencyException: Don't know how to cast (12) into type "NSSet"
+CAST(s, NSObject): NSInternalInconsistencyException: Don't know how to cast (12) into type "NSObject"
+CAST(s, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(t, NSString): string text
+CAST(t, NSMutableString): string text
+CAST(t, NSNumber): NSInternalInconsistencyException: Don't know how to cast (text) into type "NSNumber"
+CAST(t, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast (text) into type "NSDecimalNumber"
+CAST(t, NSDate): nil 
+CAST(t, Class): nil 
+CAST(t, NSUUID): NSInternalInconsistencyException: Don't know how to cast (text) into type "NSUUID"
+CAST(t, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(t, NSData): NSInternalInconsistencyException: Don't know how to cast (text) into type "NSData"
+CAST(t, NSArray): NSInternalInconsistencyException: Don't know how to cast (text) into type "NSArray"
+CAST(t, NSSet): NSInternalInconsistencyException: Don't know how to cast (text) into type "NSSet"
+CAST(t, NSObject): NSInternalInconsistencyException: Don't know how to cast (text) into type "NSObject"
+CAST(t, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(u, NSString): string 00000000-0000-0000-0000-000000000001
+CAST(u, NSMutableString): string 00000000-0000-0000-0000-000000000001
+CAST(u, NSNumber): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSNumber"
+CAST(u, NSDecimalNumber): decimal 0
+CAST(u, NSDate): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSDate"
+CAST(u, Class): NSInternalInconsistencyException: Cannot cast non string value "00000000-0000-0000-0000-000000000001"
+CAST(u, NSUUID): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSUUID"
+CAST(u, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(u, NSData): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSData"
+CAST(u, NSArray): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSArray"
+CAST(u, NSSet): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSSet"
+CAST(u, NSObject): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSObject"
+CAST(u, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(us, NSString): string 00000000-0000-0000-0000-000000000001
+CAST(us, NSMutableString): string 00000000-0000-0000-0000-000000000001
+CAST(us, NSNumber): decimal 0
+CAST(us, NSDecimalNumber): decimal 0
+CAST(us, NSDate): nil 
+CAST(us, Class): nil 
+CAST(us, NSUUID): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSUUID"
+CAST(us, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(us, NSData): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSData"
+CAST(us, NSArray): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSArray"
+CAST(us, NSSet): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSSet"
+CAST(us, NSObject): NSInternalInconsistencyException: Don't know how to cast (00000000-0000-0000-0000-000000000001) into type "NSObject"
+CAST(us, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(w, NSString): string (     b,     a )
+CAST(w, NSMutableString): string (     b,     a )
+CAST(w, NSNumber): NSInternalInconsistencyException: Don't know how to cast ((     b,     a )) into type "NSNumber"
+CAST(w, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast ((     b,     a )) into type "NSDecimalNumber"
+CAST(w, NSDate): NSInternalInconsistencyException: Don't know how to cast ((     b,     a )) into type "NSDate"
+CAST(w, Class): NSInternalInconsistencyException: Cannot cast non string value "(     b,     a )"
+CAST(w, NSUUID): NSInternalInconsistencyException: Don't know how to cast ((     b,     a )) into type "NSUUID"
+CAST(w, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(w, NSData): NSInternalInconsistencyException: Don't know how to cast ((     b,     a )) into type "NSData"
+CAST(w, NSArray): NSInternalInconsistencyException: Don't know how to cast ((     b,     a )) into type "NSArray"
+CAST(w, NSSet): NSInternalInconsistencyException: Don't know how to cast ((     b,     a )) into type "NSSet"
+CAST(w, NSObject): NSInternalInconsistencyException: Don't know how to cast ((     b,     a )) into type "NSObject"
+CAST(w, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(x, NSString): string <null>
+CAST(x, NSMutableString): string <null>
+CAST(x, NSNumber): NSInternalInconsistencyException: Don't know how to cast (<null>) into type "NSNumber"
+CAST(x, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast (<null>) into type "NSDecimalNumber"
+CAST(x, NSDate): NSInternalInconsistencyException: Don't know how to cast (<null>) into type "NSDate"
+CAST(x, Class): NSInternalInconsistencyException: Cannot cast non string value "<null>"
+CAST(x, NSUUID): NSInternalInconsistencyException: Don't know how to cast (<null>) into type "NSUUID"
+CAST(x, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(x, NSData): NSInternalInconsistencyException: Don't know how to cast (<null>) into type "NSData"
+CAST(x, NSArray): NSInternalInconsistencyException: Don't know how to cast (<null>) into type "NSArray"
+CAST(x, NSSet): NSInternalInconsistencyException: Don't know how to cast (<null>) into type "NSSet"
+CAST(x, NSObject): NSInternalInconsistencyException: Don't know how to cast (<null>) into type "NSObject"
+CAST(x, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+CAST(z, NSString): string ( )
+CAST(z, NSMutableString): string ( )
+CAST(z, NSNumber): NSInternalInconsistencyException: Don't know how to cast (( )) into type "NSNumber"
+CAST(z, NSDecimalNumber): NSInternalInconsistencyException: Don't know how to cast (( )) into type "NSDecimalNumber"
+CAST(z, NSDate): NSInternalInconsistencyException: Don't know how to cast (( )) into type "NSDate"
+CAST(z, Class): NSInternalInconsistencyException: Cannot cast non string value "( )"
+CAST(z, NSUUID): NSInternalInconsistencyException: Don't know how to cast (( )) into type "NSUUID"
+CAST(z, NSURL): NSGenericException: *** -[NSURL initWithString:relativeToURL:encodingInvalidCharacters:]: object already initialized
+CAST(z, NSData): NSInternalInconsistencyException: Don't know how to cast (( )) into type "NSData"
+CAST(z, NSArray): NSInternalInconsistencyException: Don't know how to cast (( )) into type "NSArray"
+CAST(z, NSSet): NSInternalInconsistencyException: Don't know how to cast (( )) into type "NSSet"
+CAST(z, NSObject): NSInternalInconsistencyException: Don't know how to cast (( )) into type "NSObject"
+CAST(z, NoSuchClass): NSInternalInconsistencyException: Cannot cast to class "NoSuchClass" which does not exist
+length(s): int 2
+length(t): int 4
+length(e): int 0
+length(c): int 5
+length(n): NSInvalidArgumentException: Can't apply length: to a non-string
+length(r): NSInvalidArgumentException: Can't apply length: to a non-string
+length(m): NSInvalidArgumentException: Can't apply length: to a non-string
+length(b): NSInvalidArgumentException: Can't apply length: to a non-string
+length(d): NSInvalidArgumentException: Can't apply length: to a non-string
+length(a): NSInvalidArgumentException: Can't apply length: to a non-string
+length(w): NSInvalidArgumentException: Can't apply length: to a non-string
+length(z): NSInvalidArgumentException: Can't apply length: to a non-string
+length(g): NSInvalidArgumentException: Can't apply length: to a non-string
+length(x): NSInvalidArgumentException: Can't apply length: to a non-string
+length(dn): NSInvalidArgumentException: Can't apply length: to a non-string
+length(nothing): NSInvalidArgumentException: Can't apply length: to a non-string
+canonical(s): string 12
+canonical(t): string text
+canonical(e): string 
+canonical(c): string e a ss
+canonical(n): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(r): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(m): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(b): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(d): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(a): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(w): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(z): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(g): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(x): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(dn): NSInvalidArgumentException: Can't canonicalize non-strings
+canonical(nothing): NSInvalidArgumentException: Can't canonicalize non-strings
+uppercase(s): string 12
+uppercase(t): string TEXT
+uppercase(e): string 
+uppercase(c): string É À SS
+uppercase(n): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(r): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(m): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(b): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(d): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(a): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(w): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(z): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(g): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(x): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(dn): NSInvalidArgumentException: Can't uppercase non-string
+uppercase(nothing): NSInvalidArgumentException: Can't uppercase non-string
+lowercase(s): string 12
+lowercase(t): string text
+lowercase(e): string 
+lowercase(c): string é à ß
+lowercase(n): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(r): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(m): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(b): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(d): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(a): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(w): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(z): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(g): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(x): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(dn): NSInvalidArgumentException: Can't lowercase non-string
+lowercase(nothing): NSInvalidArgumentException: Can't lowercase non-string
+abs(s): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(t): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(e): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(c): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(n): int 7
+abs(r): real 2.5
+abs(m): real 3.7
+abs(b): NSInvalidArgumentException: Unknown number type or nil passed to arithmetic function expression.
+abs(d): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(a): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(w): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(z): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(g): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(x): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+abs(dn): real 9.25
+abs(nothing): NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+sqrt(s): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(t): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(e): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(c): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(n): real 2.645751311064591
+sqrt(r): real 1.58113883008419
+sqrt(m): real nan
+sqrt(b): real 1
+sqrt(d): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(a): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(w): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(z): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(g): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(x): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sqrt(dn): real 3.04138126514911
+sqrt(nothing): NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+floor(s): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(t): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(e): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(c): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(n): real 7
+floor(r): real 2
+floor(m): real -4
+floor(b): real 1
+floor(d): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(a): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(w): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(z): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(g): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(x): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+floor(dn): real 9
+floor(nothing): NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+ceiling(s): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(t): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(e): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(c): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(n): real 7
+ceiling(r): real 3
+ceiling(m): real -3
+ceiling(b): real 1
+ceiling(d): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(a): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(w): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(z): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(g): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(x): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ceiling(dn): real 10
+ceiling(nothing): NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+trunc(s): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(t): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(e): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(c): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(n): real 7
+trunc(r): real 2
+trunc(m): real -3
+trunc(b): real 1
+trunc(d): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(a): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(w): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(z): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(g): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(x): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+trunc(dn): real 9
+trunc(nothing): NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+exp(s): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(t): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(e): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(c): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(n): real 1096.633158428459
+exp(r): real 12.18249396070347
+exp(m): real 0.02472352647033939
+exp(b): real 2.718281828459045
+exp(d): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(a): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(w): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(z): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(g): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(x): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+exp(dn): real 10404.56571656072
+exp(nothing): NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+ln(s): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(t): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(e): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(c): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(n): real 1.945910149055313
+ln(r): real 0.9162907318741551
+ln(m): real nan
+ln(b): real 0
+ln(d): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(a): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(w): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(z): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(g): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(x): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+ln(dn): real 2.224623551524334
+ln(nothing): NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+log(s): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(t): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(e): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(c): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(n): real 0.8450980400142568
+log(r): real 0.3979400086720376
+log(m): real nan
+log(b): real 0
+log(d): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(a): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(w): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(z): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(g): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(x): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+log(dn): real 0.9661417327390326
+log(nothing): NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+onesComplement(s): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(t): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(e): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(c): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(n): int -8
+onesComplement(r): int -3
+onesComplement(m): int 2
+onesComplement(b): int -2
+onesComplement(d): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(a): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(w): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(z): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(g): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(x): NSInvalidArgumentException: Can't do bit operators on non-numbers
+onesComplement(dn): int -10
+onesComplement(nothing): NSInvalidArgumentException: Can't do bit operators on non-numbers
+count(s): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(t): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(e): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(c): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(n): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(r): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(m): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(b): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(d): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(a): int 4
+count(w): int 2
+count(z): int 0
+count(g): int 1
+count(x): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(dn): NSInvalidArgumentException: Invoked count with non-collection parameter.
+count(nothing): NSInvalidArgumentException: Invoked count with non-collection parameter.
+sum(s): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+sum(t): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+sum(e): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+sum(c): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+sum(n): NSInvalidArgumentException: -[NSConstantIntegerNumber count]: unrecognized selector sent to instance
+sum(r): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+sum(m): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+sum(b): NSInvalidArgumentException: -[__NSCFBoolean count]: unrecognized selector sent to instance
+sum(d): NSInvalidArgumentException: -[__NSTaggedDate count]: unrecognized selector sent to instance
+sum(a): int 8
+sum(w): NSInvalidArgumentException: Invoked mathematical function with non-numeric object(s) in collection.
+sum(z): int 0
+sum(g): int 4
+sum(x): NSInvalidArgumentException: -[NSNull count]: unrecognized selector sent to instance
+sum(dn): NSInvalidArgumentException: -[NSDecimalNumber count]: unrecognized selector sent to instance
+sum(nothing): NSInvalidArgumentException: Invoked mathematical function with bad collection parameter.
+min(s): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+min(t): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+min(e): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+min(c): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+min(n): NSInvalidArgumentException: -[NSConstantIntegerNumber count]: unrecognized selector sent to instance
+min(r): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+min(m): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+min(b): NSInvalidArgumentException: -[__NSCFBoolean count]: unrecognized selector sent to instance
+min(d): NSInvalidArgumentException: -[__NSTaggedDate count]: unrecognized selector sent to instance
+min(a): int 1
+min(w): NSInvalidArgumentException: Invoked mathematical function with non-numeric object(s) in collection.
+min(z): NSInvalidArgumentException: Invoked min with empty collection.
+min(g): int 4
+min(x): NSInvalidArgumentException: -[NSNull count]: unrecognized selector sent to instance
+min(dn): NSInvalidArgumentException: -[NSDecimalNumber count]: unrecognized selector sent to instance
+min(nothing): NSInvalidArgumentException: Invoked min with empty collection.
+max(s): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+max(t): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+max(e): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+max(c): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+max(n): NSInvalidArgumentException: -[NSConstantIntegerNumber count]: unrecognized selector sent to instance
+max(r): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+max(m): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+max(b): NSInvalidArgumentException: -[__NSCFBoolean count]: unrecognized selector sent to instance
+max(d): NSInvalidArgumentException: -[__NSTaggedDate count]: unrecognized selector sent to instance
+max(a): int 3
+max(w): NSInvalidArgumentException: Invoked mathematical function with non-numeric object(s) in collection.
+max(z): NSInvalidArgumentException: Invoked max with empty collection.
+max(g): int 4
+max(x): NSInvalidArgumentException: -[NSNull count]: unrecognized selector sent to instance
+max(dn): NSInvalidArgumentException: -[NSDecimalNumber count]: unrecognized selector sent to instance
+max(nothing): NSInvalidArgumentException: Invoked max with empty collection.
+average(s): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+average(t): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+average(e): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+average(c): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+average(n): NSInvalidArgumentException: -[NSConstantIntegerNumber count]: unrecognized selector sent to instance
+average(r): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+average(m): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+average(b): NSInvalidArgumentException: -[__NSCFBoolean count]: unrecognized selector sent to instance
+average(d): NSInvalidArgumentException: -[__NSTaggedDate count]: unrecognized selector sent to instance
+average(a): real 2
+average(w): NSInvalidArgumentException: Invoked mathematical function with non-numeric object(s) in collection.
+average(z): NSInvalidArgumentException: Invoked mathematical function with bad collection parameter.
+average(g): real 4
+average(x): NSInvalidArgumentException: -[NSNull count]: unrecognized selector sent to instance
+average(dn): NSInvalidArgumentException: -[NSDecimalNumber count]: unrecognized selector sent to instance
+average(nothing): NSInvalidArgumentException: Invoked mathematical function with bad collection parameter.
+median(s): NSInvalidArgumentException: -[__NSCFConstantString sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(t): NSInvalidArgumentException: -[__NSCFConstantString sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(e): NSInvalidArgumentException: -[__NSCFConstantString sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(c): NSInvalidArgumentException: -[__NSCFConstantString sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(n): NSInvalidArgumentException: -[NSConstantIntegerNumber sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(r): NSInvalidArgumentException: -[NSConstantDoubleNumber sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(m): NSInvalidArgumentException: -[NSConstantDoubleNumber sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(b): NSInvalidArgumentException: -[__NSCFBoolean sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(d): NSInvalidArgumentException: -[__NSTaggedDate sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(a): int 2
+median(w): NSInvalidArgumentException: -[__NSCFConstantString objCType]: unrecognized selector sent to instance
+median(z): NSRangeException: *** -[__NSArray0 objectAtIndex:]: index 18446744073709551615 beyond bounds for empty array
+median(g): NSInvalidArgumentException: -[__NSSingleObjectSetI sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(x): NSInvalidArgumentException: -[NSNull sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(dn): NSInvalidArgumentException: -[NSDecimalNumber sortedArrayUsingSelector:]: unrecognized selector sent to instance
+median(nothing): NSInvalidArgumentException: Unknown number type or nil passed to arithmetic function expression.
+mode(s): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+mode(t): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+mode(e): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+mode(c): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+mode(n): NSInvalidArgumentException: -[NSConstantIntegerNumber count]: unrecognized selector sent to instance
+mode(r): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+mode(m): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+mode(b): NSInvalidArgumentException: -[__NSCFBoolean count]: unrecognized selector sent to instance
+mode(d): NSInvalidArgumentException: -[__NSTaggedDate count]: unrecognized selector sent to instance
+mode(a): array (     2 )
+mode(w): NSInvalidArgumentException: Invoked mathematical function with non-numeric object(s) in collection.
+mode(z): NSInvalidArgumentException: Invoked mathematical function with bad collection parameter.
+mode(g): NSInvalidArgumentException: -[__NSSingleObjectSetI sortedArrayUsingSelector:]: unrecognized selector sent to instance
+mode(x): NSInvalidArgumentException: -[NSNull count]: unrecognized selector sent to instance
+mode(dn): NSInvalidArgumentException: -[NSDecimalNumber count]: unrecognized selector sent to instance
+mode(nothing): NSInvalidArgumentException: Invoked mathematical function with bad collection parameter.
+stddev(s): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+stddev(t): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+stddev(e): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+stddev(c): NSInvalidArgumentException: -[__NSCFConstantString count]: unrecognized selector sent to instance
+stddev(n): NSInvalidArgumentException: -[NSConstantIntegerNumber count]: unrecognized selector sent to instance
+stddev(r): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+stddev(m): NSInvalidArgumentException: -[NSConstantDoubleNumber count]: unrecognized selector sent to instance
+stddev(b): NSInvalidArgumentException: -[__NSCFBoolean count]: unrecognized selector sent to instance
+stddev(d): NSInvalidArgumentException: -[__NSTaggedDate count]: unrecognized selector sent to instance
+stddev(a): real 0.7071067811865476
+stddev(w): NSInvalidArgumentException: Invoked mathematical function with non-numeric object(s) in collection.
+stddev(z): NSInvalidArgumentException: Invoked mathematical function with bad collection parameter.
+stddev(g): real 0
+stddev(x): NSInvalidArgumentException: -[NSNull count]: unrecognized selector sent to instance
+stddev(dn): NSInvalidArgumentException: -[NSDecimalNumber count]: unrecognized selector sent to instance
+stddev(nothing): NSInvalidArgumentException: Invoked mathematical function with bad collection parameter.
+noindex(s): string 12
+noindex(t): string text
+noindex(e): string 
+noindex(c): string É à ß
+noindex(n): int 7
+noindex(r): real 2.5
+noindex(m): real -3.7
+noindex(b): bool 1
+noindex(d): date 3.5
+noindex(a): array (     3,     1,     2,     2 )
+noindex(w): array (     b,     a )
+noindex(z): array ( )
+noindex(g): set {(     4 )}
+noindex(x): NSNull <null>
+noindex(dn): decimal 9.25
+noindex(nothing): nil 
+distinct(s): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(t): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(e): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(c): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(n): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(r): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(m): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(b): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(d): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(a): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(w): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(z): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(g): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(x): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(dn): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+distinct(nothing): NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores
+-(s): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(t): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(e): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(c): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(n): int -7
+-(r): real -2.5
+-(m): real 3.7
+-(b): NSInvalidArgumentException: Unknown number type or nil passed to arithmetic function expression.
+-(d): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(a): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(w): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(z): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(g): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(x): NSInvalidArgumentException: incompatible parameters passed to mathematical function
+-(dn): real -9.25
+-(nothing): NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+n + r: real 9.5
+n - r: real 4.5
+n * r: real 17.5
+n / r: real 2.8
+n / 2: int 3
+7 / 2: int 3
+7.0 / 2: real 3.5
+n / 0: int 0
+n ** 2: real 49
+r ** 2: real 6.25
+n ** r: real 129.6418142421649
+n + s: NSInvalidArgumentException: incompatible parameters passed to mathematical function
+s + 1: NSInvalidArgumentException: incompatible parameters passed to mathematical function
+n + nothing: NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]
+n + x: NSInvalidArgumentException: incompatible parameters passed to mathematical function
+n & 3: int 3
+n | 8: int 15
+n ^ 1: int 6
+n << 2: int 28
+n >> 1: int 3
+r & 3: int 2
+modulus:by:(n, 4): int 3
+modulus:by:(m, 2): real -1.7
+modulus:by:(n, 0): int 0
+dn + 1: real 10.25
+dn * r: real 23.125
+b + 1: NSInvalidArgumentException: Unknown number type or nil passed to arithmetic function expression.
+d + 1: date 4.5
+d - 1: date 2.5
+1 + d: date 4.5
+d - d: real 0
+d + d: NSInvalidArgumentException: incompatible parameters passed to mathematical function
+d * 2: NSInvalidArgumentException: mathematical functions require NSNumber parameters
+d / 2: NSInvalidArgumentException: mathematical functions require NSNumber parameters
+1 - d: NSInvalidArgumentException: incompatible parameters passed to mathematical function
+d + s: NSInvalidArgumentException: incompatible parameters passed to mathematical function
+abs(d): NSInvalidArgumentException: mathematical functions require NSNumber parameters
+sum({d, 1}): NSInvalidArgumentException: Invoked mathematical function with non-numeric object(s) in collection.
+b * 2: NSInvalidArgumentException: Unknown number type or nil passed to arithmetic function expression.
+count(k): NSInvalidArgumentException: Invoked count with non-collection parameter.
+sum(k): NSInvalidArgumentException: Invoked mathematical function with bad collection parameter.
+max(g): int 4
+sum(b): NSInvalidArgumentException: -[__NSCFBoolean count]: unrecognized selector sent to instance
+median({1, 2}): int 1
+median({3, 1, 2, 9}): int 2
+mode({1, 1, 2, 2}): array (     1,     2 )
+mode({3, 2, 1}): array (     1 )
+mode({1.5, 1.5}): array (     "1.5" )
+average({1.5}): real 1.5
+stddev({2}): real 0
+sum({1, 1.5}): real 2.5
+min({2, 1.5}): real 1.5
+length('é'): int 2
+canonical('ÀÉ x'): string ae x
+tokenize:using:('Hello wörld, hello', 'cd'): set {(     hello,     "w\U00f6rld",     "," )}
+tokenize:using:('Hello wörld, hello', ''): set {(     ",",     hello,     "w\U00f6rld",     Hello )}
+tokenize:using:('Hello wörld', n): NSInvalidArgumentException: -[NSConstantIntegerNumber rangeOfString:]: unrecognized selector sent to instance
+tokenize:using:({'a b', 'b c'}, 'c'): set {(     a,     b,     c )}
+tokenize:using:(n, 'c'): NSInvalidArgumentException: Unable to tokenize : 7
+1.5 & 1: int 1
+n ** nothing: real 1
+-9 / 2: int -4
+modulus:by:(-9, 4): int -1
+modulus:by:(7.5, 2): real 1.5
+4000000000 * 4: int 16000000000
+9223372036854775807 + 1: int -9223372036854775808
+a[0]: int 3
+a[LAST]: int 2
+a[SIZE]: int 4
+a[FIRST]: int 3
+a[9]: NSRangeException: *** -[NSConstantArray objectAtIndex:]: index 9 beyond bounds [0 .. 3]
+a[-1]: NSRangeException: *** -[NSConstantArray objectAtIndex:]: index 18446744073709551615 beyond bounds [0 .. 3]
+z[FIRST]: nil 
+g[SIZE]: int 1
+g[0]: nil 
+k['p']: int 1
+k[0]: nil 
+k[SIZE]: int 1
+s[0]: NSInternalInconsistencyException: The object 12 is NOT a collection.  Cannot retrieve item at index: 0
+nothing[0]: NSInvalidArgumentException: *** -[__NSDictionaryM setObject:forKey:]: object cannot be nil (key: list)
+nothing[SIZE]: NSInvalidArgumentException: *** -[__NSDictionaryM setObject:forKey:]: object cannot be nil (key: list)
+a.@count: int 4
+a UNION {5}: set {(     3,     2,     5,     1 )}
+g UNION a: set {(     3,     2,     1,     4 )}
+a INTERSECT {1, 5}: set {(     1 )}
+a MINUS {1}: set {(     3,     2 )}
+g MINUS g: set {( )}
+n UNION a: NSInvalidArgumentException: -[NSConstantIntegerNumber mutableCopyWithZone:]: unrecognized selector sent to instance
+a UNION 5: NSInvalidArgumentException: Can't evaluate set expression; right subexpression not a set (lhs = {(     3,     2,     1 )} rhs = 5)
+a UNION k: set {(     3,     2,     1 )}
+nothing UNION a: NSInvalidArgumentException: Can't evaluate set expression; left subexpression not a set (lhs = (null) rhs = (     3,     1,     2,     2 ))
+tokenize:using:(c, 'cd'): set {(     "\U00e9",     "\U00e0",     ss )}
+FUNCTION(s, 'intValue'): ENDS with 9
+FUNCTION(s, 'length'): ENDS with 9
+FUNCTION(s, 'noSuchThing'): NSInvalidArgumentException: -[__NSCFConstantString noSuchThing]: unrecognized selector sent to instance
+FUNCTION(nothing, 'length'): nil 
+FUNCTION(n, 'compare:', 3): ENDS with 9
+FUNCTION('NSString', 'string'): NSInvalidArgumentException: -[NSTaggedPointerString string]: unrecognized selector sent to instance
+FUNCTION(CAST('NSString', 'Class'), 'string'): string 
+TERNARY(n > 3, 'yes', 'no'): string yes
+$v: int 4
+$v + 1: int 5
+$w := 3: int 3
+SUBQUERY(a, $i, $i > 1): array (     3,     2,     2 )
+SUBQUERY(g, $i, $i > 1): array (     4 )
+SUBQUERY(n, $i, $i > 1): NSInternalInconsistencyException: Can't perform collection evaluate with non-collection object.
+SUBQUERY(nothing, $i, $i > 1): nil 
+SUBQUERY(k, $i, $i == 'p'): NSInternalInconsistencyException: Can't perform collection evaluate with non-collection object.
+{n, r}: array (     7,     "2.5" )
+{n, nothing}: array (     7,     "<null>" )
+SELF.n: int 7
+SELF: __NSDictionaryI {     a =     (         3,         1,         2,         2     );     b = 1;     c = "\U00c9 \U00e0 \U00df";     d = "2001-01-01 00:00:03 +0000";     dn = "9.25";     e = "";     f = "1.5";     g = "{(\n    4\n)}";     k =     {         p = 1;     };     l = "http://x/";     m = "-3.7";     n = 7;     q = {length = 2, bytes = 0x6162};     r = "2.5";     s = 12;     t = text;     u = "00000000-0000-0000-0000-000000000001";     us = "00000000-0000-0000-0000-000000000001";     w =     (         b,         a     );     x = "<null>";     z =     (     ); }
+randomn(1): int 0
+max({n, r}): real 7
+sum({n, r}): real 9.5
+sum({1, 2}): int 3
+average({1, 2}): real 1.5
+median({1, 2, 9}): int 2
+mode({1, 2, 2}): array (     2 )
+stddev({1, 2, 3}): real 0.816496580927726
+count({1, 2}): int 2
+max({'a', 'b'}): NSInvalidArgumentException: Invoked mathematical function with non-numeric object(s) in collection.
+min({d, d}): NSInvalidArgumentException: Invoked mathematical function with non-numeric object(s) in collection.
+max(5): NSInvalidArgumentException: -[__NSCFNumber count]: unrecognized selector sent to instance
+a key path's function: string valueForKey:
+a longer key path's function: string valueForKeyPath:
+a counted key path's function: string valueForKey:
+expressionForFunction sum:: string sum:(a, b)
+expressionForFunction sum: NSInternalInconsistencyException: sum is not a supported method.
+expressionForFunction foo:: NSInternalInconsistencyException: foo: is not a supported method.
+expressionForFunction length:: string length:(a, b)
+expressionForFunction castObject:toType:: string CAST(a, b)
+expressionForFunction description: string description(a, b)
+expressionForFunction canonical:: string canonical:(a, b)

@@ -1,0 +1,122 @@
+# macOS 27.3, arm64
+/Text class PDFAnnotation type Text bounds {{10, 20}, {100, 50}}
+  keys: {/C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Text"; /T="(full name)"}
+  color color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup PDFAnnotation
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+/Link class PDFAnnotation type Link bounds {{10, 20}, {100, 50}}
+  keys: {/F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Link"}
+  color nil border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user nil modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+/FreeText class PDFAnnotation type FreeText bounds {{10, 20}, {100, 50}}
+  keys: {/C=color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1); /DA="/.AppleSystemUIFont 13 Tf 0 g"; /F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/FreeText"; /T="(full name)"}
+  color color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1) border nil font font .AppleSystemUIFont 13 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+/Line class PDFAnnotation type Line bounds {{10, 20}, {100, 50}}
+  keys: {/Border=border 1 0 ; /C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /F=4; /L=[10.5, 20.5, 109.5, 69.5]; /LE=["/None", "/None"]; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Line"; /T="(full name)"}
+  color color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) border border 1 0 (null) font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {0.5, 0.5} {99.5, 49.5} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+/Square class PDFAnnotation type Square bounds {{10, 20}, {100, 50}}
+  keys: {/Border=border 1 0 ; /C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Square"; /T="(full name)"}
+  color color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) border border 1 0 (null) font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+/Circle class PDFAnnotation type Circle bounds {{10, 20}, {100, 50}}
+  keys: {/Border=border 1 0 ; /C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Circle"; /T="(full name)"}
+  color color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) border border 1 0 (null) font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+/Highlight class PDFAnnotation type Highlight bounds {{10, 20}, {100, 50}}
+  keys: {/C=color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1); /F=4; /M=now; /QuadPoints=[NSPoint: {10, 70}, NSPoint: {110, 70}, NSPoint: {10, 20}, NSPoint: {110, 20}]; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Highlight"; /T="(full name)"}
+  color color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1) border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads [NSPoint: {0, 50}, NSPoint: {100, 50}, NSPoint: {0, 0}, NSPoint: {100, 0}]
+/Underline class PDFAnnotation type Underline bounds {{10, 20}, {100, 50}}
+  keys: {/C=color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1); /F=4; /M=now; /QuadPoints=[NSPoint: {10, 70}, NSPoint: {110, 70}, NSPoint: {10, 20}, NSPoint: {110, 20}]; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Underline"; /T="(full name)"}
+  color color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1) border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 2 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads [NSPoint: {0, 50}, NSPoint: {100, 50}, NSPoint: {0, 0}, NSPoint: {100, 0}]
+/StrikeOut class PDFAnnotation type StrikeOut bounds {{10, 20}, {100, 50}}
+  keys: {/C=color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1); /F=4; /M=now; /QuadPoints=[NSPoint: {10, 70}, NSPoint: {110, 70}, NSPoint: {10, 20}, NSPoint: {110, 20}]; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/StrikeOut"; /T="(full name)"}
+  color color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1) border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 1 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads [NSPoint: {0, 50}, NSPoint: {100, 50}, NSPoint: {0, 0}, NSPoint: {100, 0}]
+/Ink class PDFAnnotation type Ink bounds {{10, 20}, {100, 50}}
+  keys: {/Border=border 1 0 ; /C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Ink"; /T="(full name)"}
+  color color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) border border 1 0 (null) font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+/Stamp class PDFAnnotation type Stamp bounds {{10, 20}, {100, 50}}
+  keys: {/C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Stamp"; /T="(full name)"}
+  color color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+/Popup class PDFAnnotation type Popup bounds {{10, 20}, {100, 50}}
+  keys: {/F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Popup"}
+  color nil border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user nil modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+/Widget class PDFAnnotation type Widget bounds {{10, 20}, {100, 50}}
+  keys: {/F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Widget"}
+  color nil border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user nil modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+Highlight class PDFAnnotation type Highlight bounds {{10, 20}, {100, 50}}
+  keys: {/C=color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1); /F=4; /M=now; /QuadPoints=[NSPoint: {10, 70}, NSPoint: {110, 70}, NSPoint: {10, 20}, NSPoint: {110, 20}]; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Highlight"; /T="(full name)"}
+  color color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1) border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user "(full name)" modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads [NSPoint: {0, 50}, NSPoint: {100, 50}, NSPoint: {0, 0}, NSPoint: {100, 0}]
+/Nothing class PDFAnnotation type Nothing bounds {{10, 20}, {100, 50}}
+  keys: {/F=4; /M=now; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Nothing"}
+  color nil border nil font font Helvetica 12 fontColor color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile) interior nil user nil modified now contents nil display 1 print 1 highlighted 0 popup nil
+  markup 0 icon 2 alignment 0 line {-10, -20} {-10, -20} styles 0 0 paths nil field nil control 2 state -1 stamp nil open 0 background nil quads []
+with properties
+  keys: {/C=color(1.00 0.00 0.00 1.00 sRGB IEC61966-2.1); /Contents="props"; /F=4; /M=now; /QuadPoints=[NSPoint: {10, 70}, NSPoint: {110, 70}, NSPoint: {10, 20}, NSPoint: {110, 20}]; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Highlight"; /T="(full name)"}
+  fresh border: border 1 0 (null)
+  fresh dash: nil
+after setting
+  keys: {/A=PDFActionURL; /Border=border 2 1 3 2; /C=color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1); /Contents="text"; /F=32; /IC=color(0.00 0.00 1.00 1.00 sRGB IEC61966-2.1); /M=date; /P=NSNull; /QuadPoints=[NSPoint: {1, 12}, NSPoint: {21, 12}, NSPoint: {1, 2}, NSPoint: {21, 2}]; /Rect=NSRect: {{1, 2}, {3, 4}}; /Subtype="/Underline"; /T="me"}
+  type: "Underline"
+  url: nil
+  action: PDFActionURL
+  destination: nil
+  url after destination: nil
+  action: PDFActionURL
+  keys: {/A=PDFActionURL; /Border=border 2 1 3 2; /C=color(1.00 1.00 0.00 1.00 sRGB IEC61966-2.1); /Contents="text"; /F=32; /IC=color(0.00 0.00 1.00 1.00 sRGB IEC61966-2.1); /M=date; /P=NSNull; /QuadPoints=[NSPoint: {1, 12}, NSPoint: {21, 12}, NSPoint: {1, 2}, NSPoint: {21, 2}]; /Rect=NSRect: {{1, 2}, {3, 4}}; /Subtype="/Underline"; /T="me"}
+set 1 1 0 1 1
+  contents: "via key"
+  odd: "odd"
+  odd without slash: "odd"
+  rect: NSRect: {{5, 6}, {7, 8}}
+  open: 1
+bounds {{5, 6}, {7, 8}}
+  removed: nil
+  nil: nil
+  type: "Square"
+  subtype: "/Square"
+text field
+  keys: {/DA="/Courier 14 Tf 0 1 0 rg"; /F=4; /FT="/Tx"; /Ff=16781313; /M=now; /MK=PDFAppearanceCharacteristics; /MaxLen=9; /Q=1; /Rect=NSRect: {{10, 20}, {100, 50}}; /Subtype="/Widget"; /T="name"; /V="value"}
+  font: font Courier 14
+  multiline 1 comb 1 read only 1 password 0 activatable 0 max 9
+button control 0 is 0 flags 65536
+button control 1 is 1 flags 32768
+button control 2 is 2 flags 0
+button control 3 is 2 flags 0
+  keys: {/C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /DA="/.AppleSystemUIFont 13 Tf 0 g"; /F=4; /FT="/Btn"; /Ff=0; /M=now; /MK=PDFAppearanceCharacteristics; /Rect=NSRect: {{10, 20}, {20, 20}}; /Subtype="/Widget"; /T="button0"; /V="On"}
+  state 1
+  state 0
+  caption: "Press"
+  choices: ["a", "b"]
+  values: []
+list 1
+list 0
+  keys: {/F=4; /FT="/Ch"; /Ff=131072; /M=now; /Opt=["a", "b"]; /Rect=NSRect: {{10, 20}, {20, 20}}; /Subtype="/Widget"; /T="choice0"; /V="b"}
+  ink: {/Border=border 1 0 ; /C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /F=4; /InkList=[path 2]; /M=now; /Rect=NSRect: {{10, 20}, {20, 20}}; /Subtype="/Ink"; /T="(full name)"}
+  paths: [path 2]
+  paths: []
+  line: {/Border=border 1 0 ; /C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /F=4; /L=[13, 24, 60, 30]; /LE=["/ClosedArrow", "/None"]; /M=now; /Rect=NSRect: {{10, 20}, {100, 20}}; /Subtype="/Line"; /T="(full name)"}
+style 0 /None
+style 1 /Square
+style 2 /Circle
+style 3 /Diamond
+style 4 /OpenArrow
+style 5 /ClosedArrow
+from name 0 4
+icon 0 "/Comment"
+icon 1 "/Key"
+icon 2 "/Note"
+icon 3 "/Help"
+icon 4 "/NewParagraph"
+icon 5 "/Paragraph"
+icon 6 "/Insert"
+  stamp: {/C=color(0.00 0.00 0.00 1.00 Generic Gray Gamma 2.2 Profile); /F=4; /M=now; /Name="Draft"; /Rect=NSRect: {{10, 20}, {20, 20}}; /Subtype="/Text"; /T="(full name)"}
+copy equal 0 page nil keys same 1

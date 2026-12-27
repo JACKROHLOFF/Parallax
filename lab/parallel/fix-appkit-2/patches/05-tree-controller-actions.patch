@@ -1,0 +1,317 @@
+The actions of a tree controller, which were missing or did nothing: add:, insert:, addChild:, insertChild: and remove: with canInsert, canAddChild, canInsertChild; and addObject: and removeObject: of an object controller (sent by 180 and 145 of the surveyed apps to one controller or another). A button bound to them now changes the tree.
+As documented, and the permissions as macOS 27.3.1 answers (compat/calls). GUESS: without a selection the new object goes to the top level.
+Calls: 33 answers more are macOS's, none lost. Test: tests/appkit-tree-controller-actions.m (new); tests.py controller (as before; appkit-object-controller-validation expected that the two actions do nothing).
+
+diff --git a/src/external/cocotron/AppKit/NSController/NSObjectController.m b/src/external/cocotron/AppKit/NSController/NSObjectController.m
+index e799bfb09..ceca89621 100644
+--- a/src/external/cocotron/AppKit/NSController/NSObjectController.m
++++ b/src/external/cocotron/AppKit/NSController/NSObjectController.m
+@@ -310,7 +310,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ - (BOOL) canAdd; {
+     // The content is a single object: it can be added only while there is none (macOS 10.14.4 and 26.7.3).
+-    return [self isEditable] && _content == nil;
++    // One of Core Data's needs a context as well (macOS 27.3.1, Darling's compat/calls).
++    return [self isEditable] && _content == nil && ([self entityName] == nil || [self managedObjectContext] != nil);
+ }
+ 
+ - (BOOL) canRemove; {
+@@ -338,6 +339,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     [self setContent: nil];
+ }
+ 
++// The object becomes the content, and the content goes if it is the object (macOS 27.3.1, Darling's compat/calls).
++- (void) addObject: (id) object {
++    if (object != nil)
++        [self setContent: object];
++}
++
++- (void) removeObject: (id) object {
++    if (object != nil && object == _content)
++        [self setContent: nil];
++}
++
+ // Only add: and remove: are judged here; any other action is left to its own target (YES, also for nil).
+ - (BOOL) validateUserInterfaceItem: (id<NSValidatedUserInterfaceItem>) item {
+     SEL action = item != nil ? [item action] : NULL;
+diff --git a/src/external/cocotron/AppKit/NSController/NSTreeController.m b/src/external/cocotron/AppKit/NSController/NSTreeController.m
+index 957bf3835..5218b46e9 100644
+--- a/src/external/cocotron/AppKit/NSController/NSTreeController.m
++++ b/src/external/cocotron/AppKit/NSController/NSTreeController.m
+@@ -309,7 +309,7 @@ static char ChildrenObservationContext;
+ 
+ - (void) setChildrenKeyPath: (NSString *) keyPath {
+     [_childrenKeyPath autorelease];
+-    _childrenKeyPath = [keyPath copy];
++    _childrenKeyPath = [keyPath length] > 0 ? [keyPath copy] : nil; // an empty one is none (macOS 27.3.1, Darling's compat/calls)
+     [self rearrangeObjects];
+ }
+ 
+@@ -319,7 +319,7 @@ static char ChildrenObservationContext;
+ 
+ - (void) setCountKeyPath: (NSString *) keyPath {
+     [_countKeyPath autorelease];
+-    _countKeyPath = [keyPath copy];
++    _countKeyPath = [keyPath length] > 0 ? [keyPath copy] : nil;
+     [self rearrangeObjects];
+ }
+ 
+@@ -329,7 +329,7 @@ static char ChildrenObservationContext;
+ 
+ - (void) setLeafKeyPath: (NSString *) keyPath {
+     [_leafKeyPath autorelease];
+-    _leafKeyPath = [keyPath copy];
++    _leafKeyPath = [keyPath length] > 0 ? [keyPath copy] : nil;
+     [self rearrangeObjects];
+ }
+ 
+@@ -759,19 +759,97 @@ static char ChildrenObservationContext;
+     return [[self selectedNodes] valueForKey: @"representedObject"];
+ }
+ 
+-// NSTreeController does not yet implement tree-aware add:/remove:, so do not
+-// let NSObjectController's add:/remove: replace or wipe the tree content.
++#pragma mark Actions
++
++// What a new object can be put beside or into. macOS 27.3.1 (Darling's compat/calls): a key path for the number of children takes away the
++// permission to insert, and without one for the children it refuses to answer about them.
++- (BOOL) canAdd {
++    return [self isEditable];
++}
++
++- (BOOL) canInsert {
++    return [self isEditable] && _countKeyPath == nil;
++}
++
++- (BOOL) canAddChild {
++    if (_childrenKeyPath == nil)
++        [NSException raise: NSInternalInconsistencyException format: @"%@ has no children key path", self];
++    NSTreeNode *selected = [[self selectedNodes] lastObject];
++    return [self isEditable] && (selected == nil || _leafKeyPath == nil || ![self _isLeafNode: selected]);
++}
++
++- (BOOL) canInsertChild {
++    return [self canAddChild];
++}
++
++- (BOOL) canRemove {
++    return [self isEditable] && [_selectionIndexPaths count] > 0;
++}
++
+++ (NSSet *) keyPathsForValuesAffectingValueForKey: (NSString *) key {
++    NSSet *all = [super keyPathsForValuesAffectingValueForKey: key];
++    if ([key isEqualToString: @"canAddChild"] || [key isEqualToString: @"canInsertChild"] || [key isEqualToString: @"canInsert"])
++        all = [all setByAddingObjectsFromArray: @[ @"selectionIndexPaths", @"editable" ]];
++    return all;
++}
++
++// The new object, one level with the selection (after it, or in its place) or as a child of it (the last, or the first); without a selection at the top.
++// The object appears on a later run loop pass, as with the other controllers.
++- (void) _putNewObjectAsChild: (NSNumber *) asChild atEnd: (NSNumber *) atEnd {
++    NSIndexPath *selected = [_selectionIndexPaths lastObject];
++    NSTreeNode *node = selected != nil ? [_arrangedRoot descendantNodeAtIndexPath: selected] : nil;
++    BOOL last = [atEnd boolValue];
++    NSIndexPath *path;
++
++    if (node == nil)
++        path = [NSIndexPath indexPathWithIndex: last ? [[_arrangedRoot childNodes] count] : 0];
++    else if ([asChild boolValue])
++        path = [selected indexPathByAddingIndex: last ? [[node childNodes] count] : 0];
++    else {
++        NSUInteger index = [selected indexAtPosition: [selected length] - 1] + (last ? 1 : 0);
++        path = [selected length] > 1 ? [[selected indexPathByRemovingLastIndex] indexPathByAddingIndex: index] : [NSIndexPath indexPathWithIndex: index];
++    }
++    id object = [self newObject];
++    if (object != nil)
++        [self insertObject: object atArrangedObjectIndexPath: path];
++    [object release];
++}
++
++- (void) _putNewObjectLater: (NSArray *) how {
++    [self _putNewObjectAsChild: [how objectAtIndex: 0] atEnd: [how objectAtIndex: 1]];
++}
++
+ - (void) add: (id) sender {
++    if ([self canAdd])
++        [self performSelector: @selector(_putNewObjectLater:) withObject: @[ @NO, @YES ] afterDelay: 0];
++}
++
++- (void) insert: (id) sender {
++    if ([self canInsert])
++        [self performSelector: @selector(_putNewObjectLater:) withObject: @[ @NO, @NO ] afterDelay: 0];
++}
++
++- (void) addChild: (id) sender {
++    if ([self canAddChild])
++        [self performSelector: @selector(_putNewObjectLater:) withObject: @[ @YES, @YES ] afterDelay: 0];
++}
++
++- (void) insertChild: (id) sender {
++    if ([self canInsertChild])
++        [self performSelector: @selector(_putNewObjectLater:) withObject: @[ @YES, @NO ] afterDelay: 0];
+ }
+ 
+ - (void) remove: (id) sender {
++    if ([self canRemove])
++        [self removeObjectsAtArrangedObjectIndexPaths: [self selectionIndexPaths]];
+ }
+ 
+ - (BOOL) validateUserInterfaceItem: (id<NSValidatedUserInterfaceItem>) item {
+     SEL action = item != nil ? [item action] : NULL;
+-    if (action != NULL && (sel_isEqual(action, @selector(add:)) ||
+-                           sel_isEqual(action, @selector(remove:))))
+-        return NO;
++    if (action != NULL && sel_isEqual(action, @selector(insert:)))
++        return [self canInsert];
++    if (action != NULL && (sel_isEqual(action, @selector(addChild:)) || sel_isEqual(action, @selector(insertChild:))))
++        return _childrenKeyPath != nil && [self canAddChild];
+ 
+     return [super validateUserInterfaceItem: item];
+ }
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSObjectController.h b/src/external/cocotron/AppKit/include/AppKit/NSObjectController.h
+index 9d3d1f317..8933ed006 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSObjectController.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSObjectController.h
+@@ -73,6 +73,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ - (void) add: (id) sender;
+ - (void) fetch: (id) sender;
+ - (void) remove: (id) sender;
++- (void) addObject: (id) object;
++- (void) removeObject: (id) object;
+ //-(void)removeObject:object;
+ 
+ - (void) prepareContent;
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSTreeController.h b/src/external/cocotron/AppKit/include/AppKit/NSTreeController.h
+index 955cbe4e4..80b5654da 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSTreeController.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSTreeController.h
+@@ -66,6 +66,16 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ - (void) moveNode: (NSTreeNode *) node toIndexPath: (NSIndexPath *) indexPath;
+ - (void) moveNodes: (NSArray *) nodes toIndexPath: (NSIndexPath *) startingIndexPath;
+ 
++- (void) add: (id) sender;
++- (void) remove: (id) sender;
++- (void) addChild: (id) sender;
++- (void) insert: (id) sender;
++- (void) insertChild: (id) sender;
++
++- (BOOL) canInsert;
++- (BOOL) canInsertChild;
++- (BOOL) canAddChild;
++
+ - (NSArray *) selectedObjects;
+ - (NSArray *) selectedNodes;
+ - (NSIndexPath *) selectionIndexPath;
+diff --git a/src/external/cocotron/tests/appkit-object-controller-validation.m b/src/external/cocotron/tests/appkit-object-controller-validation.m
+index 54bd02aac..c3a5dd268 100644
+--- a/src/external/cocotron/tests/appkit-object-controller-validation.m
++++ b/src/external/cocotron/tests/appkit-object-controller-validation.m
+@@ -195,19 +195,15 @@ int main(void) {
+         expect([ac validateUserInterfaceItem: acRemove] == NO,
+                "AC remove: is NO when not editable");
+ 
+-        // NSTreeController -add: and -remove: are not implemented yet (macOS adds and removes nodes). Until they are,
+-        // they do nothing and validate to NO, so that the inherited object-controller versions cannot replace or wipe the tree.
++        // NSTreeController -add: and -remove: put nodes beside the selection and take the selected ones away.
++        // More: tests/appkit-tree-controller-actions.m
+         NSTreeController *tc = [[[NSTreeController alloc] init] autorelease];
+-        NSArray *treeContent = @[ @{ @"name": @"root" } ];
+-        [tc setContent: treeContent];
+-        [tc setEditable: YES];
+-        expect([tc validateUserInterfaceItem: addItem] == NO,
+-               "NSTreeController validateUserInterfaceItem add: is NO");
+-        expect([tc validateUserInterfaceItem: removeItem] == NO,
+-               "NSTreeController validateUserInterfaceItem remove: is NO");
++        [tc setContent: @[ @{ @"name": @"one" }, @{ @"name": @"two" } ]];
++        [tc setSelectionIndexPath: [NSIndexPath indexPathWithIndex: 0]];
++        expect([tc validateUserInterfaceItem: addItem], "NSTreeController validateUserInterfaceItem add: is YES");
++        expect([tc validateUserInterfaceItem: removeItem], "NSTreeController validateUserInterfaceItem remove: is YES with a selection");
+         [tc remove: nil];
+-        expect([tc content] == treeContent,
+-               "NSTreeController remove: does not wipe tree content");
++        expect([[tc content] count] == 1, "NSTreeController remove: takes the selected object only");
+     }
+ 
+     printf("%s\n", failures == 0 ? "ALL PASSED" : "FAILED");
+diff --git a/src/external/cocotron/tests/appkit-tree-controller-actions.m b/src/external/cocotron/tests/appkit-tree-controller-actions.m
+new file mode 100644
+index 000000000..a6c1418fe
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-tree-controller-actions.m
+@@ -0,0 +1,76 @@
++// The actions of a tree controller: add: puts a new object after the selection, insert: in its place, addChild: at the end of its children, insertChild: at their
++// beginning, and remove: takes the selected objects away; the new objects come on a later pass of the run loop. Documented:
++// https://developer.apple.com/documentation/appkit/nstreecontroller. The permissions: macOS 27.3.1 (Darling's compat/calls).
++// Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++// Build: clang -framework AppKit appkit-tree-controller-actions.m
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures, made;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s; tree %s\n", __LINE__, #__VA_ARGS__, [shown([controller content]) UTF8String]); failures++; } } while (0)
++
++@interface Thing : NSObject
++@property (copy) NSString *name;
++@property (retain) NSMutableArray *children;
++@end
++@implementation Thing
++- (id) init {
++    if ((self = [super init])) {
++        self.name = [NSString stringWithFormat: @"%d", ++made];
++        self.children = [NSMutableArray array];
++    }
++    return self;
++}
++@end
++
++static NSString *shown(NSArray *things) {
++    NSMutableString *s = [NSMutableString string];
++    for (Thing *t in things) [s appendFormat: @"%@%@", t.name, [t.children count] ? [NSString stringWithFormat: @"(%@)", shown(t.children)] : @""];
++    return s;
++}
++
++static void later(void) { [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSTreeController *controller = [[[NSTreeController alloc] init] autorelease];
++        [controller setObjectClass: [Thing class]];
++        CHECK([controller canInsert]);
++        BOOL raised = NO;
++        @try { [controller canAddChild]; } @catch (NSException *e) { raised = [[e name] isEqual: NSInternalInconsistencyException]; }
++        CHECK(raised);
++        [controller setChildrenKeyPath: @"children"];
++        CHECK([controller canAddChild] && [controller canInsertChild]);
++        [controller setContent: [NSMutableArray array]];
++        CHECK([controller canAdd] && ![controller canRemove]);
++
++        [controller add: nil];
++        CHECK([[controller content] count] == 0);
++        later(); CHECK([shown([controller content]) isEqual: @"1"]);
++        [controller setSelectionIndexPath: [NSIndexPath indexPathWithIndex: 0]];
++        [controller addChild: nil]; later(); CHECK([shown([controller content]) isEqual: @"1(2)"]);
++        [controller setSelectionIndexPath: [NSIndexPath indexPathWithIndex: 0]];
++        [controller insertChild: nil]; later(); CHECK([shown([controller content]) isEqual: @"1(32)"]);
++        [controller setSelectionIndexPath: [NSIndexPath indexPathWithIndex: 0]];
++        [controller addChild: nil]; later(); CHECK([shown([controller content]) isEqual: @"1(324)"]);
++        [controller setSelectionIndexPath: [[NSIndexPath indexPathWithIndex: 0] indexPathByAddingIndex: 1]];
++        [controller insert: nil]; later(); CHECK([shown([controller content]) isEqual: @"1(3524)"]);
++        [controller setSelectionIndexPath: [NSIndexPath indexPathWithIndex: 0]];
++        [controller add: nil]; later(); CHECK([shown([controller content]) isEqual: @"1(3524)6"]);
++        CHECK([[controller selectionIndexPath] isEqual: [NSIndexPath indexPathWithIndex: 1]]);
++        CHECK([controller canRemove]);
++        [controller setSelectionIndexPath: [[NSIndexPath indexPathWithIndex: 0] indexPathByAddingIndex: 1]];
++        [controller remove: nil]; CHECK([shown([controller content]) isEqual: @"1(324)6"]);
++        [controller setCountKeyPath: @"children.@count"];
++        CHECK(![controller canInsert]);
++
++        NSObjectController *one = [[[NSObjectController alloc] init] autorelease];
++        [one addObject: @"a"]; CHECK([[one content] isEqual: @"a"] && ![one canAdd] && [one canRemove]);
++        [one removeObject: @"b"]; CHECK([one content] != nil);
++        [one removeObject: [one content]]; CHECK([one content] == nil && [one canAdd]);
++    }
++    if (failures) return 1;
++    printf("PASS\n");
++    return 0;
++}

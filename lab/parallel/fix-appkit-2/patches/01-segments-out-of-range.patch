@@ -1,0 +1,416 @@
+A segment that isn't there: macOS 27.3.1 answers with nothing (no label, image, menu, tool tip; width 0, tag -1, not enabled) and ignores what is set; only its selection and a negative count are refused. Darling raised NSRangeException for all of them.
+Also: the segment that is selected goes with the segments that are taken away, the momentary mode with an accelerator (3) is known, a control made without labels refuses and one with none keeps no size, a segment's image isn't scaled unless asked.
+Calls: 116 answers more are macOS's, none lost; 40 methods of NSSegmentedCell and NSSegmentedControl, most of them sent by 5 to 63 of the surveyed apps. Tests: tests.py segment (16, as before; two tests expected the raise of macOS 26.7.3 and now expect 27.3.1's answer).
+
+diff --git a/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentItem.m b/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentItem.m
+index e8d26a98b..997502373 100644
+--- a/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentItem.m
++++ b/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentItem.m
+@@ -27,6 +27,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ - (id) init {
+     if ((self = [super init])) {
+         _isEnabled = YES;
++        _imageScaling = NSImageScaleNone; // macOS 27.3.1, Darling's compat/calls
+     }
+     return self;
+ }
+diff --git a/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentedCell.m b/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentedCell.m
+index b0374b13a..d3a7ab40d 100644
+--- a/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentedCell.m
++++ b/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentedCell.m
+@@ -112,6 +112,17 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+     [super dealloc];
+ }
+ 
++// QUIRK: a segment that isn't there has no label, image, menu or tool tip, width 0, tag -1 and is disabled; setting something of it does
++// nothing. Only its selection is refused (NSRangeException), and a negative number of segments. macOS 26.7.3 and older raised for all of
++// them. Evidence: black-box observation on macOS 27.3.1 (Darling's compat/calls, NSSegmentedCell and NSSegmentedControl).
++- (NSSegmentItem *) _segmentAt: (NSInteger) segment {
++    return segment >= 0 && segment < (NSInteger) [_segments count] ? [_segments objectAtIndex: segment] : nil;
++}
++
++- (BOOL) _isMomentary {
++    return _trackingMode == NSSegmentSwitchTrackingMomentary || _trackingMode == NSSegmentSwitchTrackingMomentaryAccelerator;
++}
++
+ - (NSInteger) segmentCount {
+     return [_segments count];
+ }
+@@ -125,39 +136,41 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+ }
+ 
+ - (NSInteger) tagForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] tag];
++    NSSegmentItem *item = [self _segmentAt: segment];
++    return item != nil ? [item tag] : -1;
+ }
+ 
+ - (NSImage *) imageForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] image];
++    return [[self _segmentAt: segment] image];
+ }
+ 
+ - (BOOL) isEnabledForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] isEnabled];
++    return [[self _segmentAt: segment] isEnabled];
+ }
+ 
+ - (NSString *) labelForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] label];
++    return [[self _segmentAt: segment] label];
+ }
+ 
+ - (NSMenu *) menuForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] menu];
++    return [[self _segmentAt: segment] menu];
+ }
+ 
+ - (BOOL) _showsMenuIndicatorForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] showsMenuIndicator];
++    return [[self _segmentAt: segment] showsMenuIndicator];
+ }
+ 
+ - (NSString *) toolTipForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] toolTip];
++    return [[self _segmentAt: segment] toolTip];
+ }
+ 
+ - (CGFloat) widthForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] width];
++    return [[self _segmentAt: segment] width];
+ }
+ 
+ - (NSImageScaling) imageScalingForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] imageScaling];
++    NSSegmentItem *item = [self _segmentAt: segment];
++    return item != nil ? [item imageScaling] : NSImageScaleNone;
+ }
+ 
+ - (NSInteger) selectedSegment {
+@@ -183,13 +196,15 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+ // under the pointer that the press began on draws highlighted: inferred, not probed on macOS. isSelected toggles
+ // during tracking, so the momentary rule must not depend on it. Test: appkit-segment-momentary-highlight
+ - (BOOL) _drawsSegmentSelected: (NSInteger) segment {
+-    if (_trackingMode == NSSegmentSwitchTrackingMomentary)
++    if ([self _isMomentary])
+         return segment == [self _trackingSegment] && segment == _firstTrackingSegmentIndex;
+     return [self isSelectedForSegment: segment];
+ }
+ 
+ - (void) setSegmentCount: (NSInteger) count {
+-    int currentCount = [_segments count];
++    NSInteger currentCount = [_segments count];
++    if (count < 0)
++        [NSException raise: NSRangeException format: @"-[NSSegmentedCell setSegmentCount:]: %ld segments", (long) count];
+     if (count == currentCount)
+         return;
+     if (count > currentCount) {
+@@ -197,10 +212,16 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+             NSSegmentItem *item = [[[NSSegmentItem alloc] init] autorelease];
+             [_segments addObject: item];
+         }
++        // GUESS: a segment that was selected before it was there
++        if (_selectedSegment != NSNotFound && _selectedSegment >= currentCount && ![self _isMomentary])
++            [[self _segmentAt: _selectedSegment] setSelected: YES];
+     } else {
+         while ([_segments count] > count) {
+             [_segments removeLastObject];
+         }
++        // the selected segment went with them
++        if (_selectedSegment != NSNotFound && _selectedSegment >= count)
++            _selectedSegment = -1;
+     }
+     [self _recomputeSegmentWidths];
+ }
+@@ -212,8 +233,8 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+ 
+ - (void) setTrackingMode: (NSSegmentSwitchTracking) trackingMode {
+     _trackingMode = trackingMode;
+-    // GUESS: a control that becomes momentary lets go of what was selected; one that is momentary already never has anything selected.
+-    if (trackingMode == NSSegmentSwitchTrackingMomentary) {
++    // A control that becomes momentary, with or without an accelerator, lets go of what was selected (macOS 27.3.1, Darling's compat/calls).
++    if ([self _isMomentary]) {
+         for (NSSegmentItem *item in _segments)
+             [item setSelected: NO];
+         _selectedSegment = -1;
+@@ -221,29 +242,29 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+ }
+ 
+ - (void) setTag: (NSInteger) tag forSegment: (NSInteger) segment {
+-    [[_segments objectAtIndex: segment] setTag: tag];
++    [[self _segmentAt: segment] setTag: tag];
+ }
+ 
+ - (void) setImage: (NSImage *) image forSegment: (NSInteger) segment {
+-    [[_segments objectAtIndex: segment] setImage: image];
++    [[self _segmentAt: segment] setImage: image];
+     [self _recomputeSegmentWidths];
+ }
+ 
+ - (void) setEnabled: (BOOL) enabled forSegment: (NSInteger) segment {
+-    [[_segments objectAtIndex: segment] setEnabled: enabled];
++    [[self _segmentAt: segment] setEnabled: enabled];
+ }
+ 
+ - (void) setLabel: (NSString *) label forSegment: (NSInteger) segment {
+-    [[_segments objectAtIndex: segment] setLabel: label];
++    [[self _segmentAt: segment] setLabel: label];
+     [self _recomputeSegmentWidths];
+ }
+ 
+ - (void) setMenu: (NSMenu *) menu forSegment: (NSInteger) segment {
+-    [[_segments objectAtIndex: segment] setMenu: menu];
++    [[self _segmentAt: segment] setMenu: menu];
+ }
+ 
+ - (void) _setShowsMenuIndicator: (BOOL) flag forSegment: (NSInteger) segment {
+-    [[_segments objectAtIndex: segment] setShowsMenuIndicator: flag];
++    [[self _segmentAt: segment] setShowsMenuIndicator: flag];
+ }
+ 
+ // QUIRK: not in the public headers or documentation. -setAccessibilityLabel:forSegment: was observed at run time, sent to
+@@ -251,29 +272,29 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+ // tests/appkit-segmented-cell-accessibility-label.m); its meaning is inferred from the name. NSSegmentedCell answers it,
+ // and its getter -accessibilityLabelForSegment:, on macOS 26.7.3 and 10.14.4 (class method lists, tier 2). The label is
+ // only stored, per segment; nothing reads it for accessibility yet. A segment without a label answers nil, as on
+-// 10.14.4 (macOS 26.7.3 answers the segment's visible label then, and an index out of range raises nothing there; 10.14.4
+-// crashes for it); the older behaviour is followed.
++// 10.14.4 (macOS 26.7.3 answers the segment's visible label then); the older behaviour is followed. An index out of range
++// raises nothing on macOS 26.7.3.
+ - (void) setAccessibilityLabel: (NSString *) label forSegment: (NSInteger) segment {
+-    [[_segments objectAtIndex: segment] setAccessibilityLabel: label];
++    [[self _segmentAt: segment] setAccessibilityLabel: label];
+ }
+ 
+ - (NSString *) accessibilityLabelForSegment: (NSInteger) segment {
+-    return [[_segments objectAtIndex: segment] accessibilityLabel];
++    return [[self _segmentAt: segment] accessibilityLabel];
+ }
+ 
+ - (void) setToolTip: (NSString *) string forSegment: (NSInteger) segment {
+-    [[_segments objectAtIndex: segment] setToolTip: string];
++    [[self _segmentAt: segment] setToolTip: string];
+ }
+ 
+ - (void) setWidth: (CGFloat) width forSegment: (NSInteger) segment {
+-    [[_segments objectAtIndex: segment] setWidth: width];
++    [[self _segmentAt: segment] setWidth: width];
+     [self _recomputeSegmentWidths];
+ }
+ 
+ - (void) setImageScaling: (NSImageScaling) value
+               forSegment: (NSInteger) segment
+ {
+-    [[_segments objectAtIndex: segment] setImageScaling: value];
++    [[self _segmentAt: segment] setImageScaling: value];
+ }
+ 
+ - (BOOL) selectSegmentWithTag: (NSInteger) tag {
+@@ -291,7 +312,7 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+ // Test: tests/appkit-segments-selected-last.m
+ - (void) setSelected: (BOOL) flag forSegment: (NSInteger) segment {
+     NSSegmentItem *changed = [_segments objectAtIndex: segment];
+-    if (_trackingMode == NSSegmentSwitchTrackingMomentary)
++    if ([self _isMomentary])
+         return;
+     [self willChangeValueForKey: @"selectedSegment"];
+     _selectedSegment = [self selectedSegment];
+@@ -306,13 +327,8 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+ }
+ 
+ - (void) setSelectedSegment: (NSInteger) segment {
+-    // -1 clears selection. Reject other invalid indices before changing either
+-    // the item flags or the cached selected segment.
+-    if (segment != -1 && (segment < 0 || (NSUInteger) segment >= [_segments count]))
+-        [NSException raise: NSRangeException
+-                    format: @"Segment index %ld is out of bounds", (long) segment];
+-
+-    if (_trackingMode == NSSegmentSwitchTrackingMomentary) {
++    // -1 clears the selection. The number of a segment that isn't there yet is kept: programs select first and set the number of segments afterwards.
++    if ([self _isMomentary]) {
+         _selectedSegment = -1;
+         return;
+     }
+@@ -322,8 +338,7 @@ static void initSegmentedCellState(NSSegmentedCell *self) {
+             [item setSelected: NO];
+ 
+     _selectedSegment = segment;
+-    if (segment != -1)
+-        [[_segments objectAtIndex: segment] setSelected: YES];
++    [[self _segmentAt: segment] setSelected: YES];
+ }
+ 
+ // During the action of a momentary control the pressed segment is the selected one; afterwards none is.
+@@ -380,13 +395,13 @@ static char keySegmentKey;
+         return;
+     if (_trackingMode == NSSegmentSwitchTrackingSelectAny)
+         [self setSelected: ![self isSelectedForSegment: segment] forSegment: segment];
+-    else if (_trackingMode == NSSegmentSwitchTrackingMomentary)
++    else if ([self _isMomentary])
+         [self _setPressedSegment: segment];
+     else
+         [self setSelectedSegment: segment];
+     [[self controlView] setNeedsDisplay: YES];
+     [super performClick: sender];
+-    if (_trackingMode == NSSegmentSwitchTrackingMomentary)
++    if ([self _isMomentary])
+         [self _setPressedSegment: -1];
+ }
+ 
+@@ -591,6 +606,8 @@ static char keySegmentKey;
+              inFrame: (NSRect) frame
+             withView: (NSView *) view
+ {
++    if ([self _segmentAt: idx] == nil)
++        return;
+     NSButtonCell *cell = [self _cellForSegment: idx];
+ 
+     [cell setControlView: view];
+@@ -922,6 +939,7 @@ static void setTrackingSegment(NSSegmentedCell *self, NSInteger segment) {
+ 
+     // adapt other segments to fit tracking model
+     switch (_trackingMode) {
++    case NSSegmentSwitchTrackingMomentaryAccelerator:
+     case NSSegmentSwitchTrackingMomentary: {
+         // deactivate all segments
+         for (NSSegmentItem *item in _segments) {
+@@ -939,7 +957,7 @@ static void setTrackingSegment(NSSegmentedCell *self, NSInteger segment) {
+                 [item setSelected: NO];
+             }
+             // select only the selected item
+-            [[_segments objectAtIndex: _selectedSegment] setSelected: YES];
++            [[self _segmentAt: _selectedSegment] setSelected: YES];
+         }
+         break;
+     }
+diff --git a/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentedControl.m b/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentedControl.m
+index e720b8f3c..2943226f7 100644
+--- a/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentedControl.m
++++ b/src/external/cocotron/AppKit/NSSegmentedControl/NSSegmentedControl.m
+@@ -40,6 +40,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ static NSSegmentedControl *segmentedControl(Class class, NSArray *labels, NSArray *images,
+                                             NSSegmentSwitchTracking trackingMode, id target, SEL action) {
++    if (labels == nil && images == nil)
++        [NSException raise: NSInternalInconsistencyException format: @"+[%@ segmentedControlWith...]: no labels or images", class];
+     NSSegmentedControl *control = [[[class alloc] initWithFrame: NSZeroRect] autorelease];
+     NSInteger count = [labels != nil ? labels : images count];
+ 
+@@ -53,17 +55,20 @@ static NSSegmentedControl *segmentedControl(Class class, NSArray *labels, NSArra
+     }
+     [control setTarget: target];
+     [control setAction: action];
+-    [control sizeToFit];
++    if (count > 0)
++        [control sizeToFit];
+     return control;
+ }
+ 
++// QUIRK: without an array both refuse (NSInternalInconsistencyException); with an empty one the control keeps no size at all.
++// Evidence: black-box observation on macOS 27.3.1 (Darling's compat/calls).
+ // Test: tests/appkit-segmented-control-factories.m
+ + (instancetype) segmentedControlWithLabels: (NSArray<NSString *> *) labels
+                                trackingMode: (NSSegmentSwitchTracking) trackingMode
+                                      target: (id) target
+                                      action: (SEL) action
+ {
+-    return segmentedControl(self, labels != nil ? labels : [NSArray array], nil, trackingMode, target, action);
++    return segmentedControl(self, labels, nil, trackingMode, target, action);
+ }
+ 
+ + (instancetype) segmentedControlWithImages: (NSArray<NSImage *> *) images
+@@ -169,8 +174,8 @@ static NSSegmentedControl *segmentedControl(Class class, NSArray *labels, NSArra
+ }
+ 
+ // The documentation gives the two methods (macOS 10.13) a signature and nothing more. Observed on macOS 26.7.3 and
+-// 10.14.4 (x86_64 and i386), probe p769.m of batch 12a in mac-probes/cristim: the default is NO, a segment index out
+-// of range raises NSRangeException, a menu on the segment neither sets nor clears it, a segment added later starts
++// 10.14.4 (x86_64 and i386), probe p769.m of batch 12a in mac-probes/cristim: the default is NO (a segment index out
++// of range raised NSRangeException there; on macOS 27.3.1 it answers NO), a menu on the segment neither sets nor clears it, a segment added later starts
+ // from NO, and the archive carries it (NSSegmentItemShowMenuIndicator, see NSSegmentItem). The indicator is only
+ // stored, nothing is drawn.
+ - (BOOL) showsMenuIndicatorForSegment: (NSInteger) segment {
+@@ -195,7 +200,7 @@ static NSSegmentedControl *segmentedControl(Class class, NSArray *labels, NSArra
+ 
+ - (void) mouseDown: (NSEvent *) event {
+     [super mouseDown: event];
+-    if ([_cell trackingMode] == NSSegmentSwitchTrackingMomentary)
++    if ([_cell trackingMode] == NSSegmentSwitchTrackingMomentary || [_cell trackingMode] == NSSegmentSwitchTrackingMomentaryAccelerator)
+         [_cell _setPressedSegment: -1];
+ }
+ 
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSSegmentedControl.h b/src/external/cocotron/AppKit/include/AppKit/NSSegmentedControl.h
+index ffdbdd947..4a0b6ea3d 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSSegmentedControl.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSSegmentedControl.h
+@@ -26,7 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
+ typedef NS_ENUM(NSUInteger, NSSegmentSwitchTracking) {
+     NSSegmentSwitchTrackingSelectOne,
+     NSSegmentSwitchTrackingSelectAny,
+-    NSSegmentSwitchTrackingMomentary
++    NSSegmentSwitchTrackingMomentary = 2,
++    NSSegmentSwitchTrackingMomentaryAccelerator API_AVAILABLE(macos(10.10.3)) = 3,
+ };
+ 
+ typedef NS_ENUM(NSInteger, NSSegmentStyle) {
+diff --git a/src/external/cocotron/tests/appkit-segmented-cell-accessibility-label.m b/src/external/cocotron/tests/appkit-segmented-cell-accessibility-label.m
+index db04b251c..bcc9a1c68 100644
+--- a/src/external/cocotron/tests/appkit-segmented-cell-accessibility-label.m
++++ b/src/external/cocotron/tests/appkit-segmented-cell-accessibility-label.m
+@@ -1,7 +1,7 @@
+ // -[NSSegmentedCell setAccessibilityLabel:forSegment:] is not in the public headers; a SwiftUI segmented Picker sends it to
+ // the cell of the NSSegmentedControl it creates (observed at run time in the guest). It stores one label per segment; this
+ // test reaches it through the runtime and reads it back through -accessibilityLabelForSegment: (both are methods of NSSegmentedCell on macOS 26.7.3 and 10.14.4). The label is copied, one segment's
+-// label does not touch another's, a segment added later has none, an index out of range raises NSRangeException, and
++// label does not touch another's, a segment added later has none, an index out of range does nothing (as on macOS 26.7.3), and
+ // setting it does not change the segment's visible label or tool tip. Meaning inferred from the name; not verified on macOS.
+ #import <AppKit/AppKit.h>
+ #import <objc/message.h>
+@@ -47,7 +47,7 @@ int main(void)
+         CHECK([((GetFn) objc_msgSend)(cell, getter, 1) isEqual: @"Second"]);
+         BOOL raised = NO;
+         @try { ((SetFn) objc_msgSend)(cell, setter, @"x", 9); } @catch (NSException *e) { raised = [[e name] isEqual: NSRangeException]; }
+-        CHECK(raised);
++        CHECK(!raised);
+     }
+     if (failures == 0) {
+         printf("PASS\n");
+diff --git a/src/external/cocotron/tests/appkit-segmentedcontrol-menu-indicator.m b/src/external/cocotron/tests/appkit-segmentedcontrol-menu-indicator.m
+index 9f0f12dd0..bfbd94d1c 100644
+--- a/src/external/cocotron/tests/appkit-segmentedcontrol-menu-indicator.m
++++ b/src/external/cocotron/tests/appkit-segmentedcontrol-menu-indicator.m
+@@ -4,7 +4,7 @@
+ // (macOS 10.13). The documentation gives each a signature (a BOOL and a segment index) and
+ // nothing more: no description, default, effect on drawing or behavior for an index out of range.
+ // Observed on macOS 26.7.3 and 10.14.4 (x86_64 and i386; mac-probes/cristim/batch12a/p769.m): the default
+-// is NO, an index out of range raises NSRangeException (also for a control with no segment), a segment's menu
++// is NO, an index out of range answers NO and sets nothing (macOS 27.3.1; 26.7.3 raised NSRangeException; also for a control with no segment), a segment's menu
+ // (set or removed), tag, label, enabled and selected state are independent of it, segments added later start
+ // from NO (also after the count was lowered and raised again), and an archive carries it in the segment item
+ // under the key NSSegmentItemShowMenuIndicator.
+@@ -107,9 +107,9 @@ static void checkControl(NSSegmentedControl *control) {
+     CHECK([control showsMenuIndicatorForSegment:1]);
+     CHECK(![control showsMenuIndicatorForSegment:3]);
+ 
+-    // out of range raises
+-    CHECK(raisesRange(^{ (void)[control showsMenuIndicatorForSegment:4]; }));
+-    CHECK(raisesRange(^{ [control setShowsMenuIndicator:YES forSegment:-1]; }));
++    // out of range: nothing
++    CHECK(!raisesRange(^{ (void)[control showsMenuIndicatorForSegment:4]; }));
++    CHECK(!raisesRange(^{ [control setShowsMenuIndicator:YES forSegment:-1]; }));
+ }
+ 
+ int main(void) {
+diff --git a/src/external/cocotron/tests/appkit-segmentedcontrol-menu-indicator.md b/src/external/cocotron/tests/appkit-segmentedcontrol-menu-indicator.md
+index 1d51ba504..02a57c328 100644
+--- a/src/external/cocotron/tests/appkit-segmentedcontrol-menu-indicator.md
++++ b/src/external/cocotron/tests/appkit-segmentedcontrol-menu-indicator.md
+@@ -12,7 +12,7 @@ enabled and selected state not overwriting one another, a segment added later, t
+ sharing it.
+ 
+ Observed on macOS 26.7.3 and 10.14.4 (probe `p769.m` of batch 12a): the default is `NO`; an index out
+-of range raises `NSRangeException`; the other segment properties are independent of the value; an
++of range raises `NSRangeException` (on macOS 27.3.1 it answers `NO`, and sets nothing); the other segment properties are independent of the value; an
+ archive carries it in the segment item under `NSSegmentItemShowMenuIndicator`, which the test decodes. On master the selectors do not exist: with ARC the test does not
+ compile against master's header, without ARC the first call raises an unrecognized-selector
+ exception. The value is only stored: no indicator is drawn.

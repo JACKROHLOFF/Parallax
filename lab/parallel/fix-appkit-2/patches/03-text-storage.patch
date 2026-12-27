@@ -1,0 +1,275 @@
+What a text storage and a paragraph style say of themselves on macOS 27.3.1 (compat/calls):
+- Text without a font is in Helvetica 12 as soon as it lies in a text storage, and its attributes say so. After an edit has been processed there is no edited action, no change in length and no edited place. -setFont: and -setForegroundColor: are one edit. An edit beyond the text is refused in place of ending the program. The text in pieces (words, characters, paragraphs) is there.
+- A paragraph's writing direction is natural to begin with, not left to right: a paragraph that begins with Hebrew or Arabic now runs from the right, as the typesetter could all along. Tightening before truncation is allowed.
+Calls: 63 answers more are macOS's, none lost; NSTextStorage 26 methods, NSParagraphStyle and NSMutableParagraphStyle 8 (setBaseWritingDirection: is sent by 62 of the surveyed apps, setFont: by 153). Tests: tests.py textstorage, paragraph, attributed, typesetter, rtf, layout (as before).
+
+diff --git a/src/external/cocotron/AppKit/NSMutableAttributedString.m b/src/external/cocotron/AppKit/NSMutableAttributedString.m
+index 3e8e2bce8..8abc75f60 100644
+--- a/src/external/cocotron/AppKit/NSMutableAttributedString.m
++++ b/src/external/cocotron/AppKit/NSMutableAttributedString.m
+@@ -128,7 +128,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (void) invalidateAttributesInRange: (NSRange) range {
+-    [self fixAttributesInRange: range];
++    [self fixAttributesInRange: NSIntersectionRange(range, NSMakeRange(0, [self length]))];
+ }
+ 
+ // An empty range does nothing and does not start an editing batch. Any other
+diff --git a/src/external/cocotron/tests/appkit-paragraph-style.m b/src/external/cocotron/tests/appkit-paragraph-style.m
+index 929843fea..d387d836a 100644
+--- a/src/external/cocotron/tests/appkit-paragraph-style.m
++++ b/src/external/cocotron/tests/appkit-paragraph-style.m
+@@ -25,7 +25,7 @@ static void testParagraphStyle(void)
+     expect([NSParagraphStyle conformsToProtocol:@protocol(NSSecureCoding)], @"NSParagraphStyle adopts NSSecureCoding");
+     NSParagraphStyle *defaults = [NSParagraphStyle defaultParagraphStyle];
+     expect(defaults.tabStops.count == 12 && !defaults.usesDefaultHyphenation &&
+-               !defaults.allowsDefaultTighteningForTruncation && defaults.lineBreakStrategy == NSLineBreakStrategyNone,
++               defaults.allowsDefaultTighteningForTruncation && defaults.baseWritingDirection == NSWritingDirectionNatural && defaults.lineBreakStrategy == NSLineBreakStrategyNone,
+            @"default paragraph style values");
+ 
+     NSMutableParagraphStyle *style = [defaults mutableCopy];
+diff --git a/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m b/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m
+index 5ded1eeec..d6ac10f8a 100644
+--- a/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m
++++ b/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m
+@@ -69,8 +69,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     UIF_EXTRA_NSParagraphStyle(self)->_spansAllLines = UIF_EXTRA_NSParagraphStyle(other)->_spansAllLines;
+ }
+ 
++// QUIRK: what isn't a direction counts as left to right. Evidence: macOS 27.3.1 (Darling's compat/calls).
+ - (void) setBaseWritingDirection: (NSWritingDirection) direction {
+-    UIF_EXTRA_NSParagraphStyle(self)->_writingDirection = direction;
++    UIF_EXTRA_NSParagraphStyle(self)->_writingDirection =
++            direction == NSWritingDirectionNatural || direction == NSWritingDirectionRightToLeft ? direction : NSWritingDirectionLeftToRight;
+ }
+ 
+ - (void) setHorizontalAlignment: (NSInteger) alignment {
+@@ -181,11 +183,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     UIF_EXTRA_NSParagraphStyle(self)->_hyphenationFactor = factor;
+ }
+ 
++// QUIRK: a factor of 0 also takes back the permission. Evidence: macOS 27.3.1 (Darling's compat/calls).
+ - (void) setTighteningFactorForTruncation: (float) factor {
++    if (factor == 0)
++        UIF_EXTRA_NSParagraphStyle(self)->_allowsDefaultTighteningForTruncation = NO;
+     UIF_EXTRA_NSParagraphStyle(self)->_tighteningFactorForTruncation = factor;
+ }
+ 
++// QUIRK: the default hyphenation is the factor 0.9. Evidence: macOS 27.3.1 (Darling's compat/calls).
+ - (void) setUsesDefaultHyphenation: (BOOL) value {
++    if (value)
++        UIF_EXTRA_NSParagraphStyle(self)->_hyphenationFactor = 0.9;
+     UIF_EXTRA_NSParagraphStyle(self)->_usesDefaultHyphenation = value;
+ }
+ 
+diff --git a/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m b/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m
+index bd242a0e8..b7e34a936 100644
+--- a/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m
++++ b/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m
+@@ -74,7 +74,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (void) _initWithDefaults {
+-    UIF_EXTRA_NSParagraphStyle(self)->_writingDirection = NSWritingDirectionLeftToRight;
++    UIF_EXTRA_NSParagraphStyle(self)->_writingDirection = NSWritingDirectionNatural; // this and the tightening: macOS 27.3.1, Darling's compat/calls
+     UIF_EXTRA_NSParagraphStyle(self)->_paragraphSpacing = 0;
+     UIF_EXTRA_NSParagraphStyle(self)->_paragraphSpacingBefore = 0;
+     UIF_EXTRA_NSParagraphStyle(self)->_textBlocks = nil;
+@@ -94,13 +94,14 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     UIF_EXTRA_NSParagraphStyle(self)->_hyphenationFactor = 0;
+     UIF_EXTRA_NSParagraphStyle(self)->_tighteningFactorForTruncation = 0;
+     UIF_EXTRA_NSParagraphStyle(self)->_usesDefaultHyphenation = NO;
+-    UIF_EXTRA_NSParagraphStyle(self)->_allowsDefaultTighteningForTruncation = NO;
++    UIF_EXTRA_NSParagraphStyle(self)->_allowsDefaultTighteningForTruncation = YES;
+     UIF_EXTRA_NSParagraphStyle(self)->_lineBreakStrategy = NSLineBreakStrategyNone;
+ }
+ 
+ - initWithCoder: (NSCoder *) coder {
+     if ([coder allowsKeyedCoding]) {
+-        UIF_EXTRA_NSParagraphStyle(self)->_writingDirection = [coder decodeIntForKey: @"BaseWritingDirection"];
++        UIF_EXTRA_NSParagraphStyle(self)->_writingDirection =
++                [coder containsValueForKey: @"BaseWritingDirection"] ? [coder decodeIntForKey: @"BaseWritingDirection"] : NSWritingDirectionNatural;
+         UIF_EXTRA_NSParagraphStyle(self)->_paragraphSpacing = [coder decodeFloatForKey: @"ParagraphSpacing"];
+         UIF_EXTRA_NSParagraphStyle(self)->_paragraphSpacingBefore =
+                 [coder decodeFloatForKey: @"ParagraphSpacingBefore"];
+diff --git a/src/private-frameworks/UIFoundation/src/NSTextStorage.m b/src/private-frameworks/UIFoundation/src/NSTextStorage.m
+index 96e08f252..ea69b7c82 100644
+--- a/src/private-frameworks/UIFoundation/src/NSTextStorage.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextStorage.m
+@@ -219,6 +219,14 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+     [_layoutManagers removeObjectIdenticalTo: layoutManager];
+ }
+ 
++// QUIRK: once an edit has been processed there is none: no action, no change in length, and the range is nowhere, though it keeps its length.
++// Evidence: black-box observation on macOS 27.3.1 (Darling's compat/calls, NSTextStorage).
++static void forgetEdit(NSTextStorage *self) {
++    self->_editedMask = 0;
++    self->_changeInLength = 0;
++    NS_EXTRA(NSTextStorage, self)->_editedRange.location = NSNotFound;
++}
++
+ - (void) beginEditing {
+ 
+     if (_beginEditing == 0) {
+@@ -237,6 +245,7 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+         _beginEditing++;
+         [self processEditing];
+         _beginEditing--;
++        forgetEdit(self);
+     }
+ }
+ 
+@@ -255,6 +264,24 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+     return NS_EXTRA(NSTextStorage, self)->_editedRange;
+ }
+ 
++// QUIRK: text without a font is in Helvetica 12 as soon as it lies in a text storage, and its attributes say so.
++// Evidence: black-box observation on macOS 27.3.1 (Darling's compat/calls, NSTextStorage). Test: tests/appkit-textstorage-font-of-its-own.m
++- (void) _giveFontToTextWithoutOneInRange: (NSRange) range {
++    range = NSIntersectionRange(range, NSMakeRange(0, [self length]));
++    NSUInteger location = range.location, limit = NSMaxRange(range);
++    NSFont *plain = nil;
++
++    while (location < limit) {
++        NSRange run;
++        if ([self attribute: NSFontAttributeName atIndex: location longestEffectiveRange: &run inRange: NSMakeRange(location, limit - location)] == nil) {
++            if (plain == nil && (plain = [NSClassFromString(@"NSFont") fontWithName: @"Helvetica" size: 12]) == nil)
++                return;
++            [self addAttribute: NSFontAttributeName value: plain range: run];
++        }
++        location = NSMaxRange(run);
++    }
++}
++
+ - (void) processEditing {
+     NSUInteger i, count;
+ 
+@@ -269,6 +296,7 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+ 
+     // Attribute fixing (font substitution, paragraph styles) is implemented
+     // by AppKit; without AppKit loaded the attributes are left as they are.
++    [self _giveFontToTextWithoutOneInRange: NS_EXTRA(NSTextStorage, self)->_editedRange];
+     if ([self respondsToSelector: @selector(fixAttributesInRange:)])
+         [self fixAttributesInRange: NS_EXTRA(NSTextStorage, self)->_editedRange];
+ 
+@@ -305,6 +333,10 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+ {
+ 
+     if (_beginEditing == 0) {
++        // An edit that can't have happened to the text is refused.
++        if (range.location != NSNotFound && ((NSInteger) range.length + delta < 0 || range.location + range.length + delta > [self length]))
++            [NSException raise: NSRangeException format: @"-[%@ edited:range:changeInLength:]: range {%lu, %lu} changed by %ld is beyond the text of length %lu",
++                                [self class], (unsigned long) range.location, (unsigned long) range.length, (long) delta, (unsigned long) [self length]];
+         _editedMask = editedMask;
+         _changeInLength = delta;
+         range.length += delta;
+@@ -314,6 +346,7 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+         _beginEditing++;
+         [self processEditing];
+         _beginEditing--;
++        forgetEdit(self);
+     } else {
+         _editedMask |= editedMask;
+         _changeInLength += delta;
+@@ -350,9 +383,11 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+ }
+ 
+ - (void) setFont: (NSFont *) font {
++    [self beginEditing]; // one edit of the whole text, not one for each run
+     [self addAttribute: NSFontAttributeName
+                  value: font
+                  range: NSMakeRange(0, [self length])];
++    [self endEditing];
+ }
+ 
+ - (NSColor *) foregroundColor {
+@@ -361,9 +396,11 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+ }
+ 
+ - (void) setForegroundColor: (NSColor *) color {
++    [self beginEditing]; // one edit of the whole text, not one for each run
+     [self addAttribute: NSForegroundColorAttributeName
+                  value: color
+                  range: NSMakeRange(0, [self length])];
++    [self endEditing];
+ }
+ 
+ // The scripting property: the attribute runs, in order, each a text storage that is a window onto its stretch of this
+@@ -392,6 +429,43 @@ static void updateDelegateObservation(NSTextStorage *self, id delegate, BOOL add
+ // runs of another storage, an attributed string, a plain string or an empty array, the storage kept its text and attributes
+ // and nothing was raised.
+ // Test: tests/src/uifoundation_text_storage_attribute_runs.m
++- (UIFTextStorageAttributeRun *) _pieceInRange: (NSRange) range {
++    return [[[UIFTextStorageAttributeRun alloc] initWithTextStorage: self range: range] autorelease];
++}
++
++- (NSArray *) _piecesByUnit: (NSStringEnumerationOptions) unit {
++    NSMutableArray *pieces = [NSMutableArray array];
++    [[self string] enumerateSubstringsInRange: NSMakeRange(0, [self length])
++                                      options: unit | NSStringEnumerationSubstringNotRequired
++                                   usingBlock: ^(NSString *substring, NSRange range, NSRange enclosing, BOOL *stop) {
++        [pieces addObject: [self _pieceInRange: unit == NSStringEnumerationByWords ? range : enclosing]];
++    }];
++    return pieces;
++}
++
++// The text in pieces, for scripts. As with the runs, macOS lets nobody replace them all at once: the setters do nothing (macOS 27.3.1,
++// Darling's compat/calls). GUESS: a paragraph has its line break with it.
++- (NSArray *) characters {
++    return [self _piecesByUnit: NSStringEnumerationByComposedCharacterSequences];
++}
++
++- (NSArray *) words {
++    return [self _piecesByUnit: NSStringEnumerationByWords];
++}
++
++- (NSArray *) paragraphs {
++    return [self _piecesByUnit: NSStringEnumerationByParagraphs];
++}
++
++- (void) setCharacters: (NSArray *) characters {
++}
++
++- (void) setWords: (NSArray *) words {
++}
++
++- (void) setParagraphs: (NSArray *) paragraphs {
++}
++
+ - (void) setAttributeRuns: (NSArray *) runs {
+ }
+ 
+diff --git a/src/private-frameworks/UIFoundation/src/NSTextStorage_concrete.m b/src/private-frameworks/UIFoundation/src/NSTextStorage_concrete.m
+index c82698832..f3a1d4f69 100644
+--- a/src/private-frameworks/UIFoundation/src/NSTextStorage_concrete.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextStorage_concrete.m
+@@ -91,14 +91,14 @@ static NSTextStorage_concrete *setUpStorage(NSTextStorage_concrete *self, NSStri
+ }
+ 
+ - initWithString: (NSString *) string {
+-    return setUpStorage(self, string);
++    return [self initWithString: string attributes: nil];
+ }
+ 
+ - initWithString: (NSString *) string attributes: (NSDictionary *) attributes {
+     // NSAttributedString only provides this initializer for its own concrete
+     // classes, so the text storage supplies it for itself.
+     setUpStorage(self, string);
+-    if ([attributes count] > 0)
++    if ([string length] > 0) // also without any: the text gets its font then
+         [self setAttributes: attributes range: NSMakeRange(0, [string length])];
+     return self;
+ }
+@@ -255,6 +255,11 @@ replaceCharactersInRangeWithAttributedString(NSTextStorage_concrete *self,
+                  withObject: self] autorelease];
+ }
+ 
++// The attributes are fixed as the text is edited here, which nobody can tell from later (macOS 27.3.1 says YES, Darling's compat/calls).
++- (BOOL) fixesAttributesLazily {
++    return YES;
++}
++
+ - (void) fixAttributesAfterEditingRange: (NSRange) range {
+ }
+ 

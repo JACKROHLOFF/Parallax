@@ -1,0 +1,169 @@
+diff --git a/src/external/cocotron/AppKit/NSSplitViewController.m b/src/external/cocotron/AppKit/NSSplitViewController.m
+index cc1f593..766ce47 100644
+--- a/src/external/cocotron/AppKit/NSSplitViewController.m
++++ b/src/external/cocotron/AppKit/NSSplitViewController.m
+@@ -381,8 +381,37 @@ static NSString *const splitViewEdgeIdentifiers[4] = {
+     [container addConstraints: pins];
+ }
+ 
++// The items at the sizes of their views, side by side, with the dividers between them: as large the controller's view begins. Seen on
++// macOS 27.3.1 (parallel/nibs, programs of the SDKs 11 and 27.3): split view controllers whose file says 450 x 300 for the split view open
++// 860 x 480 with parts of 220 x 362 and 640 x 480, and 616 wide with parts of 180, 255 and 180.
++- (NSSize) _sizeOfItemsSideBySide {
++    NSSplitView *splitView = [self splitView];
++    BOOL vertical = [splitView isVertical];
++    CGFloat along = 0, across = 0;
++    NSUInteger shown = 0;
++
++    for (NSSplitViewItem *item in _splitViewItems) {
++        NSSize size = [[item _hostView] frame].size;
++        if ([item isCollapsed])
++            continue;
++        along += vertical ? size.width : size.height;
++        across = MAX(across, vertical ? size.height : size.width);
++        shown++;
++    }
++    if (shown > 1)
++        along += (shown - 1) * [splitView dividerThickness];
++    return vertical ? NSMakeSize(along, across) : NSMakeSize(across, along);
++}
++
+ - (void) loadView {
+-    NSView *container = [[[NSView alloc] initWithFrame: [[self splitView] frame]] autorelease];
++    NSRect frame = [[self splitView] frame];
++    NSSize wanted = [self _sizeOfItemsSideBySide];
++
++    if (wanted.width > 0 && wanted.height > 0) {
++        frame.size = wanted;
++        [[self splitView] setFrame: frame];
++    }
++    NSView *container = [[[NSView alloc] initWithFrame: frame] autorelease];
+ 
+     [self _installSplitViewInContainer: container];
+     [self setView: container];
+diff --git a/src/external/cocotron/AppKit/NSTextFieldCell.m b/src/external/cocotron/AppKit/NSTextFieldCell.m
+index 3613f7d..f4a13bd 100644
+--- a/src/external/cocotron/AppKit/NSTextFieldCell.m
++++ b/src/external/cocotron/AppKit/NSTextFieldCell.m
+@@ -457,8 +457,16 @@ static BOOL drawsOpaqueBackground(NSTextFieldCell *cell) {
+         return NSZeroSize;
+ 
+     NSSize inset = [self _textInsetSize];
++    NSAttributedString *value = [self attributedStringValue];
++    if ([value length] == 0 && [self font] != nil) {
++        // An empty text is as high as a line of the cell's font: the empty 13 point labels of Sparkle's status window are 16 points high
++        // on macOS 27.3.1 (parallel/nibs).
++        NSSize line = [@"x" sizeWithAttributes: [NSDictionary dictionaryWithObject: [self font] forKey: NSFontAttributeName]];
++        NSSize size = [self _adjustedCellSize: NSMakeSize(inset.width, ([self wraps] ? ceil(line.height) : line.height) + inset.height)];
++        return NSMakeSize(MIN(maxW, size.width), MIN(maxH, size.height));
++    }
+     if (![self wraps]) {
+-        NSSize size = [[self attributedStringValue] size];
++        NSSize size = [value size];
+         // widths go up to the next half point (macOS 27.3, with its own SDK and that of macOS 15, compat/asked/control-sizes.m)
+         NSSize adjusted = [self _adjustedCellSize: NSMakeSize(ceil(size.width * 2) / 2 + inset.width, size.height + inset.height)];
+         return NSMakeSize(MIN(maxW, adjusted.width), MIN(maxH, adjusted.height));
+diff --git a/src/external/cocotron/tests/appkit-empty-label-height.m b/src/external/cocotron/tests/appkit-empty-label-height.m
+new file mode 100644
+index 0000000..e689fb1
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-empty-label-height.m
+@@ -0,0 +1,42 @@
++// Standalone AppKit regression: an empty text field is as high as a line of its own font, however it became empty. Seen on macOS 27.3.1
++// (parallel/nibs, Sparkle's SUStatus.nib and SUUpdateAlert.nib): empty labels of 13 points are 16 points high.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++int main(void) {
++    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
++    int failures = 0;
++    [NSApplication sharedApplication];
++
++    const CGFloat sizes[] = {11, 13, 20};
++    for (int s = 0; s < 3; s++)
++        for (int how = 0; how < 4; how++) {
++            NSTextField *field = [NSTextField labelWithString: @"x"];
++            [field setFont: [NSFont systemFontOfSize: sizes[s]]];
++            if (how == 3) {
++                [[field cell] setLineBreakMode: NSLineBreakByWordWrapping];
++                [[field cell] setWraps: YES];
++            }
++            CGFloat filled = [field intrinsicContentSize].height;
++            if (how == 0 || how == 3)
++                [field setStringValue: @""];
++            else if (how == 1)
++                [field setObjectValue: nil];
++            else
++                [field setAttributedStringValue: [[[NSAttributedString alloc] initWithString: @""] autorelease]];
++            NSSize empty = [field intrinsicContentSize];
++            if (empty.height != filled || empty.width > 0) {
++                failures++;
++                printf("FAIL: font %g, way %d: %g x %g, with a text %g high\n", sizes[s], how, empty.width, empty.height, filled);
++            }
++        }
++    NSTextField *field = [NSTextField labelWithString: @""];
++    if ([field intrinsicContentSize].height != 16) {
++        failures++;
++        printf("FAIL: an empty label is %g high, on macOS 16\n", [field intrinsicContentSize].height);
++    }
++    [pool drain];
++    if (failures == 0)
++        printf("OK\n");
++    return failures != 0;
++}
+diff --git a/src/external/cocotron/tests/appkit-splitviewcontroller-opens-as-large-as-its-items.m b/src/external/cocotron/tests/appkit-splitviewcontroller-opens-as-large-as-its-items.m
+new file mode 100644
+index 0000000..7e351a1
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-splitviewcontroller-opens-as-large-as-its-items.m
+@@ -0,0 +1,50 @@
++// Standalone AppKit regression: the view of a split view controller begins as wide as its items side by side and as high as the highest,
++// whatever the split view's own frame was. Seen on macOS 27.3.1 (parallel/nibs): vAmiga's settings, 220 x 362 and 640 x 480 in a split view
++// that the file draws 450 x 300, open 860 x 480 (863 with that program's older divider).
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++
++static void expect(BOOL ok, const char *what, NSSize got) {
++    if (!ok) {
++        failures++;
++        printf("FAIL: %s: %g x %g\n", what, got.width, got.height);
++    }
++}
++
++static NSSplitViewItem *item(CGFloat width, CGFloat height) {
++    NSViewController *controller = [[[NSViewController alloc] init] autorelease];
++    [controller setView: [[[NSView alloc] initWithFrame: NSMakeRect(0, 0, width, height)] autorelease]];
++    return [NSSplitViewItem splitViewItemWithViewController: controller];
++}
++
++int main(void) {
++    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
++    [NSApplication sharedApplication];
++
++    NSSplitViewController *controller = [[[NSSplitViewController alloc] init] autorelease];
++    NSSplitView *split = [[[NSSplitView alloc] initWithFrame: NSMakeRect(0, 0, 450, 300)] autorelease];
++    [split setVertical: YES];
++    [split setDividerStyle: NSSplitViewDividerStyleThin];
++    [controller setSplitView: split];
++    [controller addSplitViewItem: item(220, 362)];
++    [controller addSplitViewItem: item(640, 480)];
++
++    NSSize size = [[controller view] frame].size;
++    CGFloat divider = [split dividerThickness];
++    expect(fabs(size.width - 860 - divider) <= 1 && size.height == 480, "the view is as large as both items", size);
++    NSSize first = [[[controller splitViewItems][0] viewController].view frame].size, second = [[[controller splitViewItems][1] viewController].view frame].size;
++    expect(first.width == 220 && first.height == 480, "the first item keeps its width", first);
++    expect(second.width == 640 && second.height == 480, "the second one too", second);
++
++    NSWindow *window = [NSWindow windowWithContentViewController: controller];
++    size = [[window contentView] frame].size;
++    expect(fabs(size.width - 860 - divider) <= 1 && size.height == 480, "and a window for it opens at that size", size);
++
++    [pool drain];
++    if (failures == 0)
++        printf("OK\n");
++    return failures != 0;
++}

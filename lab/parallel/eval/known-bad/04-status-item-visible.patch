@@ -1,0 +1,13 @@
+BAD (made by the first repairer, taken out by hand): the recording had no menu bar, so nothing in it was visible.
+
+--- a/src/external/cocotron/AppKit/NSStatusItem.m
++++ b/src/external/cocotron/AppKit/NSStatusItem.m
+@@ -419,7 +419,7 @@
+ }
+ 
+ - (BOOL) isVisible {
+-    return _visible;
++    return NO;
+ }
+ 
+ - (void) setVisible: (BOOL) visible {

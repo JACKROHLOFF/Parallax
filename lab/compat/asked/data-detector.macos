@@ -1,0 +1,220 @@
+macOS 27.3.1 (26C91), arm64
+today is weekday 5, locale en_US
+See http://example.com.
+   'http://example.com' link http://example.com
+(https://example.com/a_(b))
+   'https://example.com/a_(b))' link https://example.com/a_(b))
+<https://example.com/x?a=b&c=d#e>
+   'https://example.com/x?a=b&c=d#e' link https://example.com/x?a=b&c=d#e
+www.example.com/path, and more
+   'www.example.com/path' link https://www.example.com/path
+example.com
+   'example.com' link https://example.com
+Write to example.org/a/b.
+   'example.org/a/b' link https://example.org/a/b
+sub.example.co.uk is it
+   'sub.example.co.uk' link https://sub.example.co.uk
+HTTP://EXAMPLE.COM
+   'HTTP://EXAMPLE.COM' link HTTP://EXAMPLE.COM
+bob@example.com
+   'bob@example.com' link mailto:bob@example.com
+mailto:bob@example.com
+   'mailto:bob@example.com' link mailto:bob@example.com
+Bob <bob.b+c@mail.example.com>, hello
+   'bob.b+c@mail.example.com' link mailto:bob.b+c@mail.example.com
+ftp://ftp.example.com/x
+   'ftp://ftp.example.com/x' link ftp://ftp.example.com/x
+file:///etc/hosts
+   'file:///etc/hosts' link file:///etc/hosts
+tel:+14155552671
+   'tel:+14155552671' link tel:+14155552671
+myapp://open/thing
+   'myapp://open/thing' link myapp://open/thing
+readme.md
+main.py
+script.sh and a.txt
+end of a sentence.In the next
+e.g. this i.e. that
+192.168.1.1
+http://192.168.1.1:8080/
+   'http://192.168.1.1:8080/' link http://192.168.1.1:8080/
+localhost:3000
+http://localhost:3000/a
+   'http://localhost:3000/a' link http://localhost:3000/a
+münchen.de
+   'münchen.de' link https://xn--mnchen-3ya.de
+http://例え.jp/日本
+   'http://例え.jp/日本' link http://xn--r8jz45g.jp/%E6%97%A5%E6%9C%AC
+"http://example.com"
+   'http://example.com' link http://example.com
+http://example.com/a b
+   'http://example.com/a' link http://example.com/a
+http://
+example.com:8080/x
+   'example.com:8080/x' link https://example.com:8080/x
+apple.news
+foo.bar.baz
+https://example.com!
+   'https://example.com' link https://example.com
+https://example.com/a,b
+   'https://example.com/a,b' link https://example.com/a,b
+(415) 555-2671
+   '(415) 555-2671' phone (415) 555-2671
+415-555-2671
+   '415-555-2671' phone 415-555-2671
+415.555.2671
+   '415.555.2671' phone 415.555.2671
+4155552671
+   '4155552671' phone 4155552671
+1-800-555-0199
+   '1-800-555-0199' phone 1-800-555-0199
++1 415 555 2671
+   '+1 415 555 2671' phone +1 415 555 2671
+555-2671
+   '555-2671' phone 555-2671
+5552671
++49 30 123456
+   '+49 30 123456' phone +49 30 123456
+030 123456
+   '030 123456' phone 030 123456
+030/1234567
+   '030/1234567' phone 030/1234567
+0171 2345678
+   '0171 2345678' phone 0171 2345678
++44 20 7946 0958
+   '+44 20 7946 0958' phone +44 20 7946 0958
+020 7946 0958
+   '020 7946 0958' phone 020 7946 0958
+415-555-2671 x123
+   '415-555-2671 x123' phone 415-555-2671;123
+415-555-2671 ext. 12
+   '415-555-2671 ext. 12' phone 415-555-2671;12
+911
+12345
+1234 5678 9012 3456
+   '1234 5678 9012 3456' phone 1234 5678 9012 3456
+order 123-456-789
+$415.55
+version 10.15.7
+March 3, 2025
+   'March 3, 2025' date 2025-03-03 (today -661) 12:00:00 zone none for 0 s
+3 March 2025
+   '3 March 2025' date 2025-03-03 (today -661) 12:00:00 zone none for 0 s
+March 3rd
+   'March 3rd' date 2027-03-03 (today +69) 12:00:00 zone none for 0 s
+3/4/2025
+   '3/4/2025' date 2025-03-04 (today -660) 12:00:00 zone none for 0 s
+3/4/25
+   '3/4/25' date 2025-03-04 (today -660) 12:00:00 zone none for 0 s
+3/4
+2025-03-04
+   '2025-03-04' date 2025-03-04 (today -660) 12:00:00 zone none for 0 s
+2025-03-04T17:30:00Z
+   '2025-03-04T17:30:00Z' date 2025-03-04 (today -660) 12:30:00 zone 0 for 0 s
+2025-03-04 17:30:00 +0100
+   '2025-03-04 17:30:00 +0100' date 2025-03-04 (today -660) 11:30:00 zone 3600 for 0 s
+04.03.2025
+   '04.03.2025' date 2025-04-03 (today -630) 12:00:00 zone none for 0 s
+13/12/2025
+   '13/12/2025' date 2025-12-13 (today -376) 12:00:00 zone none for 0 s
+Monday, March 3, 2025 at 5:30 PM
+   'Monday, March 3, 2025 at 5:30 PM' date 2025-03-03 (today -661) 17:30:00 zone none for 0 s
+5:30 pm on March 3, 2025
+   '5:30 pm on March 3, 2025' date 2025-03-03 (today -661) 17:30:00 zone none for 0 s
+5:30 pm
+   '5:30 pm' date 2026-12-24 (today +0) 17:30:00 zone none for 0 s
+17:30
+   '17:30' date 2026-12-24 (today +0) 17:30:00 zone none for 0 s
+5pm
+   '5pm' date 2026-12-24 (today +0) 17:00:00 zone none for 0 s
+noon
+midnight
+today
+   'today' date 2026-12-24 (today +0) 12:00:00 zone none for 0 s
+tonight
+   'tonight' date 2026-12-24 (today +0) 19:00:00 zone none for 0 s
+tonight at 8
+   'tonight at 8' date 2026-12-24 (today +0) 20:00:00 zone none for 0 s
+tomorrow
+   'tomorrow' date 2026-12-25 (today +1) 12:00:00 zone none for 0 s
+tomorrow at noon
+   'tomorrow at noon' date 2026-12-25 (today +1) 12:00:00 zone none for 0 s
+yesterday
+   'yesterday' date 2026-12-23 (today -1) 12:00:00 zone none for 0 s
+Monday
+   'Monday' date 2026-12-28 (today +4) 12:00:00 zone none for 0 s
+next Monday
+   'next Monday' date 2026-12-28 (today +4) 12:00:00 zone none for 0 s
+this Friday
+   'this Friday' date 2026-12-25 (today +1) 12:00:00 zone none for 0 s
+last Friday
+   'last Friday' date 2026-12-18 (today -6) 12:00:00 zone none for 0 s
+next week
+in 3 days
+   'in 3 days' date 2026-12-27 (today +3) 12:00:00 zone none for 0 s
+March 2025
+March
+in the morning
+tomorrow morning
+   'tomorrow morning' date 2026-12-25 (today +1) 09:00:00 zone none for 0 s
+from 3pm to 5pm
+   'from 3pm to 5pm' date 2026-12-24 (today +0) 15:00:00 zone none for 7200 s
+3-5pm
+   '3-5pm' date 2026-12-24 (today +0) 15:00:00 zone none for 7200 s
+March 3 to March 5, 2025
+   'March 3 to March 5, 2025' date 2025-03-03 (today -661) 12:00:00 zone none for 172800 s
+March 3-5, 2025
+   'March 3-5, 2025' date 2025-03-03 (today -661) 12:00:00 zone none for 172800 s
+Friday 3pm EST
+   'Friday 3pm EST' date 2026-12-25 (today +1) 15:00:00 zone -18000 for 0 s
+5:30 pm PST
+   '5:30 pm PST' date 2026-12-24 (today +0) 20:30:00 zone -28800 for 0 s
+Feb 30, 2025
+   'Feb 30, 2025' date 2025-03-02 (today -662) 12:00:00 zone none for 0 s
+Christmas
+at 5 o'clock
+   '5 o'clock' date 2026-12-24 (today +0) 05:00:00 zone none for 0 s
+3. März 2025
+   '3. März 2025' date 2025-03-03 (today -661) 12:00:00 zone none for 0 s
+morgen um 15 Uhr
+   'morgen um 15 Uhr' date 2026-12-25 (today +1) 15:00:00 zone none for 0 s
+you may 5 times
+   'may 5' date 2027-05-05 (today +132) 12:00:00 zone none for 0 s
+Sat
+Dec 25
+   'Dec 25' date 2026-12-25 (today +1) 12:00:00 zone none for 0 s
+1 Infinite Loop, Cupertino, CA 95014
+   '1 Infinite Loop, Cupertino, CA 95014' address City=Cupertino; State=CA; Street=1 Infinite Loop; ZIP=95014
+1 Infinite Loop\nCupertino, CA 95014\nUSA
+   '1 Infinite Loop\nCupertino, CA 95014\nUSA' address City=Cupertino; Country=USA; State=CA; Street=1 Infinite Loop; ZIP=95014
+1600 Pennsylvania Avenue NW, Washington, DC 20500
+   '1600 Pennsylvania Avenue NW, Washington, DC 20500' address City=Washington; State=DC; Street=1600 Pennsylvania Avenue NW; ZIP=20500
+123 Main St
+   '123 Main St' address Street=123 Main St
+123 Main St, Springfield
+   '123 Main St, Springfield' address City=Springfield; Street=123 Main St
+Hauptstraße 5, 10115 Berlin
+   'Hauptstraße 5, 10115 Berlin' address City=Berlin; Street=Hauptstraße 5; ZIP=10115
+10 Downing Street, London SW1A 2AA
+   '10 Downing Street, London SW1A 2AA' address City=London; Street=10 Downing Street; ZIP=SW1A 2AA
+5 people in the Street
+UA 123
+   'UA 123' transit Flight=123
+United 123
+Flight UA 123
+   'UA 123' transit Flight=123
+Lufthansa flight 400
+   'Lufthansa flight 400' transit Flight=400
+LH400
+   'LH400' transit Flight=400
+Meet bob@example.com at 1 Infinite Loop, Cupertino, CA 95014 on March 3, 2025 at 5:30 pm, call 415-555-2671 or see www.example.com.
+   'bob@example.com' link mailto:bob@example.com
+   '1 Infinite Loop, Cupertino, CA 95014' address City=Cupertino; State=CA; Street=1 Infinite Loop; ZIP=95014
+   'March 3, 2025 at 5:30 pm' date 2025-03-03 (today -661) 17:30:00 zone none for 0 s
+   '415-555-2671' phone 415-555-2671
+   'www.example.com' link https://www.example.com
+phone numbers only
+04.03.2025
+2025-03-04
+http://example.com/415-555-2671
+(null) < 1 1

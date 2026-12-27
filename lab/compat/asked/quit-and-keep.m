@@ -1,0 +1,14 @@
+// When does "Quit and Keep Windows" (the alternate of Quit, with option) stand in an application menu? argv[1]: what this program has: s says YES to secure restorable state, w a window with an identifier, r the same and restorable, p a window without an identifier and not restorable, pr that and restorable, d a window with nothing said, h the window is never shown, x it is closed again, c a restoration class, k n the setting NSQuitAlwaysKeepsWindows, t the item has a target, o its action isn't terminate:.
+// Needs an app in front: run in the macOS machine.
+#import <AppKit/AppKit.h>
+@interface D : NSObject <NSApplicationDelegate> @end
+@implementation D
+- (BOOL)respondsToSelector:(SEL)s { if (s == @selector(applicationSupportsSecureRestorableState:)) return strchr(getenv("HAS") ?: "", 's') != NULL; return [super respondsToSelector:s]; }
+- (BOOL)applicationSupportsSecureRestorableState:(NSApplication *)a { return YES; }
+- (void)applicationDidFinishLaunching:(NSNotification *)n { dispatch_after(dispatch_time(0, 1000000000), dispatch_get_main_queue(), ^{ for (NSMenuItem *i in [[[NSApp mainMenu] itemAtIndex:0] submenu].itemArray) printf("%s|%s|%lx|alternate %d|%s\n", [[i title] UTF8String], [[i keyEquivalent] UTF8String], (long)[i keyEquivalentModifierMask], [i isAlternate], [i action] ? sel_getName([i action]) : "-"); exit(0); }); }
+@end
+int main(int argc, char **argv) { @autoreleasepool { char has[64]; snprintf(has, sizeof has, "%s", argc > 1 ? argv[1] : ""); setenv("HAS", has, 1); setvbuf(stdout, NULL, _IOLBF, 0); printf("== has [%s]\n", has);
+ NSApplication *a = [NSApplication sharedApplication]; [a setDelegate:[[D alloc] init]]; [a setActivationPolicy:0]; NSMenu *bar = [NSMenu new], *app = [NSMenu new]; NSMenuItem *i = [bar addItemWithTitle:@"x" action:NULL keyEquivalent:@""]; [i setSubmenu:app]; [app addItemWithTitle:@"About x" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""]; [app addItem:[NSMenuItem separatorItem]]; NSMenuItem *q = [app addItemWithTitle:@"Quit x" action:strchr(has, 'o') ? @selector(stop:) : @selector(terminate:) keyEquivalent:@"q"]; if (strchr(has, 't')) [q setTarget:a]; [a setMainMenu:bar];
+ if (strpbrk(has, "wrpd")) { NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(100, 100, 300, 200) styleMask:15 backing:2 defer:NO]; if (!strchr(has, 'p') && !strchr(has, 'd')) [w setIdentifier:@"main"]; if (!strchr(has, 'd')) [w setRestorable:strchr(has, 'r') != NULL]; if (strchr(has, 'c')) [w setRestorationClass:[D class]]; if (!strchr(has, 'h')) [w makeKeyAndOrderFront:nil]; if (strchr(has, 'x')) [w performSelector:@selector(close) withObject:nil afterDelay:0.4]; }
+ if (strchr(has, 'k')) [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"NSQuitAlwaysKeepsWindows": @YES}]; if (strchr(has, 'n')) [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"NSQuitAlwaysKeepsWindows": @NO}];
+ [a activateIgnoringOtherApps:YES]; [a run]; } return 0; }

@@ -1,0 +1,2 @@
+Z=$1; one() { d=$1; f=$(ls $d/*.dmg $d/*.zip 2>/dev/null | head -1); [ -d $d/app ] && exit; mkdir -p $d/app; case $f in *.zip) $2 x -y -o$d/app "$f" > $d/unpack.log 2>&1;; *) $2 x -y -o$d/app "$f" > $d/unpack.log 2>&1; h=$(ls $d/app/*.hfs $d/app/*.apfs 2>/dev/null | head -1); [ -n "$h" ] && $2 x -y -o$d/app "$h" >> $d/unpack.log 2>&1;; esac; echo "$d: $(find $d/app -maxdepth 3 -name '*.app' | head -2 | tr '\n' ' ') $(tail -2 $d/unpack.log | tr '\n' ' ' | cut -c1-120)"; }; export -f one
+ls -d */ | tr -d / | xargs -P3 -I{} bash -c "one {} $Z"

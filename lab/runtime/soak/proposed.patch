@@ -1,0 +1,108 @@
+diff -ru a/src/external/corefoundation/NSException.m b/src/external/corefoundation/NSException.m
+--- a/src/external/corefoundation/NSException.m
++++ b/src/external/corefoundation/NSException.m
+@@ -112,8 +112,10 @@
+     NSException *exc = [self exceptionWithName: name
+                                         reason: (NSString*)reason
+                                       userInfo: nil];
++    // the exception keeps the text; nothing behind raise is reached
++    if (reason != NULL)
++        CFRelease(reason);
+     [exc raise];
+-    CFRelease(reason);
+ }
+ 
+ + (void) raise: (NSExceptionName) name
+@@ -124,8 +126,10 @@
+     NSException *exc = [self exceptionWithName: name
+                                         reason: (NSString*)reason
+                                       userInfo: nil];
++    // the exception keeps the text; nothing behind raise is reached
++    if (reason != NULL)
++        CFRelease(reason);
+     [exc raise];
+-    CFRelease(reason);
+ }
+ 
+ + (NSException *) exceptionWithName: (NSExceptionName) name
+diff -ru a/src/external/foundation/src/NSFileHandle.m b/src/external/foundation/src/NSFileHandle.m
+--- a/src/external/foundation/src/NSFileHandle.m
++++ b/src/external/foundation/src/NSFileHandle.m
+@@ -672,6 +672,8 @@
+         [self release];
+         return nil;
+     }
++    // opened here, so closed here: nobody else knows the descriptor
++    _flags |= NSConcreteFileHandleOwnsFileDescriptor;
+ #if __BLOCKS__
+     _fhQueue = dispatch_queue_create("NSFileHandle", NULL);
+ #endif /* __BLOCKS__ */
+@@ -1873,7 +1875,7 @@
+ }
+ 
+ + (NSPipe *)pipe {
+-	return [[NSPipe alloc] init];
++	return [[[NSPipe alloc] init] autorelease];
+ }
+ 
+ - (NSFileHandle*)fileHandleForReading
+diff -ru a/src/external/foundation/src/NSJSONSerialization.m b/src/external/foundation/src/NSJSONSerialization.m
+--- a/src/external/foundation/src/NSJSONSerialization.m
++++ b/src/external/foundation/src/NSJSONSerialization.m
+@@ -163,7 +163,7 @@
+                 return nil;
+             }
+         }
+-        return [self parseUTF8JSONData:data skipBytes:bom options:opts];
++        parsed = [self parseUTF8JSONData:data skipBytes:bom options:opts]; // ours: autoreleased below
+     }
+     return [parsed autorelease];
+ }
+@@ -398,11 +398,8 @@
+     }
+ 
+     for (NSUInteger idx = 0; idx < count; idx++) {
+-        if (keys != &stack_keys[0] && keys != NULL) {
+-            [keys[idx] release];
+-        } else if (keys == NULL) {
+-            [stack_keys[idx] release];
+-        }
++        // keys is stack_keys as long as there are few
++        [(keys != NULL ? keys : stack_keys)[idx] release];
+         if (values != NULL) {
+             [values[idx] release];
+         } else if (values == NULL) {
+diff -ru a/src/external/foundation/src/NSTask.m b/src/external/foundation/src/NSTask.m
+--- a/src/external/foundation/src/NSTask.m
++++ b/src/external/foundation/src/NSTask.m
+@@ -822,7 +822,7 @@
+ - (BOOL)launchAndReturnError:(out NSError**)error
+ {
+ 	@synchronized(self) {
+-		NSMutableDictionary* dict = [_launchInfo mutableCopy];
++		NSMutableDictionary* dict = [[_launchInfo mutableCopy] autorelease];
+ 		[dict setObject:[NSNumber numberWithBool: YES] forKey:kErrs];
+ 		return [self launchWithDictionary: dict error: error];
+ 	}
+@@ -831,7 +831,7 @@
+ - (void)launch
+ {
+ 	@synchronized(self) {
+-		[self launchWithDictionary: [_launchInfo copy] error: nil];
++		[self launchWithDictionary: [[_launchInfo copy] autorelease] error: nil];
+ 	}
+ }
+ 
+diff -ru a/src/external/foundation/src/NSThread.m b/src/external/foundation/src/NSThread.m
+--- a/src/external/foundation/src/NSThread.m
++++ b/src/external/foundation/src/NSThread.m
+@@ -421,7 +421,8 @@
+         _NSIsMultiThreaded = 1;
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSWillBecomeMultiThreadedNotification object:nil userInfo:nil];
+     }
+-    pthread_create(&_thread, NULL, &__NSThread__main__, self);
++    // with its attributes: detached, or its stack stays for ever (nobody joins it), and with the size that setStackSize: set
++    pthread_create(&_thread, &_attr, &__NSThread__main__, self);
+     while (_state <= NSThreadStarted)
+     {
+         sched_yield();

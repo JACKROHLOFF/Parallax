@@ -1,0 +1,406 @@
+Undo: names belong to actions, a proxy records every message, the event's group
+
+- setActionName: kept one name for the whole manager, so the Edit menu named every step after the last one. The name lies on the group now, and what
+  undoes or redoes an action bears its name ("Undo two" becomes "Redo two").
+- prepareWithInvocationTarget: answered the manager itself, so that messages that a manager understands too were not recorded but done:
+  [[undo prepareWithInvocationTarget:object] setValue:old forKey:@"title"], which many programs write, raised. macOS answers an object of its own.
+- beginUndoGrouping, setActionName:, setActionIsDiscardable: and setActionUserInfoValue:forKey: open the group of the event first (groupingLevel 2
+  and 1; macOS 27.3.1, compat/calls); a group that the program has opened stays its own to close when the event ends.
+- setLevelsOfUndo:0 means no limit and threw everything away. A name is "" and not nil when there is none.
+All 72 recorded calls of NSUndoManager are macOS's (54 before). Test: tests/nsundomanager-names-and-groups.m
+
+diff --git a/src/external/foundation/src/NSUndoManager.m b/src/external/foundation/src/NSUndoManager.m
+index 6e755b868..c28f0010f 100644
+--- a/src/external/foundation/src/NSUndoManager.m
++++ b/src/external/foundation/src/NSUndoManager.m
+@@ -22,6 +22,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import <Foundation/NSInvocation.h>
+ #import <Foundation/NSMethodSignature.h>
+ #import <Foundation/NSNotificationCenter.h>
++#import <Foundation/NSProxy.h>
+ #import <Foundation/NSRaise.h>
+ #import <Foundation/NSRunLoop.h>
+ #import <Foundation/NSString.h>
+@@ -62,8 +63,51 @@ NSString *const NSUndoManagerGroupIsDiscardableKey =
+         @"NSUndoManagerGroupIsDiscardableKey";
+ 
+ extern BOOL _NSUndoGroupIsDiscardable(id group) __attribute__((visibility("hidden")));
++extern NSString *_NSUndoGroupName(id group) __attribute__((visibility("hidden")));
++extern void _NSUndoGroupSetName(id group, NSString *name) __attribute__((visibility("hidden")));
+ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visibility("hidden")));
+ 
++// What prepareWithInvocationTarget: answers: every message to it is recorded, also one that an undo manager would understand itself, like
++// setValue:forKey: or setActionName:. macOS 27.3.1 answers an object of its own there too (compat/calls).
++// Test: tests/nsundomanager-names-and-groups.m
++@interface _NSUndoManagerProxy : NSProxy {
++    NSUndoManager *_manager;
++    id _target;
++}
+++ (id) proxyWithManager: (NSUndoManager *) manager target: (id) target;
++@end
++
++@interface NSUndoManager (Recording)
++- (void) _recordInvocation: (NSInvocation *) invocation target: (id) target;
++- (void) _openEventGroup;
++- (void) _beginUndoGrouping;
++@end
++
++@implementation _NSUndoManagerProxy
++
+++ (id) proxyWithManager: (NSUndoManager *) manager target: (id) target {
++    _NSUndoManagerProxy *proxy = [self alloc];
++    proxy->_manager = [manager retain];
++    proxy->_target = [target retain];
++    return [proxy autorelease];
++}
++
++- (void) dealloc {
++    [_manager release];
++    [_target release];
++    [super dealloc];
++}
++
++- (NSMethodSignature *) methodSignatureForSelector: (SEL) selector {
++    return [_target methodSignatureForSelector: selector];
++}
++
++- (void) forwardInvocation: (NSInvocation *) invocation {
++    [_manager _recordInvocation: invocation target: _target];
++}
++
++@end
++
+ @implementation NSUndoManager
+ 
+ - (void) _registerPerform {
+@@ -135,6 +179,8 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+ 
+ - (void) setLevelsOfUndo: (NSUInteger) levels {
+     _levelsOfUndo = levels;
++    if (levels == 0) // no limit
++        return;
+     while ([_undoStack count] > _levelsOfUndo)
+         [_undoStack removeObjectAtIndex: 0];
+     while ([_redoStack count] > _levelsOfUndo)
+@@ -167,6 +213,11 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+ }
+ 
+ - (void) beginUndoGrouping {
++    [self _openEventGroup];
++    [self _beginUndoGrouping];
++}
++
++- (void) _beginUndoGrouping {
+     NSUndoGroup *undoGroup =
+             [NSUndoGroup undoGroupWithParentGroup: _currentGroup];
+ 
+@@ -233,6 +284,8 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+ 
+     [_currentGroup release];
+     _currentGroup = parentGroup;
++    if (_groupsByEvent && parentGroup != nil && [parentGroup parentGroup] == nil)
++        [self _registerPerform]; // the event's group, whose end may have passed while the other one was open
+ 
+     if (postDidClose)
+         [[NSNotificationCenter defaultCenter]
+@@ -253,9 +306,10 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+ 
+ - (void) runLoopUndo: (id) dummy {
+     if (_groupsByEvent == YES) {
+-        if (_currentGroup != nil)
+-            [self endUndoGrouping];
+         _performRegistered = NO;
++        // A group that the program has opened inside is still its own to close.
++        if ([self groupingLevel] == 1)
++            [self endUndoGrouping];
+     }
+ }
+ 
+@@ -293,8 +347,11 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+     _state = NSUndoManagerUndoing;
+     undoGroup = [[_undoStack lastObject] retain];
+     [_undoStack removeLastObject];
+-    [self beginUndoGrouping];
++    [self _beginUndoGrouping];
+     [undoGroup invokeInvocations];
++    // What undoes this action, or does it again, bears its name.
++    if (_NSUndoGroupName(_currentGroup) == nil)
++        _NSUndoGroupSetName(_currentGroup, _NSUndoGroupName(undoGroup));
+     [self endUndoGrouping];
+     [undoGroup release];
+     _state = NSUndoManagerNormal;
+@@ -340,8 +397,11 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+     _state = NSUndoManagerRedoing;
+     undoGroup = [[_redoStack lastObject] retain];
+     [_redoStack removeLastObject];
+-    [self beginUndoGrouping];
++    [self _beginUndoGrouping];
+     [undoGroup invokeInvocations];
++    // What undoes this action, or does it again, bears its name.
++    if (_NSUndoGroupName(_currentGroup) == nil)
++        _NSUndoGroupSetName(_currentGroup, _NSUndoGroupName(undoGroup));
+     [self endUndoGrouping];
+     [undoGroup release];
+     _state = NSUndoManagerNormal;
+@@ -355,16 +415,22 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+     return (_state == NSUndoManagerRedoing);
+ }
+ 
+-// Opens the implicit event group if needed. Returns NO while registration is
++// Whatever needs a group opens the one of the current event, if the manager groups by event: registering, but also naming an action,
++// marking it and the first group that the program itself opens, which then lies inside (groupingLevel 2; macOS 27.3.1, compat/calls).
++- (void) _openEventGroup {
++    if (_groupsByEvent && _currentGroup == nil) {
++        [self _registerPerform];
++        [self _beginUndoGrouping];
++    }
++}
++
++// Returns NO while registration is
+ // disabled; raises if there's no open group.
+ - (BOOL) _canRegisterUndoAction {
+     if (_disableCount > 0)
+         return NO;
+ 
+-    if (_groupsByEvent && _currentGroup == nil) {
+-        [self _registerPerform];
+-        [self beginUndoGrouping];
+-    }
++    [self _openEventGroup];
+ 
+     if (_currentGroup == nil)
+         [NSException raise: NSInternalInconsistencyException
+@@ -442,13 +508,21 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+ }
+ 
+ - (id) prepareWithInvocationTarget: (id) target {
+-    _preparedTarget = [target retain];
++    target = [target retain];
++    [_preparedTarget release];
++    _preparedTarget = target;
+ 
+-    return self;
++    return [_NSUndoManagerProxy proxyWithManager: self target: target];
++}
++
++- (void) _recordInvocation: (NSInvocation *) invocation target: (id) target {
++    [_preparedTarget release];
++    _preparedTarget = [target retain];
++    [self forwardInvocation: invocation];
++    [_preparedTarget release]; // still there when nothing is to be recorded
++    _preparedTarget = nil;
+ }
+ 
+-// The manager's own methods have signatures as for any object; the methods of the prepared target
+-// (the recipient of an invocation recorded by prepareWithInvocationTarget:) are answered for the
+ // forwarding of the recorded call.
+ - (NSMethodSignature *) methodSignatureForSelector: (SEL) selector {
+     NSMethodSignature *own = [super methodSignatureForSelector: selector];
+@@ -465,10 +539,7 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+                     format: @"forwardInvocation called without first preparing "
+                             @"a target"];
+ 
+-    if (_groupsByEvent && _currentGroup == nil) {
+-        [self _registerPerform];
+-        [self beginUndoGrouping];
+-    }
++    [self _openEventGroup];
+ 
+     if (_currentGroup == nil)
+         [NSException raise: NSInternalInconsistencyException
+@@ -486,52 +557,50 @@ extern void _NSUndoGroupFoldIntoParent(id child, id parent) __attribute__((visib
+     _preparedTarget = nil;
+ }
+ 
++// The name belongs to the action, not to the manager: after two steps back the menu names the action that is next in turn.
+ - (void) setActionName: (NSString *) name {
+-    name = [name retain];
+-    [_actionName release];
+-    _actionName = name;
++    if (_disableCount == 0)
++        [self _openEventGroup];
++    _NSUndoGroupSetName(_currentGroup != nil ? _currentGroup : [_undoStack lastObject], name);
+ }
+ 
+ - (NSString *) undoActionName {
+-    if ([self canUndo])
+-        return _actionName;
+-
+-    return nil;
++    NSUndoGroup *group = _currentGroup;
++    if (_state == NSUndoManagerUndoing ||
++        (_NSUndoGroupName(group) == nil && [[group invocations] count] == 0))
++        group = [_undoStack lastObject];
++    return _NSUndoGroupName(group) ?: @"";
+ }
+ 
+ - (NSString *) undoMenuItemTitle {
+-    return [self undoMenuTitleForUndoActionName: [self undoActionName]] ?: @"Undo";
++    NSString *name = [self undoActionName];
++    return [name length] > 0 ? [self undoMenuTitleForUndoActionName: name] : @"Undo";
+ }
+ 
+ // needs localization
+ - (NSString *) undoMenuTitleForUndoActionName: (NSString *) name {
+     if (name != nil) {
+-        if ([name length] > 0)
+-            return [NSString stringWithFormat: @"Undo %@", name];
+-
+-        return @"Undo";
++        return [NSString stringWithFormat: @"Undo %@", name];
+     }
+ 
+     return name;
+ }
+ 
+ - (NSString *) redoActionName {
+-    if ([self canRedo])
+-        return _actionName;
+-
+-    return nil;
++    NSUndoGroup *group = [_redoStack lastObject];
++    if (_state == NSUndoManagerUndoing && _currentGroup != nil)
++        group = _currentGroup;
++    return _NSUndoGroupName(group) ?: @"";
+ }
+ 
+ - (NSString *) redoMenuItemTitle {
+-    return [self redoMenuTitleForUndoActionName: [self redoActionName]] ?: @"Redo";
++    NSString *name = [self redoActionName];
++    return [name length] > 0 ? [self redoMenuTitleForUndoActionName: name] : @"Redo";
+ }
+ 
+ - (NSString *) redoMenuTitleForUndoActionName: (NSString *) name {
+     if (name != nil) {
+-        if ([name length] > 0)
+-            return [NSString stringWithFormat: @"Redo %@", name];
+-
+-        return @"Redo";
++        return [NSString stringWithFormat: @"Redo %@", name];
+     }
+ 
+     return name;
+diff --git a/src/external/foundation/src/NSUndoProgressCompletions.m b/src/external/foundation/src/NSUndoProgressCompletions.m
+index e5c5f1467..3fe3d821c 100644
+--- a/src/external/foundation/src/NSUndoProgressCompletions.m
++++ b/src/external/foundation/src/NSUndoProgressCompletions.m
+@@ -26,7 +26,7 @@
+ 
+ #pragma mark - NSUndoManager
+ 
+-static char DarlingUndoDiscardableKey, DarlingUndoUserInfoKey;
++static char DarlingUndoDiscardableKey, DarlingUndoUserInfoKey, DarlingUndoNameKey;
+ 
+ enum {
+     DarlingUndoStateNormal = 0,
+@@ -39,12 +39,28 @@ BOOL _NSUndoGroupIsDiscardable(id group)
+     return group ? [objc_getAssociatedObject(group, &DarlingUndoDiscardableKey) boolValue] : NO;
+ }
+ 
++__attribute__((visibility("hidden")))
++NSString *_NSUndoGroupName(id group)
++{
++    return group ? objc_getAssociatedObject(group, &DarlingUndoNameKey) : nil;
++}
++
++__attribute__((visibility("hidden")))
++void _NSUndoGroupSetName(id group, NSString *name)
++{
++    if (group)
++        objc_setAssociatedObject(group, &DarlingUndoNameKey, name, OBJC_ASSOCIATION_COPY_NONATOMIC);
++}
++
+ __attribute__((visibility("hidden")))
+ void _NSUndoGroupFoldIntoParent(id child, id parent)
+ {
+     if (!child || !parent)
+         return;
+ 
++    if (_NSUndoGroupName(child) != nil)
++        _NSUndoGroupSetName(parent, _NSUndoGroupName(child));
++
+     NSNumber *childDisc = objc_getAssociatedObject(child, &DarlingUndoDiscardableKey);
+     NSNumber *parentDisc = objc_getAssociatedObject(parent, &DarlingUndoDiscardableKey);
+     if ([[(NSUndoGroup *)child invocations] count] > 0)
+@@ -73,15 +89,21 @@ void _NSUndoGroupFoldIntoParent(id child, id parent)
+     }
+ }
+ 
++@interface NSUndoManager (DarlingEventGroup)
++- (void)_openEventGroup;
++@end
++
+ @implementation NSUndoManager (DarlingPublicCompletions)
+ 
+ - (NSUInteger)undoCount { return [_undoStack count]; }
+ - (NSUInteger)redoCount { return [_redoStack count]; }
+ 
+-// QUIRK: both setters need an open undo group; macOS 26.7.3 raises NSInternalInconsistencyException without one (black-box
++// QUIRK: both setters open the group of the event if the manager groups by event (black-box observation, macOS 27.3.1, compat/calls);
++// without that they need an open undo group; macOS 26.7.3 raises NSInternalInconsistencyException without one (black-box
+ // probe, evidence tier 2; the methods are absent from Mac OS X 10.14.4). Test: tests/nsundo-progress-completions.m
+ - (void)setActionIsDiscardable:(BOOL)discardable
+ {
++    [self _openEventGroup];
+     if (_currentGroup == nil)
+         [NSException raise:NSInternalInconsistencyException format:@"setActionIsDiscardable:: NSUndoManager %p is in invalid state, must begin a group before setting undo action discardability", self];
+     objc_setAssociatedObject(_currentGroup, &DarlingUndoDiscardableKey, [NSNumber numberWithBool:discardable], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+@@ -101,6 +123,7 @@ void _NSUndoGroupFoldIntoParent(id child, id parent)
+ 
+ - (void)setActionUserInfoValue:(id)value forKey:(NSUndoManagerUserInfoKey)key
+ {
++    [self _openEventGroup];
+     if (_currentGroup == nil)
+         [NSException raise:NSInternalInconsistencyException format:@"setActionUserInfoValue:forKey:: NSUndoManager %p is in invalid state, must begin a group before setting undo action user info", self];
+     if (!key)
+diff --git a/src/external/foundation/tests/nsundomanager-names-and-groups.m b/src/external/foundation/tests/nsundomanager-names-and-groups.m
+new file mode 100644
+index 000000000..3ff6fcc5f
+--- /dev/null
++++ b/src/external/foundation/tests/nsundomanager-names-and-groups.m
+@@ -0,0 +1,45 @@
++// The names of undo actions, the group of an event, and what prepareWithInvocationTarget: records (compat/calls on macOS 27.3.1, public reference).
++#import <Foundation/Foundation.h>
++
++static int failed;
++#define CHECK(x) do { if (!(x)) { failed++; printf("FAIL line %d: %s\n", __LINE__, #x); } } while (0)
++@interface Model : NSObject { NSUndoManager *undo; NSString *title; } @property (nonatomic, copy) NSString *title; @property (nonatomic, assign) NSUndoManager *undo; @end
++@implementation Model
++@synthesize undo;
++- (NSString *)title { return title; }
++- (void)setTitle:(NSString *)new { [[undo prepareWithInvocationTarget:self] setValue:title forKey:@"title"]; if (!undo.isUndoing && !undo.isRedoing) [undo setActionName:new]; [title release]; title = [new copy]; }
++- (void)endEvent { [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]]; }
++@end
++
++int main(void)
++{
++    @autoreleasepool
++    {
++        NSUndoManager *undo = [[NSUndoManager new] autorelease];
++        CHECK([undo.undoActionName isEqual:@""] && [undo.redoActionName isEqual:@""] && [undo.undoMenuItemTitle isEqual:@"Undo"]);
++        Model *m = [[Model new] autorelease]; m.undo = undo;
++        m.title = @"one"; [m endEvent]; CHECK(undo.groupingLevel == 0);
++        m.title = @"two"; [m endEvent];
++        CHECK([undo.undoMenuItemTitle isEqual:@"Undo two"]);
++        [undo undo];
++        CHECK([m.title isEqual:@"one"] && [undo.undoMenuItemTitle isEqual:@"Undo one"] && [undo.redoMenuItemTitle isEqual:@"Redo two"]);
++        [undo undo];
++        CHECK(m.title == nil && [undo.undoMenuItemTitle isEqual:@"Undo"] && [undo.redoMenuItemTitle isEqual:@"Redo one"] && !undo.canUndo);
++        [undo redo];
++        CHECK([m.title isEqual:@"one"] && [undo.undoMenuItemTitle isEqual:@"Undo one"] && [undo.redoMenuItemTitle isEqual:@"Redo two"]);
++        [undo redo];
++        CHECK([m.title isEqual:@"two"] && !undo.canRedo && [undo.redoActionName isEqual:@""]);
++        [undo setLevelsOfUndo:0]; CHECK(undo.canUndo);
++
++        [undo removeAllActions];
++        [undo beginUndoGrouping]; CHECK(undo.groupingLevel == 2); // the event's, and the program's in it
++        m.title = @"three"; m.title = @"four";
++        [m endEvent]; CHECK(undo.groupingLevel == 2);              // the program's group is its own to close
++        [undo endUndoGrouping]; CHECK(undo.groupingLevel == 1);
++        [m endEvent]; CHECK(undo.groupingLevel == 0);
++        [undo undo]; CHECK([m.title isEqual:@"two"] && !undo.canUndo);
++        m.undo = nil;
++    }
++    puts(failed ? "FAILED" : "PASS");
++    return failed != 0;
++}

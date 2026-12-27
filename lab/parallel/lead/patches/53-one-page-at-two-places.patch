@@ -1,0 +1,537 @@
+vm_remap() holds against other threads that change their memory, and a page laid over shared memory splits it
+
+.NET 9 writes machine code through a second view of the same page (vm_remap) from several threads. Between darlingserver's look at the memory and the mapping another thread's mprotect(), munmap() or mmap(MAP_FIXED) came in: "invalid address", and the application ended (RoslynPad). Those calls now go through a gate in the program: changes go side by side, a remap goes alone, every wait has an end, and fork() leaves the gate open. The server compares piece by piece and tries again. A page mapped over the middle of shared memory made the server forget all of it ("service not supported"); now the rest stays known.
+Evidence: public headers and XNU's published source for vm_remap. Tests: vm-remap-threads.c, vm-remap-over-shared.c.
+
+diff --git a/src/external/darlingserver/duct-tape/internal-include/darlingserver/duct-tape/memory.h b/src/external/darlingserver/duct-tape/internal-include/darlingserver/duct-tape/memory.h
+index 0ba83c1..de1e3be 100644
+--- a/src/external/darlingserver/duct-tape/internal-include/darlingserver/duct-tape/memory.h
++++ b/src/external/darlingserver/duct-tape/internal-include/darlingserver/duct-tape/memory.h
+@@ -45,6 +45,8 @@ struct _vm_map {
+ 	struct dtape_task* dtape_task;
+ 	dtape_map_shared_entry_head_t shared_entries;
+ 	dtape_mutex_t shared_entry_lock;
++	// held while vm_remap() turns private memory into shared memory: two of them at once would each make a copy of it, and the later one would take the memory away from the other's mapping
++	dtape_mutex_t remap_lock;
+ 	uint64_t shared_entry_serial;
+ 	size_t shared_entry_count;
+ 	// an insert that brings the count to this checks every entry (see dtape_map_insert_shared_entry())
+diff --git a/src/external/darlingserver/duct-tape/src/memory.c b/src/external/darlingserver/duct-tape/src/memory.c
+index da16122..7739fd3 100644
+--- a/src/external/darlingserver/duct-tape/src/memory.c
++++ b/src/external/darlingserver/duct-tape/src/memory.c
+@@ -144,6 +144,7 @@ vm_map_t dtape_vm_map_create(struct dtape_task* task) {
+ 
+ 	RB_INIT(&map->shared_entries);
+ 	dtape_mutex_init(&map->shared_entry_lock);
++	dtape_mutex_init(&map->remap_lock);
+ 	map->shared_entry_serial = 0;
+ 	map->shared_entry_count = 0;
+ 	map->shared_entry_sweep_at = DTAPE_SHARED_ENTRY_SWEEP_MIN;
+@@ -237,13 +238,12 @@ static void dtape_map_shared_entry_destroy(dtape_map_shared_entry_t* shared_entr
+ 
+ static void dtape_map_insert_shared_entry_locked(dtape_map_t* map, dtape_map_shared_entry_t* shared_entry);
+ 
+-static void dtape_map_unregister_shared_memory(vm_map_t map, uint64_t address, uint64_t size) {
++static void dtape_map_unregister_shared_memory_locked(vm_map_t map, uint64_t address, uint64_t size) {
+ 	const uint64_t page_size = sysconf(_SC_PAGESIZE);
+ 	const uint64_t end = address + size;
+ 	dtape_map_shared_entry_t* entry;
+ 	dtape_map_shared_entry_t* next;
+ 
+-	dtape_mutex_lock(&map->shared_entry_lock);
+ 	RB_FOREACH_SAFE(entry, dtape_map_shared_entry_head, &map->shared_entries, next) {
+ 		const uint64_t entry_end = entry->address + entry->size;
+ 		if (entry_end <= address || entry->address >= end)
+@@ -286,6 +286,11 @@ static void dtape_map_unregister_shared_memory(vm_map_t map, uint64_t address, u
+ 		entry->size = address - entry->address;
+ 		dtape_map_insert_shared_entry_locked(map, right);
+ 	}
++}
++
++static void dtape_map_unregister_shared_memory(vm_map_t map, uint64_t address, uint64_t size) {
++	dtape_mutex_lock(&map->shared_entry_lock);
++	dtape_map_unregister_shared_memory_locked(map, address, size);
+ 	dtape_mutex_unlock(&map->shared_entry_lock);
+ }
+ 
+@@ -416,6 +421,9 @@ static void dtape_map_insert_shared_entry(dtape_map_t* map, dtape_map_shared_ent
+ 	bool sweep;
+ 
+ 	dtape_mutex_lock(&map->shared_entry_lock);
++	// What was mapped there before is gone, and only there: an entry that goes on beside the new one keeps its other pages. Left as it was, it would be
++	// dropped whole by the next sweep, because not all of it is mapped any more, and its other pages could not be mapped again.
++	dtape_map_unregister_shared_memory_locked(map, shared_entry->address, shared_entry->size);
+ 	dtape_map_insert_shared_entry_locked(map, shared_entry);
+ 	sweep = map->shared_entry_count >= map->shared_entry_sweep_at;
+ 	dtape_mutex_unlock(&map->shared_entry_lock);
+@@ -2208,17 +2216,23 @@ static kern_return_t dtape_remap_prepare_piece(vm_map_t map, dtape_remap_piece_t
+ 	return kr;
+ };
+ 
++// Is the piece itself what it was? The region around it may well have changed: another thread that allows the page beside it makes the region longer or shorter.
+ static bool dtape_remap_piece_unchanged(vm_map_t map, const dtape_remap_piece_t* piece) {
+ 	dtape_memory_region_info_t current;
+ 	const dtape_memory_region_info_t* original = &piece->region;
+-	return dtape_hooks->task_get_memory_region_info(map->dtape_task->context, piece->address, &current) &&
+-		current.start_address == original->start_address &&
+-		current.page_count == original->page_count &&
+-		current.map_offset == original->map_offset &&
+-		current.device == original->device && current.inode == original->inode &&
++	const uint64_t page_size = dtape_map_page_size(map);
++	if (!dtape_hooks->task_get_memory_region_info(map->dtape_task->context, piece->address, &current) ||
++			current.start_address > piece->address ||
++			current.start_address + current.page_count * page_size < piece->address + piece->size)
++		return false;
++	return current.device == original->device && current.inode == original->inode &&
++		(original->inode == 0 || current.map_offset + (piece->address - current.start_address) == original->map_offset + (piece->address - original->start_address)) &&
+ 		current.shared == original->shared && current.protection == original->protection;
+ };
+ 
++// Another thread changed the memory while its pieces were collected. The kernel would have done one after the other, so it is done again. (No kernel answers this: it never leaves this file.)
++#define DTAPE_REMAP_AGAIN ((kern_return_t)-1)
++
+ // Keep one backing object and protection per source piece. A table grown by
+ // remapping its old part must continue aliasing the older table after another grow.
+ static kern_return_t mach_vm_remap_shared_pieces(vm_map_t target_map, mach_vm_offset_t* address,
+@@ -2266,7 +2280,7 @@ static kern_return_t mach_vm_remap_shared_pieces(vm_map_t target_map, mach_vm_of
+ 
+ 	for (dtape_remap_piece_t* piece = pieces; piece; piece = piece->next) {
+ 		if (!dtape_remap_piece_unchanged(src_map, piece)) {
+-			kr = KERN_INVALID_ADDRESS;
++			kr = DTAPE_REMAP_AGAIN;
+ 			goto out;
+ 		}
+ 	}
+@@ -2349,8 +2363,13 @@ static kern_return_t mach_vm_remap_external_shared(vm_map_t target_map, mach_vm_
+ 	bool needs_aligned_reservation = (flags & VM_FLAGS_ANYWHERE) && (mask & ~VM_MAP_PAGE_MASK(target_map));
+ 	if (needs_aligned_reservation ||
+ 			region_info.start_address + region_info.page_count * dtape_map_page_size(src_map) < end_memaddr) {
+-		return mach_vm_remap_shared_pieces(target_map, address, mask, flags, src_map,
+-			start_memaddr, end_memaddr, memory_address - start_memaddr, cur_protection, max_protection);
++		for (int tries = 0; tries < 64; ++tries) {
++			kr = mach_vm_remap_shared_pieces(target_map, address, mask, flags, src_map,
++				start_memaddr, end_memaddr, memory_address - start_memaddr, cur_protection, max_protection);
++			if (kr != DTAPE_REMAP_AGAIN)
++				return kr;
++		}
++		return KERN_FAILURE;
+ 	}
+ 
+ 	if (region_info.protection & dtape_memory_protection_read) {
+@@ -2526,7 +2545,10 @@ kern_return_t mach_vm_remap_external(vm_map_t target_map, mach_vm_offset_t* addr
+ 	}
+ 
+ 	if (!copy) {
+-		return mach_vm_remap_external_shared(target_map, address, size, mask, flags, src_map, memory_address, cur_protection, max_protection, inheritance);
++		dtape_mutex_lock(&src_map->remap_lock);
++		kr = mach_vm_remap_external_shared(target_map, address, size, mask, flags, src_map, memory_address, cur_protection, max_protection, inheritance);
++		dtape_mutex_unlock(&src_map->remap_lock);
++		return kr;
+ 	}
+ 
+ 	kr = vm_map_copyin(src_map, memory_address, size, FALSE, &mem_copy);
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/mman/mman.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/mman/mman.h
+index fa517a9..7172fc3 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/mman/mman.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/mman/mman.h
+@@ -35,4 +35,9 @@ static inline void __darling_note_shared_memory(void)
+ 	__atomic_store_n(&__darling_shared_memory_possible, 1, __ATOMIC_RELEASE);
+ }
+ 
++// see mman.c: other threads' changes of the memory wait while a range is mapped a second time
++int __darling_mapping_gate_enter(int remap);
++void __darling_mapping_gate_leave(int entered);
++void __darling_mapping_gate_after_fork(void);
++
+ #endif // LINUX_MMAN_H
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/mman.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/mman.c
+index 829a3e4..36241f2 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/mman.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/mman.c
+@@ -280,6 +280,71 @@ int __darling_maxprot_save(unsigned long addr, unsigned long len, struct dc_maxp
+ 	return n;
+ }
+ 
++/* The other threads' changes of this process's memory wait while a range is mapped a second time.
++ *
++ * XNU does vm_remap() under the map's lock. Here darlingserver does it in steps: it looks at the range, copies private
++ * memory to shared memory, and has that mapped in its place. A protection that another thread sets in between, or memory
++ * that it unmaps, would be undone by the last step. Programs that make machine code in several threads do exactly that
++ * (.NET allows page after page of a block that others have mapped a second time); they then jump into memory without
++ * access.
++ * Test: darling/tests/vm-remap-threads.c
++ *
++ * The changes run side by side as before; only a remap keeps them out. Every wait has an end, because the one who is
++ * waited for may never go on: a suspended thread, or the function that a signal handler interrupted. Then the caller
++ * goes ahead as it did before this gate existed. */
++#define MAPPING_GATE_REMAP 0x40000000
++static int mapping_gate; /* the changes in progress, and MAPPING_GATE_REMAP */
++
++static int mapping_gate_wait(int tries)
++{
++	struct { long sec, nsec; } nap = { 0, 20000 };
++
++	if (tries >= 4000)
++		return 0;
++	if (tries < 64)
++		dc_cpu_relax();
++	else
++		LINUX_SYSCALL(__NR_nanosleep, &nap, NULL);
++	return 1;
++}
++
++/* Returns what to give to __darling_mapping_gate_leave(). */
++int __darling_mapping_gate_enter(int remap)
++{
++	int tries = 0;
++
++	if (!remap) {
++		while (__atomic_fetch_add(&mapping_gate, 1, __ATOMIC_ACQUIRE) & MAPPING_GATE_REMAP) {
++			__atomic_fetch_sub(&mapping_gate, 1, __ATOMIC_RELEASE);
++			while (__atomic_load_n(&mapping_gate, __ATOMIC_RELAXED) & MAPPING_GATE_REMAP)
++				if (!mapping_gate_wait(tries++))
++					return 0;
++		}
++		return 1;
++	}
++
++	while (__atomic_fetch_or(&mapping_gate, MAPPING_GATE_REMAP, __ATOMIC_ACQUIRE) & MAPPING_GATE_REMAP)
++		if (!mapping_gate_wait(tries++))
++			return 0;
++	/* no new change begins now; those in progress end soon */
++	while (__atomic_load_n(&mapping_gate, __ATOMIC_ACQUIRE) != MAPPING_GATE_REMAP)
++		if (!mapping_gate_wait(tries++))
++			break;
++	return MAPPING_GATE_REMAP;
++}
++
++void __darling_mapping_gate_leave(int entered)
++{
++	if (entered)
++		__atomic_fetch_sub(&mapping_gate, entered, __ATOMIC_RELEASE);
++}
++
++/* In a forked child: the threads that were in the gate aren't there any more. */
++void __darling_mapping_gate_after_fork(void)
++{
++	__atomic_store_n(&mapping_gate, 0, __ATOMIC_RELEASE);
++}
++
+ int __darling_shared_memory_possible = 0;
+ 
+ // Tells darlingserver that [addr, addr + len) no longer maps what it had recorded as shared there. A process that never
+@@ -521,6 +586,7 @@ void* sys_mmap(void* start, unsigned long len, int prot, int flags, int fd, long
+ 		return (void*)(long)-EINVAL;
+ #endif
+ 
++	int entered = (linux_flags & LINUX_MAP_FIXED) ? __darling_mapping_gate_enter(0) : 0;
+ #ifdef __NR_mmap2
+ #ifdef __i386__
+ 	linux_flags |= LINUX_MAP_32BIT;
+@@ -529,6 +595,7 @@ void* sys_mmap(void* start, unsigned long len, int prot, int flags, int fd, long
+ #else
+ 	ret = (void*) LINUX_SYSCALL6(__NR_mmap, start, len, linux_prot, linux_flags, fd, pos);
+ #endif
++	__darling_mapping_gate_leave(entered);
+ 
+ #if defined(__aarch64__) || defined(__arm64__)
+ 	if (!(linux_flags & (LINUX_MAP_FIXED | LINUX_MAP_FIXED_NOREPLACE)) &&
+@@ -569,11 +636,15 @@ long sys_munmap(void* addr, unsigned long len)
+ {
+ 	int ret;
+ 
++	int entered = __darling_mapping_gate_enter(0);
+ 	ret = LINUX_SYSCALL2(__NR_munmap, addr, len);
++	/* The server is told before anyone can map the same addresses a second time: it would forget the new memory there. */
++	if (ret >= 0)
++		forget_shared_memory(addr, len);
++	__darling_mapping_gate_leave(entered);
+ 	if (ret < 0)
+ 		ret = errno_linux_to_bsd(ret);
+ 	else {
+-		forget_shared_memory(addr, len);
+ 		__darling_maxprot_forget((unsigned long) addr, len);
+ 	}
+ 
+@@ -591,7 +662,9 @@ long sys_mprotect(void* addr, unsigned long len, int prot)
+ 
+ 	linux_prot = prot_bsd_to_linux(prot);
+ 
++	int entered = __darling_mapping_gate_enter(0);
+ 	ret = LINUX_SYSCALL3(__NR_mprotect, addr, len, linux_prot);
++	__darling_mapping_gate_leave(entered);
+ 	if (ret < 0)
+ 		ret = errno_linux_to_bsd(ret);
+ 
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/fork.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/fork.c
+index bd5b527..3aee972 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/fork.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/fork.c
+@@ -112,6 +112,8 @@ long sys_fork(void)
+ 		 * thread held it when we forked (see mman.c). */
+ 		extern void __darling_maxprot_after_fork(void);
+ 		__darling_maxprot_after_fork();
++		extern void __darling_mapping_gate_after_fork(void);
++		__darling_mapping_gate_after_fork();
+ 
+ 		// Reset mldr's locks before the guard table closes the parent's descriptors through
+ 		// its socket bitmap (the raw syscall path does not run the host's atfork handlers).
+diff --git a/src/external/xnu/darling/tests/vm-remap-over-shared.c b/src/external/xnu/darling/tests/vm-remap-over-shared.c
+new file mode 100644
+index 0000000..c6703f7
+--- /dev/null
++++ b/src/external/xnu/darling/tests/vm-remap-over-shared.c
+@@ -0,0 +1,68 @@
++// A page mapped over the middle of memory that is mapped twice takes away that page only: the pages beside it can be mapped again, and all their mappings show the same memory.
++// .NET lays its ready-made code over pages of its own in this way (vm_remap() with VM_FLAGS_OVERWRITE) and ends itself when a later vm_remap() of the pages beside them fails (RoslynPad).
++#include <mach/mach.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <unistd.h>
++
++#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); return 1; } } while (0)
++
++static size_t page;
++
++static kern_return_t again(void *from, size_t pages, int flags, vm_address_t *to) {
++    vm_prot_t now, most;
++    return vm_remap(mach_task_self(), to, pages * page, 0, flags, mach_task_self(), (vm_address_t)from, FALSE, &now, &most, VM_INHERIT_NONE);
++}
++
++int main(void) {
++    vm_address_t first = 0, second = 0;
++
++    page = getpagesize();
++    unsigned char *code = mmap(NULL, 5 * page, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
++    unsigned char *model = mmap(NULL, page, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
++    CHECK(code != MAP_FAILED && model != MAP_FAILED);
++    memset(code, 1, 5 * page);
++    memset(model, 9, page);
++
++    CHECK(again(code, 5, VM_FLAGS_ANYWHERE, &first) == KERN_SUCCESS);
++    vm_address_t middle = (vm_address_t)(code + 2 * page);
++    CHECK(again(model, 1, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE, &middle) == KERN_SUCCESS);
++    CHECK(middle == (vm_address_t)(code + 2 * page));
++    CHECK(code[2 * page - 1] == 1 && code[2 * page] == 9 && code[3 * page] == 1);
++    // the first second mapping still shows the old page
++    CHECK(((unsigned char *)first)[2 * page] == 1);
++    CHECK(munmap((void *)first, 5 * page) == 0);
++
++    // much else is mapped twice meanwhile
++    for (int i = 0; i < 1500; i++) {
++        vm_address_t other = 0;
++        unsigned char *p = mmap(NULL, page, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
++        CHECK(p != MAP_FAILED && again(p, 1, VM_FLAGS_ANYWHERE, &other) == KERN_SUCCESS);
++    }
++
++    // all five at once: three pieces, one of them of other memory
++    kern_return_t all = again(code, 5, VM_FLAGS_ANYWHERE, &second);
++    if (all != KERN_SUCCESS)
++        printf("all five: %s\n", mach_error_string(all));
++    CHECK(all == KERN_SUCCESS);
++    ((unsigned char *)second)[page] = 50;
++    CHECK(code[page] == 50);
++
++    for (int i = 0; i < 5; i++) {
++        second = 0;
++        kern_return_t kr = again(code + i * page, 1, VM_FLAGS_ANYWHERE, &second);
++        if (kr != KERN_SUCCESS)
++            printf("page %d: %s\n", i, mach_error_string(kr));
++        CHECK(kr == KERN_SUCCESS);
++        *(unsigned char *)second = 100 + i;
++        CHECK(code[i * page] == 100 + i);
++    }
++    CHECK(model[0] == 102);
++    second = 0;
++    CHECK(again(code, 5, VM_FLAGS_ANYWHERE, &second) == KERN_SUCCESS);
++    for (int i = 0; i < 5; i++)
++        CHECK(((unsigned char *)second)[i * page] == 100 + i);
++    puts("PASS");
++    return 0;
++}
+diff --git a/src/external/xnu/darling/tests/vm-remap-threads.c b/src/external/xnu/darling/tests/vm-remap-threads.c
+new file mode 100644
+index 0000000..006e70c
+--- /dev/null
++++ b/src/external/xnu/darling/tests/vm-remap-threads.c
+@@ -0,0 +1,106 @@
++// Several threads make machine code in one reservation at the same time, as .NET's do: each allows its own pages with mprotect() and maps a range that begins and ends in other threads' pages
++// a second time to write into it. vm_remap() works on the whole range whatever happens beside it, and every mapping shows the same memory: a page that two threads have mapped is one page.
++// A program whose write goes to a copy runs garbage; .NET ends itself when vm_remap() fails ("Failed to create RW mapping for RX memory": RoslynPad).
++#include <mach/mach.h>
++#include <pthread.h>
++#include <stdatomic.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <unistd.h>
++
++enum { THREADS = 6, ROUNDS = 400, PAGES = THREADS * ROUNDS };
++
++static unsigned char *code;
++static size_t page;
++static atomic_int failures;
++
++static void complain(const char *what, int at, int code_) {
++    if (atomic_fetch_add(&failures, 1) < 6)
++        printf("FAIL: %s at page %d (%d)\n", what, at, code_);
++}
++
++static void *work(void *argument) {
++    int me = (int)(long)argument;
++
++    for (int round = 0; round < ROUNDS && !atomic_load(&failures); round++) {
++        // My pages lie between those of the others
++        int mine = round * THREADS + me, first = mine > 0 ? mine - 1 : 0, last = mine < PAGES - 1 ? mine + 1 : mine;
++        unsigned char *p = code + mine * page;
++        vm_address_t twice = 0;
++        vm_prot_t now, most;
++
++        if (mprotect(p, page, PROT_READ | PROT_EXEC)) {
++            complain("mprotect", mine, 0);
++            break;
++        }
++        kern_return_t kr = vm_remap(mach_task_self(), &twice, (last - first + 1) * page, 0, VM_FLAGS_ANYWHERE, mach_task_self(), (vm_address_t)(code + first * page), FALSE, &now, &most, VM_INHERIT_NONE);
++        if (kr != KERN_SUCCESS) {
++            complain(mach_error_string(kr), mine, kr);
++            break;
++        }
++        unsigned char *writable = (unsigned char *)twice + (mine - first) * page;
++        if (mprotect(writable, page, PROT_READ | PROT_WRITE)) {
++            complain("mprotect of the second mapping", mine, 0);
++            break;
++        }
++        memset(writable, 1 + mine % 251, page);
++        munmap((void *)twice, (last - first + 1) * page);
++    }
++    return NULL;
++}
++
++// Memory that one thread gives back is at once given to another. What the first one's munmap() does must not reach the new owner's memory: both of its pages, shared one after the other,
++// can be mapped a second time together.
++static void *come_and_go(void *argument) {
++    for (int round = 0; round < ROUNDS && !atomic_load(&failures); round++) {
++        vm_address_t twice[3] = {0, 0, 0};
++        vm_prot_t now, most;
++        unsigned char *p = mmap(NULL, 2 * page, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
++
++        if (p == MAP_FAILED) {
++            complain("mmap", round, 0);
++            break;
++        }
++        for (int i = 0; i < 3; i++) {
++            size_t length = i == 2 ? 2 * page : page;
++            kern_return_t kr = vm_remap(mach_task_self(), &twice[i], length, 0, VM_FLAGS_ANYWHERE, mach_task_self(), (vm_address_t)(p + (i == 1) * page), FALSE, &now, &most, VM_INHERIT_NONE);
++
++            if (kr != KERN_SUCCESS) {
++                complain(i == 2 ? "both pages, shared before one by one" : "one page", round, kr);
++                return NULL;
++            }
++        }
++        ((unsigned char *)twice[2])[page] = 77;
++        if (p[page] != 77 || *(unsigned char *)twice[1] != 77)
++            complain("the mappings don't show the same memory", round, p[page]);
++        munmap(p, 2 * page);
++        for (int i = 0; i < 3; i++)
++            munmap((void *)twice[i], i == 2 ? 2 * page : page);
++    }
++    return NULL;
++}
++
++int main(void) {
++    pthread_t threads[THREADS];
++
++    setvbuf(stdout, NULL, _IOLBF, 0);
++    page = getpagesize();
++    code = mmap(NULL, PAGES * page, PROT_NONE, MAP_ANON | MAP_PRIVATE, -1, 0);
++    if (code == MAP_FAILED)
++        return 2;
++    for (long i = 0; i < THREADS; i++)
++        pthread_create(&threads[i], NULL, work, (void *)i);
++    for (int i = 0; i < THREADS; i++)
++        pthread_join(threads[i], NULL);
++    for (int i = 0; i < PAGES && !failures; i++)
++        if (code[i * page] != 1 + i % 251 || code[i * page + page - 1] != 1 + i % 251)
++            complain("what was written went to other memory", i, code[i * page]);
++    for (long i = 0; i < THREADS; i++)
++        pthread_create(&threads[i], NULL, come_and_go, (void *)i);
++    for (int i = 0; i < THREADS; i++)
++        pthread_join(threads[i], NULL);
++    if (!failures)
++        puts("PASS");
++    return failures != 0;
++}
+diff --git a/src/external/xnu/libsyscall/mach/mach_vm.c b/src/external/xnu/libsyscall/mach/mach_vm.c
+index 365d9a9..1905c7c 100644
+--- a/src/external/xnu/libsyscall/mach/mach_vm.c
++++ b/src/external/xnu/libsyscall/mach/mach_vm.c
+@@ -193,6 +193,19 @@ mach_vm_map(
+ 	return rv;
+ }
+ 
++/*
++ * Darling: while the server turns a range of this task into shared memory, the task's other threads must not change it
++ * (emulation, mman.c).
++ */
++extern int __darling_mapping_gate_enter(int remap);
++extern void __darling_mapping_gate_leave(int entered);
++
++static int
++remap_begin(mach_port_name_t src_task, boolean_t copy)
++{
++	return !copy && src_task == mach_task_self() ? __darling_mapping_gate_enter(1) : 0;
++}
++
+ kern_return_t
+ mach_vm_remap(
+ 	mach_port_name_t target,
+@@ -209,9 +222,11 @@ mach_vm_remap(
+ {
+ 	kern_return_t rv;
+ 
++	int entered = remap_begin(src_task, copy);
+ 	rv = _kernelrpc_mach_vm_remap(target, address, size, mask, flags,
+ 	    src_task, src_address, copy, cur_protection, max_protection,
+ 	    inheritance);
++	__darling_mapping_gate_leave(entered);
+ 
+ 	if (__syscall_logger && rv == KERN_SUCCESS) {
+ 		int eventTypeFlags = stack_logging_type_vm_allocate | stack_logging_type_mapped_file_or_shared_mem;
+@@ -239,9 +254,11 @@ mach_vm_remap_new(
+ 	kern_return_t rv;
+ 
+ 	/* {max,cur}_protection is inout */
++	int entered = remap_begin(src_task, copy);
+ 	rv = _kernelrpc_mach_vm_remap_new(target, address, size, mask, flags,
+ 	    src_task, src_address, copy, cur_protection, max_protection,
+ 	    inheritance);
++	__darling_mapping_gate_leave(entered);
+ 
+ 	if (__syscall_logger && rv == KERN_SUCCESS) {
+ 		int eventTypeFlags = stack_logging_type_vm_allocate | stack_logging_type_mapped_file_or_shared_mem;
+@@ -318,9 +335,11 @@ vm_remap(
+ {
+ 	kern_return_t rv;
+ 
++	int entered = remap_begin(src_task, copy);
+ 	rv = _kernelrpc_vm_remap(target, address, size, mask, flags,
+ 	    src_task, src_address, copy, cur_protection, max_protection,
+ 	    inheritance);
++	__darling_mapping_gate_leave(entered);
+ 
+ 	if (__syscall_logger) {
+ 		int eventTypeFlags = stack_logging_type_vm_allocate | stack_logging_type_mapped_file_or_shared_mem;
+@@ -348,9 +367,11 @@ vm_remap_new(
+ 	kern_return_t rv;
+ 
+ 	/* {max,cur}_protection is inout */
++	int entered = remap_begin(src_task, copy);
+ 	rv = _kernelrpc_vm_remap_new(target, address, size, mask, flags,
+ 	    src_task, src_address, copy, cur_protection, max_protection,
+ 	    inheritance);
++	__darling_mapping_gate_leave(entered);
+ 
+ 	if (__syscall_logger) {
+ 		int eventTypeFlags = stack_logging_type_vm_allocate | stack_logging_type_mapped_file_or_shared_mem;

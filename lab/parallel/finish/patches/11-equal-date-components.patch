@@ -1,0 +1,88 @@
+Date components had neither isEqual: nor hash, so none ever equalled another: a contact with a birthday didn't equal itself read again (tests/src/contacts_store.m, line 182). A copy lost the week of the month.
+Which part counts for what: the 40 comparisons that macOS 27.3.1 answered (factory/objc/learned, "equal"). Out of fix-panels' wip/07. No call of compat/calls asks this; its own test does.
+Gate, recorded calls only (light test): no recorded call tells the difference.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/corefoundation/NSDateComponents.m
++++ b/src/external/corefoundation/NSDateComponents.m
+@@ -61,6 +61,7 @@ enum { DayOfYearUnit = (1 << 16) };
+     copy.era = self.era;
+     copy.quarter = self.quarter;
+     copy.weekOfYear = self.weekOfYear;
++    copy.weekOfMonth = self.weekOfMonth;
+     copy.yearForWeekOfYear = self.yearForWeekOfYear;
+     copy.weekdayOrdinal = self.weekdayOrdinal;
+     copy.calendar = self.calendar;
+@@ -101,6 +102,42 @@ enum { DayOfYearUnit = (1 << 16) };
+     return self;
+ }
+ 
++// QUIRK: which of the parts are in the hash: not the era, the nanoseconds, the leap month and the repeated day. Evidence: black-box observation
++// on macOS 27.3.1 (factory/objc/learned, "equal"). Until 25 December 2026 there was neither of the two, and no date equalled another.
++// Test: tests/nsdatecomponents-equal.m
++- (NSUInteger)hash
++{
++    NSDateComponentParts *parts = (NSDateComponentParts *)object_getIndexedIvars(self);
++    const NSInteger values[] = {parts->year, parts->month, parts->dayOfMonth, parts->hourOfDay, parts->minute, parts->second, parts->weekOfYear, parts->weekOfMonth,
++        parts->yearWeekOfYear, parts->weekday, parts->quarter, parts->weekdayOrdinal, parts->dayOfYear};
++    NSUInteger hash = [parts->calendar hash] ^ [parts->timeZone hash];
++
++    for (unsigned i = 0; i < sizeof(values) / sizeof(*values); i++)
++    {
++        hash = hash * 31 + (NSUInteger)values[i];
++    }
++    return hash;
++}
++
++- (BOOL)isEqual:(id)object
++{
++    if (object == self)
++    {
++        return YES;
++    }
++    if (![object isKindOfClass:[NSDateComponents class]])
++    {
++        return NO;
++    }
++
++    NSDateComponentParts *a = (NSDateComponentParts *)object_getIndexedIvars(self), *b = (NSDateComponentParts *)object_getIndexedIvars(object);
++#define SAME(PART) (a->PART == b->PART)
++    return SAME(era) && SAME(year) && SAME(month) && SAME(dayOfMonth) && SAME(hourOfDay) && SAME(minute) && SAME(second) && SAME(nanosecond) &&
++        SAME(weekOfYear) && SAME(weekOfMonth) && SAME(yearWeekOfYear) && SAME(weekday) && SAME(quarter) && SAME(weekdayOrdinal) && SAME(dayOfYear) &&
++        SAME(leapMonth) && SAME(repeatedDay) && (SAME(calendar) || [a->calendar isEqual:b->calendar]) && (SAME(timeZone) || [a->timeZone isEqual:b->timeZone]);
++#undef SAME
++}
++
+ - (NSInteger)day
+ {
+     NSDateComponentParts *parts = (NSDateComponentParts *)object_getIndexedIvars(self);
+--- /dev/null
++++ b/src/external/corefoundation/tests/nsdatecomponents-equal.m
+@@ -0,0 +1,27 @@
++// Date components with the same parts are equal. Each part counts; some are not in the hash. As observed on macOS 27.3.1 (factory/objc/learned, "equal").
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++
++static int failures;
++static void expect(BOOL ok, const char *what) { if (!ok) { fprintf(stderr, "FAIL: %s\n", what); failures++; } }
++
++int main(void) { @autoreleasepool {
++    NSDateComponents *a = [[[NSDateComponents alloc] init] autorelease], *b = [[[NSDateComponents alloc] init] autorelease];
++    static const char *const parts[] = {"era", "year", "month", "day", "hour", "minute", "second", "nanosecond", "weekday", "weekdayOrdinal", "quarter", "weekOfMonth", "weekOfYear", "yearForWeekOfYear", "dayOfYear", "leapMonth", "repeatedDay"};
++
++    expect([a isEqual: b] && [a hash] == [b hash], "empty ones");
++    expect(![a isEqual: @"3"] && ![a isEqual: nil], "nothing else");
++    for (unsigned i = 0; i < sizeof(parts) / sizeof(*parts); i++) {
++        NSString *part = [NSString stringWithUTF8String: parts[i]]; id value = i < 15 ? [NSNumber numberWithInteger: 3] : [NSNumber numberWithBool: YES];
++        [b setValue: value forKey: part]; expect(![a isEqual: b], parts[i]);
++        [a setValue: value forKey: part]; expect([a isEqual: b] && [a hash] == [b hash], parts[i]);
++        expect([[[a copy] autorelease] isEqual: a], "a copy");
++    }
++    NSCalendar *c = [NSCalendar calendarWithIdentifier: NSCalendarIdentifierGregorian], *d = [NSCalendar calendarWithIdentifier: NSCalendarIdentifierGregorian];
++    [b setCalendar: c]; expect(![a isEqual: b], "calendar");
++    [a setCalendar: d]; expect([a isEqual: b] && [a hash] == [b hash], "another calendar of the same kind");
++    [b setTimeZone: [NSTimeZone timeZoneWithName: @"Europe/Paris"]]; expect(![a isEqual: b], "time zone");
++    [a setTimeZone: [NSTimeZone timeZoneWithName: @"Europe/Paris"]]; expect([a isEqual: b], "the same time zone");
++    printf(failures ? "FAIL\n" : "PASS\n");
++    return failures != 0;
++} }

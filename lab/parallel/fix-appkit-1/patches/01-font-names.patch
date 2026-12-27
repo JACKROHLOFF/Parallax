@@ -1,0 +1,739 @@
+Font names as macOS says them: +[NSFont fontWithName:size:] is nil for a name nobody has, the system font's names by weight (.AppleSystemUIFont..., .SFNS-...), PostScript names for families, userFont Helvetica 12, fixed font Menlo 11 for programs of SDK 11.0 and later.
+Evidence: compat/calls (macOS 27.3.1). Measured here: 125 answers more are macOS's in the classes before NSO, none fewer.
+Run here: test appkit-font-names-of-the-system passes; Darling's whole set (2,506 programs ran): 3 no longer pass, none of them about fonts (see README). Not run in a real Darling.
+
+diff --git a/src/external/cocotron/AppKit/NSFont.m b/src/external/cocotron/AppKit/NSFont.m
+index e23822d3e..1e0b73db9 100644
+--- a/src/external/cocotron/AppKit/NSFont.m
++++ b/src/external/cocotron/AppKit/NSFont.m
+@@ -32,6 +32,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import <Onyx2D/O2Font.h>
+ #import <CoreText/KTFont.h>
+ #import <AppKit/NSPrivateConstants.h>
++#import <AppKit/NSLinkedOnOrAfter.h>
++#import <Onyx2D/O2Font_freetype.h>
+ #import <CoreText/CTFontSPI.h>
+ 
+ NSNotificationName NSFontSetChangedNotification =
+@@ -237,7 +239,7 @@ static CGFloat sizeOrDefault(CGFloat size, CGFloat defaultSize) {
+     NSFont *result = nil;
+     CTFontRef ctFont = CTFontCreateUIFontForLanguage(type, size, nil);
+     if (ctFont) {
+-        NSString *name = (NSString *) CTFontCopyFullName(ctFont);
++        NSString *name = (NSString *) CTFontCopyPostScriptName(ctFont);
+ 
+         size = CTFontGetSize(ctFont);
+ 
+@@ -263,36 +265,36 @@ static CGFloat sizeOrDefault(CGFloat size, CGFloat defaultSize) {
+ + (NSFont *) controlContentFontOfSize: (CGFloat) size {
+     return [self _uiFontOfType: kCTFontControlContentFontType
+                           size: sizeOrDefault(size, 12.0)
+-                  fallbackName: @"San Francisco"];
++                  fallbackName: @".AppleSystemUIFont"];
+ }
+ 
+ + (NSFont *) labelFontOfSize: (CGFloat) size {
+     return [self _uiFontOfType: kCTFontLabelFontType
+                           size: sizeOrDefault(size, [self labelFontSize])
+-                  fallbackName: @"San Francisco"];
++                  fallbackName: @".AppleSystemUIFont"];
+ }
+ 
+ // QUIRK: menuFontOfSize: with size 0 gives 13 points, while the menu item UI font
+-// type of Core Text defaults to 14; menuBarFontOfSize: gives 14 on 10.14 (13 on
+-// macOS 26; we follow 10.14). Not documented. Evidence: black-box observation
++// type of Core Text defaults to 14; menuBarFontOfSize: gives 14 on 10.14 and 13 on
++// macOS 26 and 27.3.1, told apart here by the age of the program. Not documented. Evidence: black-box observation
+ // on macOS 10.14.4 and 26.7.3 (tier 2), probe mac-probes/aqua-metric-followups.m
+ // of the research notes. Test: appkit-font-default-sizes.m (test_quirk_menu_fonts)
+ + (NSFont *) menuFontOfSize: (CGFloat) size {
+     return [self _uiFontOfType: kCTFontMenuItemFontType
+                           size: sizeOrDefault(size, 13.0)
+-                  fallbackName: @"San Francisco"];
++                  fallbackName: @".AppleSystemUIFont"];
+ }
+ 
+ + (NSFont *) menuBarFontOfSize: (CGFloat) size {
+     return [self _uiFontOfType: kCTFontMenuTitleFontType
+-                          size: sizeOrDefault(size, 14.0)
+-                  fallbackName: @"San Francisco"];
++                          size: sizeOrDefault(size, NSProgramLinkedOnOrAfterSDK(NS_SDK_VERSION_MACOSX_11_0) ? 13.0 : 14.0)
++                  fallbackName: @".AppleSystemUIFont"];
+ }
+ 
+ + (NSFont *) messageFontOfSize: (CGFloat) size {
+     return [self _uiFontOfType: kCTFontSystemFontType
+                           size: sizeOrDefault(size, [self systemFontSize])
+-                  fallbackName: @"San Francisco"];
++                  fallbackName: @".AppleSystemUIFont"];
+ }
+ 
+ // QUIRK: the palette and tool tip fonts default to 11 points. Not documented.
+@@ -302,13 +304,15 @@ static CGFloat sizeOrDefault(CGFloat size, CGFloat defaultSize) {
+ + (NSFont *) paletteFontOfSize: (CGFloat) size {
+     return [self _uiFontOfType: kCTFontPaletteFontType
+                           size: sizeOrDefault(size, 11.0)
+-                  fallbackName: @"San Francisco"];
++                  fallbackName: @".AppleSystemUIFont"];
+ }
+ 
+ + (NSFont *) systemFontOfSize: (CGFloat) size {
+     return [self messageFontOfSize: size];
+ }
+ 
++static NSFont *fontOfAnyName(NSString *name, CGFloat size);
++
+ static NSFont *nsFontFromCoreTextFont(CTFontRef ctFont) {
+     if (ctFont == NULL)
+         return nil;
+@@ -318,62 +322,39 @@ static NSFont *nsFontFromCoreTextFont(CTFontRef ctFont) {
+     NSString *psName = [(NSString *) CTFontCopyPostScriptName(ctFont) autorelease];
+     CGFloat resolvedSize = CTFontGetSize(ctFont);
+     CFRelease(ctFont);
+-    return psName != nil ? [NSFont fontWithName: psName size: resolvedSize] : nil;
++    return psName != nil ? fontOfAnyName(psName, resolvedSize) : nil;
+ }
+ 
+-static NSFont *fontInFamilyWithWeight(NSString *family, CGFloat size, NSFontWeight weight) {
+-    if (family == nil)
+-        return nil;
+-    NSDictionary *traits = [NSDictionary dictionaryWithObject: [NSNumber numberWithDouble: weight]
+-                                                       forKey: (NSString *) kCTFontWeightTrait];
+-    NSDictionary *attributes = [NSDictionary dictionaryWithObjectsAndKeys:
+-            family, (NSString *) kCTFontFamilyNameAttribute,
+-            traits, (NSString *) kCTFontTraitsAttribute,
+-            [NSNumber numberWithDouble: size], (NSString *) kCTFontSizeAttribute,
+-            nil];
+-    CTFontDescriptorRef descriptor = CTFontDescriptorCreateWithAttributes((CFDictionaryRef) attributes);
+-    if (descriptor == NULL)
+-        return nil;
+-    CTFontRef ctFont = CTFontCreateWithFontDescriptor(descriptor, size, NULL);
+-    CFRelease(descriptor);
+-    return nsFontFromCoreTextFont(ctFont);
++// The system's fonts have a face for each of the nine weights, and the nearest one is taken: ".AppleSystemUIFontDemi" for 0.3. What isn't a
++// number gives the lightest. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2): compat/asked/font-weights.macos,
++// compat/calls. Test: tests/appkit-font-names-of-the-system.m
++static NSFont *systemFontNamed(NSString *family, const char *const faces[9], CGFloat size, NSFontWeight weight) {
++    static const double weights[9] = { -0.8, -0.6, -0.4, 0, 0.23, 0.3, 0.4, 0.56, 0.62 };
++    size_t nearest = 0;
++
++    for (size_t i = 1; i < 9; i++)
++        if (fabs(weights[i] - weight) < fabs(weights[nearest] - weight))
++            nearest = i;
++    return [NSFont fontWithName: [family stringByAppendingString: [NSString stringWithUTF8String: faces[nearest]]]
++                           size: sizeOrDefault(size, [NSFont systemFontSize])];
+ }
+ 
+ + (NSFont *) systemFontOfSize: (CGFloat) size weight: (NSFontWeight) weight {
+-    size = sizeOrDefault(size, [self systemFontSize]);
+-    if (fabs(weight - NSFontWeightRegular) < 1e-6)
+-        return [self systemFontOfSize: size];
+-    NSFont *weighted = fontInFamilyWithWeight(@"San Francisco", size, weight);
+-    if (weighted != nil)
+-        return weighted;
+-    if (weight >= NSFontWeightSemibold)
+-        return [self boldSystemFontOfSize: size];
+-    return [self systemFontOfSize: size];
++    static const char *const faces[9] = { "UltraLight", "Thin", "Light", "", "Medium", "Demi", "Bold", "Heavy", "Black" };
++    return systemFontNamed(@".AppleSystemUIFont", faces, size, weight);
+ }
+ 
+ + (NSFont *) monospacedSystemFontOfSize: (CGFloat) size
+                                  weight: (NSFontWeight) weight {
+-    size = sizeOrDefault(size, [self systemFontSize]);
+-    NSFont *font = [self userFixedPitchFontOfSize: size];
+-    if (font == nil || fabs(weight - NSFontWeightRegular) < 1e-6)
+-        return font;
+-    NSString *family = [(NSString *) CTFontCopyFamilyName((CTFontRef) font) autorelease];
+-    if (family == nil)
+-        family = [font familyName];
+-    NSFont *weighted = fontInFamilyWithWeight(family, [font pointSize], weight);
+-    if (weighted != nil)
+-        return weighted;
+-    if (weight >= NSFontWeightSemibold)
+-        font = [[NSFontManager sharedFontManager] convertFont: font
+-                                                  toHaveTrait: NSBoldFontMask];
+-    return font;
++    static const char *const faces[9] = { "Light", "Light", "Light", "Regular", "Medium", "Semibold", "Bold", "Heavy", "Heavy" };
++    return systemFontNamed(@".AppleSystemUIFontMonospaced-", faces, size, weight);
+ }
+ 
++// No tabular figures are asked of the stand-in; the proportional system font is the closest one.
+ + (NSFont *) monospacedDigitSystemFontOfSize: (CGFloat) size
+                                       weight: (NSFontWeight) weight {
+-    // No tabular-figures variant available; the proportional system font is
+-    // the closest faithful stand-in.
+-    return [self systemFontOfSize: size weight: weight];
++    static const char *const faces[9] = { "Ultralight", "Thin", "Light", "Regular", "Medium", "Semibold", "Bold", "Heavy", "Black" };
++    return systemFontNamed(@".SFNS-", faces, size, weight);
+ }
+ 
+ + (NSFont *) preferredFontForTextStyle: (NSFontTextStyle) style
+@@ -414,15 +395,17 @@ static NSFont *fontInFamilyWithWeight(NSString *family, CGFloat size, NSFontWeig
+ // The title bar font is the window title UI font: regular, 13 points by default
+ // (macOS 10.14.4).
+ + (NSFont *) titleBarFontOfSize: (CGFloat) size {
++    if (NSProgramLinkedOnOrAfterSDK(NS_SDK_VERSION_MACOSX_11_0)) // macOS 27.3.1 (compat/calls)
++        return [NSFont fontWithName: @".AppleSystemUIFaceHeadline" size: sizeOrDefault(size, [self systemFontSize])];
+     return [self _uiFontOfType: kCTFontWindowTitleFontType
+                           size: sizeOrDefault(size, [self systemFontSize])
+-                  fallbackName: @"San Francisco"];
++                  fallbackName: @".AppleSystemUIFont"];
+ }
+ 
+ + (NSFont *) toolTipsFontOfSize: (CGFloat) size {
+     return [self _uiFontOfType: kCTFontToolTipFontType
+                           size: sizeOrDefault(size, 11.0)
+-                  fallbackName: @"San Francisco"];
++                  fallbackName: @".AppleSystemUIFont"];
+ }
+ 
+ static NSFont *preferredFont(CGFloat size, NSString *nameKey, NSString *sizeKey);
+@@ -431,13 +414,11 @@ static NSFont *preferredFont(CGFloat size, NSString *nameKey, NSString *sizeKey)
+     NSFont *chosen = preferredFont(size, @"NSUserFont", @"NSUserFontSize");
+     if (chosen != nil)
+         return chosen;
+-    return [NSFont fontWithName: [O2Font postscriptNameForDisplayName:
+-                                                 @"San Francisco"]
+-                           size: sizeOrDefault(size, 12.0)];
++    return [NSFont fontWithName: @"Helvetica" size: sizeOrDefault(size, 12.0)]; // macOS 27.3.1 (compat/calls)
+ }
+ 
+ // QUIRK: the fixed pitch user font defaults to 10 points on 10.14 (11 on macOS
+-// 26; we follow 10.14), as the fixed pitch UI font type of Core Text does. Not
++// 26 and 27.3.1, told apart here by the age of the program), as the fixed pitch UI font type of Core Text does. Not
+ // documented. Evidence: black-box observation on macOS 10.14.4 and 26.7.3
+ // (tier 2), probe mac-probes/aqua-metric-followups.m of the research notes.
+ // Test: appkit-font-default-sizes.m (test_quirk_user_fonts)
+@@ -445,9 +426,9 @@ static NSFont *preferredFont(CGFloat size, NSString *nameKey, NSString *sizeKey)
+     NSFont *chosen = preferredFont(size, @"NSFixedPitchFont", @"NSFixedPitchFontSize");
+     if (chosen != nil)
+         return chosen;
+-    return [NSFont
+-            fontWithName: [O2Font postscriptNameForDisplayName: @"Courier New"]
+-                    size: sizeOrDefault(size, 10.0)];
++    // Menlo at 11 points on macOS 27.3.1 (compat/calls)
++    return [NSFont fontWithName: @"Menlo-Regular"
++                           size: sizeOrDefault(size, NSProgramLinkedOnOrAfterSDK(NS_SDK_VERSION_MACOSX_11_0) ? 11.0 : 10.0)];
+ }
+ 
+ // "This method sets the user font in the user's preferences": the defaults have them under the names that Apple's TextEdit and Xcode document (NSUserFont,
+@@ -611,7 +592,8 @@ static NSFont *preferredFont(CGFloat size, NSString *nameKey, NSString *sizeKey)
+     }
+ 
+     [self release];
+-    NSFont *realFont = [[NSFont fontWithName: name size: size] retain];
++    // An archived font that isn't here is drawn with the closest one.
++    NSFont *realFont = [([NSFont fontWithName: name size: size] ?: name != nil ? fontOfAnyName(name, size) : nil) retain];
+ 
+     O2FontLog(@"coded font name: %@ translated font name: %@ rendered font: %@",
+               fontName, name, realFont);
+@@ -693,25 +675,20 @@ static NSFont *preferredFont(CGFloat size, NSString *nameKey, NSString *sizeKey)
+ // QUIRK: a nil name gives nil and does not raise. The documentation does not say
+ // what a nil name does. Evidence: black-box observation on macOS 10.14.4 and
+ // 26.7.3 (tier 2), for every size. Test: tests/appkit-font-nil-name.m
++//
++// A name that no font has gives nil: apps ask for "Fira Code" and take the user's fixed pitch font when there is none. The font of a
++// full or family name has its PostScript name. Evidence: black-box observation on macOS 27.3.1 (tier 2): compat/calls,
++// compat/asked/font-weights.macos ("asked by"). A font that macOS brings and this system lacks is drawn with the closest one.
++// Test: tests/appkit-font-names-of-the-system.m
+ + (NSFont *) fontWithName: (NSString *) name size: (CGFloat) size {
+-    NSFont *result;
+-
+-    if (name == nil)
+-        return nil;
++    name = [O2FontCopyPostScriptNameOfFontNamed(name) autorelease];
++    return name != nil ? fontOfAnyName(name, size) : nil;
++}
+ 
++// The font of this name, drawn with the closest installed one if there is none.
++static NSFont *fontOfAnyName(NSString *name, CGFloat size) {
+     size = sizeOrDefault(size, 12.0);
+-
+-    // Name can be PS name or a display name - internally we want a PS name -
+-    // that's what Cocoa is doing
+-    name = [O2Font postscriptNameForFontName: name];
+-
+-    result = [self cachedFontWithName: name size: size];
+-
+-    if (result == nil) {
+-        result = [[[NSFont alloc] initWithName: name size: size] autorelease];
+-    }
+-
+-    return result;
++    return [NSFont cachedFontWithName: name size: size] ?: [[[NSFont alloc] initWithName: name size: size] autorelease];
+ }
+ 
+ + (NSFont *) fontWithName: (NSString *) name matrix: (const CGFloat *) matrix {
+@@ -725,7 +702,9 @@ static NSFont *preferredFont(CGFloat size, NSString *nameKey, NSString *sizeKey)
+     if (m[3] > 0 && m[0] == m[3] && m[1] == 0 && m[2] == 0)
+         return [self fontWithName: name size: m[3]];
+ 
+-    name = [O2Font postscriptNameForFontName: name];
++    name = [O2FontCopyPostScriptNameOfFontNamed(name) autorelease];
++    if (name == nil)
++        return nil;
+     return [[[NSFont alloc] initWithName: name matrix: m] autorelease];
+ }
+ 
+@@ -763,7 +742,11 @@ static NSFont *preferredFont(CGFloat size, NSString *nameKey, NSString *sizeKey)
+ - (NSFont *) fontWithSize: (CGFloat) fontSize {
+     BOOL requestedPositive = (fontSize > 0);
+     CGFloat targetSize = requestedPositive ? fontSize : _pointSize;
+-    BOOL sameSize = !requestedPositive || targetSize == _pointSize;
++    // Size 0 gives the system's fonts their own size (macOS 27.3.1, compat/calls), not the size of the font.
++    BOOL systemSize = !requestedPositive && [_name hasPrefix: @".AppleSystemUIFont"];
++    if (systemSize)
++        targetSize = [_name hasPrefix: @".AppleSystemUIFontMonospaced"] ? 12 : 13;
++    BOOL sameSize = (!requestedPositive && !systemSize) || targetSize == _pointSize;
+     if (!NS_EXTRA(NSFont, self)->_isScreenFont && sameSize)
+         return self;
+ 
+@@ -863,7 +846,7 @@ static NSFont *preferredFont(CGFloat size, NSString *nameKey, NSString *sizeKey)
+     NSFontTypeface *typeFace = [NSFontFamily fontTypefaceWithName: _name];
+     NSString *full = [(NSString *) CTFontCopyDisplayName((CTFontRef) self) autorelease];
+ 
+-    // A name no family lists (the system font is "San Francisco") has no typeface; nil is not an option for callers.
++    // A name no family lists has no typeface; nil is not an option for callers.
+     return [full length] > 0 ? full : [typeFace displayName] ?: _name;
+ }
+ 
+diff --git a/src/external/cocotron/AppKit/NSFontFamily.m b/src/external/cocotron/AppKit/NSFontFamily.m
+index ecde9c1bc..bfb000411 100644
+--- a/src/external/cocotron/AppKit/NSFontFamily.m
++++ b/src/external/cocotron/AppKit/NSFontFamily.m
+@@ -181,8 +181,11 @@ static NSMutableDictionary *familyByTypefaceName = nil;
+     NSArray *families = [self fontFamilies];
+     int i, count = [families count];
+ 
+-    for (i = 0; i < count; i++)
+-        [result addObject: [[families objectAtIndex: i] name]];
++    for (i = 0; i < count; i++) {
++        NSString *name = [[families objectAtIndex: i] name];
++        if (![name hasPrefix: @"."]) // the system's own fonts are in no list
++            [result addObject: name];
++    }
+ 
+     [result sortUsingSelector: @selector(compare:)];
+ 
+@@ -249,6 +252,12 @@ static NSMutableDictionary *familyByTypefaceName = nil;
+     for (NSString *familyName in initialFamilyNames) {
+         [self addFontFamilyWithName: familyName]->_installed = YES;
+     }
++    // The system's own fonts have families too, which are found by name (compat/asked/font-weights.macos: the system font gets
++    // heavier and lighter within its family).
++    for (NSString *familyName in [NSArray arrayWithObjects: @".AppleSystemUIFont", @".SF NS", @".AppleSystemUIFontMonospaced", nil]) {
++        if ([sharedByName objectForKey: familyName] == nil)
++            [self addFontFamilyWithName: familyName]->_installed = YES;
++    }
+ }
+ 
+ + (NSFontFamily *) fontFamilyWithName: (NSString *) name {
+diff --git a/src/external/cocotron/CoreText/CTFontDescriptor.m b/src/external/cocotron/CoreText/CTFontDescriptor.m
+index 07222ad92..dcdcf13df 100644
+--- a/src/external/cocotron/CoreText/CTFontDescriptor.m
++++ b/src/external/cocotron/CoreText/CTFontDescriptor.m
+@@ -288,6 +288,14 @@ static id installedFaceAttribute(KTFontDescriptor *descriptor, CFStringRef attri
+     if (name == nil)
+         return nil;
+     NSArray *faces = O2FontCopyInstalledFaces(nil, name, nil, nil);
++    if ([faces count] == 0 && [name hasPrefix: @"."]) { // the system's own fonts are found only within their families
++        for (NSString *family in [NSArray arrayWithObjects: @".AppleSystemUIFont", @".AppleSystemUIFontMonospaced", @".SF NS", nil]) {
++            [faces release];
++            faces = O2FontCopyInstalledFaces(family, name, nil, nil);
++            if ([faces count] > 0)
++                break;
++        }
++    }
+     id value = nil;
+     if ([faces count] > 0 && wantsTraits) {
+         // The face's own weight, slant and so on, as a font made from it reports them.
+@@ -423,13 +431,13 @@ bool CTFontDescriptorIsVisible(CTFontDescriptorRef descriptor)
+ 
+ // GUESS (rung 6): no public header or documentation gives the signature of CTFontDescriptorCopyNameForSystemFontOfWeight, and
+ // none is installed. The name says: copy the name of the system font for a weight. Cocotron has one system font whatever the
+-// weight (CTFontCreateUIFontForLanguage and +[NSFont systemFontOfSize:] name it "San Francisco"; bold is a trait applied
++// weight (CTFontCreateUIFontForLanguage and +[NSFont systemFontOfSize:] name it ".AppleSystemUIFont"; bold is a trait applied
+ // afterwards), so that name is the answer for every weight, as a new CFString. Nothing is read from the argument and nothing
+ // is written through it, so a wrong argument or result type cannot corrupt memory. Tried first: NULL, which makes the cache's
+ // +[NSFont systemFontOfSize:weight:] stop with a silent SIGTRAP instead of the named abort.
+ CFStringRef CTFontDescriptorCopyNameForSystemFontOfWeight(CGFloat weight)
+ {
+-    return CFStringCreateCopy(kCFAllocatorDefault, CFSTR("San Francisco"));
++    return CFStringCreateCopy(kCFAllocatorDefault, CFSTR(".AppleSystemUIFont"));
+ }
+ 
+ CFTypeRef CTFontDescriptorCopyLocalizedAttribute(CTFontDescriptorRef descriptor,
+diff --git a/src/external/cocotron/CoreText/KTFont_FT.m b/src/external/cocotron/CoreText/KTFont_FT.m
+index b00689905..2d85b82a1 100644
+--- a/src/external/cocotron/CoreText/KTFont_FT.m
++++ b/src/external/cocotron/CoreText/KTFont_FT.m
+@@ -39,9 +39,9 @@
+ 
+ // Default point sizes and faces of the UI font types, as CTFontCreateUIFontForLanguage
+ // reports them when the requested size is 0. Darling has one UI family: the
+-// system faces map to the sans-serif font known as "San Francisco" (bold where
+-// the type is emphasized); the user font maps to Helvetica and the fixed pitch
+-// font to a monospace face.
++// system faces map to the stand-in for ".AppleSystemUIFont" (bold where the type
++// is emphasized), under the names macOS gives them; the user font maps to
++// Helvetica and the fixed pitch font to Menlo.
+ typedef struct {
+     CGFloat size;
+     BOOL bold;
+@@ -89,9 +89,9 @@ static BOOL KTUIFontSpecForType(CTFontUIFontType type, KTUIFontSpec *spec) {
+     if (type == kCTFontUIFontUser)
+         spec->pattern = @"Helvetica";
+     else if (type == kCTFontUIFontUserFixedPitch)
+-        spec->pattern = @"monospace";
++        spec->pattern = @"Menlo-Regular";
+     else
+-        spec->pattern = spec->bold ? @"San Francisco:bold" : @"San Francisco";
++        spec->pattern = spec->bold ? @".AppleSystemUIFontBold" : @".AppleSystemUIFont";
+     return YES;
+ }
+ 
+diff --git a/src/external/cocotron/Onyx2D/O2Font_freetype.m b/src/external/cocotron/Onyx2D/O2Font_freetype.m
+index 204792478..800571261 100644
+--- a/src/external/cocotron/Onyx2D/O2Font_freetype.m
++++ b/src/external/cocotron/Onyx2D/O2Font_freetype.m
+@@ -407,6 +407,8 @@ static NSMutableDictionary *standardFacesByFamily = nil;
+ // the file name, an NSNumber and, for a name of a standard face, that face's dictionary. The fonts only
+ // change when fonts are registered, which drops it.
+ static NSMutableDictionary *fontFileCache = nil;
++// Answers of O2FontCopyPostScriptNameOfFontNamed (NSNull: no such font), dropped with it.
++static NSMutableDictionary *postScriptNameCache = nil;
+ 
+ O2FontRegistrationResult O2FontRegisterFontFile(NSString *path) {
+     static NSMutableSet *registered = nil;
+@@ -426,6 +428,7 @@ O2FontRegistrationResult O2FontRegisterFontFile(NSString *path) {
+         [standardFamilyCache removeAllObjects];
+         [standardFacesByFamily removeAllObjects];
+         [fontFileCache removeAllObjects];
++        [postScriptNameCache removeAllObjects];
+         [installedFontByName removeAllObjects];
+         [installedFontByFace removeAllObjects];
+         [coveringFontByQuery removeAllObjects];
+@@ -689,8 +692,9 @@ static const struct { const char *family; const char *sameWidths; const char *ge
+     { "Helvetica Neue", "", "sans-serif" },      { "Arial", "Liberation Sans,Arimo,", "sans-serif" },
+     { "Lucida Grande", "", "sans-serif" },       { "Geneva", "", "sans-serif" },
+     { "Verdana", "", "sans-serif" },             { "San Francisco", "", "sans-serif" },
+-    { ".AppleSystemUIFont", "", "sans-serif" },  { ".AppleSystemUIFontSerif", "", "serif" },
+-    { ".AppleSystemUIFontMonospaced", "", "monospace" },
++    // The system's fonts: the stand-in for "San Francisco" first, so that every name of the system font draws alike.
++    { ".AppleSystemUIFont", "San Francisco,", "sans-serif" }, { ".SF NS", "San Francisco,", "sans-serif" },
++    { ".AppleSystemUIFontSerif", "", "serif" },  { ".AppleSystemUIFontMonospaced", "", "monospace" },
+     { "Courier", COURIER_WIDTHS, "monospace" },  { "Courier New", "Liberation Mono,Cousine,", "monospace" },
+     { "Menlo", "DejaVu Sans Mono,Bitstream Vera Sans Mono,", "monospace" },                { "Monaco", "", "monospace" },
+ #undef TIMES_WIDTHS
+@@ -785,6 +789,58 @@ static const StandardFace standardFaces[] = {
+     { "Menlo", "Menlo-Bold", "Bold", BOLD },
+     { "Menlo", "Menlo-BoldItalic", "Bold Italic", BOLD_ITALIC },
+     { "Monaco", "Monaco", "Regular", PLAIN },
++    // The system's own fonts, whose names begin with a period. Evidence: black-box observation on macOS 27.3.1 (tier 2): the
++    // upright names are recorded (compat/asked/font-weights.macos, compat/calls). GUESS: the italic ones, by the pattern
++    // of ".AppleSystemUIFontMediumItalic", and that the title bar's font is bold.
++    { ".AppleSystemUIFont", ".AppleSystemUIFont", "Regular", FC_WEIGHT_REGULAR, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontItalic", "Regular Italic", FC_WEIGHT_REGULAR, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontUltraLight", "Ultralight", FC_WEIGHT_THIN, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontUltraLightItalic", "Ultralight Italic", FC_WEIGHT_THIN, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontThin", "Thin", FC_WEIGHT_EXTRALIGHT, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontThinItalic", "Thin Italic", FC_WEIGHT_EXTRALIGHT, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontLight", "Light", FC_WEIGHT_LIGHT, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontLightItalic", "Light Italic", FC_WEIGHT_LIGHT, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontMedium", "Medium", FC_WEIGHT_MEDIUM, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontMediumItalic", "Medium Italic", FC_WEIGHT_MEDIUM, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontDemi", "Semibold", FC_WEIGHT_SEMIBOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontDemiItalic", "Semibold Italic", FC_WEIGHT_SEMIBOLD, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontBold", "Bold", FC_WEIGHT_BOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontBoldItalic", "Bold Italic", FC_WEIGHT_BOLD, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontHeavy", "Heavy", FC_WEIGHT_EXTRABOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontHeavyItalic", "Heavy Italic", FC_WEIGHT_EXTRABOLD, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontBlack", "Black", FC_WEIGHT_BLACK, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFontBlackItalic", "Black Italic", FC_WEIGHT_BLACK, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFont", ".AppleSystemUIFaceHeadline", "Headline", FC_WEIGHT_BOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-Regular", "Regular", FC_WEIGHT_REGULAR, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-RegularItalic", "Regular Italic", FC_WEIGHT_REGULAR, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-Ultralight", "Ultralight", FC_WEIGHT_THIN, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-UltralightItalic", "Ultralight Italic", FC_WEIGHT_THIN, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-Thin", "Thin", FC_WEIGHT_EXTRALIGHT, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-ThinItalic", "Thin Italic", FC_WEIGHT_EXTRALIGHT, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-Light", "Light", FC_WEIGHT_LIGHT, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-LightItalic", "Light Italic", FC_WEIGHT_LIGHT, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-Medium", "Medium", FC_WEIGHT_MEDIUM, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-MediumItalic", "Medium Italic", FC_WEIGHT_MEDIUM, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-Semibold", "Semibold", FC_WEIGHT_SEMIBOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-SemiboldItalic", "Semibold Italic", FC_WEIGHT_SEMIBOLD, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-Bold", "Bold", FC_WEIGHT_BOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-BoldItalic", "Bold Italic", FC_WEIGHT_BOLD, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-Heavy", "Heavy", FC_WEIGHT_EXTRABOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-HeavyItalic", "Heavy Italic", FC_WEIGHT_EXTRABOLD, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-Black", "Black", FC_WEIGHT_BLACK, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".SF NS", ".SFNS-BlackItalic", "Black Italic", FC_WEIGHT_BLACK, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-Regular", "Regular", FC_WEIGHT_REGULAR, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-RegularItalic", "Regular Italic", FC_WEIGHT_REGULAR, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-Light", "Light", FC_WEIGHT_LIGHT, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-LightItalic", "Light Italic", FC_WEIGHT_LIGHT, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-Medium", "Medium", FC_WEIGHT_MEDIUM, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-MediumItalic", "Medium Italic", FC_WEIGHT_MEDIUM, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-Semibold", "Semibold", FC_WEIGHT_SEMIBOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-SemiboldItalic", "Semibold Italic", FC_WEIGHT_SEMIBOLD, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-Bold", "Bold", FC_WEIGHT_BOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-BoldItalic", "Bold Italic", FC_WEIGHT_BOLD, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-Heavy", "Heavy", FC_WEIGHT_EXTRABOLD, FC_SLANT_ROMAN, FC_WIDTH_NORMAL },
++    { ".AppleSystemUIFontMonospaced", ".AppleSystemUIFontMonospaced-HeavyItalic", "Heavy Italic", FC_WEIGHT_EXTRABOLD, FC_SLANT_ITALIC, FC_WIDTH_NORMAL },
+ };
+ #undef PLAIN
+ #undef ITALIC
+@@ -794,6 +850,8 @@ static const size_t standardFaceCount = sizeof(standardFaces) / sizeof(standardF
+ 
+ // "Helvetica Bold"; a plain face has the name of its family, except in Times and Menlo.
+ static NSString *fullNameOfStandardFace(const StandardFace *face) {
++    if (strcmp(face->family, ".AppleSystemUIFont") == 0)
++        return [NSString stringWithFormat: @"System Font %s", face->style]; // as macOS 27.3.1 shows it to users
+     if (strcmp(face->style, "Regular") != 0 || strcmp(face->family, "Menlo") == 0)
+         return [NSString stringWithFormat: @"%s %s", face->family, face->style];
+     if (strcmp(face->family, "Times") == 0)
+@@ -804,8 +862,10 @@ static NSString *fullNameOfStandardFace(const StandardFace *face) {
+ // The place in standardFaces of the face with this PostScript name, of the given family unless that is NULL, or -1.
+ static ssize_t standardFaceIndex(NSString *postScriptName, const char *family) {
+     const char *wanted = [postScriptName UTF8String];
++    // The names of the system's fonts are found only as they are spelled (see the QUIRK in resolveFontFile).
++    int (*compare)(const char *, const char *) = wanted != NULL && wanted[0] == '.' ? strcmp : strcasecmp;
+     for (size_t i = 0; wanted != NULL && i < standardFaceCount; i++) {
+-        if (strcasecmp(standardFaces[i].postScriptName, wanted) == 0 &&
++        if (compare(standardFaces[i].postScriptName, wanted) == 0 &&
+             (family == NULL || strcmp(standardFaces[i].family, family) == 0))
+             return i;
+     }
+@@ -832,6 +892,8 @@ static NSArray *copyInstalledFaces(NSString *family, NSString *postScriptName, N
+         previous = name;
+         if (!sameOrAny(family, [NSString stringWithUTF8String: name]))
+             continue;
++        if (name[0] == '.' && family == nil)
++            continue; // the system's own fonts are in no list and are found only through their family
+         if (postScriptName != nil && standardFaceIndex(postScriptName, name) < 0)
+             continue;
+         NSArray *faces = copyStandardFaces(name);
+@@ -1029,6 +1091,113 @@ NSArray *O2FontCopyStandardFamilyNamesWithStandIn(void) {
+     return names;
+ }
+ 
++// Whether macOS brings a font of this name (its PostScript or family name), told by the name's letters up to a hyphen, as
++// "avenirnext" for "AvenirNext-DemiBold" and "Avenir Next". Not listed: the Noto and STIX families for single scripts and
++// symbols, which no program looks for by name. Evidence: the names of all fonts of macOS 27.3.1 (compat/asked/font-files.macos).
++static BOOL isNameOfFontOfMacOS(NSString *name) {
++    static const char stems[] =
++        "|academyengravedlet|academyengravedletplain|albayan|alnile|altarikh|americantypewriter|andalemono|apple|"
++        "applebraille|applechancery|applecoloremoji|applegothic|applemyungjo|applesdgothicneo|applesymbols|arial|"
++        "arialblack|arialhebrew|arialhebrewscholar|arialnarrow|arialroundedmtbold|arialunicodems|athelas|avenir|"
++        "avenirnext|avenirnextcondensed|ayuthaya|baghdad|banglamn|banglasangammn|baskerville|beirut|bigcaslon|bodoni72|"
++        "bodoni72oldstyle|bodoni72smallca|bodoniornaments|bodoniornamentsitctt|bodonisvtytwoitctt|bodonisvtytwoositctt|"
++        "bodonisvtytwoscitctt|bradleyhand|bradleyhanditctt|brushscript|chalkboard|chalkboardse|chalkduster|charter|cochin|"
++        "comicsansms|copperplate|corsivahebrew|courier|couriernew|damascus|damascusbold|damascuslight|damascusmedium|"
++        "damascussemibold|decotypenaskh|devanagari|devanagarisangammn|didot|dinalternate|dincondensed|diwankufi|"
++        "diwanmishafi|diwanmishafigold|diwanthuluth|euphemiaucas|farah|farisi|futura|galvji|gb18030bitmap|geezapro|geneva|"
++        "georgia|gillsans|granthasangammn|gujarati|gujaratisangammn|gurmukhi|gurmukhimn|gurmukhisangammn|heitisc|heititc|"
++        "helvetica|helveticaneue|herculanum|hiraginokakugothicpro|hiraginokakugothicpron|hiraginokakugothicstd|"
++        "hiraginokakugothicstdn|hiraginomarugothicpro|hiraginomarugothicpron|hiraginominchopro|hiraginominchopron|"
++        "hiraginosans|hiraginosansgb|hirakakupro|hirakakupron|hirakakustd|hirakakustdn|hiramarupro|hiramarupron|"
++        "hiraminpro|hiraminpron|hoeflertext|impact|inaimathi|iowanoldstyle|itfdevanagari|itfdevanagarimarathi|kailasa|"
++        "kannadamn|kannadasangammn|kefaiii|khmermn|khmersangammn|kohinoorbangla|kohinoordevanagari|kohinoorgujarati|"
++        "kohinoortelugu|kokonor|krungthep|kufistandardgk|laomn|laosangammn|lucidagrande|luminari|malayalammn|"
++        "malayalamsangammn|marion|markerfelt|menlo|microsoftsansserif|mishafi|mishafigold|monaco|monotypegurmukhi|"
++        "mshtakan|mshtakanbold|mshtakanboldoblique|mshtakanoblique|muktamahee|muna|munablack|munabold|myanmarmn|"
++        "myanmarsangammn|nadeem|newpeninim|noteworthy|notonastaliqurdu|optima|oriyamn|oriyasangammn|palatino|papyrus|"
++        "partylet|partyletplain|phosphate|plantagenetcherokee|ptmono|ptsans|ptsanscaption|ptsansnarrow|ptserif|"
++        "ptserifcaption|raanana|raananabold|rockwell|sana|sathu|savoyelet|savoyeletplain|seravek|shreedev0714|"
++        "shreedevanagari714|signpainter|silom|sinhalamn|sinhalasangammn|skia|snellroundhand|songtisc|songtitc|stheitisc|"
++        "stheititc|stixtwomath|stixtwotext|stixtwotextbold|stixtwotextmedium|stixtwotextsemibold|stsong|stsongti|"
++        "sukhumvitset|superclarendon|symbol|tahoma|tamilmn|tamilsangammn|telugumn|telugusangammn|thonburi|times|"
++        "timesnewroman|trattatello|trebuchet|trebuchetms|verdana|waseem|waseemlight|webdings|wingdings|wingdings2|"
++        "wingdings3|zapfdingbats|zapfdingbatsitc|zapfino|";
++    NSString *stem = [[[name componentsSeparatedByString: @"-"] objectAtIndex: 0] lowercaseString];
++    stem = [[stem stringByReplacingOccurrencesOfString: @" " withString: @""] stringByReplacingOccurrencesOfString: @"_" withString: @""];
++    for (NSString *ending in [NSArray arrayWithObjects: @"psmt", @"mt", @"ps", nil]) {
++        if ([stem length] > [ending length] + 1 && [stem hasSuffix: ending]) {
++            stem = [stem substringToIndex: [stem length] - [ending length]];
++            break;
++        }
++    }
++    const char *letters = [[NSString stringWithFormat: @"|%@|", stem] UTF8String];
++    return [stem length] > 0 && letters != NULL && strstr(stems, letters) != NULL;
++}
++
++// The PostScript name of the face, if that name finds this very face again; else the name the face was found by.
++static NSString *postScriptNameThatFinds(NSDictionary *face, NSString *name) {
++    NSString *postScript = [face objectForKey: @"postScriptName"];
++    int faceIndex = 0;
++    NSString *file = postScript == nil ? nil : [O2Font_freetype filenameForPostScriptName: postScript faceIndex: &faceIndex];
++    return file != nil && [file isEqualToString: [face objectForKey: @"file"]] &&
++            faceIndex == [[face objectForKey: @"faceIndex"] intValue] ? postScript : name;
++}
++
++NSString *O2FontCopyPostScriptNameOfFontNamed(NSString *name) {
++    if ([name length] == 0)
++        return nil;
++    O2FontRef registered = copyRegisteredGraphicsFont(name);
++    if (registered != NULL) {
++        CFRelease(registered);
++        return [name copy];
++    }
++    id known;
++    @synchronized([O2Font_freetype class]) {
++        known = [[postScriptNameCache objectForKey: name] retain];
++    }
++    if (known == nil) {
++        NSString *pattern = nil;
++        NSArray *faces = copyFacesOfFiles(nil, name, nil, nil, nil);
++        if ([faces count] == 0) {
++            [faces release];
++            faces = copyFacesOfFiles(nil, nil, nil, name, nil);
++        }
++        if ([faces count] > 0) {
++            known = postScriptNameThatFinds([faces objectAtIndex: 0], name);
++        } else {
++            [faces release];
++            faces = copyFacesOfFiles(name, nil, nil, nil, nil);
++            NSDictionary *plainest = nil;
++            double least = 0;
++            for (NSDictionary *face in faces) { // of a family the upright face nearest to regular
++                double distance = fabs([[face objectForKey: @"weight"] doubleValue]) + fabs([[face objectForKey: @"width"] doubleValue]) +
++                        ([[face objectForKey: @"symbolicTraits"] unsignedIntValue] & 1) * 4;
++                if (plainest == nil || distance < least) {
++                    plainest = face;
++                    least = distance;
++                }
++            }
++            if (plainest != nil)
++                known = postScriptNameThatFinds(plainest, name);
++            else if ((known = [standardFaceForName(name, &pattern) objectForKey: @"postScriptName"]) == nil &&
++                     ([name hasPrefix: @"."] || standardFamilyPattern(name, NULL) != nil || isNameOfFontOfMacOS(name)))
++                known = name;
++        }
++        known = [(known ?: [NSNull null]) retain];
++        [faces release];
++        @synchronized([O2Font_freetype class]) {
++            if (postScriptNameCache == nil)
++                postScriptNameCache = [[NSMutableDictionary alloc] init];
++            [postScriptNameCache setObject: known forKey: name];
++        }
++    }
++    if (known == [NSNull null]) {
++        [known release];
++        return nil;
++    }
++    return known;
++}
++
+ /* fontconfig ranks bitmap faces (the X11 .pcf fonts) above outline fonts for some generic
+  * families, and a bitmap face has units_per_EM == 0, so every metric derived from it divides
+  * by zero. Return the first scalable face of the sorted set, or the first face if none is. */
+@@ -1489,12 +1658,10 @@ static NSString *resolveFontFile(Class cls, NSString *name, int *faceIndex, NSDi
+         NSString *suffix = colon.location != NSNotFound ? [name substringFromIndex: colon.location] : @"";
+         NSString *standard = standardFamilyPattern(baseName, NULL);
+         // QUIRK: the name ".AppleSystemUIFontBold" (exactly, case-sensitive) resolves to the bold face of the family of the
+-        // ".AppleSystemUIFont" table entry, and the font keeps that name. Not documented. Evidence: black-box observation
++        // ".AppleSystemUIFont" table entry, and the font keeps that name (standardFaces has it). Not documented. Evidence: black-box observation
+         // on macOS 26.7.3 and 10.14.4 (x86_64 and i386): the name gives a bold font named ".AppleSystemUIFontBold" that
+         // measures like +boldSystemFontOfSize:, while other spellings of the case give no font (tier 2).
+         // Test: tests/appkit-font-bold-system-ui-name.m
+-        if (standard == nil && [baseName isEqualToString: @".AppleSystemUIFontBold"])
+-            standard = [standardFamilyPattern(@".AppleSystemUIFont", NULL) stringByAppendingString: @":bold"];
+         NSString *pattern = standard != nil ? [standard stringByAppendingString: suffix] : name;
+         filename = [cls filenameForPattern: pattern faceIndex: faceIndex];
+     }
+diff --git a/src/external/cocotron/Onyx2D/include/Onyx2D/O2Font_freetype.h b/src/external/cocotron/Onyx2D/include/Onyx2D/O2Font_freetype.h
+index 1225a8271..26f67a633 100644
+--- a/src/external/cocotron/Onyx2D/include/Onyx2D/O2Font_freetype.h
++++ b/src/external/cocotron/Onyx2D/include/Onyx2D/O2Font_freetype.h
+@@ -139,6 +139,12 @@ NSArray *O2FontCopyInstalledFacesSupportingLanguages(NSArray *languages, NSStrin
+ NSString *O2FontCopyInstalledFamilyForStandardFamily(NSString *family);
+ NSArray *O2FontCopyStandardFamilyNamesWithStandIn(void);
+ 
++/* The PostScript name of the font that a name asks for: its PostScript name, its full name or its family's name, of an
++ * installed or registered font or of a stand-in for one that macOS has. A font of macOS that is not here and has no
++ * stand-in under its own name keeps the name it was asked for by; the closest font draws for it. Nil when neither
++ * macOS nor this system has such a font. The caller owns the returned string. */
++NSString *O2FontCopyPostScriptNameOfFontNamed(NSString *name);
++
+ // Returns an owned font covering all supplied Unicode scalar values, or nil. The language (a
+ // BCP 47 tag such as "zh-Hant-TW", or NULL) is passed on to fontconfig, whose configuration
+ // decides which faces suit it.
+diff --git a/src/external/cocotron/tests/appkit-font-names-of-the-system.m b/src/external/cocotron/tests/appkit-font-names-of-the-system.m
+new file mode 100644
+index 000000000..47705d813
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-font-names-of-the-system.m
+@@ -0,0 +1,71 @@
++// The names of fonts, as macOS 27.3.1 answers (black-box observation, tier 2; the numbers and names below are recorded):
++//  - a name that no font has gives nil, by size, by matrix and through the font manager, so that an app's second choice is taken;
++//  - a font asked for by its family's or its full name has its PostScript name;
++//  - the system font, its nine weights, its fixed pitch and fixed digits kin have the names macOS gives them, and one family;
++//  - their family is in no list;
++//  - an archived font that isn't installed is still a font.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++static void same(NSString *got, NSString *wanted, const char *what) {
++    BOOL right = got == wanted || [got isEqualToString: wanted];
++    fprintf(stderr, "%s %s: %s\n", right ? "PASS" : "FAIL", what, got != nil ? [got UTF8String] : "nil");
++    failures += !right;
++}
++
++int main(void) {
++    @autoreleasepool {
++        [[NSUserDefaults standardUserDefaults] removeObjectForKey: @"NSUserFont"];
++        const CGFloat matrix[6] = { 12, 0, 0, 12, 0, 0 };
++        same([[NSFont fontWithName: @"No Such Font 4711" size: 12] fontName], nil, "unknown name");
++        same([[NSFont fontWithName: @"NoSuchFont-Bold" size: 0] fontName], nil, "unknown PostScript name");
++        same([[NSFont fontWithName: @"" size: 12] fontName], nil, "empty name");
++        same([[NSFont fontWithName: @"No Such Font 4711" matrix: matrix] fontName], nil, "unknown name with a matrix");
++        same([[NSFont fontWithName: @"Helvetica Neue" size: 12] fontName], @"HelveticaNeue", "by family");
++        same([[NSFont fontWithName: @"Times New Roman" size: 12] fontName], @"TimesNewRomanPSMT", "by family");
++        same([[NSFont fontWithName: @"Menlo Bold" size: 12] fontName], @"Menlo-Bold", "by full name");
++        same([[NSFont fontWithName: @"helvetica" size: 12] fontName], @"Helvetica", "in small letters");
++
++        static const struct { double weight; const char *plain, *digits; } weights[] = {
++            { -0.8, "UltraLight", "Ultralight" }, { -0.6, "Thin", "Thin" }, { -0.4, "Light", "Light" }, { 0, "", "Regular" }, { 0.23, "Medium", "Medium" },
++            { 0.3, "Demi", "Semibold" }, { 0.4, "Bold", "Bold" }, { 0.56, "Heavy", "Heavy" }, { 0.62, "Black", "Black" } };
++        for (size_t i = 0; i < sizeof(weights) / sizeof(*weights); i++) {
++            same([[NSFont systemFontOfSize: 13 weight: weights[i].weight] fontName], [NSString stringWithFormat: @".AppleSystemUIFont%s", weights[i].plain], "system font");
++            same([[NSFont monospacedDigitSystemFontOfSize: 13 weight: weights[i].weight] fontName], [NSString stringWithFormat: @".SFNS-%s", weights[i].digits], "fixed digits");
++        }
++        NSFont *system = [NSFont systemFontOfSize: 0], *bold = [NSFont boldSystemFontOfSize: 0], *fixed = [NSFont monospacedSystemFontOfSize: 11 weight: 0];
++        same([system fontName], @".AppleSystemUIFont", "system font");
++        same([bold fontName], @".AppleSystemUIFontBold", "bold system font");
++        same([system familyName], @".AppleSystemUIFont", "its family");
++        same([bold familyName], @".AppleSystemUIFont", "the bold one's family");
++        same([system displayName], @"System Font Regular", "its name for users");
++        same([bold displayName], @"System Font Bold", "the bold one's name for users");
++        same([fixed fontName], @".AppleSystemUIFontMonospaced-Regular", "fixed pitch");
++        same([fixed familyName], @".AppleSystemUIFontMonospaced", "its family");
++        same([[NSFont monospacedSystemFontOfSize: 11 weight: 1] fontName], @".AppleSystemUIFontMonospaced-Heavy", "the heaviest");
++        same([[NSFont monospacedSystemFontOfSize: 11 weight: -1] fontName], @".AppleSystemUIFontMonospaced-Light", "the lightest");
++        same([[NSFont fontWithName: [bold fontName] size: 13] fontName], [bold fontName], "found again by name");
++        same([[NSFont userFontOfSize: 0] fontName], @"Helvetica", "the user's font");
++
++        NSFontManager *manager = [NSFontManager sharedFontManager];
++        same([[manager convertWeight: YES ofFont: system] fontName], @".AppleSystemUIFontMedium", "heavier");
++        same([[manager convertFont: [NSFont fontWithName: @"Courier" size: 9] toFace: @"No Such Font 4711"] fontName], @"Courier", "to a face that isn't there");
++        for (NSString *family in [manager availableFontFamilies])
++            if ([family hasPrefix: @"."]) same(family, nil, "a hidden family in the list");
++        for (NSString *name in [manager availableFonts])
++            if ([name hasPrefix: @".AppleSystemUIFont"]) same(name, nil, "a hidden font in the list");
++
++        NSData *data = [NSKeyedArchiver archivedDataWithRootObject: [NSFont fontWithName: @"Helvetica" size: 12] requiringSecureCoding: NO error: NULL];
++        NSMutableDictionary *archive = [NSPropertyListSerialization propertyListWithData: data options: NSPropertyListMutableContainers format: NULL error: NULL];
++        NSMutableArray *objects = [archive objectForKey: @"$objects"];
++        NSUInteger at = [objects indexOfObject: @"Helvetica"];
++        if (at != NSNotFound) {
++            [objects replaceObjectAtIndex: at withObject: @"NoSuchFont-Bold"];
++            data = [NSPropertyListSerialization dataWithPropertyList: archive format: NSPropertyListBinaryFormat_v1_0 options: 0 error: NULL];
++            same([NSKeyedUnarchiver unarchivedObjectOfClass: [NSFont class] fromData: data error: NULL] != nil ? @"a font" : nil, @"a font", "archived and not installed");
++        }
++    }
++    fprintf(stderr, "%d failures\n", failures);
++    return failures != 0;
++}

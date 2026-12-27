@@ -1,0 +1,334 @@
+# macOS 27.3, arm64
+none, user '', P -4: opened
+  fresh          encrypted 0 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 4294967295 drawn 1
+  wrong password: 1
+  after wrong    encrypted 0 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 4294967295 drawn 1
+  user password: 1
+  after user     encrypted 0 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 4294967295 drawn 1
+  owner password: 1
+  after owner    encrypted 0 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 4294967295 drawn 1
+  owner password at once: 1
+  then           encrypted 0 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 4294967295 drawn 1
+rc4-40, user '', P -4: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-40, user '', P -3904: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-40, user '', P -44: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 51 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 51 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-40, user 'secret', P -4: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title Łf†¢ 8Ü°êM £Õ copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title Łf†¢ 8Ü°êM £Õ copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-40, user 'secret', P -3904: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title '
+3©8ÿìâ›m°ËW copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title '
+3©8ÿìâ›m°ËW copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-40, user 'secret', P -44: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title Þ˚gp¹=#ý`³łhõ copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title Þ˚gp¹=#ý`³łhõ copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 51 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-128, user '', P -4: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-128, user '', P -3904: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-128, user '', P -44: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-128, user 'secret', P -4: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title XàÄÒ²}Õíù“  h copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title XàÄÒ²}Õíù“  h copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-128, user 'secret', P -3904: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title - €~ë†'0Üh½È½ copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title - €~ë†'0Üh½È½ copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+rc4-128, user 'secret', P -44: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title ˆ´ íµ“ò ˚’\}õ copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title ˆ´ íµ“ò ˚’\}õ copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-128, user '', P -4: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-128, user '', P -3904: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-128, user '', P -44: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-128, user 'secret', P -4: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector! Æ™U›Z.  «@À}éÚ/‘ copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector! Æ™U›Z.  «@À}éÚ/‘ copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-128, user 'secret', P -3904: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector! {lé®˛¬u>ê¨€e˛˝‰  copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector! {lé®˛¬u>ê¨€e˛˝‰  copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-128, user 'secret', P -44: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector! £1T\˜;òO i±!?⁄øþ copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector! £1T\˜;òO i±!?⁄øþ copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256 r5, user '', P -4: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256 r5, user '', P -3904: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256 r5, user '', P -44: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256 r5, user 'secret', P -4: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256 r5, user 'secret', P -3904: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256 r5, user 'secret', P -44: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256, user '', P -4: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256, user '', P -3904: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256, user '', P -44: opened
+  fresh          encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256, user 'secret', P -4: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256, user 'secret', P -3904: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 0 printing 0 permissions 0 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+aes-256, user 'secret', P -44: opened
+  fresh          encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  wrong password: 0
+  after wrong    encrypted 1 unlocked 0 pages 1 page 0 catalog 1 info 1 title initial vector!  úµ5müºq>Vv ÒùE2 copying 0 printing 0 permissions 0 drawn 0
+  user password: 1
+  after user     encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 191 drawn 1
+  owner password: 1
+  after owner    encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+  owner password at once: 1
+  then           encrypted 1 unlocked 1 pages 1 page 1 catalog 1 info 1 title A quiet title copying 1 printing 1 permissions 255 drawn 1
+bit 3: copying 0 printing 1 permissions 3
+bit 3, revision 2: permissions 3
+bit 4: copying 0 printing 0 permissions 12
+bit 4, revision 2: permissions 12
+bit 5: copying 1 printing 0 permissions 16
+bit 5, revision 2: permissions 48
+bit 6: copying 0 printing 0 permissions 196
+bit 6, revision 2: permissions 196
+bit 7: copying 0 printing 0 permissions 0
+bit 7, revision 2: permissions 0
+bit 8: copying 0 printing 0 permissions 0
+bit 8, revision 2: permissions 0
+bit 9: copying 0 printing 0 permissions 132
+bit 9, revision 2: permissions 0
+bit 10: copying 0 printing 0 permissions 32
+bit 10, revision 2: permissions 0
+bit 11: copying 0 printing 0 permissions 12
+bit 11, revision 2: permissions 0
+bit 12: copying 0 printing 0 permissions 0
+bit 12, revision 2: permissions 0
+NULL document: 0 1 0

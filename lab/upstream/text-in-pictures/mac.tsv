@@ -1,0 +1,4 @@
+# macOS 27.3 (26C62), arm64, SDK 27.3
+test	result	said
+vision_image_request_handler	FAIL (1)	FAIL: isVisionError(error, VNErrorOperationFailed) && calls == 1 && lastError == error | FAILED
+vision_reads_text_and_codes	ok	payloadData of CIQRCodeGenerator: {length = 28, bytes = 0x41868747 470733a2 f2f65786 16d706c6 ... 72f3f613 d310ec11 } | payloadData of CICode128BarcodeGenerator: {length = 11, bytes = 0x682122230d11121314186a} | payloadData of CIAztecCodeGenerator: {length = 8, bytes = 0x17375313c3330000} | payloadData of CIPDF417BarcodeGenerator: {length = 40, bytes = 0x0c003900 a4010102 fd00ce00 c2012e02 ... 05003b00 2a039c01 } | PASS

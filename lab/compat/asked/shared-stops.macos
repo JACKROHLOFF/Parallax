@@ -1,0 +1,361 @@
+# macOS 27.3, arm64
+arrayWithObjects NULL 2 raises NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: pointer to objects array is NULL but length is 2
+arrayWithObjects NULL 0: ( )
+mutable arrayWithObjects NULL 2 raises NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: pointer to objects array is NULL but length is 2
+setWithObjects NULL 2 raises NSInvalidArgumentException: *** -[__NSPlaceholderSet initWithObjects:count:]: pointer to objects array is NULL but length is 2
+mutable setWithObjects NULL 2 raises NSInvalidArgumentException: *** -[__NSPlaceholderSet initWithObjects:count:]: pointer to objects array is NULL but length is 2
+orderedSet NULL 2 raises NSInvalidArgumentException: *** -[__NSPlaceholderOrderedSet initWithObjects:count:]: pointer to objects array is NULL but length is 2
+dictionary NULL 2 raises NSInvalidArgumentException: *** -[__NSPlaceholderDictionary initWithObjects:forKeys:count:]: pointer to objects array is NULL but length is 2
+dictionary NULL keys raises NSInvalidArgumentException: *** -[__NSPlaceholderDictionary initWithObjects:forKeys:count:]: pointer to objects array is NULL but length is 1
+mutable dictionary NULL 2 raises NSInvalidArgumentException: *** -[__NSPlaceholderDictionary initWithObjects:forKeys:count:]: pointer to objects array is NULL but length is 2
+array with nil raises NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[1]
+mutable array with nil raises NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[1]
+indexPath NULL 0: <NSIndexPath: 0x*> {length = 0, path = }
+NSLocale init: 0
+NSLocale new class: nil
+add NSLocale init raises NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+formatter setLocale init: 1
+NSTimeZone init: 0
+NSCalendar init: 0
+bundle of NSObject:
+ path: /usr/lib
+ url: file:///usr/lib/
+ resourceURL: file:///usr/lib/
+ resourcePath: /usr/lib
+ loaded: 1
+ identifier: nil
+ executable: nil
+ info: 0
+ principal: 0
+bundle of NSString:
+ path: /System/Library/Frameworks/Foundation.framework
+ url: file:///System/Library/Frameworks/Foundation.framework/
+ resourceURL: Resources/ -- file:///System/Library/Frameworks/Foundation.framework/
+ resourcePath: /System/Library/Frameworks/Foundation.framework/Resources
+ loaded: 1
+ identifier: com.apple.Foundation
+ executable: /System/Library/Frameworks/Foundation.framework/Foundation
+ info: 1
+ principal: 0
+bundle of NSThread:
+ path: /System/Library/Frameworks/Foundation.framework
+ url: file:///System/Library/Frameworks/Foundation.framework/
+ resourceURL: Resources/ -- file:///System/Library/Frameworks/Foundation.framework/
+ resourcePath: /System/Library/Frameworks/Foundation.framework/Resources
+ loaded: 1
+ identifier: com.apple.Foundation
+ executable: /System/Library/Frameworks/Foundation.framework/Foundation
+ info: 1
+ principal: 0
+bundle of NSView:
+ path: /System/Library/Frameworks/AppKit.framework
+ url: file:///System/Library/Frameworks/AppKit.framework/
+ resourceURL: Resources/ -- file:///System/Library/Frameworks/AppKit.framework/
+ resourcePath: /System/Library/Frameworks/AppKit.framework/Resources
+ loaded: 1
+ identifier: com.apple.AppKit
+ executable: /System/Library/Frameworks/AppKit.framework/AppKit
+ info: 1
+ principal: 0
+bundle of NSProxy:
+ path: /System/Library/Frameworks/Foundation.framework
+ url: file:///System/Library/Frameworks/Foundation.framework/
+ resourceURL: Resources/ -- file:///System/Library/Frameworks/Foundation.framework/
+ resourcePath: /System/Library/Frameworks/Foundation.framework/Resources
+ loaded: 1
+ identifier: com.apple.Foundation
+ executable: /System/Library/Frameworks/Foundation.framework/Foundation
+ info: 1
+ principal: 0
+bundle of nil: TMP/T/tmp.nDvRiNMUhn
+bundleWithIdentifier empty: nil
+bundleWithIdentifier [NSString init]: nil
+bundleWithIdentifier nil: nil
+bundleWithIdentifier unknown: nil
+event other:
+ keyCode raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ characters raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ ignoring raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ repeat raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ clickCount raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ button: 0
+ eventNumber raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ pressure raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ deltaX: 0
+ scrollingDeltaX raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ precise: 0
+ phase raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ momentum: 0
+ subtype: 0
+ data1: 0
+ data2: 0
+ trackingNumber raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ trackingArea raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ userData raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ magnification raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ rotation raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ stage raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ absoluteX raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ deviceID raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ uniqueID raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ direction raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ byApplying raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ touches raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ inverted raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=AppDefined loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* subtype=0 data1=0 data2=0"
+ window: nil
+event key:
+ keyCode: 0
+ characters: a
+ ignoring: a
+ repeat: 0
+ clickCount raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ button: 0
+ eventNumber raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ pressure raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ deltaX: 0
+ scrollingDeltaX raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ precise raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ phase raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ momentum: 0
+ subtype raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ data1 raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ data2 raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ trackingNumber raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ trackingArea raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ userData raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ magnification raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ rotation raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ stage raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ absoluteX raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ deviceID raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ uniqueID raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ direction raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ byApplying: a
+ touches raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ inverted raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=KeyDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* chars="a" unmodchars="a" repeat=0 keyCode=0"
+ window: nil
+event mouse:
+ keyCode raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ characters raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ ignoring raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ repeat raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ clickCount: 2
+ button: 0
+ eventNumber: 1
+ pressure: 1
+ deltaX: 0
+ scrollingDeltaX raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ precise: 0
+ phase raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ momentum: 0
+ subtype: 0
+ data1 raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ data2 raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ trackingNumber raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ trackingArea raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ userData raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ magnification raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ rotation: 0
+ stage raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ absoluteX: 0
+ deviceID: 0
+ uniqueID: 0
+ direction raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ byApplying raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ touches raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ inverted raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=LMouseDown loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 click=2 buttonNumber=0 pressure=1 deviceID:0x* subtype=0"
+ window: nil
+event enter:
+ keyCode raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ characters raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ ignoring raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ repeat raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ clickCount raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ button: 0
+ eventNumber: 1
+ pressure raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ deltaX: 0
+ scrollingDeltaX raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ precise raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ phase raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ momentum: 0
+ subtype raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ data1 raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ data2 raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ trackingNumber: 2
+ trackingArea: nil
+ userData: 0
+ magnification raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ rotation raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ stage raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ absoluteX raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ deviceID: 0
+ uniqueID raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ direction raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ byApplying raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ touches raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ inverted raises NSInternalInconsistencyException: Invalid message sent to event "NSEvent: type=MouseEntered loc=(0,0) time=0.0 flags=0 win=0x* winNum=0 ctxt=0x* evNum=1 trackNum=2 userData=0x*"
+ window: nil
+detach unknown raises NSInvalidArgumentException: *** -[NSThread initWithTarget:selector:object:]: target does not implement selector (*** +[NSObject noSuchThing:])
+detach unknown of object raises NSInvalidArgumentException: *** -[NSThread initWithTarget:selector:object:]: target does not implement selector (*** -[NSObject noSuchThing:])
+detach nil target: done
+new thread's name: nil
+main queue's name: NSOperationQueue Main Queue
+toolbar item 0: has title '' action _standardCustomMenuFormRepresentationClicked: target item image 1 enabled 0 represented nil key '' submenu 0 again 1
+toolbar item 1: has title 'Settings' action _standardCommonMenuFormRepresentationClicked: target item image 1 enabled 1 represented nil key '' submenu 0 again 1
+toolbar item 2: has title 'Settings' action _standardCommonMenuFormRepresentationClicked: target item image 1 enabled 1 represented nil key '' submenu 0 again 1
+toolbar item 3: has title 'Settings' action _standardCommonMenuFormRepresentationClicked: target item image 1 enabled 1 represented nil key '' submenu 0 again 1
+colour black:
+ red raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ green raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ blue raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ hue raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ saturation raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ brightness raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ white: 0
+ cyan raises NSInvalidArgumentException: *** -cyanComponent not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ black raises NSInvalidArgumentException: *** -blackComponent not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ alpha: 1
+ space: Generic Gray Gamma 2.2 Profile colorspace
+ components: 2
+ type: 0
+ catalog raises NSInvalidArgumentException: *** -catalogNameComponent not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ name raises NSInvalidArgumentException: *** -colorNameComponent not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ getRed raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ getHue raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ getWhite: 0
+ getComponents: 0
+ patternImage raises NSInvalidArgumentException: *** -patternImage not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 1; need to first convert colorspace.
+ CGColor: 1
+colour red:
+ red: 1
+ green: 0
+ blue: 0
+ hue: 1
+ saturation: 1
+ brightness: 1
+ white raises NSInvalidArgumentException: *** -getWhite:alpha: not valid for the NSColor sRGB IEC61966-2.1 colorspace 1 0 0 1; need to first convert colorspace.
+ cyan raises NSInvalidArgumentException: *** -cyanComponent not valid for the NSColor sRGB IEC61966-2.1 colorspace 1 0 0 1; need to first convert colorspace.
+ black raises NSInvalidArgumentException: *** -blackComponent not valid for the NSColor sRGB IEC61966-2.1 colorspace 1 0 0 1; need to first convert colorspace.
+ alpha: 1
+ space: sRGB IEC61966-2.1 colorspace
+ components: 4
+ type: 0
+ catalog raises NSInvalidArgumentException: *** -catalogNameComponent not valid for the NSColor sRGB IEC61966-2.1 colorspace 1 0 0 1; need to first convert colorspace.
+ name raises NSInvalidArgumentException: *** -colorNameComponent not valid for the NSColor sRGB IEC61966-2.1 colorspace 1 0 0 1; need to first convert colorspace.
+ getRed: 1
+ getHue: 1
+ getWhite raises NSInvalidArgumentException: *** -getWhite:alpha: not valid for the NSColor sRGB IEC61966-2.1 colorspace 1 0 0 1; need to first convert colorspace.
+ getComponents: 1
+ patternImage raises NSInvalidArgumentException: *** -patternImage not valid for the NSColor sRGB IEC61966-2.1 colorspace 1 0 0 1; need to first convert colorspace.
+ CGColor: 1
+colour label:
+ red raises NSInvalidArgumentException: *** -redComponent not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ green raises NSInvalidArgumentException: *** -greenComponent not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ blue raises NSInvalidArgumentException: *** -blueComponent not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ hue raises NSInvalidArgumentException: *** -hueComponent not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ saturation raises NSInvalidArgumentException: *** -saturationComponent not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ brightness raises NSInvalidArgumentException: *** -brightnessComponent not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ white raises NSInvalidArgumentException: *** -whiteComponent not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ cyan raises NSInvalidArgumentException: *** -cyanComponent not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ black raises NSInvalidArgumentException: *** -blackComponent not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ alpha: 0.8470588235294118
+ space raises NSInvalidArgumentException: *** -colorSpace not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ components raises NSInvalidArgumentException: *** -numberOfComponents not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ type: 2
+ catalog: System
+ name: labelColor
+ getRed raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ getHue raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ getWhite raises NSInvalidArgumentException: *** -getWhite:alpha: not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ getComponents raises NSInvalidArgumentException: *** -getComponents: not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ patternImage raises NSInvalidArgumentException: *** -patternImage not valid for the NSColor Catalog color: System labelColor; need to first convert colorspace.
+ CGColor: 1
+colour cmyk:
+ red raises NSInvalidArgumentException: *** -redComponent not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ green raises NSInvalidArgumentException: *** -greenComponent not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ blue raises NSInvalidArgumentException: *** -blueComponent not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ hue raises NSInvalidArgumentException: *** -hueComponent not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ saturation raises NSInvalidArgumentException: *** -saturationComponent not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ brightness raises NSInvalidArgumentException: *** -brightnessComponent not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ white raises NSInvalidArgumentException: *** -whiteComponent not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ cyan: 0
+ black: 1
+ alpha: 1
+ space: Device CMYK colorspace
+ components: 5
+ type: 0
+ catalog raises NSInvalidArgumentException: *** -catalogNameComponent not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ name raises NSInvalidArgumentException: *** -colorNameComponent not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ getRed raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ getHue raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ getWhite raises NSInvalidArgumentException: *** -getWhite:alpha: not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ getComponents: 0
+ patternImage raises NSInvalidArgumentException: *** -patternImage not valid for the NSColor NSDeviceCMYKColorSpace 0 0 0 1 1; need to first convert colorspace.
+ CGColor: 1
+colour clear:
+ red raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ green raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ blue raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ hue raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ saturation raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ brightness raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ white: 0
+ cyan raises NSInvalidArgumentException: *** -cyanComponent not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ black raises NSInvalidArgumentException: *** -blackComponent not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ alpha: 0
+ space: Generic Gray Gamma 2.2 Profile colorspace
+ components: 2
+ type: 0
+ catalog raises NSInvalidArgumentException: *** -catalogNameComponent not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ name raises NSInvalidArgumentException: *** -colorNameComponent not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ getRed raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ getHue raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ getWhite: 0
+ getComponents: 0
+ patternImage raises NSInvalidArgumentException: *** -patternImage not valid for the NSColor Generic Gray Gamma 2.2 Profile colorspace 0 0; need to first convert colorspace.
+ CGColor: 1
+colour pattern:
+ red raises NSInvalidArgumentException: *** -redComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ green raises NSInvalidArgumentException: *** -greenComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ blue raises NSInvalidArgumentException: *** -blueComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ hue raises NSInvalidArgumentException: *** -hueComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ saturation raises NSInvalidArgumentException: *** -saturationComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ brightness raises NSInvalidArgumentException: *** -brightnessComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ white raises NSInvalidArgumentException: *** -whiteComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ cyan raises NSInvalidArgumentException: *** -cyanComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ black raises NSInvalidArgumentException: *** -blackComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ alpha: 1
+ space raises NSInvalidArgumentException: *** -colorSpace not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ components raises NSInvalidArgumentException: *** -numberOfComponents not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ type: 1
+ catalog raises NSInvalidArgumentException: *** -catalogNameComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ name raises NSInvalidArgumentException: *** -colorNameComponent not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ getRed raises NSInvalidArgumentException: *** -getRed:green:blue:alpha: not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ getHue raises NSInvalidArgumentException: *** -getHue:saturation:brightness:alpha: not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ getWhite raises NSInvalidArgumentException: *** -getWhite:alpha: not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ getComponents raises NSInvalidArgumentException: *** -getComponents: not valid for the NSColor Pattern color: <NSImage 0x* Size={2, 2} RepProvider=(null)>; need to first convert colorspace.
+ patternImage: 1
+ CGColor: 1
+trailing to centerY raises NSInvalidArgumentException: NSLayoutConstraint for <NSLayoutXAxisAnchor:0x* "NSView:0x*.trailing">: A constraint cannot be made between <NSLayoutXAxisAnchor:0x* "NSView:0x*.trailing"> and <NSLayoutYAxisAnchor:0x* "NSView:0x*.centerY"> because their units are not compatible.
+trailing to left raises NSInvalidArgumentException: NSLayoutConstraint for <NSLayoutXAxisAnchor:0x* "NSView:0x*.trailing">: A constraint cannot be made between <NSLayoutXAxisAnchor:0x* "NSView:0x*.trailing"> and <NSLayoutXAxisAnchor:0x* "NSView:0x*.left"> because their units are not compatible.
+width to leading raises NSInvalidArgumentException: NSLayoutConstraint for <NSLayoutDimension:0x* "NSView:0x*.width">: A constraint cannot be made between <NSLayoutDimension:0x* "NSView:0x*.width"> and <NSLayoutXAxisAnchor:0x* "NSView:0x*.leading"> because their units are not compatible.
+unrelated activated raises NSGenericException: Unable to activate constraint with anchors <NSLayoutYAxisAnchor:0x* "NSView:0x*.top"> and <NSLayoutYAxisAnchor:0x* "NSView:0x*.top"> because they have no common ancestor.  Does the constraint or its anchors reference items in different view hierarchies?  That's illegal.
+no second item raises NSInvalidArgumentException: NSLayoutConstraint for <NSView: 0x*>: A multiplier of 0 or a nil second item together with a location for the first attribute creates an illegal constraint of a location equal to a constant. Location attributes must be specified in pairs.
+no first item raises NSInvalidArgumentException: NSLayoutConstraint for (null): Constraint must contain a first layout item
+width to nothing: 1
+anchor to nil raises NSInvalidArgumentException: NSLayoutConstraint for <NSLayoutXAxisAnchor:0x* "NSView:0x*.leading">: A constraint cannot be made from <NSLayoutXAxisAnchor:0x* "NSView:0x*.leading"> to a constant. Location anchors require being paired.
+window 0: frame 464 245 800 600 content 464 245 800 600 layout 800 600 view 600 zoomed 1 occlusion 8192 shadow 0 opaque 1
+window 1: frame 464 245 800 632 content 464 245 800 600 layout 800 600 view 600 zoomed 1 occlusion 8192 shadow 1 opaque 1
+window 3: frame 464 245 800 632 content 464 245 800 600 layout 800 600 view 600 zoomed 1 occlusion 8192 shadow 1 opaque 1
+window 15: frame 464 245 800 632 content 464 245 800 600 layout 800 600 view 600 zoomed 0 occlusion 8192 shadow 1 opaque 1
+window 32783: frame 464 245 800 600 content 464 245 800 600 layout 800 568 view 600 zoomed 0 occlusion 8192 shadow 1 opaque 1
+window 8: frame 464 245 800 600 content 464 245 800 600 layout 800 600 view 600 zoomed 0 occlusion 8192 shadow 1 opaque 1
+window 128: frame 464 245 800 600 content 464 245 800 600 layout 800 600 view 600 zoomed 1 occlusion 8192 shadow 0 opaque 1
+window 17: frame 464 245 800 632 content 464 245 800 600 layout 800 600 view 600 zoomed 1 occlusion 8192 shadow 1 opaque 1
+NSScrubber: NSScrubberFlowLayout items 0 selected -1 highlighted -1 mode 0 alignment 0 continuous 0 arrows 0 floats 0 spacing 0 frame {{0, 0}, {0, 0}} back Catalog color: System controlBackgroundColor selection (null) overlay (null)
+view controller: NSView {{0, 0}, {500, 500}} mask 18
+outline view's cell: row 24 cell {{0, 0}, {0, 0}} spacing {17, 0}
+status item: NSStatusBarButton thickness 22
+characters: Foundation._NSSwiftImmortalCharacterSetBridge
+mutable characters?: 0

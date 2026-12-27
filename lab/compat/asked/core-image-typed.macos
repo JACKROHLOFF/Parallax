@@ -1,0 +1,744 @@
+macOS Version 27.3 (Build 26C62)
+CIAccordionFoldTransition
+  by name: CIAccordionFoldTransition | inputImage inputTargetImage inputBottomHeight inputNumberOfFolds inputFoldShadowAmount inputTime
+  +accordionFoldTransitionFilter: CIAccordionFoldTransition | inputImage inputTargetImage+targetImage inputBottomHeight+bottomHeight inputNumberOfFolds+numberOfFolds inputFoldShadowAmount+foldShadowAmount inputTime+time
+CIAdditionCompositing
+  by name: CIAdditionCompositing | inputImage inputBackgroundImage
+  +additionCompositingFilter: CIAdditionCompositing | inputImage inputBackgroundImage+backgroundImage
+CIAffineClamp
+  by name: CIAffineClamp | inputImage inputTransform
+  +affineClampFilter: CIAffineClamp | inputImage inputTransform+transform
+CIAffineTile
+  by name: CIAffineTile | inputImage inputTransform
+  +affineTileFilter: CIAffineTile | inputImage inputTransform+transform
+CIAffineTransform
+  by name: CIAffineTransform | inputImage inputTransform
+CIAreaAlphaWeightedHistogram
+  by name: CIAreaAlphaWeightedHistogram | inputImage inputExtent inputScale inputCount
+  +areaAlphaWeightedHistogramFilter: CIAreaAlphaWeightedHistogram | inputImage inputExtent+extent inputScale+scale inputCount+count
+CIAreaAverage
+  by name: CIAreaAverage | inputImage inputExtent
+  +areaAverageFilter: CIAreaAverage | inputImage inputExtent+extent
+CIAreaAverageMaximumRed
+  by name: CIAreaAverageMaximumRed | inputImage inputExtent
+  +areaAverageMaximumRedFilter: CIAreaAverageMaximumRed | inputImage inputExtent+extent
+CIAreaBoundsRed
+  by name: CIAreaBoundsRed | inputImage inputExtent
+  +areaBoundsRedFilter: CIAreaBoundsRed | inputImage inputExtent+extent
+CIAreaHistogram
+  by name: CIAreaHistogram | inputImage inputExtent inputScale inputCount
+  +areaHistogramFilter: CIAreaHistogram | inputImage inputExtent+extent inputScale+scale inputCount+count
+CIAreaLogarithmicHistogram
+  by name: CIAreaLogarithmicHistogram | inputImage inputExtent+extent inputScale+scale inputCount+count inputMinimumStop inputMaximumStop
+  +areaLogarithmicHistogramFilter: CIAreaLogarithmicHistogram | inputImage inputExtent+extent inputScale+scale inputCount+count inputMinimumStop+minimumStop inputMaximumStop+maximumStop
+CIAreaMaximum
+  by name: CIAreaMaximum | inputImage inputExtent
+  +areaMaximumFilter: CIAreaMaximum | inputImage inputExtent+extent
+CIAreaMaximumAlpha
+  by name: CIAreaMaximumAlpha | inputImage inputExtent
+  +areaMaximumAlphaFilter: CIAreaMaximumAlpha | inputImage inputExtent+extent
+CIAreaMinMax
+  by name: CIAreaMinMax | inputImage inputExtent
+  +areaMinMaxFilter: CIAreaMinMax | inputImage inputExtent+extent
+CIAreaMinMaxRed
+  by name: CIAreaMinMaxRed | inputImage inputExtent
+  +areaMinMaxRedFilter: CIAreaMinMaxRed | inputImage inputExtent+extent
+CIAreaMinimum
+  by name: CIAreaMinimum | inputImage inputExtent
+  +areaMinimumFilter: CIAreaMinimum | inputImage inputExtent+extent
+CIAreaMinimumAlpha
+  by name: CIAreaMinimumAlpha | inputImage inputExtent
+  +areaMinimumAlphaFilter: CIAreaMinimumAlpha | inputImage inputExtent+extent
+CIAttributedTextImageGenerator
+  by name: CIAttributedTextImageGenerator | inputText inputScaleFactor inputPadding
+  +attributedTextImageGeneratorFilter: CIAttributedTextImageGenerator | inputText+text inputScaleFactor+scaleFactor inputPadding+padding
+CIAztecCodeGenerator
+  by name: CIAztecCodeGenerator | inputMessage inputCorrectionLevel inputLayers inputCompactStyle
+  +aztecCodeGeneratorFilter: CIAztecCodeGenerator | inputMessage+message inputCorrectionLevel+correctionLevel inputLayers+layers inputCompactStyle+compactStyle
+CIBarcodeGenerator
+  by name: CIBarcodeGenerator | inputBarcodeDescriptor
+  +barcodeGeneratorFilter: CIBarcodeGenerator | inputBarcodeDescriptor+barcodeDescriptor
+CIBarsSwipeTransition
+  by name: CIBarsSwipeTransition | inputImage inputTargetImage inputAngle inputWidth inputBarOffset inputTime
+  +barsSwipeTransitionFilter: CIBarsSwipeTransition | inputImage inputTargetImage+targetImage inputAngle+angle inputWidth+width inputBarOffset+barOffset inputTime+time
+CIBicubicScaleTransform
+  by name: CIBicubicScaleTransform | inputImage inputScale inputAspectRatio inputB inputC
+  +bicubicScaleTransformFilter: CIBicubicScaleTransform | inputImage inputScale+scale inputAspectRatio+aspectRatio inputB inputC
+CIBlendWithAlphaMask
+  by name: CIBlendWithAlphaMask | inputImage inputBackgroundImage inputMaskImage
+  +blendWithAlphaMaskFilter: CIBlendWithAlphaMask | inputImage inputBackgroundImage+backgroundImage inputMaskImage+maskImage
+CIBlendWithBlueMask
+  by name: CIBlendWithBlueMask | inputImage inputBackgroundImage inputMaskImage
+  +blendWithBlueMaskFilter: CIBlendWithBlueMask | inputImage inputBackgroundImage+backgroundImage inputMaskImage+maskImage
+CIBlendWithMask
+  by name: CIBlendWithMask | inputImage inputBackgroundImage inputMaskImage
+  +blendWithMaskFilter: CIBlendWithMask | inputImage inputBackgroundImage+backgroundImage inputMaskImage+maskImage
+CIBlendWithRedMask
+  by name: CIBlendWithRedMask | inputImage inputBackgroundImage+backgroundImage inputMaskImage+maskImage
+  +blendWithRedMaskFilter: CIBlendWithRedMask | inputImage inputBackgroundImage+backgroundImage inputMaskImage+maskImage
+CIBloom
+  by name: CIBloom | inputImage inputRadius inputIntensity
+  +bloomFilter: CIBloom | inputImage inputRadius+radius inputIntensity+intensity
+CIBlurredRectangleGenerator
+  by name: CIBlurredRectangleGenerator | inputExtent inputSigma inputColor
+  +blurredRectangleGeneratorFilter: CIBlurredRectangleGenerator | inputExtent+extent inputSigma+sigma inputColor+color
+CIBlurredRoundedRectangleGenerator
+  by name: CIBlurredRoundedRectangleGenerator | inputExtent inputRadius inputSmoothness inputSigma inputColor
+  +blurredRoundedRectangleGeneratorFilter: CIBlurredRoundedRectangleGenerator | inputExtent+extent inputRadius+radius inputSmoothness+smoothness inputSigma+sigma inputColor+color
+CIBokehBlur
+  by name: CIBokehBlur | inputImage (inputRadius) (inputRingAmount) (inputRingSize) (inputSoftness)
+  +bokehBlurFilter: CIBokehBlur | inputImage radius ringAmount ringSize softness
+CIBoxBlur
+  by name: CIBoxBlur | inputImage inputRadius
+  +boxBlurFilter: CIBoxBlur | inputImage inputRadius+radius
+CIBumpDistortion
+  by name: CIBumpDistortion | inputImage inputCenter inputRadius inputScale
+  +bumpDistortionFilter: CIBumpDistortion | inputImage inputCenter+center inputRadius+radius inputScale+scale
+CIBumpDistortionLinear
+  by name: CIBumpDistortionLinear | inputImage inputCenter inputRadius inputAngle inputScale
+  +bumpDistortionLinearFilter: CIBumpDistortionLinear | inputImage inputCenter+center inputRadius+radius inputAngle+angle inputScale+scale
+CICMYKHalftone
+  by name: CICMYKHalftone | inputImage inputCenter inputWidth inputAngle inputSharpness inputGCR inputUCR
+  +CMYKHalftone: CICMYKHalftone | inputImage inputCenter+center inputWidth+width inputAngle+angle inputSharpness+sharpness inputGCR inputUCR
+CICameraCalibrationLensCorrection
+  by name: CICameraCalibrationLensCorrection | inputImage inputAVCameraCalibrationData inputUseInverseLookUpTable
+CICannyEdgeDetector
+  by name: CICannyEdgeDetector | inputImage inputGaussianSigma inputPerceptual inputThresholdHigh inputThresholdLow inputHysteresisPasses
+  +cannyEdgeDetectorFilter: CICannyEdgeDetector | inputImage inputGaussianSigma+gaussianSigma inputPerceptual+perceptual inputThresholdHigh+thresholdHigh inputThresholdLow+thresholdLow inputHysteresisPasses+hysteresisPasses
+CICheckerboardGenerator
+  by name: CICheckerboardGenerator | inputCenter inputColor0 inputColor1 inputWidth inputSharpness
+  +checkerboardGeneratorFilter: CICheckerboardGenerator | inputCenter+center inputColor0+color0 inputColor1+color1 inputWidth+width inputSharpness+sharpness
+CICircleSplashDistortion
+  by name: CICircleSplashDistortion | inputImage inputCenter inputRadius
+  +circleSplashDistortionFilter: CICircleSplashDistortion | inputImage inputCenter+center inputRadius+radius
+CICircularScreen
+  by name: CICircularScreen | inputImage inputCenter inputWidth inputSharpness
+  +circularScreenFilter: CICircularScreen | inputImage inputCenter+center inputWidth+width inputSharpness+sharpness
+CICircularWrap
+  by name: CICircularWrap | inputImage inputCenter inputRadius inputAngle
+  +circularWrapFilter: CICircularWrap | inputImage inputCenter+center inputRadius+radius inputAngle+angle
+CIClamp
+  by name: CIClamp | inputImage inputExtent
+CICodabarBarcodeGenerator
+  by name: CICodabarBarcodeGenerator | inputMessage inputQuietSpace inputBarcodeHeight
+CICode128BarcodeGenerator
+  by name: CICode128BarcodeGenerator | inputMessage inputQuietSpace inputBarcodeHeight
+  +code128BarcodeGeneratorFilter: CICode128BarcodeGenerator | inputMessage+message inputQuietSpace+quietSpace inputBarcodeHeight+barcodeHeight
+CICode39BarcodeGenerator
+  by name: CICode39BarcodeGenerator | inputMessage inputQuietSpace inputBarcodeHeight
+CIColorAbsoluteDifference
+  by name: CIColorAbsoluteDifference | inputImage inputImage2
+  +colorAbsoluteDifferenceFilter: CIColorAbsoluteDifference | inputImage inputImage2
+CIColorBlendMode
+  by name: CIColorBlendMode | inputImage inputBackgroundImage
+  +colorBlendModeFilter: CIColorBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIColorBurnBlendMode
+  by name: CIColorBurnBlendMode | inputImage inputBackgroundImage
+  +colorBurnBlendModeFilter: CIColorBurnBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIColorClamp
+  by name: CIColorClamp | inputImage inputMinComponents inputMaxComponents
+  +colorClampFilter: CIColorClamp | inputImage inputMinComponents+minComponents inputMaxComponents+maxComponents
+CIColorControls
+  by name: CIColorControls | inputImage inputSaturation inputBrightness inputContrast
+  +colorControlsFilter: CIColorControls | inputImage inputSaturation+saturation inputBrightness+brightness inputContrast+contrast
+CIColorCrossPolynomial
+  by name: CIColorCrossPolynomial | inputImage inputRedCoefficients inputGreenCoefficients inputBlueCoefficients
+  +colorCrossPolynomialFilter: CIColorCrossPolynomial | inputImage inputRedCoefficients+redCoefficients inputGreenCoefficients+greenCoefficients inputBlueCoefficients+blueCoefficients
+CIColorCube
+  by name: CIColorCube | inputImage inputCubeDimension inputCubeData inputExtrapolate
+  +colorCubeFilter: CIColorCube | inputImage inputCubeDimension+cubeDimension inputCubeData+cubeData inputExtrapolate+extrapolate
+CIColorCubeWithColorSpace
+  by name: CIColorCubeWithColorSpace | inputImage inputCubeDimension+cubeDimension inputCubeData+cubeData inputExtrapolate+extrapolate inputColorSpace
+  +colorCubeWithColorSpaceFilter: CIColorCubeWithColorSpace | inputImage inputCubeDimension+cubeDimension inputCubeData+cubeData inputExtrapolate+extrapolate inputColorSpace+colorSpace
+CIColorCubesMixedWithMask
+  by name: CIColorCubesMixedWithMask | inputImage inputMaskImage inputCubeDimension inputCube0Data inputCube1Data inputColorSpace inputExtrapolate
+  +colorCubesMixedWithMaskFilter: CIColorCubesMixedWithMask | inputImage inputMaskImage+maskImage inputCubeDimension+cubeDimension inputCube0Data+cube0Data inputCube1Data+cube1Data inputColorSpace+colorSpace inputExtrapolate+extrapolate
+CIColorCurves
+  by name: CIColorCurves | inputImage inputCurvesData inputCurvesDomain inputColorSpace
+  +colorCurvesFilter: CIColorCurves | inputImage inputCurvesData+curvesData inputCurvesDomain+curvesDomain inputColorSpace+colorSpace
+CIColorDodgeBlendMode
+  by name: CIColorDodgeBlendMode | inputImage inputBackgroundImage
+  +colorDodgeBlendModeFilter: CIColorDodgeBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIColorInvert
+  by name: CIColorInvert | inputImage
+  +colorInvertFilter: CIColorInvert | inputImage
+CIColorMap
+  by name: CIColorMap | inputImage inputGradientImage
+  +colorMapFilter: CIColorMap | inputImage inputGradientImage+gradientImage
+CIColorMatrix
+  by name: CIColorMatrix | inputImage inputRVector inputGVector inputBVector inputAVector inputBiasVector
+  +colorMatrixFilter: CIColorMatrix | inputImage inputRVector inputGVector inputBVector inputAVector inputBiasVector+biasVector
+CIColorMonochrome
+  by name: CIColorMonochrome | inputImage inputColor inputIntensity
+  +colorMonochromeFilter: CIColorMonochrome | inputImage inputColor+color inputIntensity+intensity
+CIColorPolynomial
+  by name: CIColorPolynomial | inputImage inputRedCoefficients inputGreenCoefficients inputBlueCoefficients inputAlphaCoefficients
+  +colorPolynomialFilter: CIColorPolynomial | inputImage inputRedCoefficients+redCoefficients inputGreenCoefficients+greenCoefficients inputBlueCoefficients+blueCoefficients inputAlphaCoefficients+alphaCoefficients
+CIColorPosterize
+  by name: CIColorPosterize | inputImage inputLevels
+  +colorPosterizeFilter: CIColorPosterize | inputImage inputLevels+levels
+CIColorThreshold
+  by name: CIColorThreshold | inputImage inputThreshold
+  +colorThresholdFilter: CIColorThreshold | inputImage inputThreshold+threshold
+CIColorThresholdOtsu
+  by name: CIColorThresholdOtsu | inputImage
+  +colorThresholdOtsuFilter: CIColorThresholdOtsu | inputImage
+CIColumnAverage
+  by name: CIColumnAverage | inputImage inputExtent
+  +columnAverageFilter: CIColumnAverage | inputImage inputExtent+extent
+CIComicEffect
+  by name: CIComicEffect | inputImage
+  +comicEffectFilter: CIComicEffect | inputImage
+CIConstantColorGenerator
+  by name: CIConstantColorGenerator | inputColor
+CIConvertLabToRGB
+  by name: CIConvertLabToRGB | inputImage inputNormalize
+  +convertLabToRGBFilter: CIConvertLabToRGB | inputImage inputNormalize+normalize
+CIConvertRGBtoLab
+  by name: CIConvertRGBtoLab | inputImage inputNormalize
+  +convertRGBtoLabFilter: CIConvertRGBtoLab | inputImage inputNormalize+normalize
+CIConvolution3X3
+  by name: CIConvolution3X3 | inputImage inputWeights inputBias
+  +convolution3X3Filter: CIConvolution3X3 | inputImage inputWeights+weights inputBias+bias
+CIConvolution5X5
+  by name: CIConvolution5X5 | inputImage inputWeights inputBias
+  +convolution5X5Filter: CIConvolution5X5 | inputImage inputWeights+weights inputBias+bias
+CIConvolution7X7
+  by name: CIConvolution7X7 | inputImage inputWeights inputBias
+  +convolution7X7Filter: CIConvolution7X7 | inputImage inputWeights+weights inputBias+bias
+CIConvolution9Horizontal
+  by name: CIConvolution9Horizontal | inputImage inputWeights inputBias
+  +convolution9HorizontalFilter: CIConvolution9Horizontal | inputImage inputWeights+weights inputBias+bias
+CIConvolution9Vertical
+  by name: CIConvolution9Vertical | inputImage inputWeights inputBias
+  +convolution9VerticalFilter: CIConvolution9Vertical | inputImage inputWeights+weights inputBias+bias
+CIConvolutionRGB3X3
+  by name: CIConvolutionRGB3X3 | inputImage inputWeights+weights inputBias+bias
+  +convolutionRGB3X3Filter: CIConvolutionRGB3X3 | inputImage inputWeights+weights inputBias+bias
+CIConvolutionRGB5X5
+  by name: CIConvolutionRGB5X5 | inputImage inputWeights+weights inputBias+bias
+  +convolutionRGB5X5Filter: CIConvolutionRGB5X5 | inputImage inputWeights+weights inputBias+bias
+CIConvolutionRGB7X7
+  by name: CIConvolutionRGB7X7 | inputImage inputWeights+weights inputBias+bias
+  +convolutionRGB7X7Filter: CIConvolutionRGB7X7 | inputImage inputWeights+weights inputBias+bias
+CIConvolutionRGB9Horizontal
+  by name: CIConvolutionRGB9Horizontal | inputImage inputWeights+weights inputBias+bias
+  +convolutionRGB9HorizontalFilter: CIConvolutionRGB9Horizontal | inputImage inputWeights+weights inputBias+bias
+CIConvolutionRGB9Vertical
+  by name: CIConvolutionRGB9Vertical | inputImage inputWeights+weights inputBias+bias
+  +convolutionRGB9VerticalFilter: CIConvolutionRGB9Vertical | inputImage inputWeights+weights inputBias+bias
+CICopyMachineTransition
+  by name: CICopyMachineTransition | inputImage inputTargetImage inputExtent inputColor inputTime inputAngle inputWidth inputOpacity
+  +copyMachineTransitionFilter: CICopyMachineTransition | inputImage inputTargetImage+targetImage inputExtent+extent inputColor+color inputTime+time inputAngle+angle inputWidth+width inputOpacity+opacity
+CICoreMLModelFilter
+  by name: CICoreMLModelFilter | inputImage inputModel inputHeadIndex inputSoftmaxNormalization
+  +coreMLModelFilter: CICoreMLModelFilter | inputImage inputModel+model inputHeadIndex+headIndex inputSoftmaxNormalization+softmaxNormalization
+CICrop
+  by name: CICrop | inputImage inputRectangle
+CICrystallize
+  by name: CICrystallize | inputImage inputRadius inputCenter
+  +crystallizeFilter: CICrystallize | inputImage inputRadius+radius inputCenter+center
+CIDarkenBlendMode
+  by name: CIDarkenBlendMode | inputImage inputBackgroundImage
+  +darkenBlendModeFilter: CIDarkenBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIDepthBlurEffect
+  by name: CIDepthBlurEffect | inputImage inputDisparityImage inputMatteImage inputHairImage inputGlassesImage inputGainMap inputAperture inputLeftEyePositions inputRightEyePositions inputChinPositions inputNosePositions inputFocusRect inputLumaNoiseScale inputScaleFactor inputCalibrationData inputAuxDataMetadata inputShape
+CIDepthOfField
+  by name: CIDepthOfField | inputImage (inputPoint0) (inputPoint1) (inputSaturation) (inputUnsharpMaskRadius) (inputUnsharpMaskIntensity) (inputRadius)
+  +depthOfFieldFilter: CIDepthOfField | inputImage point0 point1 saturation unsharpMaskRadius unsharpMaskIntensity radius
+CIDepthToDisparity
+  by name: CIDepthToDisparity | inputImage
+  +depthToDisparityFilter: CIDepthToDisparity | inputImage
+CIDifferenceBlendMode
+  by name: CIDifferenceBlendMode | inputImage inputBackgroundImage
+  +differenceBlendModeFilter: CIDifferenceBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIDiscBlur
+  by name: CIDiscBlur | inputImage inputRadius
+  +discBlurFilter: CIDiscBlur | inputImage inputRadius+radius
+CIDisintegrateWithMaskTransition
+  by name: CIDisintegrateWithMaskTransition | inputImage inputTargetImage inputMaskImage inputTime inputShadowRadius inputShadowDensity inputShadowOffset
+  +disintegrateWithMaskTransitionFilter: CIDisintegrateWithMaskTransition | inputImage inputTargetImage+targetImage inputMaskImage+maskImage inputTime+time inputShadowRadius+shadowRadius inputShadowDensity+shadowDensity inputShadowOffset+shadowOffset
+CIDisparityToDepth
+  by name: CIDisparityToDepth | inputImage
+  +disparityToDepthFilter: CIDisparityToDepth | inputImage
+CIDisplacementDistortion
+  by name: CIDisplacementDistortion | inputImage inputDisplacementImage inputScale
+  +displacementDistortionFilter: CIDisplacementDistortion | inputImage inputDisplacementImage+displacementImage inputScale+scale
+CIDissolveTransition
+  by name: CIDissolveTransition | inputImage inputTargetImage inputTime
+  +dissolveTransitionFilter: CIDissolveTransition | inputImage inputTargetImage+targetImage inputTime+time
+CIDistanceGradientFromRedMask
+  by name: CIDistanceGradientFromRedMask | inputImage inputMaximumDistance
+  +distanceGradientFromRedMaskFilter: CIDistanceGradientFromRedMask | inputImage inputMaximumDistance+maximumDistance
+CIDither
+  by name: CIDither | inputImage inputIntensity
+  +ditherFilter: CIDither | inputImage inputIntensity+intensity
+CIDivideBlendMode
+  by name: CIDivideBlendMode | inputImage inputBackgroundImage
+  +divideBlendModeFilter: CIDivideBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIDocumentEnhancer
+  by name: CIDocumentEnhancer | inputImage inputAmount
+  +documentEnhancerFilter: CIDocumentEnhancer | inputImage inputAmount+amount
+CIDotScreen
+  by name: CIDotScreen | inputImage inputCenter inputAngle inputWidth inputSharpness
+  +dotScreenFilter: CIDotScreen | inputImage inputCenter+center inputAngle+angle inputWidth+width inputSharpness+sharpness
+CIDroste
+  by name: CIDroste | inputImage (inputInsetPoint0) (inputInsetPoint1) (inputStrands) (inputPeriodicity) (inputRotation) (inputZoom)
+  +drosteFilter: CIDroste | inputImage insetPoint0 insetPoint1 strands periodicity rotation zoom
+CIEAN13BarcodeGenerator
+  by name: CIEAN13BarcodeGenerator | inputMessage inputQuietSpace inputBarcodeHeight
+CIEdgePreserveUpsampleFilter
+  by name: CIEdgePreserveUpsampleFilter | inputImage inputSmallImage inputSpatialSigma inputLumaSigma
+  +edgePreserveUpsampleFilter: CIEdgePreserveUpsampleFilter | inputImage inputSmallImage+smallImage inputSpatialSigma+spatialSigma inputLumaSigma+lumaSigma
+CIEdgeWork
+  by name: CIEdgeWork | inputImage inputRadius
+  +edgeWorkFilter: CIEdgeWork | inputImage inputRadius+radius
+CIEdges
+  by name: CIEdges | inputImage inputIntensity
+  +edgesFilter: CIEdges | inputImage inputIntensity+intensity
+CIEightfoldReflectedTile
+  by name: CIEightfoldReflectedTile | inputImage inputCenter inputAngle inputWidth
+  +eightfoldReflectedTileFilter: CIEightfoldReflectedTile | inputImage inputCenter+center inputAngle+angle inputWidth+width
+CIExclusionBlendMode
+  by name: CIExclusionBlendMode | inputImage inputBackgroundImage
+  +exclusionBlendModeFilter: CIExclusionBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIExposureAdjust
+  by name: CIExposureAdjust | inputImage inputEV
+  +exposureAdjustFilter: CIExposureAdjust | inputImage inputEV+EV
+CIFalseColor
+  by name: CIFalseColor | inputImage inputColor0 inputColor1
+  +falseColorFilter: CIFalseColor | inputImage inputColor0+color0 inputColor1+color1
+CIFlashTransition
+  by name: CIFlashTransition | inputImage inputTargetImage inputCenter inputExtent inputColor inputTime inputMaxStriationRadius inputStriationStrength inputStriationContrast inputFadeThreshold
+  +flashTransitionFilter: CIFlashTransition | inputImage inputTargetImage+targetImage inputCenter+center inputExtent+extent inputColor+color inputTime+time inputMaxStriationRadius+maxStriationRadius inputStriationStrength+striationStrength inputStriationContrast+striationContrast inputFadeThreshold+fadeThreshold
+CIFourfoldReflectedTile
+  by name: CIFourfoldReflectedTile | inputImage inputCenter inputAngle inputWidth inputAcuteAngle
+  +fourfoldReflectedTileFilter: CIFourfoldReflectedTile | inputImage inputCenter+center inputAngle+angle inputWidth+width inputAcuteAngle+acuteAngle
+CIFourfoldRotatedTile
+  by name: CIFourfoldRotatedTile | inputImage inputCenter inputAngle inputWidth
+  +fourfoldRotatedTileFilter: CIFourfoldRotatedTile | inputImage inputCenter+center inputAngle+angle inputWidth+width
+CIFourfoldTranslatedTile
+  by name: CIFourfoldTranslatedTile | inputImage inputCenter inputAngle inputWidth inputAcuteAngle
+  +fourfoldTranslatedTileFilter: CIFourfoldTranslatedTile | inputImage inputCenter+center inputAngle+angle inputWidth+width inputAcuteAngle+acuteAngle
+CIGaborGradients
+  by name: CIGaborGradients | inputImage
+  +gaborGradientsFilter: CIGaborGradients | inputImage
+CIGammaAdjust
+  by name: CIGammaAdjust | inputImage inputPower
+  +gammaAdjustFilter: CIGammaAdjust | inputImage inputPower+power
+CIGaussianBlur
+  by name: CIGaussianBlur | inputImage inputRadius
+  +gaussianBlurFilter: CIGaussianBlur | inputImage inputRadius+radius
+CIGaussianGradient
+  by name: CIGaussianGradient | inputCenter inputColor0 inputColor1 inputRadius
+  +gaussianGradientFilter: CIGaussianGradient | inputCenter+center inputColor0+color0 inputColor1+color1 inputRadius+radius
+CIGlassDistortion
+  by name: CIGlassDistortion | inputImage inputTexture inputCenter inputScale
+  +glassDistortionFilter: CIGlassDistortion | inputImage inputTexture inputCenter+center inputScale+scale
+CIGlassLozenge
+  by name: CIGlassLozenge | inputImage (inputPoint0) (inputPoint1) (inputRadius) (inputRefraction)
+  +glassLozengeFilter: CIGlassLozenge | inputImage point0 point1 radius refraction
+CIGlideReflectedTile
+  by name: CIGlideReflectedTile | inputImage inputCenter inputAngle inputWidth
+  +glideReflectedTileFilter: CIGlideReflectedTile | inputImage inputCenter+center inputAngle+angle inputWidth+width
+CIGloom
+  by name: CIGloom | inputImage inputRadius inputIntensity
+  +gloomFilter: CIGloom | inputImage inputRadius+radius inputIntensity+intensity
+CIGuidedFilter
+  by name: CIGuidedFilter | inputImage inputGuideImage inputRadius inputEpsilon
+CIHardLightBlendMode
+  by name: CIHardLightBlendMode | inputImage inputBackgroundImage
+  +hardLightBlendModeFilter: CIHardLightBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIHatchedScreen
+  by name: CIHatchedScreen | inputImage inputCenter inputAngle inputWidth inputSharpness
+  +hatchedScreenFilter: CIHatchedScreen | inputImage inputCenter+center inputAngle+angle inputWidth+width inputSharpness+sharpness
+CIHeightFieldFromMask
+  by name: CIHeightFieldFromMask | inputImage inputRadius
+  +heightFieldFromMaskFilter: CIHeightFieldFromMask | inputImage inputRadius+radius
+CIHexagonalPixellate
+  by name: CIHexagonalPixellate | inputImage inputCenter inputScale
+  +hexagonalPixellateFilter: CIHexagonalPixellate | inputImage inputCenter+center inputScale+scale
+CIHighlightShadowAdjust
+  by name: CIHighlightShadowAdjust | inputImage inputRadius inputShadowAmount inputHighlightAmount
+  +highlightShadowAdjustFilter: CIHighlightShadowAdjust | inputImage inputRadius+radius inputShadowAmount+shadowAmount inputHighlightAmount+highlightAmount
+CIHistogramDisplayFilter
+  by name: CIHistogramDisplayFilter | inputImage inputHeight inputHighLimit inputLowLimit
+  +histogramDisplayFilter: CIHistogramDisplayFilter | inputImage inputHeight+height inputHighLimit+highLimit inputLowLimit+lowLimit
+CIHoleDistortion
+  by name: CIHoleDistortion | inputImage inputCenter inputRadius
+  +holeDistortionFilter: CIHoleDistortion | inputImage inputCenter+center inputRadius+radius
+CIHueAdjust
+  by name: CIHueAdjust | inputImage inputAngle
+  +hueAdjustFilter: CIHueAdjust | inputImage inputAngle+angle
+CIHueBlendMode
+  by name: CIHueBlendMode | inputImage inputBackgroundImage
+  +hueBlendModeFilter: CIHueBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIHueSaturationValueGradient
+  by name: CIHueSaturationValueGradient | inputValue inputRadius inputSoftness inputDither inputColorSpace
+  +hueSaturationValueGradientFilter: CIHueSaturationValueGradient | inputValue+value inputRadius+radius inputSoftness+softness inputDither+dither inputColorSpace+colorSpace
+CIInterleaved2of5BarcodeGenerator
+  by name: CIInterleaved2of5BarcodeGenerator | inputMessage inputQuietSpace inputBarcodeHeight
+CIKMeans
+  by name: CIKMeans | inputImage inputExtent inputMeans inputCount inputPasses inputPerceptual
+  +KMeansFilter: CIKMeans | inputImage inputExtent+extent inputMeans inputCount+count inputPasses+passes inputPerceptual+perceptual
+CIKaleidoscope
+  by name: CIKaleidoscope | inputImage inputCount inputCenter inputAngle
+  +kaleidoscopeFilter: CIKaleidoscope | inputImage inputCount+count inputCenter+center inputAngle+angle
+CIKeystoneCorrectionCombined
+  by name: CIKeystoneCorrectionCombined | inputImage inputFocalLength inputTopLeft inputTopRight inputBottomRight inputBottomLeft
+  +keystoneCorrectionCombinedFilter: CIKeystoneCorrectionCombined | inputImage inputFocalLength+focalLength inputTopLeft+topLeft inputTopRight+topRight inputBottomRight+bottomRight inputBottomLeft+bottomLeft
+CIKeystoneCorrectionHorizontal
+  by name: CIKeystoneCorrectionHorizontal | inputImage inputFocalLength inputTopLeft inputTopRight inputBottomRight inputBottomLeft
+  +keystoneCorrectionHorizontalFilter: CIKeystoneCorrectionHorizontal | inputImage inputFocalLength+focalLength inputTopLeft+topLeft inputTopRight+topRight inputBottomRight+bottomRight inputBottomLeft+bottomLeft
+CIKeystoneCorrectionVertical
+  by name: CIKeystoneCorrectionVertical | inputImage inputFocalLength inputTopLeft inputTopRight inputBottomRight inputBottomLeft
+  +keystoneCorrectionVerticalFilter: CIKeystoneCorrectionVertical | inputImage inputFocalLength+focalLength inputTopLeft+topLeft inputTopRight+topRight inputBottomRight+bottomRight inputBottomLeft+bottomLeft
+CILabDeltaE
+  by name: CILabDeltaE | inputImage inputImage2
+  +LabDeltaE: CILabDeltaE | inputImage inputImage2+image2
+CILanczosScaleTransform
+  by name: CILanczosScaleTransform | inputImage inputScale inputAspectRatio
+  +lanczosScaleTransformFilter: CILanczosScaleTransform | inputImage inputScale+scale inputAspectRatio+aspectRatio
+CILenticularHaloGenerator
+  by name: CILenticularHaloGenerator | (inputCenter) (inputColor) (inputHaloRadius) (inputHaloWidth) (inputHaloOverlap) (inputStriationStrength) (inputStriationContrast) (inputTime)
+  +lenticularHaloGeneratorFilter: CILenticularHaloGenerator | center color haloRadius haloWidth haloOverlap striationStrength striationContrast time
+CILightTunnel
+  by name: CILightTunnel | inputImage inputCenter inputRotation inputRadius
+  +lightTunnelFilter: CILightTunnel | inputImage inputCenter+center inputRotation+rotation inputRadius+radius
+CILightenBlendMode
+  by name: CILightenBlendMode | inputImage inputBackgroundImage
+  +lightenBlendModeFilter: CILightenBlendMode | inputImage inputBackgroundImage+backgroundImage
+CILineOverlay
+  by name: CILineOverlay | inputImage (inputNRNoiseLevel) (inputNRSharpness) (inputEdgeIntensity) (inputThreshold) (inputContrast)
+  +lineOverlayFilter: CILineOverlay | inputImage (inputNRNoiseLevel) (inputNRSharpness) edgeIntensity threshold contrast
+CILineScreen
+  by name: CILineScreen | inputImage inputCenter inputAngle inputWidth inputSharpness
+  +lineScreenFilter: CILineScreen | inputImage inputCenter+center inputAngle+angle inputWidth+width inputSharpness+sharpness
+CILinearBurnBlendMode
+  by name: CILinearBurnBlendMode | inputImage inputBackgroundImage
+  +linearBurnBlendModeFilter: CILinearBurnBlendMode | inputImage inputBackgroundImage+backgroundImage
+CILinearDodgeBlendMode
+  by name: CILinearDodgeBlendMode | inputImage inputBackgroundImage
+  +linearDodgeBlendModeFilter: CILinearDodgeBlendMode | inputImage inputBackgroundImage+backgroundImage
+CILinearGradient
+  by name: CILinearGradient | inputPoint0 inputPoint1 inputColor0 inputColor1
+  +linearGradientFilter: CILinearGradient | inputPoint0+point0 inputPoint1+point1 inputColor0+color0 inputColor1+color1
+CILinearLightBlendMode
+  by name: CILinearLightBlendMode | inputImage inputBackgroundImage
+  +linearLightBlendModeFilter: CILinearLightBlendMode | inputImage inputBackgroundImage+backgroundImage
+CILinearToSRGBToneCurve
+  by name: CILinearToSRGBToneCurve | inputImage
+  +linearToSRGBToneCurveFilter: CILinearToSRGBToneCurve | inputImage
+CILuminosityBlendMode
+  by name: CILuminosityBlendMode | inputImage inputBackgroundImage
+  +luminosityBlendModeFilter: CILuminosityBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIMaskToAlpha
+  by name: CIMaskToAlpha | inputImage
+  +maskToAlphaFilter: CIMaskToAlpha | inputImage
+CIMaskedVariableBlur
+  by name: CIMaskedVariableBlur | inputImage inputMask inputRadius
+  +maskedVariableBlurFilter: CIMaskedVariableBlur | inputImage inputMask+mask inputRadius+radius
+CIMaximumComponent
+  by name: CIMaximumComponent | inputImage
+  +maximumComponentFilter: CIMaximumComponent | inputImage
+CIMaximumCompositing
+  by name: CIMaximumCompositing | inputImage inputBackgroundImage
+  +maximumCompositingFilter: CIMaximumCompositing | inputImage inputBackgroundImage+backgroundImage
+CIMaximumScaleTransform
+  by name: CIMaximumScaleTransform | inputImage inputScale inputAspectRatio
+  +maximumScaleTransformFilter: CIMaximumScaleTransform | inputImage inputScale+scale inputAspectRatio+aspectRatio
+CIMedianFilter
+  by name: CIMedianFilter | inputImage
+  +medianFilter: CIMedianFilter | inputImage
+CIMeshGenerator
+  by name: CIMeshGenerator | inputWidth inputColor inputMesh
+  +meshGeneratorFilter: CIMeshGenerator | inputWidth+width inputColor+color inputMesh+mesh
+CIMinimumComponent
+  by name: CIMinimumComponent | inputImage
+  +minimumComponentFilter: CIMinimumComponent | inputImage
+CIMinimumCompositing
+  by name: CIMinimumCompositing | inputImage inputBackgroundImage
+  +minimumCompositingFilter: CIMinimumCompositing | inputImage inputBackgroundImage+backgroundImage
+CIMix
+  by name: CIMix | inputImage inputBackgroundImage inputAmount
+  +mixFilter: CIMix | inputImage inputBackgroundImage+backgroundImage inputAmount+amount
+CIModTransition
+  by name: CIModTransition | inputImage inputTargetImage inputCenter inputTime inputAngle inputRadius inputCompression
+  +modTransitionFilter: CIModTransition | inputImage inputTargetImage+targetImage inputCenter+center inputTime+time inputAngle+angle inputRadius+radius inputCompression+compression
+CIMorphologyGradient
+  by name: CIMorphologyGradient | inputImage inputRadius
+  +morphologyGradientFilter: CIMorphologyGradient | inputImage inputRadius+radius
+CIMorphologyMaximum
+  by name: CIMorphologyMaximum | inputImage inputRadius
+  +morphologyMaximumFilter: CIMorphologyMaximum | inputImage inputRadius+radius
+CIMorphologyMinimum
+  by name: CIMorphologyMinimum | inputImage inputRadius
+  +morphologyMinimumFilter: CIMorphologyMinimum | inputImage inputRadius+radius
+CIMorphologyRectangleMaximum
+  by name: CIMorphologyRectangleMaximum | inputImage inputWidth inputHeight
+  +morphologyRectangleMaximumFilter: CIMorphologyRectangleMaximum | inputImage inputWidth+width inputHeight+height
+CIMorphologyRectangleMinimum
+  by name: CIMorphologyRectangleMinimum | inputImage inputWidth inputHeight
+  +morphologyRectangleMinimumFilter: CIMorphologyRectangleMinimum | inputImage inputWidth+width inputHeight+height
+CIMotionBlur
+  by name: CIMotionBlur | inputImage inputRadius inputAngle
+  +motionBlurFilter: CIMotionBlur | inputImage inputRadius+radius inputAngle+angle
+CIMultiplyBlendMode
+  by name: CIMultiplyBlendMode | inputImage inputBackgroundImage
+  +multiplyBlendModeFilter: CIMultiplyBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIMultiplyCompositing
+  by name: CIMultiplyCompositing | inputImage inputBackgroundImage
+  +multiplyCompositingFilter: CIMultiplyCompositing | inputImage inputBackgroundImage+backgroundImage
+CINinePartStretched
+  by name: CINinePartStretched | inputImage inputBreakpoint0 inputBreakpoint1 inputGrowAmount
+  +ninePartStretchedFilter: CINinePartStretched | inputImage inputBreakpoint0+breakpoint0 inputBreakpoint1+breakpoint1 inputGrowAmount+growAmount
+CINinePartTiled
+  by name: CINinePartTiled | inputImage inputBreakpoint0 inputBreakpoint1 inputGrowAmount inputFlipYTiles
+  +ninePartTiledFilter: CINinePartTiled | inputImage inputBreakpoint0+breakpoint0 inputBreakpoint1+breakpoint1 inputGrowAmount+growAmount inputFlipYTiles+flipYTiles
+CINoiseReduction
+  by name: CINoiseReduction | inputImage inputNoiseLevel inputSharpness
+  +noiseReductionFilter: CINoiseReduction | inputImage inputNoiseLevel+noiseLevel inputSharpness+sharpness
+CIOpTile
+  by name: CIOpTile | inputImage (inputCenter) (inputScale) (inputAngle) (inputWidth)
+  +opTileFilter: CIOpTile | inputImage center scale angle width
+CIOverlayBlendMode
+  by name: CIOverlayBlendMode | inputImage inputBackgroundImage
+  +overlayBlendModeFilter: CIOverlayBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIPDF417BarcodeGenerator
+  by name: CIPDF417BarcodeGenerator | inputMessage inputMinWidth inputMaxWidth inputMinHeight inputMaxHeight inputDataColumns inputRows inputPreferredAspectRatio inputCompactionMode inputCompactStyle inputCorrectionLevel inputAlwaysSpecifyCompaction
+  +PDF417BarcodeGenerator: CIPDF417BarcodeGenerator | inputMessage+message inputMinWidth+minWidth inputMaxWidth+maxWidth inputMinHeight+minHeight inputMaxHeight+maxHeight inputDataColumns+dataColumns inputRows+rows inputPreferredAspectRatio+preferredAspectRatio inputCompactionMode+compactionMode inputCompactStyle+compactStyle inputCorrectionLevel+correctionLevel inputAlwaysSpecifyCompaction+alwaysSpecifyCompaction
+CIPageCurlTransition
+  by name: CIPageCurlTransition | inputImage inputTargetImage inputBacksideImage inputShadingImage (inputExtent) (inputTime) (inputAngle) (inputRadius)
+  +pageCurlTransitionFilter: CIPageCurlTransition | inputImage inputTargetImage+targetImage inputBacksideImage+backsideImage inputShadingImage+shadingImage extent time angle radius
+CIPageCurlWithShadowTransition
+  by name: CIPageCurlWithShadowTransition | inputImage inputTargetImage inputBacksideImage (inputExtent) (inputTime) (inputAngle) (inputRadius) (inputShadowSize) (inputShadowAmount) (inputShadowExtent)
+  +pageCurlWithShadowTransitionFilter: CIPageCurlWithShadowTransition | inputImage inputTargetImage+targetImage inputBacksideImage+backsideImage extent time angle radius shadowSize shadowAmount shadowExtent
+CIPaletteCentroid
+  by name: CIPaletteCentroid | inputImage inputPaletteImage inputPerceptual
+  +paletteCentroidFilter: CIPaletteCentroid | inputImage inputPaletteImage+paletteImage inputPerceptual+perceptual
+CIPalettize
+  by name: CIPalettize | inputImage inputPaletteImage inputPerceptual
+  +palettizeFilter: CIPalettize | inputImage inputPaletteImage+paletteImage inputPerceptual+perceptual
+CIParallelogramTile
+  by name: CIParallelogramTile | inputImage (inputCenter) (inputAngle) (inputAcuteAngle) (inputWidth)
+  +parallelogramTileFilter: CIParallelogramTile | inputImage center angle acuteAngle width
+CIPersonSegmentation
+  by name: CIPersonSegmentation | inputImage inputQualityLevel
+  +personSegmentationFilter: CIPersonSegmentation | inputImage inputQualityLevel+qualityLevel
+CIPerspectiveCorrection
+  by name: CIPerspectiveCorrection | inputImage inputTopLeft inputTopRight inputBottomRight inputBottomLeft inputCrop
+  +perspectiveCorrectionFilter: CIPerspectiveCorrection | inputImage inputTopLeft+topLeft inputTopRight+topRight inputBottomRight+bottomRight inputBottomLeft+bottomLeft inputCrop+crop
+CIPerspectiveRotate
+  by name: CIPerspectiveRotate | inputImage inputFocalLength inputPitch inputYaw inputRoll
+  +perspectiveRotateFilter: CIPerspectiveRotate | inputImage inputFocalLength+focalLength inputPitch+pitch inputYaw+yaw inputRoll+roll
+CIPerspectiveTile
+  by name: CIPerspectiveTile | inputImage inputTopLeft inputTopRight inputBottomRight inputBottomLeft
+  +perspectiveTileFilter: CIPerspectiveTile | inputImage inputTopLeft+topLeft inputTopRight+topRight inputBottomRight+bottomRight inputBottomLeft+bottomLeft
+CIPerspectiveTransform
+  by name: CIPerspectiveTransform | inputImage inputTopLeft inputTopRight inputBottomRight inputBottomLeft
+  +perspectiveTransformFilter: CIPerspectiveTransform | inputImage inputTopLeft+topLeft inputTopRight+topRight inputBottomRight+bottomRight inputBottomLeft+bottomLeft
+CIPerspectiveTransformWithExtent
+  by name: CIPerspectiveTransformWithExtent | inputImage inputExtent inputTopLeft inputTopRight inputBottomRight inputBottomLeft
+  +perspectiveTransformWithExtentFilter: CIPerspectiveTransformWithExtent | inputImage inputExtent+extent inputTopLeft+topLeft inputTopRight+topRight inputBottomRight+bottomRight inputBottomLeft+bottomLeft
+CIPhotoEffectChrome
+  by name: CIPhotoEffectChrome | inputImage inputExtrapolate
+  +photoEffectChromeFilter: CIPhotoEffectChrome | inputImage inputExtrapolate+extrapolate
+CIPhotoEffectFade
+  by name: CIPhotoEffectFade | inputImage inputExtrapolate
+  +photoEffectFadeFilter: CIPhotoEffectFade | inputImage inputExtrapolate+extrapolate
+CIPhotoEffectInstant
+  by name: CIPhotoEffectInstant | inputImage inputExtrapolate
+  +photoEffectInstantFilter: CIPhotoEffectInstant | inputImage inputExtrapolate+extrapolate
+CIPhotoEffectMono
+  by name: CIPhotoEffectMono | inputImage inputExtrapolate
+  +photoEffectMonoFilter: CIPhotoEffectMono | inputImage inputExtrapolate+extrapolate
+CIPhotoEffectNoir
+  by name: CIPhotoEffectNoir | inputImage inputExtrapolate
+  +photoEffectNoirFilter: CIPhotoEffectNoir | inputImage inputExtrapolate+extrapolate
+CIPhotoEffectProcess
+  by name: CIPhotoEffectProcess | inputImage inputExtrapolate
+  +photoEffectProcessFilter: CIPhotoEffectProcess | inputImage inputExtrapolate+extrapolate
+CIPhotoEffectTonal
+  by name: CIPhotoEffectTonal | inputImage inputExtrapolate
+  +photoEffectTonalFilter: CIPhotoEffectTonal | inputImage inputExtrapolate+extrapolate
+CIPhotoEffectTransfer
+  by name: CIPhotoEffectTransfer | inputImage inputExtrapolate
+  +photoEffectTransferFilter: CIPhotoEffectTransfer | inputImage inputExtrapolate+extrapolate
+CIPinLightBlendMode
+  by name: CIPinLightBlendMode | inputImage inputBackgroundImage
+  +pinLightBlendModeFilter: CIPinLightBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIPinchDistortion
+  by name: CIPinchDistortion | inputImage inputCenter inputRadius inputScale
+  +pinchDistortionFilter: CIPinchDistortion | inputImage inputCenter+center inputRadius+radius inputScale+scale
+CIPixellate
+  by name: CIPixellate | inputImage inputCenter inputScale
+  +pixellateFilter: CIPixellate | inputImage inputCenter+center inputScale+scale
+CIPointillize
+  by name: CIPointillize | inputImage inputRadius inputCenter
+  +pointillizeFilter: CIPointillize | inputImage inputRadius+radius inputCenter+center
+CIQRCodeGenerator
+  by name: CIQRCodeGenerator | inputMessage inputCorrectionLevel
+  +QRCodeGenerator: CIQRCodeGenerator | inputMessage+message inputCorrectionLevel+correctionLevel
+CIRadialGradient
+  by name: CIRadialGradient | inputCenter inputRadius0 inputRadius1 inputColor0 inputColor1
+  +radialGradientFilter: CIRadialGradient | inputCenter+center inputRadius0+radius0 inputRadius1+radius1 inputColor0+color0 inputColor1+color1
+CIRandomGenerator
+  by name: CIRandomGenerator | 
+  +randomGeneratorFilter: CIRandomGenerator | 
+CIRippleTransition
+  by name: CIRippleTransition | inputImage inputTargetImage inputShadingImage (inputCenter) (inputExtent) (inputTime) (inputWidth) (inputScale)
+  +rippleTransitionFilter: CIRippleTransition | inputImage inputTargetImage+targetImage inputShadingImage+shadingImage center extent time width scale
+CIRoundedQRCodeGenerator
+  by name: CIRoundedQRCodeGenerator | inputMessage+message inputCorrectionLevel+correctionLevel inputScale inputRoundedMarkers inputRoundedData inputCenterSpaceSize inputColor0 inputColor1
+  +roundedQRCodeGeneratorFilter: CIRoundedQRCodeGenerator | inputMessage+message inputCorrectionLevel+correctionLevel inputScale+scale inputRoundedMarkers+roundedMarkers inputRoundedData+roundedData inputCenterSpaceSize+centerSpaceSize inputColor0+color0 inputColor1+color1
+CIRoundedRectangleGenerator
+  by name: CIRoundedRectangleGenerator | inputExtent inputRadius inputSmoothness inputColor
+  +roundedRectangleGeneratorFilter: CIRoundedRectangleGenerator | inputExtent+extent inputRadius+radius inputSmoothness+smoothness inputColor+color
+CIRoundedRectangleStrokeGenerator
+  by name: CIRoundedRectangleStrokeGenerator | inputExtent inputRadius inputSmoothness inputColor inputWidth
+  +roundedRectangleStrokeGeneratorFilter: CIRoundedRectangleStrokeGenerator | inputExtent+extent inputRadius+radius inputSmoothness+smoothness inputColor+color inputWidth+width
+CIRowAverage
+  by name: CIRowAverage | inputImage inputExtent+extent
+  +rowAverageFilter: CIRowAverage | inputImage inputExtent+extent
+CISRGBToneCurveToLinear
+  by name: CISRGBToneCurveToLinear | inputImage
+  +sRGBToneCurveToLinearFilter: CISRGBToneCurveToLinear | inputImage
+CISaliencyMapFilter
+  by name: CISaliencyMapFilter | inputImage
+  +saliencyMapFilter: CISaliencyMapFilter | inputImage
+CISampleNearest
+  by name: CISampleNearest | inputImage
+CISaturationBlendMode
+  by name: CISaturationBlendMode | inputImage inputBackgroundImage
+  +saturationBlendModeFilter: CISaturationBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIScreenBlendMode
+  by name: CIScreenBlendMode | inputImage inputBackgroundImage
+  +screenBlendModeFilter: CIScreenBlendMode | inputImage inputBackgroundImage+backgroundImage
+CISeimensStarGenerator
+  by name: CISeimensStarGenerator | inputCenter inputRadius inputCount inputAngle inputColor0 inputColor1
+CISepiaTone
+  by name: CISepiaTone | inputImage inputIntensity
+  +sepiaToneFilter: CISepiaTone | inputImage inputIntensity+intensity
+CIShadedMaterial
+  by name: CIShadedMaterial | inputImage inputShadingImage inputScale
+  +shadedMaterialFilter: CIShadedMaterial | inputImage inputShadingImage+shadingImage inputScale+scale
+CISharpenLuminance
+  by name: CISharpenLuminance | inputImage inputSharpness inputRadius
+  +sharpenLuminanceFilter: CISharpenLuminance | inputImage inputSharpness+sharpness inputRadius+radius
+CISignedDistanceGradientFromRedMask
+  by name: CISignedDistanceGradientFromRedMask | inputImage inputMaximumDistance
+  +signedDistanceGradientFromRedMaskFilter: CISignedDistanceGradientFromRedMask | inputImage inputMaximumDistance+maximumDistance
+CISixfoldReflectedTile
+  by name: CISixfoldReflectedTile | inputImage inputCenter inputAngle inputWidth
+  +sixfoldReflectedTileFilter: CISixfoldReflectedTile | inputImage inputCenter+center inputAngle+angle inputWidth+width
+CISixfoldRotatedTile
+  by name: CISixfoldRotatedTile | inputImage inputCenter inputAngle inputWidth
+  +sixfoldRotatedTileFilter: CISixfoldRotatedTile | inputImage inputCenter+center inputAngle+angle inputWidth+width
+CISmoothLinearGradient
+  by name: CISmoothLinearGradient | inputPoint0 inputPoint1 inputColor0 inputColor1
+  +smoothLinearGradientFilter: CISmoothLinearGradient | inputPoint0+point0 inputPoint1+point1 inputColor0+color0 inputColor1+color1
+CISobelGradients
+  by name: CISobelGradients | inputImage
+  +sobelGradientsFilter: CISobelGradients | inputImage
+CISoftLightBlendMode
+  by name: CISoftLightBlendMode | inputImage inputBackgroundImage
+  +softLightBlendModeFilter: CISoftLightBlendMode | inputImage inputBackgroundImage+backgroundImage
+CISourceAtopCompositing
+  by name: CISourceAtopCompositing | inputImage inputBackgroundImage
+  +sourceAtopCompositingFilter: CISourceAtopCompositing | inputImage inputBackgroundImage+backgroundImage
+CISourceInCompositing
+  by name: CISourceInCompositing | inputImage inputBackgroundImage
+  +sourceInCompositingFilter: CISourceInCompositing | inputImage inputBackgroundImage+backgroundImage
+CISourceOutCompositing
+  by name: CISourceOutCompositing | inputImage inputBackgroundImage
+  +sourceOutCompositingFilter: CISourceOutCompositing | inputImage inputBackgroundImage+backgroundImage
+CISourceOverCompositing
+  by name: CISourceOverCompositing | inputImage inputBackgroundImage
+  +sourceOverCompositingFilter: CISourceOverCompositing | inputImage inputBackgroundImage+backgroundImage
+CISpotColor
+  by name: CISpotColor | inputImage (inputCenterColor1) (inputReplacementColor1) (inputCloseness1) (inputContrast1) (inputCenterColor2) (inputReplacementColor2) (inputCloseness2) (inputContrast2) (inputCenterColor3) (inputReplacementColor3) (inputCloseness3) (inputContrast3)
+  +spotColorFilter: CISpotColor | inputImage centerColor1 replacementColor1 closeness1 contrast1 centerColor2 replacementColor2 closeness2 contrast2 centerColor3 replacementColor3 closeness3 contrast3
+CISpotLight
+  by name: CISpotLight | inputImage (inputLightPosition) (inputLightPointsAt) (inputBrightness) (inputConcentration) (inputColor)
+  +spotLightFilter: CISpotLight | inputImage lightPosition lightPointsAt brightness concentration color
+CIStarShineGenerator
+  by name: CIStarShineGenerator | inputCenter inputColor inputRadius inputCrossScale inputCrossAngle inputCrossOpacity inputCrossWidth inputEpsilon
+  +starShineGeneratorFilter: CIStarShineGenerator | inputCenter+center inputColor+color inputRadius+radius inputCrossScale+crossScale inputCrossAngle+crossAngle inputCrossOpacity+crossOpacity inputCrossWidth+crossWidth inputEpsilon+epsilon
+CIStraightenFilter
+  by name: CIStraightenFilter | inputImage inputAngle
+  +straightenFilter: CIStraightenFilter | inputImage inputAngle+angle
+CIStretchCrop
+  by name: CIStretchCrop | inputImage (inputSize) (inputCropAmount) (inputCenterStretchAmount)
+  +stretchCropFilter: CIStretchCrop | inputImage size cropAmount centerStretchAmount
+CIStripesGenerator
+  by name: CIStripesGenerator | inputCenter inputColor0 inputColor1 inputWidth inputSharpness
+  +stripesGeneratorFilter: CIStripesGenerator | inputCenter+center inputColor0+color0 inputColor1+color1 inputWidth+width inputSharpness+sharpness
+CISubtractBlendMode
+  by name: CISubtractBlendMode | inputImage inputBackgroundImage
+  +subtractBlendModeFilter: CISubtractBlendMode | inputImage inputBackgroundImage+backgroundImage
+CISunbeamsGenerator
+  by name: CISunbeamsGenerator | (inputCenter) (inputColor) (inputSunRadius) (inputMaxStriationRadius) (inputStriationStrength) (inputStriationContrast) (inputTime)
+  +sunbeamsGeneratorFilter: CISunbeamsGenerator | center color sunRadius maxStriationRadius striationStrength striationContrast time
+CISwipeTransition
+  by name: CISwipeTransition | inputImage inputTargetImage inputExtent inputColor inputTime inputAngle inputWidth inputOpacity
+  +swipeTransitionFilter: CISwipeTransition | inputImage inputTargetImage+targetImage inputExtent+extent inputColor+color inputTime+time inputAngle+angle inputWidth+width inputOpacity+opacity
+CISystemToneMap
+  by name: CISystemToneMap | inputImage inputDisplayHeadroom inputPreferredDynamicRange
+  +systemToneMapFilter: CISystemToneMap | inputImage inputDisplayHeadroom+displayHeadroom inputPreferredDynamicRange+preferredDynamicRange
+CITemperatureAndTint
+  by name: CITemperatureAndTint | inputImage inputNeutral inputTargetNeutral
+  +temperatureAndTintFilter: CITemperatureAndTint | inputImage inputNeutral+neutral inputTargetNeutral+targetNeutral
+CITextImageGenerator
+  by name: CITextImageGenerator | inputText inputFontName inputFontSize inputScaleFactor inputPadding
+  +textImageGeneratorFilter: CITextImageGenerator | inputText+text inputFontName+fontName inputFontSize+fontSize inputScaleFactor+scaleFactor inputPadding+padding
+CIThermal
+  by name: CIThermal | inputImage
+  +thermalFilter: CIThermal | inputImage
+CIToneCurve
+  by name: CIToneCurve | inputImage inputPoint0 inputPoint1 inputPoint2 inputPoint3 inputPoint4 inputExtrapolate
+  +toneCurveFilter: CIToneCurve | inputImage inputPoint0+point0 inputPoint1+point1 inputPoint2+point2 inputPoint3+point3 inputPoint4+point4 inputExtrapolate+extrapolate
+CIToneMapHeadroom
+  by name: CIToneMapHeadroom | inputImage inputSourceHeadroom inputTargetHeadroom
+  +toneMapHeadroomFilter: CIToneMapHeadroom | inputImage inputSourceHeadroom+sourceHeadroom inputTargetHeadroom+targetHeadroom
+CITorusLensDistortion
+  by name: CITorusLensDistortion | inputImage (inputCenter) (inputRadius) (inputWidth) (inputRefraction)
+  +torusLensDistortionFilter: CITorusLensDistortion | inputImage center radius width refraction
+CITriangleKaleidoscope
+  by name: CITriangleKaleidoscope | inputImage inputPoint inputSize inputRotation inputDecay
+  +triangleKaleidoscopeFilter: CITriangleKaleidoscope | inputImage inputPoint+point inputSize+size inputRotation+rotation inputDecay+decay
+CITriangleTile
+  by name: CITriangleTile | inputImage (inputCenter) (inputAngle) (inputWidth)
+  +triangleTileFilter: CITriangleTile | inputImage center angle width
+CITwelvefoldReflectedTile
+  by name: CITwelvefoldReflectedTile | inputImage inputCenter inputAngle inputWidth
+  +twelvefoldReflectedTileFilter: CITwelvefoldReflectedTile | inputImage inputCenter+center inputAngle+angle inputWidth+width
+CITwirlDistortion
+  by name: CITwirlDistortion | inputImage inputCenter inputRadius inputAngle
+  +twirlDistortionFilter: CITwirlDistortion | inputImage inputCenter+center inputRadius+radius inputAngle+angle
+CIUnsharpMask
+  by name: CIUnsharpMask | inputImage inputRadius inputIntensity
+  +unsharpMaskFilter: CIUnsharpMask | inputImage inputRadius+radius inputIntensity+intensity
+CIVibrance
+  by name: CIVibrance | inputImage inputAmount
+  +vibranceFilter: CIVibrance | inputImage inputAmount+amount
+CIVignette
+  by name: CIVignette | inputImage inputIntensity inputRadius
+  +vignetteFilter: CIVignette | inputImage inputIntensity+intensity inputRadius+radius
+CIVignetteEffect
+  by name: CIVignetteEffect | inputImage inputCenter inputRadius inputIntensity inputFalloff
+  +vignetteEffectFilter: CIVignetteEffect | inputImage inputCenter+center inputRadius+radius inputIntensity+intensity inputFalloff+falloff
+CIVividLightBlendMode
+  by name: CIVividLightBlendMode | inputImage inputBackgroundImage
+  +vividLightBlendModeFilter: CIVividLightBlendMode | inputImage inputBackgroundImage+backgroundImage
+CIVortexDistortion
+  by name: CIVortexDistortion | inputImage inputCenter inputRadius inputAngle
+  +vortexDistortionFilter: CIVortexDistortion | inputImage inputCenter+center inputRadius+radius inputAngle+angle
+CIWhitePointAdjust
+  by name: CIWhitePointAdjust | inputImage inputColor
+  +whitePointAdjustFilter: CIWhitePointAdjust | inputImage inputColor+color
+CIXRay
+  by name: CIXRay | inputImage
+  +xRayFilter: CIXRay | inputImage
+CIZoomBlur
+  by name: CIZoomBlur | inputImage inputCenter inputAmount
+  +zoomBlurFilter: CIZoomBlur | inputImage inputCenter+center inputAmount+amount

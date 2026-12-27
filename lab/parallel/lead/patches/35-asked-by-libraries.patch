@@ -1,0 +1,286 @@
+What widely used libraries ask macOS for beyond its headers, as their open source does it.
+
+1. [NSURLSession sessionWithConfiguration:nil] makes a session. AFNetworking 2.5.4 to 2.6.2 does it in a +load, so every application with
+it ended before main. GUESS: with the default configuration.
+2. _NSServiceEntry and _NSServicesMenuUpdater. Chromium has filtered services in them for years, and its newer versions end themselves when
+they are missing. Darling collects no services yet, so the entries are none.
+3. The window frame's titlebarViewController, by which BambuStudio, OrcaSlicer and their relatives find the title's text field.
+4. NSWindowController.WindowLoading, the Swift property wrapper beside NSViewController.ViewLoading. Built; the library has its names. Not yet run in a program of its own.
+
+Found with factory-next/intelligence/triage.py in applications nobody here had run. One run each, full Darling: Pinegrow and Cra (2) had no
+window and show it; AutoPkgr (1) and QIDI Studio (3) get past the place and stop at the next one.
+
+Test: cocotron/tests/appkit-asked-by-libraries.m: five of six wrong or raising before, none after. Not run on macOS.
+
+diff --git a/src/external/cfnetwork/src/URL/NSCFURLSession.m b/src/external/cfnetwork/src/URL/NSCFURLSession.m
+index 8caab71..8f692f9 100644
+--- a/src/external/cfnetwork/src/URL/NSCFURLSession.m
++++ b/src/external/cfnetwork/src/URL/NSCFURLSession.m
+@@ -259,10 +259,12 @@ static NSDictionary *resumeInfoFromData(NSData *data)
+ 
+ - (id)initWithConfiguration:(NSURLSessionConfiguration *)configuration delegate:(id <NSURLSessionDelegate>)delegate delegateQueue:(NSOperationQueue *)queue
+ {
++    // The header doesn't allow nil, but macOS makes a session: AFNetworking 2.5.4 to 2.6.2 does [NSURLSession
++    // sessionWithConfiguration:nil] in a +load, so every application with it starts that way. GUESS: with the default
++    // configuration; what the session has instead isn't known.
+     if (configuration == nil)
+     {
+-        [self release];
+-        [NSException raise:NSInvalidArgumentException format:@"NSURLSession requires a configuration"];
++        configuration = [NSURLSessionConfiguration defaultSessionConfiguration];
+     }
+     self = [super init];
+     if (self)
+diff --git a/src/external/cocotron/AppKit/CMakeLists.txt b/src/external/cocotron/AppKit/CMakeLists.txt
+index 863d4ee..d06913c 100644
+--- a/src/external/cocotron/AppKit/CMakeLists.txt
++++ b/src/external/cocotron/AppKit/CMakeLists.txt
+@@ -264,6 +264,7 @@ set(AppKit_sources
+ 	NSMenu.subproj/NSMenuWindow.m
+ 	NSMenu.subproj/NSMenu.m
+ 	NSMenu.subproj/NSMenuItem.m
++	NSMenu.subproj/NSServicesMenuUpdater.m
+ 	NSMenuItemBadge.m
+ 	NSItemBadge.m
+ 	NSComboButton.m
+diff --git a/src/external/cocotron/AppKit/NSMenu.subproj/NSServicesMenuUpdater.m b/src/external/cocotron/AppKit/NSMenu.subproj/NSServicesMenuUpdater.m
+new file mode 100644
+index 0000000..20d6cd9
+--- /dev/null
++++ b/src/external/cocotron/AppKit/NSMenu.subproj/NSServicesMenuUpdater.m
+@@ -0,0 +1,74 @@
++/* This file is part of Darling.
++
++   What fills a menu with the services that other applications offer. Darling doesn't look for services yet, so nobody makes
++   entries and the menus stay as they are; the classes are what programs meet here.
++
++   Provenance. The names, the methods and the entry's "message" come from Chromium's open source (chrome/browser/ui/cocoa/
++   renderer_context_menu/chrome_swizzle_services_menu_updater.mm), which filters entries in these classes and since 2024 ends
++   itself when they are missing: every browser made from it, and NW.js. The keys of a service are in Apple's "Services
++   Implementation Guide" (NSServices in an Info.plist). */
++
++#import <AppKit/NSMenu.h>
++#import <AppKit/NSMenuItem.h>
++#import <Foundation/Foundation.h>
++
++@interface _NSServiceEntry : NSObject {
++    NSDictionary *_service;
++    NSString *_bundleIdentifier;
++}
++@end
++
++@implementation _NSServiceEntry
++
++// service: one of the dictionaries under NSServices.
++- (instancetype) initWithService: (NSDictionary *) service bundleIdentifier: (NSString *) bundleIdentifier {
++    self = [super init];
++    if (self != nil) {
++        _service = [service copy];
++        _bundleIdentifier = [bundleIdentifier copy];
++    }
++    return self;
++}
++
++- (void) dealloc {
++    [_service release];
++    [_bundleIdentifier release];
++    [super dealloc];
++}
++
++- (NSString *) bundleIdentifier {
++    return _bundleIdentifier;
++}
++
++- (NSString *) message {
++    return [_service objectForKey: @"NSMessage"];
++}
++
++- (NSString *) title {
++    return [[_service objectForKey: @"NSMenuItem"] objectForKey: @"default"];
++}
++
++@end
++
++@interface _NSServicesMenuUpdater : NSObject
++@end
++
++@implementation _NSServicesMenuUpdater
++
++- (void) populateMenu: (NSMenu *) menu withServiceEntries: (NSArray *) entries forDisplay: (BOOL) display {
++    for (_NSServiceEntry *entry in entries) {
++        if ([entry title] == nil)
++            continue;
++        NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle: [entry title] action: NULL keyEquivalent: @""] autorelease];
++        [item setRepresentedObject: entry];
++        [menu addItem: item];
++    }
++}
++
++- (void) plugMenu: (NSMenu *) menu intoMenu: (NSMenu *) parentMenu {
++    NSMenuItem *item = [[[NSMenuItem alloc] initWithTitle: [menu title] action: NULL keyEquivalent: @""] autorelease];
++    [item setSubmenu: menu];
++    [parentMenu addItem: item];
++}
++
++@end
+diff --git a/src/external/cocotron/AppKit/NSThemeFrame.h b/src/external/cocotron/AppKit/NSThemeFrame.h
+index 6826570..d18790e 100644
+--- a/src/external/cocotron/AppKit/NSThemeFrame.h
++++ b/src/external/cocotron/AppKit/NSThemeFrame.h
+@@ -25,7 +25,7 @@ typedef enum {
+     NSWindowToolTipBorderType,
+ } NSWindowBorderType;
+ 
+-@class NSTextField;
++@class NSTextField, NSViewController;
+ 
+ @interface NSThemeFrame : NSView {
+     NSWindowBorderType _borderType;
+@@ -43,6 +43,8 @@ typedef enum {
+ // Places the title, the buttons and the accessories (when the frame is drawn here, see NSWindowChrome.h).
+ - (void) _layoutTitlebar;
+ - (NSView *) _titlebarView;
++// macOS keeps that view in a controller. Applications look for the title's text field in it (BambuStudio and its relatives).
++- (NSViewController *) titlebarViewController;
+ // How far a sidebar at the left edge reaches that goes up to the top of the window; 0 without one.
+ - (CGFloat) _sidebarWidth;
+ // Where the row of a toolbar in the row of the title begins behind the title, or behind the buttons without one.
+diff --git a/src/external/cocotron/AppKit/NSThemeFrame.m b/src/external/cocotron/AppKit/NSThemeFrame.m
+index 82cd4d8..f181c13 100644
+--- a/src/external/cocotron/AppKit/NSThemeFrame.m
++++ b/src/external/cocotron/AppKit/NSThemeFrame.m
+@@ -34,8 +34,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import <AppKit/NSTextField.h>
+ #import <AppKit/NSTitlebarAccessoryViewController.h>
+ #import <AppKit/NSToolbar.h>
++#import <AppKit/NSViewController.h>
+ #import <Foundation/NSUserDefaults.h>
+ #import "NSWindowChrome.h"
++#import <objc/runtime.h>
+ 
+ @interface NSWindow (private)
+ - (BOOL) _contentCoversTitlebar;
+@@ -306,6 +308,18 @@ static NSRect standardButtonFrame(NSWindowButton kind, NSRect bounds) {
+     return [[_titlebarContainer subviews] objectAtIndex: 0];
+ }
+ 
++static char titlebarControllerKey;
++
++- (NSViewController *) titlebarViewController {
++    NSViewController *controller = objc_getAssociatedObject(self, &titlebarControllerKey);
++    if (controller == nil) {
++        controller = [[[NSViewController alloc] initWithNibName: nil bundle: nil] autorelease];
++        [controller setView: [self _titlebarView]];
++        objc_setAssociatedObject(self, &titlebarControllerKey, controller, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++    }
++    return controller;
++}
++
+ - (void) _updateStandardWindowButtons {
+     NSWindow *window = [self window];
+     if (window == nil || _updatingStandardButtons)
+diff --git a/src/external/cocotron/tests/appkit-asked-by-libraries.m b/src/external/cocotron/tests/appkit-asked-by-libraries.m
+new file mode 100644
+index 0000000..15c447c
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-asked-by-libraries.m
+@@ -0,0 +1,29 @@
++// What widely used libraries ask macOS for beyond its headers, as their open source does it. Each missing one ended unfamiliar applications.
++#import <Cocoa/Cocoa.h>
++#import <objc/runtime.h>
++static int wrong;
++#define CHECK(what, name) do { if (!(what)) { wrong++; printf("wrong: %s\n", name); } } while (0)
++@interface NSView (ThemeFrame) - (NSViewController *)titlebarViewController; @end
++@interface NSObject (Services) - (id)initWithService:(NSDictionary *)s bundleIdentifier:(NSString *)b; - (NSString *)bundleIdentifier; - (void)populateMenu:(NSMenu *)m withServiceEntries:(NSArray *)e forDisplay:(BOOL)d; @end
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        // AFNetworking 2.5.4 to 2.6.2, in a +load
++        NSURLSessionDataTask *task = nil;
++        @try { task = [[NSURLSession sessionWithConfiguration:(id)nil] dataTaskWithURL:(id)nil]; } @catch (NSException *e) { printf("raises: %s\n", e.reason.UTF8String); }
++        CHECK(task && class_getInstanceMethod([task class], @selector(resume)), "a task of a session without a configuration"); [task cancel];
++        // Chromium: ChromeSwizzleServicesMenuUpdater
++        Class entry = NSClassFromString(@"_NSServiceEntry"), updater = NSClassFromString(@"_NSServicesMenuUpdater");
++        CHECK([entry instancesRespondToSelector:@selector(bundleIdentifier)], "_NSServiceEntry");
++        CHECK([updater instancesRespondToSelector:@selector(populateMenu:withServiceEntries:forDisplay:)], "_NSServicesMenuUpdater populateMenu:withServiceEntries:forDisplay:");
++        CHECK([updater instancesRespondToSelector:NSSelectorFromString(@"plugMenu:intoMenu:")], "_NSServicesMenuUpdater plugMenu:intoMenu:");
++        // BambuStudio, OrcaSlicer: the title's text field
++        NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 300, 200) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
++        window.title = @"The title"; [window orderFront:nil];
++        NSViewController *bar = window.contentView.superview.titlebarViewController; CHECK(bar.view.superview && bar == window.contentView.superview.titlebarViewController, "the title bar's controller");
++        BOOL buttons = NO; for (NSView *v in bar.view.subviews) if (v == [window standardWindowButton:NSWindowCloseButton]) buttons = YES;
++        CHECK(buttons, "the close button is in the title bar's view");
++    }
++    printf(wrong ? "%d wrong\n" : "asked by libraries: ok\n", wrong); return wrong != 0;
++}
+diff --git a/src/external/swift/overlays/AppKit/ViewLoading.swift b/src/external/swift/overlays/AppKit/ViewLoading.swift
+index 4795fae..39a146b 100644
+--- a/src/external/swift/overlays/AppKit/ViewLoading.swift
++++ b/src/external/swift/overlays/AppKit/ViewLoading.swift
+@@ -1,9 +1,9 @@
+ // Copyright (C) 2026 Darling Developers
+ //
+ // NSViewController.ViewLoading, the property wrapper that loads the view controller's view before the wrapped property
+-// is read or written.
++// is read or written, and its sibling NSWindowController.WindowLoading, which does the same with the window.
+ //
+-// Provenance. Apple's public documentation (developer.apple.com/documentation/appkit/nsviewcontroller/viewloading):
++// Provenance. Apple's public documentation (developer.apple.com/documentation/appkit/nsviewcontroller/viewloading and nswindowcontroller/windowloading):
+ // a generic struct with init() and init(wrappedValue:), macOS 13.3, loading the view before access. The enclosing-instance
+ // subscript is the Swift property wrapper mechanism (SE-0258), and its generic signature is the one the mangled names
+ // state. What is not documented and chosen here: an access made while the view is already being loaded by this wrapper
+@@ -61,3 +61,53 @@ extension NSViewController {
+         }
+     }
+ }
++
++@available(macOS 13.3, *)
++extension NSWindowController {
++    /// Loads the window controller's window before the wrapped property is accessed.
++    @propertyWrapper
++    public struct WindowLoading<Value> {
++        private var stored: Value?
++        private var isLoading = false
++
++        public init() {}
++
++        public init(wrappedValue: Value) {
++            stored = wrappedValue
++        }
++
++        @available(*, unavailable, message: "@WindowLoading can only be applied to properties of NSWindowController subclasses")
++        public var wrappedValue: Value {
++            get { fatalError("unavailable") }
++            set { fatalError("unavailable") }
++        }
++
++        public static subscript<EnclosingSelf: NSWindowController>(
++            _enclosingInstance object: EnclosingSelf,
++            wrapped wrappedKeyPath: ReferenceWritableKeyPath<EnclosingSelf, Value>,
++            storage storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, WindowLoading<Value>>
++        ) -> Value {
++            get {
++                loadView(of: object, for: storageKeyPath)
++                guard let value = object[keyPath: storageKeyPath].stored else {
++                    preconditionFailure("A @WindowLoading property was read before it was given a value")
++                }
++                return value
++            }
++            set {
++                loadView(of: object, for: storageKeyPath)
++                object[keyPath: storageKeyPath].stored = newValue
++            }
++        }
++
++        private static func loadView<EnclosingSelf: NSWindowController>(
++            of object: EnclosingSelf,
++            for storageKeyPath: ReferenceWritableKeyPath<EnclosingSelf, WindowLoading<Value>>
++        ) {
++            guard !object.isWindowLoaded, !object[keyPath: storageKeyPath].isLoading else { return }
++            object[keyPath: storageKeyPath].isLoading = true
++            defer { object[keyPath: storageKeyPath].isLoading = false }
++            _ = object.window  // loads it, as the documentation of -window says
++        }
++    }
++}

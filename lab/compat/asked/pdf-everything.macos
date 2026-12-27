@@ -1,0 +1,96 @@
+# macOS 27.3, arm64
+attribute AAPL:Keywords = (/    one,/    two/)
+attribute Author = Someone
+attribute Keywords = (/    one,/    two/)
+attribute Title = The title
+permissions 1 1 1 1 1 1 1 status 2 access 255
+root nil class PDFPage string [Page number 1 says/a second line, with commas./Third]
+box 0: 0 0 200 300
+box 1: 0 0 200 300
+box 2: 0 0 200 300
+box 3: 0 0 200 300
+box 4: 0 0 200 300
+rotation 90 box 0 0 200 300 transform 0 -1 1 0 -0 200
+rotation -90 is 270
+rotation 45 is 90
+crop 10 20 100 150 transform 1 0 0 1 -10 -20
+thumbnail 66 100
+0 'P' 21.0 223.0 6.9 8.6
+1 'a' 28.0 222.8 6.8 6.6
+2 'g' 34.7 220.3 6.4 9.1
+3 'e' 41.2 222.8 6.6 6.7
+4 ' ' 47.8 223.0 4.4 0.0
+5 'n' 52.1 223.0 5.9 6.4
+6 'u' 58.0 222.8 6.6 6.6
+7 'm' 64.7 223.0 10.0 6.4
+8 'b' 74.7 222.8 6.7 8.8
+9 'e' 81.4 222.8 6.8 6.7
+10 'r' 88.2 223.0 3.8 6.4
+11 ' ' 92.0 223.0 4.6 0.0
+12 '1' 96.5 223.0 4.3 8.4
+13 ' ' 100.8 223.0 4.9 0.0
+14 's' 105.8 222.8 5.6 6.7
+15 'a' 111.4 222.8 6.6 6.6
+16 'y' 118.0 220.4 6.2 9.0
+17 's' 124.2 222.8 5.4 6.7
+18 '/' 20.5 202.8 6.1 6.6
+19 'a' 26.5 203.0 3.8 0.0
+20 ' ' 30.4 202.8 5.6 6.7
+21 's' 36.0 202.8 6.6 6.7
+22 'e' 42.6 202.8 6.1 6.6
+23 'c' 48.7 202.8 6.8 6.7
+beyond 0 0 0 0
+index at -1 -1 2 6 8 12 16 far -1
+word [number] bounds 51.4 220.2 40.7 12.0
+line [a second line, with commas.] bounds 20.0 200.2 150.7 12.0
+range [number 1 says/a second line, w] bounds 20.0 200.2 110.1 32.0 lines 2 ranges 1 ({5, 30})
+  by line [number 1 says]
+  by line [a second line, w]
+rect [a second l]
+points [number 1 says/a sec]
+too long [Page number 1 says/a second line, with commas./Third]
+empty rect selection [] pages 1
+extended [number 1 ]
+extended [number 1 ]
+shorter [number 1 ]
+added [number 1 /Page] pages 2 color nil
+over pages [ommas./Third/Page]
+entire 4 pages, length 211
+find line on 1
+find line on 2
+find line on 3
+find line on 4
+find nil on nil
+backwards on 4
+over a line's end 0, missing 0
+exchanged: Page number 4 says/a second line, with commas./Third / label 4
+removed page's document nil index 9223372036854775807
+beyond nil
+destination zoom 3.40282e+38 point 10 20 compare 1
+outline children 2 index 1 parent 1 open 0 label 
+after removing 1 parent nil
+root kept 1 document 0
+view mode 1 direction 0 breaks 1 margins 4.75 4 4.75 4 box 1 book 0 rtl 0 color Catalog color: System underPageBackgroundColor scale 1 min 0.1 max 20 auto 0 quality 2 fit 1 shadows 1 dragged 0
+without a document: page nil scale 1.000 next 0 previous 0 first 0 last 0 back 0 forward 0 in 1 out 1 |
+document: page 4 scale 1.000 next 1 previous 0 first 0 last 1 back 0 forward 0 in 1 out 1 | PDFViewChangedDocument PDFViewChangedPage
+document view PDFDocumentView 208 929 row 208 309.5 visible 0 fit 1.92308
+page 0 at 100 95.25 200 300
+page 1 at 100 -214.25 200 300
+next: page 3 scale 1.000 next 1 previous 1 first 1 last 1 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewChangedPage
+last: page 1 scale 1.000 next 0 previous 1 first 1 last 0 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewChangedPage
+back: page 3 scale 1.000 next 1 previous 1 first 1 last 1 back 1 forward 1 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewChangedPage
+forward: page 3 scale 1.000 next 1 previous 1 first 1 last 1 back 1 forward 0 in 1 out 1 |
+first: page 4 scale 1.000 next 1 previous 0 first 0 last 1 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewChangedPage
+in: page 4 scale 1.189 next 1 previous 0 first 0 last 1 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewScaleChanged
+out twice: page 4 scale 0.841 next 1 previous 0 first 0 last 1 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewScaleChanged PDFViewDidLayoutDocumentView PDFViewScaleChanged
+scale 3: page 4 scale 3.000 next 1 previous 0 first 0 last 1 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewScaleChanged
+auto: page 4 scale 1.923 next 1 previous 0 first 0 last 1 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewScaleChanged
+single: page 4 scale 1.254 next 1 previous 0 first 0 last 1 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewScaleChanged PDFViewScaleChanged PDFViewDidLayoutDocumentView PDFViewDisplayModeChanged
+document view 216 319
+two up: page 4 scale 0.962 next 1 previous 0 first 0 last 1 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewScaleChanged PDFViewScaleChanged PDFViewDidLayoutDocumentView PDFViewDisplayModeChanged
+page 1: page 3 scale 1.000 next 1 previous 1 first 1 last 1 back 1 forward 0 in 1 out 1 | PDFViewDidLayoutDocumentView PDFViewScaleChanged PDFViewDidLayoutDocumentView PDFViewDisplayModeChanged PDFViewDidLayoutDocumentView PDFViewChangedPage
+destination page 3 point -100 300.07 zoom 3.40282e+38
+select all: page 3 scale 1.000 next 1 previous 1 first 1 last 1 back 1 forward 0 in 1 out 1 | PDFTextSelectionDidChangeTextSelectionPoints PDFViewSelectionChanged
+selection length 158
+clear: page 3 scale 1.000 next 1 previous 1 first 1 last 1 back 1 forward 0 in 1 out 1 | PDFViewSelectionChanged
+selection nil

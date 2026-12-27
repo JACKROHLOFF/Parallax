@@ -79,6 +79,12 @@ python3 -m parallax case mine.jsonl --logs logs --cause "missing symbol"
 
 `python3 -m parallax build examples/garden.m` makes a small app to practice on. `pip install .` adds a `parallax` command.
 
+## The lab: unfinished work, help wanted
+
+[lab/](lab/README.md) holds the laboratory that Parallax comes from, published as it is. Parts of it are rough. The one to look at first runs Darling's Foundation and AppKit as an ordinary Linux process, so a change can be tried in seconds without building Darling. There are also about 160 bug reports, over 200 draft patches for Darling and thousands of answers of macOS to compare with.
+
+If something in there interests you, open an issue and say which folder.
+
 ## Contributing
 
 Most work needs neither a Mac nor Darling. [CONTRIBUTING.md](CONTRIBUTING.md) lists tasks from an hour to a research question.

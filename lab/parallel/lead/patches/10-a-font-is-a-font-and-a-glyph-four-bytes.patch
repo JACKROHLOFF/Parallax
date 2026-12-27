@@ -1,0 +1,452 @@
+A font made by CoreText answers as NSFont does, and a glyph is four bytes wide, as on macOS.
+1. CoreText's font object passes for an NSFont (toll-free bridging) and answered getGlyphs:forCharacters:length:, getAdvancements:forGlyphs:count: and positionOfGlyph:... itself, with 16-bit glyphs where NSFont's are wider. Whoever laid out text with such a font without a screen variant read every fourth letter. Its own messages have names of their own now; NSFont's go to an NSFont.
+2. NSGlyph is unsigned int, as in macOS's NSFont.h; it was NSUInteger. An app that gives a buffer of glyphs got twice as much written as there was room for (11 messages of NSLayoutManager, NSTypesetter, NSFont, NSBezierPath).
+3. -[NSBezierPath getLineDash:count:phase:] writes a whole NSInteger as the count.
+Evidence: swapping libraries and patches under two apps: 1,991 and 1,142 wrong glyphs with fix-appkit-1/02-exact-advances, 0 without. That patch is right and uncovered this. The widths: open source (objc2-generated, from macOS's SDK), compared by factory-next/intelligence/pointers.py.
+Run in full Darling (x86-64): tests/coretext-font-stands-in-for-nsfont.m 24 failures before, none after; MACE and CaskHub: no wrong glyph, read by eye. Laying out 14,000 characters with such a font: 17.3 ms before all patches, 1.9 ms now. Not yet run: all 78 apps, ARM.
+
+diff --git a/src/external/cocotron/AppKit/NSBezierPath.m b/src/external/cocotron/AppKit/NSBezierPath.m
+index 627b08e..9a8ae7f 100644
+--- a/src/external/cocotron/AppKit/NSBezierPath.m
++++ b/src/external/cocotron/AppKit/NSBezierPath.m
+@@ -475,7 +475,7 @@ static void CGPathConverter(void *info, const CGPathElement *element) {
+ }
+ 
+ - (void) getLineDash: (CGFloat *) dashes
+-               count: (int *) count
++               count: (NSInteger *) count
+                phase: (CGFloat *) phase
+ {
+     if (dashes != NULL) {
+diff --git a/src/external/cocotron/AppKit/NSFont.m b/src/external/cocotron/AppKit/NSFont.m
+index 1e0b73d..8b4fa01 100644
+--- a/src/external/cocotron/AppKit/NSFont.m
++++ b/src/external/cocotron/AppKit/NSFont.m
+@@ -1199,9 +1199,9 @@ static const CGFloat NSFontDefaultScreenIntegerAdvancementsLimit = 16;
+             return NSZeroPoint;
+         return NSMakePoint([self advancementForGlyph: current].width, 0);
+     }
+-    return [NS_EXTRA(NSFont, self)->_ctFont positionOfGlyph: current
+-                    precededByGlyph: previous
+-                          isNominal: isNominalp];
++    return [NS_EXTRA(NSFont, self)->_ctFont positionOfCGGlyph: current
++                    precededByCGGlyph: previous
++                            isNominal: isNominalp];
+ }
+ 
+ - (void) getAdvancements: (NSSize *) advancements
+@@ -1329,6 +1329,11 @@ static const CGFloat NSFontDefaultScreenIntegerAdvancementsLimit = 16;
+ 
+ @implementation KTFont (NSFontMessages)
+ 
++// For whoever sends many messages: one NSFont for all of them, instead of one for each.
++- (NSFont *) _fontForLayout {
++    return [NSFont _fontWithCoreTextFont: (CTFontRef) self];
++}
++
+ - (id) forwardingTargetForSelector: (SEL) selector {
+     if ([NSFont instancesRespondToSelector: selector]) {
+         NSFont *font = [NSFont _fontWithCoreTextFont: (CTFontRef) self];
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSBezierPath.h b/src/external/cocotron/AppKit/include/AppKit/NSBezierPath.h
+index db33b29..7e7bb23 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSBezierPath.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSBezierPath.h
+@@ -133,7 +133,7 @@ enum {
+ @property(nonatomic) NSLineJoinStyle lineJoinStyle;
+ 
+ - (void) getLineDash: (nullable CGFloat *) dashes
+-               count: (null_unspecified int *) count
++               count: (null_unspecified NSInteger *) count
+                phase: (nullable CGFloat *) phase;
+ 
+ @property(nonatomic) BOOL cachesBezierPath;
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSFont.h b/src/external/cocotron/AppKit/include/AppKit/NSFont.h
+index 5307718..d5144a9 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSFont.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSFont.h
+@@ -41,7 +41,8 @@ NS_ASSUME_NONNULL_BEGIN
+ @end
+ #endif
+ 
+-typedef NSUInteger NSGlyph;
++// Four bytes, as on macOS: an app gives buffers of them. Evidence: open source (objc2-generated's NSFont.rs, of macOS's SDK).
++typedef unsigned int NSGlyph;
+ 
+ enum {
+     NSNullGlyph = 0,
+diff --git a/src/external/cocotron/CoreGraphics/KTFont+PDF.m b/src/external/cocotron/CoreGraphics/KTFont+PDF.m
+index 470e259..c2e16c8 100644
+--- a/src/external/cocotron/CoreGraphics/KTFont+PDF.m
++++ b/src/external/cocotron/CoreGraphics/KTFont+PDF.m
+@@ -35,8 +35,8 @@
+ 
+     // FIXME: needs to do encoding properly
+ 
+-    [self getGlyphs: glyphs forCharacters: characters length: 256];
+-    [self getAdvancements: advancements forGlyphs: glyphs count: 256];
++    [self getCGGlyphs: glyphs forCharacters: characters length: 256];
++    [self getAdvancements: advancements forCGGlyphs: glyphs count: 256];
+ 
+     // FIX, probably not entirely accurate, you can get precise widths out of
+     // the TrueType data
+diff --git a/src/external/cocotron/CoreText/CTFont.m b/src/external/cocotron/CoreText/CTFont.m
+index 16278d2..768b7bc 100644
+--- a/src/external/cocotron/CoreText/CTFont.m
++++ b/src/external/cocotron/CoreText/CTFont.m
+@@ -1885,7 +1885,7 @@ double CTFontGetAdvancesForGlyphs(CTFontRef font, CTFontOrientation orientation,
+         if (orientation == kCTFontOrientationVertical)
+             [object getVerticalAdvancements: &advance forGlyphs: &glyphs[i] count: 1];
+         else
+-            [object getAdvancements: &advance forGlyphs: &glyphs[i] count: 1];
++            [object getAdvancements: &advance forCGGlyphs: &glyphs[i] count: 1];
+         if (advances != NULL)
+             advances[i] = advance;
+         sum += advance.width;
+@@ -2000,7 +2000,7 @@ bool CTFontGetGlyphsForCharacters(CTFontRef font, const UniChar *characters,
+     if (font == NULL || characters == NULL || glyphs == NULL)
+         return false;
+ 
+-    [ktFont(font) getGlyphs: glyphs forCharacters: characters length: count];
++    [ktFont(font) getCGGlyphs: glyphs forCharacters: characters length: count];
+ 
+     // The result says whether every character has a glyph. The low half of a
+     // surrogate pair is reported with glyph 0 (UTF-16 indexing is kept), so it
+@@ -2233,7 +2233,7 @@ bool CTFontGetGlyphsForCharacterRange(CTFontRef font, CGGlyph glyphs[], CFRange
+         if (character >= 0xD800 && character <= 0xDFFF)
+             glyphs[i] = 0;
+         else
+-            [object getGlyphs: &glyphs[i] forCharacters: &character length: 1];
++            [object getCGGlyphs: &glyphs[i] forCharacters: &character length: 1];
+         if (glyphs[i] == 0)
+             all = false;
+     }
+diff --git a/src/external/cocotron/CoreText/KTFont.m b/src/external/cocotron/CoreText/KTFont.m
+index 62e08da..5b909b2 100644
+--- a/src/external/cocotron/CoreText/KTFont.m
++++ b/src/external/cocotron/CoreText/KTFont.m
+@@ -138,9 +138,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     return CGFontGetNumberOfGlyphs(_font);
+ }
+ 
+-- (CGPoint) positionOfGlyph: (CGGlyph) current
+-            precededByGlyph: (CGGlyph) previous
+-                  isNominal: (BOOL *) isNominalp
++- (CGPoint) positionOfCGGlyph: (CGGlyph) current
++            precededByCGGlyph: (CGGlyph) previous
++                    isNominal: (BOOL *) isNominalp
+ {
+     int advancement;
+ 
+@@ -157,9 +157,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     return 0;
+ }
+ 
+-- (void) getGlyphs: (CGGlyph *) glyphs
+-        forCharacters: (const unichar *) characters
+-               length: (NSUInteger) length
++- (void) getCGGlyphs: (CGGlyph *) glyphs
++          forCharacters: (const unichar *) characters
++                 length: (NSUInteger) length
+ {
+     int i;
+ 
+@@ -176,7 +176,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (void) getAdvancements: (CGSize *) advancements
+-               forGlyphs: (const CGGlyph *) glyphs
++             forCGGlyphs: (const CGGlyph *) glyphs
+                    count: (NSUInteger) count
+ {
+     // in pieces: a caller may ask for all glyphs of a large font
+@@ -214,9 +214,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ // The rest of NSFont's glyph interface. A CTFontRef is toll-free bridged to
+ // NSFont, so code holding one can send these messages to it. The glyph
+-// parameters are NSGlyph (NSUInteger) as in NSFont.
++// parameters are NSGlyph (unsigned int) as in NSFont.
+ 
+-- (CGRect) boundingRectForGlyph: (NSUInteger) glyph {
++- (CGRect) boundingRectForGlyph: (unsigned int) glyph {
+     CGGlyph cgGlyph = (CGGlyph) glyph;
+     CGRect rect = CGRectZero;
+     CTFontGetBoundingRectsForGlyphs((CTFontRef) self, kCTFontOrientationDefault, &cgGlyph,
+@@ -224,23 +224,18 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     return rect;
+ }
+ 
+-// NSNativeShortGlyphPacking
+-- (NSUInteger) glyphPacking {
+-    return 0;
+-}
+-
+-- (NSUInteger) glyphWithName: (NSString *) name {
++- (unsigned int) glyphWithName: (NSString *) name {
+     return name == nil ? 0 : CTFontGetGlyphWithName((CTFontRef) self, (CFStringRef) name);
+ }
+ 
+-- (BOOL) glyphIsEncoded: (NSUInteger) glyph {
++- (BOOL) glyphIsEncoded: (unsigned int) glyph {
+     return glyph < [self numberOfGlyphs];
+ }
+ 
+-- (CGSize) advancementForGlyph: (NSUInteger) glyph {
++- (CGSize) advancementForGlyph: (unsigned int) glyph {
+     CGGlyph cgGlyph = (CGGlyph) glyph;
+     CGSize advance = CGSizeZero;
+-    [self getAdvancements: &advance forGlyphs: &cgGlyph count: 1];
++    [self getAdvancements: &advance forCGGlyphs: &cgGlyph count: 1];
+     return advance;
+ }
+ 
+@@ -255,7 +250,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+         NSUInteger batch = MIN((NSUInteger) batchSize, glyphCount - offset);
+         for (NSUInteger i = 0; i < batch; i++)
+             glyphs[i] = (CGGlyph) (offset + i);
+-        [self getAdvancements: advances forGlyphs: glyphs count: batch];
++        [self getAdvancements: advances forCGGlyphs: glyphs count: batch];
+         for (NSUInteger i = 0; i < batch; i++) {
+             max.width = MAX(max.width, advances[i].width);
+             max.height = MAX(max.height, advances[i].height);
+diff --git a/src/external/cocotron/CoreText/KTFont_FT.m b/src/external/cocotron/CoreText/KTFont_FT.m
+index 2d85b82..487b76d 100644
+--- a/src/external/cocotron/CoreText/KTFont_FT.m
++++ b/src/external/cocotron/CoreText/KTFont_FT.m
+@@ -123,9 +123,9 @@ static BOOL KTUIFontSpecForType(CTFontUIFontType type, KTUIFontSpec *spec) {
+     return self;
+ }
+ 
+-- (void) getGlyphs: (CGGlyph *) glyphs
+-        forCharacters: (const unichar *) characters
+-               length: (NSUInteger) length
++- (void) getCGGlyphs: (CGGlyph *) glyphs
++          forCharacters: (const unichar *) characters
++                 length: (NSUInteger) length
+ {
+     O2Font_freetype *o2Font = (O2Font_freetype *) _font;
+     @synchronized(o2Font) {
+@@ -154,9 +154,9 @@ static BOOL KTUIFontSpecForType(CTFontUIFontType type, KTUIFontSpec *spec) {
+ 
+ // The advance of the glyph for layout: the unscaled and unhinted design width at
+ // the exact point size (the layout code takes it as the glyph's own advance).
+-- (CGPoint) positionOfGlyph: (CGGlyph) current
+-            precededByGlyph: (CGGlyph) previous
+-                  isNominal: (BOOL *) isNominalp
++- (CGPoint) positionOfCGGlyph: (CGGlyph) current
++            precededByCGGlyph: (CGGlyph) previous
++                    isNominal: (BOOL *) isNominalp
+ {
+     *isNominalp = YES;
+ 
+@@ -164,7 +164,7 @@ static BOOL KTUIFontSpecForType(CTFontUIFontType type, KTUIFontSpec *spec) {
+         return NSZeroPoint;
+ 
+     CGSize advance = CGSizeZero;
+-    [self getAdvancements: &advance forGlyphs: &current count: 1];
++    [self getAdvancements: &advance forCGGlyphs: &current count: 1];
+     // The kerning with the glyph before is folded into the width of the glyph
+     // that follows it, so the widths of a run still add up to the kerned line.
+     return CGPointMake(advance.width + [self kerningBetweenGlyph: previous andGlyph: current],
+diff --git a/src/external/cocotron/CoreText/include/CoreText/KTFont.h b/src/external/cocotron/CoreText/include/CoreText/KTFont.h
+index f929399..ddb6809 100644
+--- a/src/external/cocotron/CoreText/include/CoreText/KTFont.h
++++ b/src/external/cocotron/CoreText/include/CoreText/KTFont.h
+@@ -53,20 +53,22 @@ enum { CGNullGlyph = 0x0 };
+ 
+ - (NSUInteger) numberOfGlyphs;
+ 
+-- (CGPoint) positionOfGlyph: (CGGlyph) current
+-            precededByGlyph: (CGGlyph) previous
+-                  isNominal: (BOOL *) isNominalp;
++// NSFont's messages of nearly the same names take NSGlyphs, which are four times as wide as CGGlyphs. As this object passes for an NSFont, it must
++// not answer those with these: they have names of their own, and NSFont's go to an NSFont (AppKit/NSFont.m, KTFont (NSFontMessages)).
++- (CGPoint) positionOfCGGlyph: (CGGlyph) current
++            precededByCGGlyph: (CGGlyph) previous
++                    isNominal: (BOOL *) isNominalp;
+ 
+ // The pair kerning adjustment in points between two glyphs, to be added to the
+ // advance of the first. Zero for a font without kerning data.
+ - (CGFloat) kerningBetweenGlyph: (CGGlyph) first andGlyph: (CGGlyph) second;
+ 
+-- (void) getGlyphs: (CGGlyph *) glyphs
+-        forCharacters: (const unichar *) characters
+-               length: (NSUInteger) length;
++- (void) getCGGlyphs: (CGGlyph *) glyphs
++          forCharacters: (const unichar *) characters
++                 length: (NSUInteger) length;
+ 
+ - (void) getAdvancements: (CGSize *) advancements
+-               forGlyphs: (const CGGlyph *) glyphs
++             forCGGlyphs: (const CGGlyph *) glyphs
+                    count: (NSUInteger) count;
+ 
+ - (void) getVerticalAdvancements: (CGSize *) advancements
+diff --git a/src/external/cocotron/CoreText/include/CoreText/KTFont_FT.h b/src/external/cocotron/CoreText/include/CoreText/KTFont_FT.h
+index 96e5977..3c75722 100644
+--- a/src/external/cocotron/CoreText/include/CoreText/KTFont_FT.h
++++ b/src/external/cocotron/CoreText/include/CoreText/KTFont_FT.h
+@@ -41,9 +41,9 @@ typedef int ptrdiff_t;
+ 
+ @interface KTFont_FT : KTFont
+ 
+-- (CGPoint) positionOfGlyph: (CGGlyph) current
+-            precededByGlyph: (CGGlyph) previous
+-                  isNominal: (BOOL *) isNominalp;
++- (CGPoint) positionOfCGGlyph: (CGGlyph) current
++            precededByCGGlyph: (CGGlyph) previous
++                    isNominal: (BOOL *) isNominalp;
+ 
+ - (CGFloat) kerningBetweenGlyph: (CGGlyph) first andGlyph: (CGGlyph) second;
+ 
+diff --git a/src/external/cocotron/tests/appkit-typedstream-text.m b/src/external/cocotron/tests/appkit-typedstream-text.m
+index db9171d..a766cc7 100644
+--- a/src/external/cocotron/tests/appkit-typedstream-text.m
++++ b/src/external/cocotron/tests/appkit-typedstream-text.m
+@@ -123,7 +123,7 @@ static void test_quirk_typedstream_bezier_path(NSString *dir)
+     expect([path flatness] == 0.5, "flatness");
+     CGFloat dashes[2] = {0, 0};
+     CGFloat phase = 0;
+-    int dashCount = 0;
++    NSInteger dashCount = 0;
+     [path getLineDash: dashes count: &dashCount phase: &phase];
+     expect(dashCount == 2 && dashes[0] == 4 && dashes[1] == 2 && phase == 1, "dash pattern {4, 2} phase 1");
+ }
+diff --git a/src/external/cocotron/tests/coretext-font-stands-in-for-nsfont.m b/src/external/cocotron/tests/coretext-font-stands-in-for-nsfont.m
+new file mode 100644
+index 0000000..23fef5a
+--- /dev/null
++++ b/src/external/cocotron/tests/coretext-font-stands-in-for-nsfont.m
+@@ -0,0 +1,99 @@
++// A CTFont is an NSFont on macOS (the two are toll-free bridged: https://developer.apple.com/documentation/coretext/ctfont), so whatever is asked of
++// one must be answered as by the other. Here CoreText's object is a class of its own that answers some of NSFont's messages itself: each of those
++// must take and return values of NSFont's shape. One that took glyphs of 16 bits where NSFont's are wider made 25 of 71 apps draw every fourth letter.
++// Build: clang -framework AppKit -framework CoreText coretext-font-stands-in-for-nsfont.m
++#import <AppKit/AppKit.h>
++#import <CoreText/CoreText.h>
++#import <objc/runtime.h>
++
++static int failures;
++#define CHECK(condition) do { if (!(condition)) { failures++; printf("FAIL line %d: %s\n", __LINE__, #condition); } } while (0)
++
++// The types of a method without the offsets.
++static NSString *shape(Method method) {
++    NSMutableString *types = [NSMutableString string];
++    for (const char *t = method_getTypeEncoding(method); t != NULL && *t != 0; t++)
++        if (*t < '0' || *t > '9')
++            [types appendFormat: @"%c", *t];
++    return types;
++}
++
++static NSSize laidOut(NSFont *font, NSString *text, NSGlyph *glyphs) {
++    NSTextStorage *storage = [[[NSTextStorage alloc] initWithString: text attributes: @{NSFontAttributeName : font}] autorelease];
++    NSLayoutManager *layout = [[NSLayoutManager new] autorelease];
++    NSTextContainer *container = [[[NSTextContainer alloc] initWithContainerSize: NSMakeSize(1000, 1000)] autorelease];
++    [layout setUsesScreenFonts: NO];
++    [layout addTextContainer: container];
++    [storage addLayoutManager: layout];
++    NSRange all = [layout glyphRangeForTextContainer: container];
++    [layout getGlyphs: glyphs range: all];
++    return [layout usedRectForTextContainer: container].size;
++}
++
++int main(void) {
++    @autoreleasepool {
++        CTFontRef made = CTFontCreateWithName(CFSTR("Helvetica"), 13, NULL);
++        NSFont *font = (NSFont *) made, *plain = [NSFont fontWithName: @"Helvetica" size: 13];
++        CHECK([font isKindOfClass: [NSFont class]]);
++
++        NSMutableSet *seen = [NSMutableSet set];
++        for (Class class = object_getClass(font); class != Nil && class != [NSObject class]; class = class_getSuperclass(class)) {
++            unsigned count = 0;
++            Method *methods = class_copyMethodList(class, &count);
++            for (unsigned i = 0; i < count; i++) {
++                SEL name = method_getName(methods[i]);
++                Method other = class_getInstanceMethod([NSFont class], name);
++                if (other == NULL || [seen containsObject: NSStringFromSelector(name)])
++                    continue;
++                [seen addObject: NSStringFromSelector(name)];
++                if (![shape(methods[i]) isEqual: shape(other)]) {
++                    failures++;
++                    printf("FAIL -%s has two shapes: %s and %s\n", sel_getName(name), [shape(methods[i]) UTF8String], [shape(other) UTF8String]);
++                }
++            }
++            free(methods);
++        }
++
++        // An app gives buffers of these: Apple's NSFont.h has unsigned int.
++        CHECK(sizeof(NSGlyph) == 4);
++        NSInteger count = -1;
++        NSBezierPath *path = [NSBezierPath bezierPath];
++        [path setLineDash: (CGFloat[]){3, 4} count: 2 phase: 0];
++        [path getLineDash: NULL count: &count phase: NULL];
++        CHECK(count == 2);
++
++        NSString *text = @"Compliance Builder";
++        enum { length = 18 };
++        unichar characters[length];
++        NSGlyph one[length] = {0}, two[length] = {0};
++        NSSize widths[length], others[length];
++        [text getCharacters: characters range: NSMakeRange(0, length)];
++        if ([font respondsToSelector: @selector(getGlyphs:forCharacters:length:)]) { // macOS has no such message
++            [(id) font getGlyphs: one forCharacters: characters length: length];
++            [(id) plain getGlyphs: two forCharacters: characters length: length];
++            CHECK(memcmp(one, two, sizeof(one)) == 0 && two[length - 1] != 0);
++            [font getAdvancements: widths forGlyphs: two count: length];
++            [plain getAdvancements: others forGlyphs: two count: length];
++            for (int i = 0; i < length; i++)
++                CHECK(fabs(widths[i].width - others[i].width) < 0.001 && widths[i].width > 0);
++        }
++        NSSize size = laidOut(font, text, one), same = laidOut(plain, text, two);
++        CHECK(memcmp(one, two, sizeof(one)) == 0 && two[length - 1] != 0);
++        CHECK(NSEqualSizes(size, same) && size.width > 80);
++
++        NSMutableString *much = [NSMutableString string];
++        for (int i = 0; i < 400; i++)
++            [much appendString: @"Compliance Builder and more of it, "];
++        NSGlyph *many = calloc(much.length, sizeof(NSGlyph));
++        NSTimeInterval start = [NSDate timeIntervalSinceReferenceDate];
++        laidOut(font, much, many);
++        NSTimeInterval between = [NSDate timeIntervalSinceReferenceDate];
++        laidOut(plain, much, many);
++        printf("%lu characters laid out in %.1f ms, with NSFont's own %.1f ms\n", (unsigned long) much.length, (between - start) * 1000,
++               ([NSDate timeIntervalSinceReferenceDate] - between) * 1000);
++        free(many);
++        CFRelease(made);
++    }
++    printf(failures ? "%d failures\n" : "ok\n", failures);
++    return failures != 0;
++}
+diff --git a/src/private-frameworks/UIFoundation/src/NSLayoutManager.m b/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
+index 3f5cd16..b32fbda 100644
+--- a/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
++++ b/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
+@@ -513,8 +513,10 @@ static BOOL typesetterOverridesGeometryOrSpacing(NSTypesetter *typesetter) {
+ - (NSFont *) _layoutFontForFont: (NSFont *) font {
+     if ([font respondsToSelector: @selector(_wrappedFont)])
+         font = [(id) font _wrappedFont];
+-    if (font == nil || _doesNotUseScreenFonts)
+-        return font;
++    if (font == nil)
++        return nil;
++    if (_doesNotUseScreenFonts)
++        return [font respondsToSelector: @selector(_fontForLayout)] ? [(id) font _fontForLayout] : font;
+     NSFont *screenFont = [font screenFontWithRenderingMode: NSFontDefaultRenderingMode];
+     return screenFont != nil ? screenFont : font;
+ }
+@@ -824,9 +826,14 @@ enum {
+         result = [font getGlyphs: glyphs
+                    forCharacters: buffer
+                           length: characterRange.length];
+-        // Reorder the glyph
+-        NSBidiHelperProcessLine(baseLevel, glyphs, NULL, bidiLevels, false,
++        // Reorder the glyphs. The helper moves whole NSUIntegers, which are wider than glyphs.
++        NSUInteger wide[characterRange.length];
++        for (NSUInteger i = 0; i < characterRange.length; i++)
++            wide[i] = glyphs[i];
++        NSBidiHelperProcessLine(baseLevel, wide, NULL, bidiLevels, false,
+                                 characterRange.length);
++        for (NSUInteger i = 0; i < characterRange.length; i++)
++            glyphs[i] = (NSGlyph) wide[i];
+     } else {
+         result = [self getGlyphs: glyphs range: glyphRange];
+     }

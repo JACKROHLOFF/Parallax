@@ -1,0 +1,108 @@
+    a makeKeyWindow before (isKey 0 isMain 0): NSApp key none main none
+    a becomeKeyWindow before (isKey 0 isMain 0): NSApp key a main none
+    a becomeKeyWindow after (isKey 1 isMain 0): NSApp key a main none
+    a becomeMainWindow before (isKey 1 isMain 0): NSApp key a main a
+    a becomeMainWindow after (isKey 1 isMain 1): NSApp key a main a
+    a makeKeyWindow after (isKey 1 isMain 1): NSApp key a main a
+b makeKeyAndOrderFront
+    b makeKeyWindow before (isKey 0 isMain 0): NSApp key a main a
+    a resignKeyWindow before (isKey 1 isMain 1): NSApp key b main a
+    NSWindowDidResignKeyNotification from a: NSApp key b main a
+    a resignKeyWindow after (isKey 0 isMain 1): NSApp key b main a
+    b becomeKeyWindow before (isKey 0 isMain 0): NSApp key b main a
+    NSWindowDidBecomeKeyNotification from b: NSApp key b main a
+    b becomeKeyWindow after (isKey 1 isMain 0): NSApp key b main a
+    a resignMainWindow before (isKey 0 isMain 1): NSApp key b main b
+    NSWindowDidResignMainNotification from a: NSApp key b main b
+    a resignMainWindow after (isKey 0 isMain 0): NSApp key b main b
+    b becomeMainWindow before (isKey 1 isMain 0): NSApp key b main b
+    NSWindowDidBecomeMainNotification from b: NSApp key b main b
+    b becomeMainWindow after (isKey 1 isMain 1): NSApp key b main b
+    b makeKeyWindow after (isKey 1 isMain 1): NSApp key b main b
+b again
+    b makeKeyWindow before (isKey 1 isMain 1): NSApp key b main b
+    b makeKeyWindow after (isKey 1 isMain 1): NSApp key b main b
+a makeKeyWindow
+    a makeKeyWindow before (isKey 0 isMain 0): NSApp key b main b
+    b resignKeyWindow before (isKey 1 isMain 1): NSApp key a main b
+    NSWindowDidResignKeyNotification from b: NSApp key a main b
+    b resignKeyWindow after (isKey 0 isMain 1): NSApp key a main b
+    a becomeKeyWindow before (isKey 0 isMain 0): NSApp key a main b
+    NSWindowDidBecomeKeyNotification from a: NSApp key a main b
+    a becomeKeyWindow after (isKey 1 isMain 0): NSApp key a main b
+    b resignMainWindow before (isKey 0 isMain 1): NSApp key a main a
+    NSWindowDidResignMainNotification from b: NSApp key a main a
+    b resignMainWindow after (isKey 0 isMain 0): NSApp key a main a
+    a becomeMainWindow before (isKey 1 isMain 0): NSApp key a main a
+    NSWindowDidBecomeMainNotification from a: NSApp key a main a
+    a becomeMainWindow after (isKey 1 isMain 1): NSApp key a main a
+    a makeKeyWindow after (isKey 1 isMain 1): NSApp key a main a
+hidden makeKeyWindow
+    hidden makeKeyWindow before (isKey 0 isMain 0): NSApp key a main a
+    hidden makeKeyWindow after (isKey 0 isMain 0): NSApp key a main a
+    hidden makeMainWindow before (isKey 0 isMain 0): NSApp key a main a
+hidden makeMainWindow raises Invalid parameter not satisfying: [self canBecomeMainWindow]
+    then: NSApp key a main a
+a orderOut
+    a resignMainWindow before (isKey 1 isMain 1): NSApp key a main none
+    NSWindowDidResignMainNotification from a: NSApp key a main none
+    a resignMainWindow after (isKey 1 isMain 0): NSApp key a main none
+    a resignKeyWindow before (isKey 1 isMain 0): NSApp key none main none
+    NSWindowDidResignKeyNotification from a: NSApp key none main none
+    a resignKeyWindow after (isKey 0 isMain 0): NSApp key none main none
+    b becomeKeyWindow before (isKey 0 isMain 0): NSApp key b main none
+    NSWindowDidBecomeKeyNotification from b: NSApp key b main none
+    b becomeKeyWindow after (isKey 1 isMain 0): NSApp key b main none
+    b becomeMainWindow before (isKey 1 isMain 0): NSApp key b main b
+    NSWindowDidBecomeMainNotification from b: NSApp key b main b
+    b becomeMainWindow after (isKey 1 isMain 1): NSApp key b main b
+    then: NSApp key b main b
+b orderOut
+    b resignMainWindow before (isKey 1 isMain 1): NSApp key b main none
+    NSWindowDidResignMainNotification from b: NSApp key b main none
+    b resignMainWindow after (isKey 1 isMain 0): NSApp key b main none
+    b resignKeyWindow before (isKey 1 isMain 0): NSApp key none main none
+    NSWindowDidResignKeyNotification from b: NSApp key none main none
+    b resignKeyWindow after (isKey 0 isMain 0): NSApp key none main none
+    then: NSApp key none main none
+b becomeKeyWindow called by itself
+    a makeKeyWindow before (isKey 0 isMain 0): NSApp key none main none
+    a becomeKeyWindow before (isKey 0 isMain 0): NSApp key a main none
+    NSWindowDidBecomeKeyNotification from a: NSApp key a main none
+    a becomeKeyWindow after (isKey 1 isMain 0): NSApp key a main none
+    a becomeMainWindow before (isKey 1 isMain 0): NSApp key a main a
+    NSWindowDidBecomeMainNotification from a: NSApp key a main a
+    a becomeMainWindow after (isKey 1 isMain 1): NSApp key a main a
+    a makeKeyWindow after (isKey 1 isMain 1): NSApp key a main a
+    b becomeKeyWindow before (isKey 0 isMain 0): NSApp key a main a
+    NSWindowDidBecomeKeyNotification from b: NSApp key a main a
+    b becomeKeyWindow after (isKey 1 isMain 0): NSApp key a main a
+    then: NSApp key a main a
+a resignKeyWindow called by itself
+    a resignKeyWindow before (isKey 1 isMain 1): NSApp key a main a
+    NSWindowDidResignKeyNotification from a: NSApp key a main a
+    a resignKeyWindow after (isKey 0 isMain 1): NSApp key a main a
+    then: NSApp key a main a
+sheet
+    sheet makeKeyWindow before (isKey 0 isMain 0): NSApp key a main a
+    sheet becomeKeyWindow before (isKey 0 isMain 0): NSApp key sheet main a
+    a makeMainWindow before (isKey 0 isMain 1): NSApp key sheet main a
+    a makeMainWindow after (isKey 0 isMain 1): NSApp key sheet main a
+    NSWindowDidBecomeKeyNotification from sheet: NSApp key sheet main a
+    sheet becomeKeyWindow after (isKey 1 isMain 0): NSApp key sheet main a
+    sheet makeKeyWindow after (isKey 1 isMain 0): NSApp key sheet main a
+    then: NSApp key sheet main a
+    with the sheet: NSApp key sheet main a
+a makeKeyWindow with a sheet
+    a makeKeyWindow before (isKey 0 isMain 1): NSApp key sheet main a
+    a makeKeyWindow after (isKey 0 isMain 1): NSApp key sheet main a
+    then: NSApp key sheet main a
+sheet ends
+    sheet resignKeyWindow before (isKey 1 isMain 0): NSApp key none main a
+    NSWindowDidResignKeyNotification from sheet: NSApp key none main a
+    sheet resignKeyWindow after (isKey 0 isMain 0): NSApp key none main a
+    a becomeKeyWindow before (isKey 0 isMain 1): NSApp key a main a
+    NSWindowDidBecomeKeyNotification from a: NSApp key a main a
+    a becomeKeyWindow after (isKey 1 isMain 1): NSApp key a main a
+    then: NSApp key a main a
+    later: NSApp key a main a

@@ -1,0 +1,83 @@
+# macOS 27.3, arm64
+alert
+  laid out 'OK' key d mask 0 tag 0
+  default cell OK
+alert
+  at once 'OK' key d mask 0 tag 1000
+  laid out 'OK' key d mask 0 tag 1000
+  default cell OK
+alert
+  at once 'OK' key d mask 0 tag 1000
+  at once 'Cancel' key 1b mask 0 tag 1001
+  laid out 'OK' key d mask 0 tag 1000
+  laid out 'Cancel' key 1b mask 0 tag 1001
+  default cell OK
+alert
+  at once 'Cancel' key 1b mask 0 tag 1000
+  at once 'OK' key mask 0 tag 1001
+  laid out 'Cancel' key 1b mask 0 tag 1000
+  laid out 'OK' key mask 0 tag 1001
+  default cell none
+alert
+  at once 'Cancel' key 1b mask 0 tag 1000
+  laid out 'Cancel' key 1b mask 0 tag 1000
+  default cell none
+alert
+  at once 'Save' key d mask 0 tag 1000
+  at once 'Cancel' key 1b mask 0 tag 1001
+  at once 'Don't Save' key 64 mask 100000 tag 1002
+  laid out 'Save' key d mask 0 tag 1000
+  laid out 'Cancel' key 1b mask 0 tag 1001
+  laid out 'Don't Save' key 64 mask 100000 tag 1002
+  default cell Save
+alert
+  at once 'Save' key d mask 0 tag 1000
+  at once 'Don’t Save' key 64 mask 100000 tag 1001
+  at once 'Cancel' key 1b mask 0 tag 1002
+  laid out 'Save' key d mask 0 tag 1000
+  laid out 'Don’t Save' key 64 mask 100000 tag 1001
+  laid out 'Cancel' key 1b mask 0 tag 1002
+  default cell Save
+alert
+  at once 'A' key d mask 0 tag 1000
+  at once 'B' key mask 0 tag 1001
+  at once 'C' key mask 0 tag 1002
+  at once 'D' key mask 0 tag 1003
+  laid out 'A' key d mask 0 tag 1000
+  laid out 'B' key mask 0 tag 1001
+  laid out 'C' key mask 0 tag 1002
+  laid out 'D' key mask 0 tag 1003
+  default cell A
+alert
+  at once 'Delete' key d mask 0 tag 1000
+  at once 'cancel' key mask 0 tag 1001
+  at once 'Don't save' key mask 0 tag 1002
+  laid out 'Delete' key d mask 0 tag 1000
+  laid out 'cancel' key mask 0 tag 1001
+  laid out 'Don't save' key mask 0 tag 1002
+  default cell Delete
+alert
+  at once 'Abbrechen' key d mask 0 tag 1000
+  at once 'Nicht sichern' key mask 0 tag 1001
+  laid out 'Abbrechen' key d mask 0 tag 1000
+  laid out 'Nicht sichern' key mask 0 tag 1001
+  default cell Abbrechen
+<NSMutableURLRequest: ADDRESS> { URL: (null) }
+<NSMutableURLRequest: ADDRESS> { URL: https://example.org/a%20b?c=d#e }
+<NSMutableURLRequest: ADDRESS> { URL: https://example.org/a?c=d#e }
+<NSMutableURLRequest: ADDRESS> { URL: https://example.org/a?c=d#e }
+<NSURLRequest: ADDRESS> { URL: https://example.org/a/b }
+
+UTC: abbreviation GMT, name GMT, init GMT | GMT 0
+GMT: abbreviation GMT, name GMT, init GMT | GMT 0
+PST: abbreviation America/Los_Angeles, name PST, init PST | PST -28800
+EST: abbreviation America/New_York, name EST, init EST | EST -18000
+CET: abbreviation Europe/Paris, name CET, init CET | GMT+1 3600
+Z: abbreviation nil, name nil, init nil | nil 0
+GMT+2: abbreviation GMT+0200, name GMT+0200, init GMT+0200 | GMT+2 7200
+UTC+2: abbreviation GMT+0200, name GMT+0200, init GMT+0200 | GMT+2 7200
+utc: abbreviation nil, name nil, init nil | nil 0
+Etc/UTC: abbreviation nil, name Etc/UTC, init Etc/UTC | UTC 0
+Europe/Paris: abbreviation nil, name Europe/Paris, init Europe/Paris | GMT+1 3600
+GMT+0530: abbreviation GMT+0530, name GMT+0530, init GMT+0530 | GMT+5:30 19800
+0 seconds: GMT, 3600: GMT+0100, abbreviations UTC

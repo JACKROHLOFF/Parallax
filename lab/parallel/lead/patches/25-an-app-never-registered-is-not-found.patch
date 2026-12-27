@@ -1,0 +1,32 @@
+-[SMAppService status] of an application that was never registered to open at login is 3, not found.
+Evidence: 60 of 63 recorded applications that ask before they register, on macOS 27.3; the other three were registered. Named by decides.py stranger.
+
+diff --git a/src/frameworks/ServiceManagement/SMAppService.m b/src/frameworks/ServiceManagement/SMAppService.m
+index 5206f4b..2cde3e4 100644
+--- a/src/frameworks/ServiceManagement/SMAppService.m
++++ b/src/frameworks/ServiceManagement/SMAppService.m
+@@ -326,8 +326,10 @@ static SMAppServiceStatus SMStatusForJobState(SMJobState state)
+ 
+ - (SMAppServiceStatus)status
+ {
++	// An application that was never registered to open at login isn't found: so on macOS 27.3 for 60 of 63 recorded applications that ask first, the other 3 being registered.
++	// Darling has no login items, so none ever is. Test: tests/src/smappservice.m
+ 	if (_kind == SMAppServiceKindMainApp)
+-		return SMAppServiceStatusNotRegistered;
++		return SMAppServiceStatusNotFound;
+ 	NSDictionary *job = [self _jobWithError: NULL];
+ 	if (!job)
+ 		return SMAppServiceStatusNotFound;
+diff --git a/tests/src/smappservice.m b/tests/src/smappservice.m
+index 0a96a7b..958d6e0 100644
+--- a/tests/src/smappservice.m
++++ b/tests/src/smappservice.m
+@@ -157,7 +157,7 @@ static void runTests(void)
+ 
+ 	SMAppService *main = [SMAppService mainAppService];
+ 	error = nil;
+-	expect([main status] == SMAppServiceStatusNotRegistered, @"main app is not registered");
++	expect([main status] == SMAppServiceStatusNotFound, @"main app was never registered: not found");
+ 	expect(![main registerAndReturnError: &error], @"main app cannot be registered for login");
+ 	checkError(error, kSMErrorServiceUnavailable, @"main app register reports kSMErrorServiceUnavailable");
+ 	error = nil;

@@ -1,0 +1,358 @@
+A Metal layer's drawable lies where contentsGravity says.
+
+It was always stretched over the layer. OpenJDK asks for the top left corner, with a drawable as tall as the window and its title
+bar: the contents came out squeezed, with a black strip at the bottom. The calculation is the one plain layers use. A layer of a
+program's own class draws through a hidden one, which has to hear of the gravity as well. Such a layer isn't put on a plane of its
+own unless its drawable fits.
+
+Test: tests/quartzcore-metal-layer-gravity.m, a Metal layer beside a plain one with the same picture: 12 gravities, 2 sizes,
+2 orientations, the plain class and one's own; 88 of 96 differ before, none after.
+
+diff --git a/src/external/cocotron/QuartzCore/CALayerPlane.m b/src/external/cocotron/QuartzCore/CALayerPlane.m
+index 8d577a8..2e5fc87 100644
+--- a/src/external/cocotron/QuartzCore/CALayerPlane.m
++++ b/src/external/cocotron/QuartzCore/CALayerPlane.m
+@@ -22,6 +22,7 @@
+ #import "CALayerPlane.h"
+ #import <QuartzCore/CATransform3D.h>
+ #import <QuartzCore/CATransformLayer.h>
++#import <QuartzCore/CAMetalLayer.h>
+ #import <Foundation/NSArray.h>
+ #import <objc/runtime.h>
+ 
+@@ -127,6 +128,15 @@ BOOL CALayerCanPresentOnOwnPlane(CALayer *layer, CALayer *root) {
+     if (CGRectIsEmpty(frame))
+         return NO;
+ 
++    // A plane shows its frames stretched over the whole layer. Another place for them (contentsGravity) is the same only
++    // where they have the layer's size anyway.
++    if ([layer isKindOfClass: [CAMetalLayer class]] && ![[layer contentsGravity] isEqualToString: kCAGravityResize]) {
++        CGSize drawable = [(CAMetalLayer *) layer drawableSize];
++        CGFloat scale = [layer contentsScale] > 0 ? [layer contentsScale] : 1;
++        if (fabs(drawable.width - frame.size.width * scale) >= 1 || fabs(drawable.height - frame.size.height * scale) >= 1)
++            return NO;
++    }
++
+     // What is drawn over the layer: its own sublayers first.
+     for (CALayer *child in [layer sublayers])
+         if (subtreeDrawsInRect(child, root, frame))
+diff --git a/src/external/cocotron/QuartzCore/CAMetalLayer.mm b/src/external/cocotron/QuartzCore/CAMetalLayer.mm
+index 0d28440..54d39e8 100644
+--- a/src/external/cocotron/QuartzCore/CAMetalLayer.mm
++++ b/src/external/cocotron/QuartzCore/CAMetalLayer.mm
+@@ -48,6 +48,7 @@
+ #include "CAMetalLogLimiter.h"
+ 
+ #import "CALayerInternal.h"
++extern "C" CGRect CAContentsRectForGravity(NSString *gravity, CGRect rect, CGSize size); // CARenderer.m
+ 
+ static void reportGLErrors(void) {
+ #if 0
+@@ -121,6 +122,7 @@ static const char kCAMetalLayerInternalKey = 0;
+ 					[internal setBounds:NS_EXTRA(CALayer, self)->_bounds];
+ 				}
+ 				[internal setContentsScale:NS_EXTRA(CALayer, self)->_contentsScale];
++				[internal setContentsGravity:NS_EXTRA(CALayer, self)->_contentsGravity];
+ 				objc_setAssociatedObject(self, &kCAMetalLayerInternalKey, internal, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ 				[internal release];
+ 			}
+@@ -177,6 +179,14 @@ static const char kCAMetalLayerInternalKey = 0;
+ 	}
+ }
+ 
++- (void)setContentsGravity:(CALayerContentsGravity)gravity
++{
++	[super setContentsGravity:gravity];
++	if ([self class] != [CAMetalLayerInternal class]) {
++		[[self _metalInternal] setContentsGravity:gravity];
++	}
++}
++
+ - (void)_setContext:(CALayerContext *)context
+ {
+ 	[super _setContext:context];
+@@ -1771,10 +1781,13 @@ static CFStringRef defaultColorspaceName(MTLPixelFormat pixelFormat)
+ 		0, flipped ? 1.0f : 0.0f,
+ 		1, flipped ? 1.0f : 0.0f,
+ 	};
+-	const GLfloat vertices[4 * 2] = {0, 0, (GLfloat) bounds.size.width, 0,
+-									 0, (GLfloat) bounds.size.height,
+-									 (GLfloat) bounds.size.width,
+-									 (GLfloat) bounds.size.height};
++	// The drawable lies in the bounds as any contents do. OpenJDK asks for the top left corner: its drawable is as tall as
++	// the whole window, and what it leaves empty for the title bar hangs out at the bottom.
++	const CGFloat scale = [self contentsScale] > 0 ? [self contentsScale] : 1;
++	const CGRect place = CAContentsRectForGravity([self contentsGravity], CGRectMake(0, 0, bounds.size.width, bounds.size.height),
++		CGSizeMake(_drawableSize.width / scale, _drawableSize.height / scale));
++	const GLfloat left = place.origin.x, low = place.origin.y, right = CGRectGetMaxX(place), high = CGRectGetMaxY(place);
++	const GLfloat vertices[4 * 2] = {left, low, right, low, left, high, right, high};
+ 
+ 	GLint prevEnvMode = GL_MODULATE;
+ 	glGetTexEnviv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, &prevEnvMode);
+diff --git a/src/external/cocotron/tests/quartzcore-metal-layer-gravity.m b/src/external/cocotron/tests/quartzcore-metal-layer-gravity.m
+new file mode 100644
+index 0000000..bc0611e
+--- /dev/null
++++ b/src/external/cocotron/tests/quartzcore-metal-layer-gravity.m
+@@ -0,0 +1,261 @@
++// A CAMetalLayer's drawable lies in the layer where contentsGravity says, as a plain layer's contents do. OpenJDK's layer asks for
++// the top left corner; its window came out squeezed, with a black strip as tall as the title bar at the bottom.
++// Each case is a Metal layer beside a plain layer that shows the same picture. Needs a display and a Metal device.
++#define GL_GLEXT_PROTOTYPES 1
++#import <AppKit/AppKit.h>
++#import <Metal/Metal.h>
++#import <OpenGL/OpenGL.h>
++#import <OpenGL/gl.h>
++#import <OpenGL/glext.h>
++#import <QuartzCore/QuartzCore.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++@interface CALayer (MetalFlipTestPrivate)
++- (id) _context;
++@end
++@interface NSObject (MetalFlipTestContext)
++- (CGLContextObj) glContext;
++- (void) prepareRender;
++@end
++
++static int gFailures = 0;
++static id<MTLDevice> gDevice = nil;
++static id<MTLCommandQueue> gQueue = nil;
++
++static void expect(BOOL ok, const char *what) {
++    printf("%s %s\n", ok ? "PASS" : "FAIL", what);
++    if (!ok)
++        gFailures++;
++}
++
++static void spin(NSTimeInterval seconds) {
++    [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: seconds]];
++}
++
++static id<MTLTexture> makeSourceTexture(BOOL clearOnly) {
++    MTLTextureDescriptor *desc = [MTLTextureDescriptor
++            texture2DDescriptorWithPixelFormat: MTLPixelFormatBGRA8Unorm width: 64 height: 64 mipmapped: NO];
++    desc.storageMode = MTLStorageModeShared;
++    desc.usage = MTLTextureUsageShaderRead;
++    id<MTLTexture> tex = [gDevice newTextureWithDescriptor: desc];
++    uint8_t px[64 * 64 * 4];
++    for (int y = 0; y < 64; y++) {
++        for (int x = 0; x < 64; x++) {
++            uint8_t *p = px + (y * 64 + x) * 4;
++            if (clearOnly) {
++                p[0] = p[1] = p[2] = p[3] = 0;
++            } else {
++                p[0] = (y < 32) ? 0 : 255; p[1] = 0; p[2] = (y < 32) ? 255 : 0; p[3] = 255;
++            }
++        }
++    }
++    [tex replaceRegion: MTLRegionMake2D(0, 0, 64, 64) mipmapLevel: 0 withBytes: px bytesPerRow: 64 * 4];
++    return [tex autorelease];
++}
++
++static CGImageRef makeRefImage(void) {
++    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
++    uint8_t px[64 * 64 * 4];
++    for (int y = 0; y < 64; y++) {
++        for (int x = 0; x < 64; x++) {
++            uint8_t *p = px + (y * 64 + x) * 4;
++            p[0] = (y < 32) ? 255 : 0; p[1] = 0; p[2] = (y < 32) ? 0 : 255; p[3] = 255;
++        }
++    }
++    CGContextRef ctx = CGBitmapContextCreate(px, 64, 64, 8, 64 * 4, cs, kCGImageAlphaPremultipliedLast);
++    CGImageRef img = CGBitmapContextCreateImage(ctx);
++    CGContextRelease(ctx);
++    CGColorSpaceRelease(cs);
++    return img;
++}
++
++static void configureMetalLayer(CAMetalLayer *ml, CGRect frame) {
++    ml.device = gDevice;
++    ml.pixelFormat = MTLPixelFormatBGRA8Unorm;
++    ml.framebufferOnly = NO;
++    ml.drawableSize = CGSizeMake(64, 64);
++    ml.frame = frame;
++}
++
++static BOOL presentSource(CAMetalLayer *ml, id<MTLTexture> src) {
++    id<CAMetalDrawable> dr = [ml nextDrawable];
++    if (dr == nil)
++        return NO;
++    id<MTLCommandBuffer> cb = [gQueue commandBuffer];
++    id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
++    [bl copyFromTexture: src sourceSlice: 0 sourceLevel: 0 sourceOrigin: MTLOriginMake(0, 0, 0)
++             sourceSize: MTLSizeMake(64, 64, 1) toTexture: dr.texture
++       destinationSlice: 0 destinationLevel: 0 destinationOrigin: MTLOriginMake(0, 0, 0)];
++    [bl endEncoding];
++    [cb presentDrawable: dr];
++    [cb commit];
++    [cb waitUntilCompleted];
++    return YES;
++}
++
++static id gPrevForceGL = nil;
++
++static void restoreForceGLDefault(void) {
++    @autoreleasepool {
++        NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
++        if (gPrevForceGL != nil)
++            [ud setObject: gPrevForceGL forKey: @"CAMetalLayerForceOpenGL"];
++        else
++            [ud removeObjectForKey: @"CAMetalLayerForceOpenGL"];
++        [ud synchronize];
++        [gPrevForceGL release];
++        gPrevForceGL = nil;
++    }
++}
++
++static BOOL renderTreeIntoBufferExt(CALayer *root, CAMetalLayer *ml, uint8_t *outRGBA,
++                                    BOOL forceReplaceEnv, GLint *outEnvAfter) {
++    id layerCtx = [root _context];
++    if (layerCtx == nil)
++        return NO;
++    CGLContextObj glCtx = [layerCtx glContext];
++    if (glCtx == NULL)
++        return NO;
++
++    CGLContextObj prev = CGLGetCurrentContext();
++    CGLSetCurrentContext(glCtx);
++
++    if ([ml respondsToSelector: @selector(prepareRender)])
++        [ml prepareRender];
++
++    GLuint fbo = 0, rbo = 0;
++    GLint prevFBO = 0, prevViewport[4] = {0, 0, 0, 0};
++    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFBO);
++    glGetIntegerv(GL_VIEWPORT, prevViewport);
++
++    glGenFramebuffers(1, &fbo);
++    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
++    glGenRenderbuffers(1, &rbo);
++    glBindRenderbuffer(GL_RENDERBUFFER, rbo);
++    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 128, 128);
++    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rbo);
++
++    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
++        glBindFramebuffer(GL_FRAMEBUFFER, prevFBO);
++        glDeleteRenderbuffers(1, &rbo); glDeleteFramebuffers(1, &fbo);
++        CGLSetCurrentContext(prev);
++        return NO;
++    }
++
++    glViewport(0, 0, 128, 128);
++    glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); glOrtho(0, 128, 0, 128, -1, 1);
++    glMatrixMode(GL_MODELVIEW);  glPushMatrix(); glLoadIdentity();
++
++    GLint savedEnvMode = GL_MODULATE;
++    glGetTexEnviv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, &savedEnvMode);
++    if (forceReplaceEnv)
++        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
++
++    CARenderer *renderer = [CARenderer rendererWithCGLContext: glCtx options: nil];
++    renderer.bounds = CGRectMake(0, 0, 128, 128);
++    renderer.layer = root;
++    [renderer render];
++    glFinish();
++
++    if (outEnvAfter != NULL)
++        glGetTexEnviv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, outEnvAfter);
++    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, savedEnvMode);
++
++    glPixelStorei(GL_PACK_ALIGNMENT, 1);
++    glReadPixels(0, 0, 128, 128, GL_RGBA, GL_UNSIGNED_BYTE, outRGBA);
++
++    glMatrixMode(GL_MODELVIEW); glPopMatrix();
++    glMatrixMode(GL_PROJECTION); glPopMatrix();
++    glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
++    glBindFramebuffer(GL_FRAMEBUFFER, prevFBO);
++    glDeleteRenderbuffers(1, &rbo); glDeleteFramebuffers(1, &fbo);
++    CGLSetCurrentContext(prev);
++    return YES;
++}
++
++static BOOL renderTreeIntoBuffer(CALayer *root, CAMetalLayer *ml, uint8_t *outRGBA) {
++    return renderTreeIntoBufferExt(root, ml, outRGBA, NO, NULL);
++}
++
++// OpenGL glReadPixels row 0 is the visual bottom; row 127 is the visual top.
++static const uint8_t *pxAt(const uint8_t *rgba, int x, int yFromVisualTop) {
++    int glY = 127 - yFromVisualTop;
++    return rgba + (glY * 128 + x) * 4;
++}
++
++
++@interface LayerOfAnApp : CAMetalLayer @end // as most programs have it
++@implementation LayerOfAnApp @end
++
++int main(void) {
++    setvbuf(stdout, NULL, _IONBF, 0);
++    @autoreleasepool {
++        NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
++        gPrevForceGL = [[ud objectForKey: @"CAMetalLayerForceOpenGL"] retain];
++        atexit(restoreForceGLDefault);
++        [ud setBool: YES forKey: @"CAMetalLayerForceOpenGL"];
++        [ud synchronize];
++        gDevice = MTLCreateSystemDefaultDevice();
++        if (gDevice == nil) {
++            printf("SKIP: no Metal device\n");
++            return 0;
++        }
++        gQueue = [gDevice newCommandQueue];
++        [NSApplication sharedApplication];
++        NSWindow *win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 128, 128) styleMask: NSWindowStyleMaskBorderless
++                                                      backing: NSBackingStoreBuffered defer: NO];
++        [win setReleasedWhenClosed: NO];
++        NSView *host = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 128, 128)];
++        [host setWantsLayer: YES];
++        [win setContentView: host];
++        [win orderFront: nil];
++        spin(0.15);
++
++        id<MTLTexture> source = makeSourceTexture(NO);
++        CGImageRef image = makeRefImage();
++        CGColorRef white = CGColorCreateGenericRGB(1, 1, 1, 1);
++        static uint8_t buf[128 * 128 * 4];
++        NSArray *gravities = @[kCAGravityResize, kCAGravityResizeAspect, kCAGravityResizeAspectFill, kCAGravityCenter, kCAGravityTop, kCAGravityBottom, kCAGravityLeft,
++            kCAGravityRight, kCAGravityTopLeft, kCAGravityTopRight, kCAGravityBottomLeft, kCAGravityBottomRight];
++        // 64 x 64 pixels in a layer of 40 x 30 (they stick out), and in one of 60 x 90 at two pixels a point (they leave some free)
++        const struct { CGSize size; CGFloat scale; } sizes[] = {{{40, 30}, 1}, {{60, 90}, 2}};
++        for (int s = 0; s < 2; s++) for (int flipped = 0; flipped < 2; flipped++) for (int own = 0; own < 2; own++) for (NSString *gravity in gravities) {
++            CALayer *root = [CALayer layer];
++            root.frame = CGRectMake(0, 0, 128, 128);
++            root.backgroundColor = white;
++            CAMetalLayer *metal = own ? [LayerOfAnApp layer] : [CAMetalLayer layer];
++            CALayer *plain = [CALayer layer];
++            CALayer *shown[2] = {metal, plain};
++            configureMetalLayer(metal, CGRectMake(0, 0, sizes[s].size.width, sizes[s].size.height));
++            plain.contents = (id) image;
++            for (int i = 0; i < 2; i++) { // each half of the root cuts off what sticks out of it
++                CALayer *half = [CALayer layer];
++                half.frame = CGRectMake(64 * i, 0, 64, 128);
++                half.masksToBounds = YES;
++                half.geometryFlipped = flipped;
++                shown[i].contentsScale = sizes[s].scale;
++                shown[i].contentsGravity = gravity;
++                shown[i].frame = CGRectMake(2, 18, sizes[s].size.width, sizes[s].size.height);
++                [half addSublayer: shown[i]];
++                [root addSublayer: half];
++            }
++            metal.drawableSize = CGSizeMake(64, 64);
++            [host setLayer: root];
++            spin(0.1);
++            BOOL rendered = presentSource(metal, source) && renderTreeIntoBuffer(root, metal, buf);
++            int differ = 0, colored = 0;
++            for (int y = 0; y < 128; y++) for (int x = 0; x < 64; x++) {
++                const uint8_t *a = pxAt(buf, x, y), *b = pxAt(buf, x + 64, y);
++                if (abs(a[0] - b[0]) > 40 || abs(a[1] - b[1]) > 40 || abs(a[2] - b[2]) > 40) differ++;
++                if (b[1] < 40) colored++;
++            }
++            char msg[160];
++            snprintf(msg, sizeof(msg), "%s, %g x %g at %g%s%s: %d pixels differ from a plain layer's %d", [gravity UTF8String], sizes[s].size.width, sizes[s].size.height,
++                     sizes[s].scale, flipped ? ", flipped" : "", own ? ", a class of its own" : "", differ, colored);
++            expect(rendered && colored > 0 && differ <= 100, msg); // an edge may be rounded otherwise
++        }
++        printf(gFailures ? "%d failures\n" : "metal layer gravity: ok\n", gFailures);
++    }
++    return gFailures ? 1 : 0;
++}

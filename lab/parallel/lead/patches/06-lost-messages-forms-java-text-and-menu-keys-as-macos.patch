@@ -1,0 +1,508 @@
+diff --git a/src/external/cocotron/AppKit/NSApplication.m b/src/external/cocotron/AppKit/NSApplication.m
+index d9db590..449a5c9 100644
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -2916,12 +2916,16 @@ static BOOL activationInProgress;
+     [self activateIgnoringOtherApps: NO];
+ }
+ 
++static BOOL resignPending, resignForced; // see -_resignIfNoWindowIsActive
++
+ // The other way round of -activateIgnoringOtherApps:. The focus goes to nobody, until the user or another application takes it.
+ - (void) deactivate {
+     if (![self isActive])
+         return;
+     [_keyWindow resignKeyWindow];
+-    [self _resignActive];
++    resignPending = YES;
++    resignForced = YES;
++    [self _resignIfNoWindowIsActive];
+ }
+ 
+ // Cooperative activation: an application tells the system that another one
+diff --git a/src/external/cocotron/AppKit/NSForm.m b/src/external/cocotron/AppKit/NSForm.m
+index d6ee5a0..6b8d2aa 100644
+--- a/src/external/cocotron/AppKit/NSForm.m
++++ b/src/external/cocotron/AppKit/NSForm.m
+@@ -26,6 +26,22 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ @implementation NSForm
+ 
+++ (Class) cellClass {
++    return [NSFormCell class];
++}
++
++- (instancetype) initWithFrame: (NSRect) frame {
++    if ((self = [super initWithFrame: frame]) != nil)
++        [self setCellClass: [NSFormCell class]];
++    return self;
++}
++
++// GUESS: entries stand below each other in one column, which a form made in a program gets with its first entry (without it the entries were lost).
++- (void) _makeColumn {
++    if ([self numberOfColumns] == 0)
++        [self renewRows: [self numberOfRows] columns: 1];
++}
++
+ - (void) resizeWithOldSuperviewSize: (NSSize) oldSize {
+     [super resizeWithOldSuperviewSize: oldSize];
+ 
+@@ -166,6 +182,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (NSFormCell *) addEntry: (NSString *) title {
++    [self _makeColumn];
+     [self addRow];
+     [[[self cells] lastObject] setTitle: title];
+ 
+@@ -173,6 +190,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (NSFormCell *) insertEntry: (NSString *) title atIndex: (NSInteger) index {
++    [self _makeColumn];
+     [self insertRow: index];
+     [[self cellAtRow: index column: 0] setTitle: title];
+ 
+diff --git a/src/external/cocotron/AppKit/NSFormCell.m b/src/external/cocotron/AppKit/NSFormCell.m
+index 6f57abd..79065b2 100644
+--- a/src/external/cocotron/AppKit/NSFormCell.m
++++ b/src/external/cocotron/AppKit/NSFormCell.m
+@@ -67,9 +67,13 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     return copy;
+ }
+ 
++- init {
++    return [self initTextCell: @""]; // an entry is a text, not a picture
++}
++
+ - initTextCell: (NSString *) value {
+-    [super initTextCell: value];
+-    NSUnimplementedMethod();
++    self = [super initTextCell: value];
++    [self setEditable: YES]; // GUESS: an entry of a new form can be typed into; not yet asked of macOS (tests/appkit-form-select-text.m)
+     return self;
+ }
+ 
+diff --git a/src/external/cocotron/AppKit/NSKeyEquivalentMatching.h b/src/external/cocotron/AppKit/NSKeyEquivalentMatching.h
+index 5d42ba1..c947965 100644
+--- a/src/external/cocotron/AppKit/NSKeyEquivalentMatching.h
++++ b/src/external/cocotron/AppKit/NSKeyEquivalentMatching.h
+@@ -55,15 +55,7 @@ static inline BOOL NSKeyEquivalentMatchesEvent(NSString *key, NSUInteger itemMas
+             characters = cased;
+     }
+ 
+-    if ([key isEqualToString: characters])
+-        return YES;
+-    // A menu writes the two Delete keys otherwise than their events do: the Delete key is U+0008 (NSBackspaceCharacter) and its event
+-    // says U+007F, the forward one is U+007F (NSDeleteCharacter) and its event says NSDeleteFunctionKey. Documented: -[NSMenuItem keyEquivalent].
+-    // Test: tests/appkit-menu-plain-key-equivalents.m
+-    if ([key length] != 1 || [characters length] != 1)
+-        return NO;
+-    unichar wanted = [key characterAtIndex: 0], pressed = [characters characterAtIndex: 0];
+-    return (wanted == 0x0008 && pressed == 0x007F) || (wanted == 0x007F && pressed == NSDeleteFunctionKey);
++    return [key isEqualToString: characters];
+ }
+ 
+ // Whether the equivalent has an upper and a lower case (a letter; a multi-character key or one like the German sharp s,
+@@ -98,6 +90,12 @@ static inline BOOL NSKeyEquivalentMatchesCGEvent(NSString *key, NSUInteger itemM
+         unichar c = [key length] == 1 ? [key characterAtIndex: 0] : 0;
+         if (c >= 0xF700 && c <= 0xF8FF && !(itemMask & NSShiftKeyMask) != !([event modifierFlags] & NSShiftKeyMask))
+             return NO;
++        // The Delete key: its event says U+007F, a menu writes it U+0008 (NSBackspaceCharacter), and an item that says U+007F is never run by the
++        // keyboard. A hand-made event is compared as it is. Observed on macOS 27.3.1 (parallel/lead/results-on-macos.txt, to-the-lead.md of the lab).
++        if (c == 0x0008 || c == 0x007F)
++            return c == 0x0008 && [[event charactersIgnoringModifiers] isEqualToString: @"\x7f"] &&
++                   (itemMask & (NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask | NSShiftKeyMask)) ==
++                       ([event modifierFlags] & (NSCommandKeyMask | NSAlternateKeyMask | NSControlKeyMask | NSShiftKeyMask));
+         return NSKeyEquivalentMatchesEvent(key, itemMask, event);
+     }
+ 
+diff --git a/src/external/cocotron/AppKit/NSMatrix.m b/src/external/cocotron/AppKit/NSMatrix.m
+index 8dda0a3..b2306d0 100644
+--- a/src/external/cocotron/AppKit/NSMatrix.m
++++ b/src/external/cocotron/AppKit/NSMatrix.m
+@@ -1092,6 +1092,16 @@ static char cellToolTipKey, hasCellToolTipsKey, cellToolTipTagKey;
+                    length: [[cell stringValue] length]];
+ }
+ 
++// Documented: selects the text of the cell there and gives it back, or nil if it can't be selected or edited.
++- (id) selectTextAtRow: (NSInteger) row column: (NSInteger) column {
++    NSCell *cell = [self cellAtRow: row column: column];
++
++    if (cell == nil || ![cell isEnabled] || ![cell isEditable])
++        return nil;
++    [self _selectTextCell: cell];
++    return cell;
++}
++
+ - (void) _editTextCell: (NSCell *) cell
+                    row: (NSInteger) row
+                 column: (NSInteger) column
+diff --git a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m
+index 9dcb90e..f93d250 100644
+--- a/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m
++++ b/src/external/cocotron/AppKit/NSMenu.subproj/NSMenu.m
+@@ -1126,6 +1126,19 @@ static BOOL validateItem(NSMenu *menu, NSMenuItem *item) {
+     return NO;
+ }
+ 
++static void updateForKeySearch(NSMenu *menu) {
++    if (![NS_EXTRA(NSMenu, menu)->_delegate respondsToSelector: @selector(menuHasKeyEquivalent:forEvent:target:action:)])
++        askDelegateToUpdate(menu);
++}
++
++static void updateAllForKeySearch(NSMenu *menu) {
++    if (menu == nil)
++        return;
++    updateForKeySearch(menu);
++    for (NSMenuItem *item in [NSArray arrayWithArray: NS_EXTRA(NSMenu, menu)->_itemArray])
++        updateAllForKeySearch([item submenu]);
++}
++
+ // QUIRK: the search for a key equivalent never sends -menuNeedsUpdate: to a delegate that has an answer of its own. It asks for
+ // -menuHasKeyEquivalent:forEvent:target:action: first (this menu's delegate and those below it, then again by each
+ // submenu that is searched), then validates the items of the menu that enables its items itself, then walks them
+@@ -1138,15 +1151,28 @@ static BOOL validateItem(NSMenu *menu, NSMenuItem *item) {
+     if ([self _delegateHandlesKeyEquivalent: event])
+         return YES;
+ 
+-    // A delegate without -menuHasKeyEquivalent:forEvent:target:action: fills its menu before the search looks into it (NSMenuDelegate: "If the
+-    // delegate does not define this method, the menu is populated to find out if any items have a matching key equivalent"), so that keys and
+-    // states of the items are those of now. Evidence: border recordings of 11 Electron apps on macOS 27.3.1 (menuNeedsUpdate: comes inside
+-    // -[NSMenu performKeyEquivalent:] for each submenu in turn; not for the main menu itself, whose delegate was set too).
++    // Before the search for a key of the keyboard, every menu below is brought up to date by its delegate, also those after the one that takes
++    // the key; an event made with +keyEventWithType:... updates none. A delegate with -menuHasKeyEquivalent:forEvent:target:action: is asked that
++    // instead (NSMenuDelegate). Observed on macOS 27.3.1: probe with events of both kinds ("update bar, update File, update Edit, File command";
++    // the application's main menu itself isn't updated), and border recordings of 11 Electron apps.
+     // Test: tests/appkit-menu-key-equivalent-fills-the-menu.m
+-    if ([self supermenu] != nil &&
+-        ![NS_EXTRA(NSMenu, self)->_delegate respondsToSelector: @selector(menuHasKeyEquivalent:forEvent:target:action:)])
+-        askDelegateToUpdate(self);
++    static BOOL searching;
++    if (!searching && [event _storedCGEvent] != NULL) {
++        searching = YES;
++        @try {
++            if (self != [NSApp mainMenu])
++                updateForKeySearch(self);
++            for (NSMenuItem *item in [NSArray arrayWithArray: NS_EXTRA(NSMenu, self)->_itemArray])
++                updateAllForKeySearch([item submenu]);
++            return [self _searchKeyEquivalent: event];
++        } @finally {
++            searching = NO;
++        }
++    }
++    return [self _searchKeyEquivalent: event];
++}
+ 
++- (BOOL) _searchKeyEquivalent: (NSEvent *) event {
+     // The items are validated first, and an action or a validation may change the menu: the walk goes over a copy.
+     NSArray *items = [NSArray arrayWithArray: NS_EXTRA(NSMenu, self)->_itemArray];
+ 
+diff --git a/src/external/cocotron/QuartzCore/CARenderer.m b/src/external/cocotron/QuartzCore/CARenderer.m
+index b260fb6..bf61f3c 100644
+--- a/src/external/cocotron/QuartzCore/CARenderer.m
++++ b/src/external/cocotron/QuartzCore/CARenderer.m
+@@ -81,6 +81,10 @@ NS_EXTRA_SYNTHESIZE_RETAIN(CARenderer, layer, _rootLayer, CALayer *, layer, setL
+     NS_EXTRA(CARenderer, self)->_clearsToTransparent = value;
+ }
+ 
++- (void) _setCompositesOnly: (BOOL) value {
++    NS_EXTRA(CARenderer, self)->_compositesOnly = value;
++}
++
+ - (void) _setBackdropImage: (CGImageRef) image {
+     if (image != NULL)
+         CGImageRetain(image);
+@@ -1702,7 +1706,9 @@ static void displayLayerTreeIfNeeded(CALayer *layer, const CALayerPlace *place,
+ }
+ 
+ - (void) render {
+-    [NS_EXTRA(CARenderer, self)->_rootLayer layoutIfNeeded];
++    BOOL compositesOnly = NS_EXTRA(CARenderer, self)->_compositesOnly;
++    if (!compositesOnly)
++        [NS_EXTRA(CARenderer, self)->_rootLayer layoutIfNeeded];
+     // The frame's time, or for a picture outside of a frame, as when a view is displayed, this moment.
+     CFTimeInterval time = NS_EXTRA(CARenderer, self)->_inFrame ? NS_EXTRA(CARenderer, self)->_frameTime
+                                                                 : CACurrentMediaTime();
+@@ -1713,7 +1719,7 @@ static void displayLayerTreeIfNeeded(CALayer *layer, const CALayerPlace *place,
+     CALayer *root = NS_EXTRA(CARenderer, self)->_rootLayer;
+     CALayerPlace place;
+     CALayerPlaceOfRoot(&place, time, [root.superlayer contentsAreFlipped]);
+-    if (root != nil)
++    if (root != nil && !compositesOnly)
+         displayLayerTreeIfNeeded(root, &place, shown,
+                                  shown.size.width > 0 && viewport[2] > 0 ? viewport[2] / shown.size.width : 1);
+ 
+diff --git a/src/external/cocotron/QuartzCore/include/QuartzCore/CARenderer.h b/src/external/cocotron/QuartzCore/include/QuartzCore/CARenderer.h
+index ec64020..840415f 100644
+--- a/src/external/cocotron/QuartzCore/include/QuartzCore/CARenderer.h
++++ b/src/external/cocotron/QuartzCore/include/QuartzCore/CARenderer.h
+@@ -25,6 +25,7 @@ CA_EXPORT NSString *const kCARendererColorSpace;
+         // Between -beginFrameAtTime:timeStamp: and -endFrame: the frame's time.
+         CFTimeInterval _frameTime;
+         BOOL _inFrame;
++        BOOL _compositesOnly;
+     NS_EXTRA_IVARS_END(CARenderer)
+ }
+ 
+diff --git a/src/external/cocotron/tests/appkit-apple-event-handler-raises.m b/src/external/cocotron/tests/appkit-apple-event-handler-raises.m
+new file mode 100644
+index 0000000..c6a6658
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-apple-event-handler-raises.m
+@@ -0,0 +1,37 @@
++// Standalone AppKit regression: an exception in the handler of an Apple event is reported (-[NSApplication reportException:]) and the
++// application goes on. GUESS from how NSApplication treats exceptions in other events: not yet asked of macOS.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int reported;
++
++@interface Application : NSApplication
++@end
++@implementation Application
++- (void) reportException: (NSException *) exception {
++    reported++;
++}
++- (void) take: (NSAppleEventDescriptor *) event reply: (NSAppleEventDescriptor *) reply {
++    [NSException raise: NSInvalidArgumentException format: @"on purpose"];
++}
++@end
++
++int main(void) {
++    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
++    [Application sharedApplication];
++    NSAppleEventManager *manager = [NSAppleEventManager sharedAppleEventManager];
++    [manager setEventHandler: NSApp andSelector: @selector(take:reply:) forEventClass: 'tesT' andEventID: 'rais'];
++    NSAppleEventDescriptor *event = [NSAppleEventDescriptor appleEventWithEventClass: 'tesT' eventID: 'rais' targetDescriptor: [NSAppleEventDescriptor nullDescriptor] returnID: kAutoGenerateReturnID transactionID: kAnyTransactionID];
++    BOOL raised = NO;
++    OSErr answer = noErr;
++    @try {
++        AppleEvent reply = {typeNull, NULL};
++        answer = [manager dispatchRawAppleEvent: [event aeDesc] withRawReply: &reply handlerRefCon: 0];
++    } @catch (id e) {
++        raised = YES;
++    }
++    BOOL ok = !raised && reported == 1 && answer != noErr && [manager currentAppleEvent] == nil;
++    printf(ok ? "OK\n" : "FAIL: raised %d, reported %d, answer %d\n", raised, reported, answer);
++    [pool drain];
++    return !ok;
++}
+diff --git a/src/external/cocotron/tests/appkit-form-select-text.m b/src/external/cocotron/tests/appkit-form-select-text.m
+new file mode 100644
+index 0000000..5e2eac9
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-form-select-text.m
+@@ -0,0 +1,41 @@
++// Standalone AppKit regression: messages that Darling sent itself and nothing answered (compat/shape/unkept.py): -[NSForm selectTextAtIndex:]
++// by way of the documented -[NSMatrix selectTextAtRow:column:], and -[NSApplication deactivate], ended the program with "unrecognized selector".
++// The expected answers follow the documentation of NSMatrix and NSForm from memory; macOS hasn't been asked yet.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++
++static void expect(BOOL ok, const char *what) {
++    if (!ok) {
++        failures++;
++        printf("FAIL: %s\n", what);
++    }
++}
++
++int main(void) {
++    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
++    [NSApplication sharedApplication];
++    NSWindow *window = [[[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 300, 200) styleMask: NSTitledWindowMask backing: NSBackingStoreBuffered defer: NO] autorelease];
++    NSForm *form = [[[NSForm alloc] initWithFrame: NSMakeRect(10, 10, 280, 100)] autorelease];
++    [form addEntry: @"Name"];
++    [form addEntry: @"Street"];
++    [[form cellAtIndex: 1] setStringValue: @"Long Lane"];
++    [[window contentView] addSubview: form];
++    [window makeKeyAndOrderFront: nil];
++
++    [form selectTextAtIndex: 1];
++    expect([form indexOfSelectedItem] == 1, "the entry is selected");
++    expect(NSEqualRanges([[form currentEditor] selectedRange], NSMakeRange(0, 9)), "and its whole text");
++    expect([form selectTextAtRow: 5 column: 0] == nil, "there is nothing to select beyond the last row");
++
++    [NSApp finishLaunching];
++    [NSApp activateIgnoringOtherApps: YES];
++    [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.3]];
++    [NSApp deactivate];
++
++    [pool drain];
++    if (failures == 0)
++        printf("OK\n");
++    return failures != 0;
++}
+diff --git a/src/external/cocotron/tests/appkit-list-page-keys.m b/src/external/cocotron/tests/appkit-list-page-keys.m
+index 46496a7..573ba9e 100644
+--- a/src/external/cocotron/tests/appkit-list-page-keys.m
++++ b/src/external/cocotron/tests/appkit-list-page-keys.m
+@@ -31,7 +31,7 @@ int main(void) { @autoreleasepool {
+     scroll = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 200, 300)]; [scroll setHasVerticalScroller: YES];
+     table = [[NSTableView alloc] initWithFrame: NSMakeRect(0, 0, 180, 300)]; [table setHeaderView: nil];
+     NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier: @"a"]; [table addTableColumn: column];
+-    [table setDataSource: [Rows new]]; [scroll setDocumentView: table]; [[window contentView] addSubview: scroll]; [table reloadData]; [window makeFirstResponder: table];
++    [table setDataSource: [Rows new]]; [scroll setDocumentView: table]; [[window contentView] addSubview: scroll]; [table reloadData]; [window makeKeyAndOrderFront: nil]; [window makeFirstResponder: table]; // (macOS 27.3.1 doesn't scroll in a window that isn't shown)
+     [table selectRowIndexes: [NSIndexSet indexSetWithIndex: 1] byExtendingSelection: NO];
+     [table scrollRowToVisible: 100]; same("control: the list scrolls by program", top() > 300 ? @"yes" : @"no", @"yes");
+     [table scrollRowToVisible: 0]; CGFloat start = top();
+diff --git a/src/external/cocotron/tests/appkit-menu-key-equivalent-fills-the-menu.m b/src/external/cocotron/tests/appkit-menu-key-equivalent-fills-the-menu.m
+index 48235df..2052533 100644
+--- a/src/external/cocotron/tests/appkit-menu-key-equivalent-fills-the-menu.m
++++ b/src/external/cocotron/tests/appkit-menu-key-equivalent-fills-the-menu.m
+@@ -1,18 +1,21 @@
+-// A menu whose delegate has -menuNeedsUpdate: and no -menuHasKeyEquivalent:forEvent:target:action: is brought up to date before a key is looked
+-// for in it: a command that just became possible runs at once, one that has a new key answers to the new one. A delegate that has
+-// -menuHasKeyEquivalent:... is asked that and nothing else (appkit-menu-key-equivalent-after-update.m).
+-// Evidence: documentation of NSMenuDelegate, and border recordings of 11 Electron apps on macOS 27.3.1 (parallel/laws, "menuNeedsUpdate:").
++// Before a key of the keyboard is looked for in a menu, every menu whose delegate has -menuNeedsUpdate: and no
++// -menuHasKeyEquivalent:forEvent:target:action: is brought up to date, also those after the one that takes the key: a command that just became
++// possible runs at once, one that has a new key answers to the new one. An event made with +keyEventWithType: updates nothing.
++// Expected values observed on macOS 27.3.1 (26C91): "update bar, update File, update Edit, File command" for an event made with
++// CGEventCreateKeyboardEvent, nothing for a hand-made one; an item that is off runs nothing.
+ #import <AppKit/AppKit.h>
+ #include <stdio.h>
+ static int failures; static NSMutableArray *heard;
+ static void same(const char *what, id got, id want) { BOOL y = got == want || [got isEqual: want]; if (!y) failures++; printf("%s %s", y ? "ok" : "FAIL", what); if (!y) printf(": %s, expected %s", [[got description] UTF8String], [[want description] UTF8String]); printf("\n"); }
+ @interface Filler : NSObject <NSMenuDelegate> { @public BOOL ready; NSString *key; } @end
+ @implementation Filler
+-- (void) menuNeedsUpdate: (NSMenu *) m { [heard addObject: [@"update " stringByAppendingString: [m title]]]; NSMenuItem *i = [m itemAtIndex: 0]; [i setEnabled: ready]; if (key) [i setKeyEquivalent: key]; }
++- (void) menuNeedsUpdate: (NSMenu *) m { [heard addObject: [@"update " stringByAppendingString: [m title]]]; if ([[m title] isEqual: @"bar"]) return; NSMenuItem *i = [m itemAtIndex: 0]; [i setEnabled: ready]; if (key) [i setKeyEquivalent: key]; }
+ - (void) act: (NSMenuItem *) i { [heard addObject: [i title]]; }
+ @end
+-static NSArray *press(NSMenu *m, NSString *k) {
+-    [heard removeAllObjects]; NSEvent *e = [NSEvent keyEventWithType: NSEventTypeKeyDown location: NSZeroPoint modifierFlags: NSEventModifierFlagCommand timestamp: 1 windowNumber: 0 context: nil characters: k charactersIgnoringModifiers: k isARepeat: NO keyCode: 0];
++static NSArray *press(NSMenu *m, CGKeyCode code, NSString *byHand) {
++    [heard removeAllObjects]; NSEvent *e;
++    if (byHand) e = [NSEvent keyEventWithType: NSEventTypeKeyDown location: NSZeroPoint modifierFlags: NSEventModifierFlagCommand timestamp: 1 windowNumber: 0 context: nil characters: byHand charactersIgnoringModifiers: byHand isARepeat: NO keyCode: code];
++    else { CGEventRef c = CGEventCreateKeyboardEvent(NULL, code, true); CGEventSetFlags(c, kCGEventFlagMaskCommand); e = [NSEvent eventWithCGEvent: c]; CFRelease(c); }
+     [m performKeyEquivalent: e]; return [[heard copy] autorelease];
+ }
+ int main(void) { @autoreleasepool {
+@@ -21,10 +24,11 @@ int main(void) { @autoreleasepool {
+         NSMenu *m = [[NSMenu alloc] initWithTitle: name]; [m setAutoenablesItems: NO]; NSMenuItem *i = [m addItemWithTitle: [name stringByAppendingString: @" command"] action: @selector(act:) keyEquivalent: [name isEqual: @"File"] ? @"s" : @"c"];
+         [i setTarget: f]; [i setEnabled: NO]; [m setDelegate: f]; [[bar addItemWithTitle: name action: NULL keyEquivalent: @""] setSubmenu: m];
+     }
+-    f->ready = YES;
+-    same("a command that has become possible runs", press(bar, @"s"), (@[ @"update File", @"File command" ]));
+-    same("the menus are filled in their order, until one takes the key", press(bar, @"c"), (@[ @"update File", @"update Edit", @"Edit command" ]));
+-    f->ready = NO; same("one that has become impossible doesn't", press(bar, @"s"), (@[ @"update File" ]));
+-    f->ready = YES; f->key = @"n"; same("a new key works at once", press(bar, @"n"), (@[ @"update File", @"File command" ]));
++    NSArray *all = @[ @"update bar", @"update File", @"update Edit" ]; f->ready = YES; // key codes: 1 is S, 8 is C, 45 is N
++    same("an event made by hand updates nothing", press(bar, 1, @"s"), @[]);
++    same("a command that has become possible runs, after all menus were filled", press(bar, 1, nil), [all arrayByAddingObject: @"File command"]);
++    same("one in the second menu too", press(bar, 8, nil), [all arrayByAddingObject: @"Edit command"]);
++    f->ready = NO; same("one that has become impossible doesn't", press(bar, 1, nil), all);
++    f->ready = YES; f->key = @"n"; same("a new key works at once", press(bar, 45, nil), [all arrayByAddingObject: @"File command"]);
+     printf("%d failures\n", failures);
+ } return failures != 0; }
+diff --git a/src/external/cocotron/tests/appkit-menu-plain-key-equivalents.m b/src/external/cocotron/tests/appkit-menu-plain-key-equivalents.m
+index bea5e2a..cbd066f 100644
+--- a/src/external/cocotron/tests/appkit-menu-plain-key-equivalents.m
++++ b/src/external/cocotron/tests/appkit-menu-plain-key-equivalents.m
+@@ -51,7 +51,8 @@ int main(void) { @autoreleasepool {
+     same("F5 from the keyboard", sent(real(96, fn)), @"Refresh");
+     same("Shift-F5 from the keyboard", sent(real(96, fn | NSEventModifierFlagShift)), @"Back");
+     same("Space in a view that doesn't take it", sent(key(' ', 0, 49)), @"Play");
+-    same("Delete in a view that doesn't take it", sent(key(0x7F, 0, 51)), @"Remove");
++    same("Delete from the keyboard, in a view that doesn't take it", sent(real(51, 0)), @"Remove"); // the item's key is U+0008, the event's U+007F (macOS 27.3.1)
++    same("a hand-made Delete is compared as it is", sent(key(0x7F, 0, 51)), @"nothing");
+     [window makeFirstResponder: text]; [text setString: @"a"]; [text setSelectedRange: NSMakeRange(1, 0)];
+     same("Space in a text runs no command", sent(key(' ', 0, 49)), @"nothing"); same("it types", [text string], @"a ");
+     same("F5 works from a text too", sent(key(NSF5FunctionKey, fn, 96)), @"Refresh");
+diff --git a/src/external/cocotron/tests/quartzcore-context-render-pending.m b/src/external/cocotron/tests/quartzcore-context-render-pending.m
+new file mode 100644
+index 0000000..6e9c3c7
+--- /dev/null
++++ b/src/external/cocotron/tests/quartzcore-context-render-pending.m
+@@ -0,0 +1,14 @@
++// Standalone regression: -[CALayerContext renderPendingPresents] tells its renderer with -_setCompositesOnly: to draw what is there without
++// laying out or displaying again. The method was lost when two repairs were joined, and applications ended with "unrecognized selector" (Halloy).
++#import <QuartzCore/QuartzCore.h>
++#include <stdio.h>
++
++@interface CARenderer (Darling)
++- (void) _setCompositesOnly: (BOOL) value;
++@end
++
++int main(void) {
++    BOOL there = [CARenderer instancesRespondToSelector: @selector(_setCompositesOnly:)];
++    printf(there ? "OK\n" : "FAIL: CARenderer has no -_setCompositesOnly:\n");
++    return !there;
++}
+diff --git a/src/external/foundation/src/NSAppleEventManagerHandlers.m b/src/external/foundation/src/NSAppleEventManagerHandlers.m
+index 6d3048f..0f0dc26 100644
+--- a/src/external/foundation/src/NSAppleEventManagerHandlers.m
++++ b/src/external/foundation/src/NSAppleEventManagerHandlers.m
+@@ -24,6 +24,7 @@
+ #include "CFOnce.h"
+ #import <Foundation/NSAppleEventDescriptor.h>
+ #import <Foundation/NSDictionary.h>
++#import <Foundation/NSException.h>
+ #import <Foundation/NSString.h>
+ #import <Foundation/NSThread.h>
+ #import <Foundation/NSLock.h>
+@@ -121,6 +122,16 @@ static OSErr handleAppleEvent(const AppleEvent *event, AppleEvent *reply, SRefCo
+         [threadInfo setObject: replyDescriptor forKey: kCurrentReplyKey];
+         @try {
+             [record->target performSelector: record->selector withObject: eventDescriptor withObject: replyDescriptor];
++        } @catch (NSException *exception) {
++            // GUESS, not observed on macOS: in an application the event has failed and the application goes on, as -[NSApplication run] does with
++            // any other event (-reportException:). A program without NSApplication gets the exception as before.
++            // Test: cocotron/tests/appkit-apple-event-handler-raises.m
++            Class application = NSClassFromString(@"NSApplication");
++            id shared = [application respondsToSelector: @selector(sharedApplication)] ? [application performSelector: @selector(sharedApplication)] : nil;
++            if (![shared respondsToSelector: @selector(reportException:)])
++                @throw;
++            [shared performSelector: @selector(reportException:) withObject: exception];
++            err = errAEEventFailed;
+         } @finally {
+             if (previousEvent) [threadInfo setObject: previousEvent forKey: kCurrentEventKey];
+             else [threadInfo removeObjectForKey: kCurrentEventKey];
+diff --git a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSFont.h b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSFont.h
+index 47cafba..05ff1b9 100644
+--- a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSFont.h
++++ b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSFont.h
+@@ -41,7 +41,7 @@ bool JRSFontStyleUsesFractionalMetrics(JRSFontRenderingStyle style);
+ bool JRSFontStyleIsAntialiased(JRSFontRenderingStyle style);
+ 
+ // The box of each glyph and its advance, with the font's size of 1 point or whatever it has, carried by the transform to pixels.
+-void JRSFontGetBoundingBoxesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,
++CGRect JRSFontGetBoundingBoxesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,
+         const CGGlyph glyphs[], size_t count, CGRect boxes[]);
+ void JRSFontGetAdvancesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,
+         const CGGlyph glyphs[], size_t count, CGSize advances[]);
+diff --git a/src/frameworks/JavaRuntimeSupport/src/JRSFont.m b/src/frameworks/JavaRuntimeSupport/src/JRSFont.m
+index 1359f6d..7ca2935 100644
+--- a/src/frameworks/JavaRuntimeSupport/src/JRSFont.m
++++ b/src/frameworks/JavaRuntimeSupport/src/JRSFont.m
+@@ -78,12 +78,15 @@ bool JRSFontStyleIsAntialiased(JRSFontRenderingStyle style)
+     return (style & StyleAntialiased) != 0;
+ }
+ 
+-void JRSFontGetBoundingBoxesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,
++// It returns a rectangle: compiled OpenJDK 25 (libawt_lwawt.dylib, CGGlyphImages_GetGlyphMetrics) hands over the place for one before the
++// arguments and doesn't read it. GUESS: the box around all of them, as CTFontGetBoundingRectsForGlyphs gives.
++CGRect JRSFontGetBoundingBoxesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,
+         const CGGlyph glyphs[], size_t count, CGRect boxes[])
+ {
+     if (font == NULL || glyphs == NULL || boxes == NULL || count == 0)
+-        return;
++        return CGRectZero;
+     CTFontGetBoundingRectsForGlyphs(font, kCTFontOrientationDefault, glyphs, boxes, count);
++    CGRect all = CGRectNull;
+     for (size_t i = 0; i < count; i++) {
+         if (CGRectIsNull(boxes[i]) || CGRectIsEmpty(boxes[i])) {
+             boxes[i] = CGRectZero; // a space
+@@ -93,7 +96,9 @@ void JRSFontGetBoundingBoxesForGlyphsAndStyle(CTFontRef font, const CGAffineTran
+             boxes[i] = CGRectApplyAffineTransform(boxes[i], *transform);
+         if (!(style & StyleFractional))
+             boxes[i] = CGRectIntegral(boxes[i]);
++        all = CGRectUnion(all, boxes[i]);
+     }
++    return CGRectIsNull(all) ? CGRectZero : all;
+ }
+ 
+ void JRSFontGetAdvancesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,

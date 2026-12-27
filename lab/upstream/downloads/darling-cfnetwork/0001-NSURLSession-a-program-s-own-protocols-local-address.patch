@@ -1,0 +1,1361 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:42:36 +0000
+Subject: [PATCH] NSURLSession: a program's own protocols, local addresses, and
+ downloads that go on
+
+---
+ include/CFNetwork/NSCFURLSession.h   |  13 +
+ src/CMakeLists.txt                   |   1 +
+ src/URL/NSCFURLSession.m             | 530 +++++++++++++++++++++++++--
+ src/URL/NSURLSessionProtocols.h      |  21 ++
+ src/URL/NSURLSessionProtocols.m      | 345 +++++++++++++++++
+ tests/nsurlsession-download-resume.m | 161 ++++++++
+ 6 files changed, 1035 insertions(+), 36 deletions(-)
+ create mode 100644 src/URL/NSURLSessionProtocols.h
+ create mode 100644 src/URL/NSURLSessionProtocols.m
+ create mode 100644 tests/nsurlsession-download-resume.m
+
+diff --git a/include/CFNetwork/NSCFURLSession.h b/include/CFNetwork/NSCFURLSession.h
+index 6d42b4c..44484f0 100644
+--- a/include/CFNetwork/NSCFURLSession.h
++++ b/include/CFNetwork/NSCFURLSession.h
+@@ -5,6 +5,7 @@
+ #import "NSURLSessionTLS.h"
+ #import "NSURLSessionUploadStream.h"
+ 
++@class NSURLProtocol;
+ @class _NSHSTSStorage, NSURLCredential, NSHTTPCookieStorage, NSURLSessionTaskMetrics, NSOperationQueue, NSString, NSData, NSSet, NSDictionary, NSMutableSet, NSMutableData, NSMutableArray, NSLock, NSHTTPURLResponse;
+ 
+ // Concrete classes behind the abstract NSURLSession API. Instance variables
+@@ -181,7 +182,11 @@ __attribute__((visibility("hidden")))
+     BOOL _transferDoneWhileAwaiting;
+     int _doneCode;
+     void (^_bodyObserver)(int64_t received, int64_t expected);
++    BOOL (^_bodySink)(NSData *data); // takes the body in place of _receivedData; NO stops the transfer
+     _NSURLSessionTaskSettings *_settings;
++    // What loads the request in place of libcurl, and what it said while the task was suspended or waited for its delegate.
++    NSURLProtocol *_protocol;
++    NSMutableArray *_protocolEvents;
+ }
+ 
+ - (id)_initWithSession:(__NSCFURLSession *)session request:(NSURLRequest *)request identifier:(NSUInteger)identifier completionHandler:(void (^)(NSData *data, NSURLResponse *response, NSError *error))completionHandler;
+@@ -216,9 +221,17 @@ __attribute__((visibility("hidden")))
+     float _priority;
+     id <NSURLSessionTaskDelegate> _delegate;
+     _NSURLSessionTaskSettings *_settings;
++    // The file that the body goes to as it arrives. The transport thread writes it; the rest looks after the transfer ended.
++    NSString *_partialPath;
++    int _partialFile;         // -1: not open
++    int64_t _resumeOffset;    // what an earlier task had received
++    int64_t _reported, _reportedAt; // how far the delegate knows, and when it heard (ms)
++    BOOL _bodyBegan;
++    void (^_resumeDataHandler)(NSData *resumeData);
+ }
+ 
+ - (id)_initWithSession:(__NSCFURLSession *)session request:(NSURLRequest *)request identifier:(NSUInteger)identifier completionHandler:(DownloadTaskCompletionHandler)completionHandler;
++- (id)_initWithSession:(__NSCFURLSession *)session request:(NSURLRequest *)request resumeInfo:(NSDictionary *)info identifier:(NSUInteger)identifier completionHandler:(DownloadTaskCompletionHandler)completionHandler;
+ 
+ @end
+ 
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index b389939..ef2f941 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -107,6 +107,7 @@ set(cfnetwork_sources
+ 	URL/NSHSTSStorage.m
+ 	URL/NSCFURLSession.m
+ 	URL/NSURLSessionCurl.m
++	URL/NSURLSessionProtocols.m
+ 	URL/NSURLSessionUploadStream.c
+ 	URL/NSURLSessionTLS.c
+ 	URL/NSURLSessionHTTPAuth.c
+diff --git a/src/URL/NSCFURLSession.m b/src/URL/NSCFURLSession.m
+index f7a8465..70e661c 100644
+--- a/src/URL/NSCFURLSession.m
++++ b/src/URL/NSCFURLSession.m
+@@ -13,6 +13,8 @@
+ #import "NSCFURLSession.h"
+ #import "NSURLSessionCurl.h"
+ #import "NSURLSessionCurlErrors.h"
++#import "NSURLSessionProtocols.h"
++#import "NSURLProtocolInternal.h"
+ #import "NSURLRequestInternal.h"
+ #import <CFNetwork/CFNSURLConnection.h>
+ 
+@@ -28,6 +30,7 @@
+ #import <Foundation/NSDateInterval.h>
+ #import <Foundation/NSDictionary.h>
+ #import <Foundation/NSError.h>
++#import <Foundation/NSFileManager.h>
+ #import <Foundation/NSHTTPCookie.h>
+ #import <Foundation/NSHTTPCookieStorage.h>
+ #import <Foundation/NSException.h>
+@@ -35,6 +38,7 @@
+ #import <Foundation/NSOperation.h>
+ #import <Foundation/NSPathUtilities.h>
+ #import <Foundation/NSProcessInfo.h>
++#import <Foundation/NSPropertyList.h>
+ #import <Foundation/NSSet.h>
+ #import <Foundation/NSString.h>
+ #import <Foundation/NSURL.h>
+@@ -44,10 +48,16 @@
+ #import <Foundation/NSStream.h>
+ #include <CoreFoundation/CFRunLoop.h>
+ #include <dispatch/dispatch.h>
++#include <errno.h>
++#include <fcntl.h>
+ #include <mach-o/dyld.h>
+ #include <math.h>
++#include <stdio.h>
+ #include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
+ #include <sys/utsname.h>
++#include <unistd.h>
+ 
+ // swift-corelibs-foundation's limit; Apple does not document one.
+ static const NSUInteger kMaximumRedirects = 20;
+@@ -84,6 +94,7 @@ static void deliverMetrics(__NSCFURLSession *session, NSURLSessionTask *task, NS
+ - (id)_delegateForTask:(NSURLSessionTask *)task respondingTo:(SEL)selector;
+ - (void)_addDelegateBlock:(void (^)(void))block;
+ - (void)_taskDidFinish:(NSURLSessionTask *)task;
++- (NSArray *)_protocolClasses;
+ @end
+ 
+ // Scheduling takes over the stream's delegate, and an NSInputStream subclass
+@@ -105,6 +116,7 @@ static NSString * const kBodyStreamMode = @"org.darlinghq.NSURLSession.bodyStrea
+ 
+ @interface __NSCFURLSessionDataTask () <_NSURLSessionCurlTransfer, NSStreamDelegate>
+ - (void)_setBodyObserver:(void (^)(int64_t received, int64_t expected))observer;
++- (void)_setBodySink:(BOOL (^)(NSData *data))sink;
+ - (void)_receivedHeaderLine:(const char *)bytes length:(size_t)length;
+ - (size_t)_receivedBody:(const char *)bytes length:(size_t)length;
+ - (void)_uploadedBytes:(int64_t)uploaded;
+@@ -116,8 +128,131 @@ static NSString * const kBodyStreamMode = @"org.darlinghq.NSURLSession.bodyStrea
+ - (void)_redirectDecided:(NSURLRequest *)request response:(NSHTTPURLResponse *)response;
+ - (void)_offerChallenge:(NSArray *)spaces index:(NSUInteger)index response:(NSHTTPURLResponse *)response;
+ - (void)_expireChallenge:(NSUInteger)serial;
++- (void)_loadRequest:(NSURLRequest *)request withProtocolClass:(Class)protocolClass;
++- (void)_protocol:(NSURLProtocol *)protocol says:(void (^)(void))event;
++- (void)_performProtocolEvents;
++- (void)_stopProtocol;
++- (void)_protocolRedirectsTo:(NSURLRequest *)request response:(NSURLResponse *)response;
++- (void)_protocolOffersChallenge:(NSURLAuthenticationChallenge *)challenge;
+ @end
+ 
++@interface NSURLConnection (LoaderRunLoop)
+++ (CFRunLoopRef)resourceLoaderRunLoop;
++@end
++
++// Protocol objects run on a thread of the URL loading system that has a run loop, in which they may schedule what they need.
++static void performOnLoader(void (^block)(void))
++{
++    CFRunLoopRef loop = [NSURLConnection resourceLoaderRunLoop];
++    CFRunLoopPerformBlock(loop, kCFRunLoopDefaultMode, block);
++    CFRunLoopWakeUp(loop);
++}
++
++// Hands what a protocol object says to its task, on the transport thread like everything else that a transfer brings.
++@interface _NSURLSessionProtocolClient : NSObject <_NSURLProtocolPacedClient> {
++    __NSCFURLSessionDataTask *_task;
++}
++- (id)initWithTask:(__NSCFURLSessionDataTask *)task;
++@end
++
++@implementation _NSURLSessionProtocolClient
++
++- (id)initWithTask:(__NSCFURLSessionDataTask *)task
++{
++    self = [super init];
++    if (self != nil)
++        _task = [task retain];
++    return self;
++}
++
++- (void)dealloc
++{
++    [_task release];
++    [super dealloc];
++}
++
++- (void)URLProtocol:(NSURLProtocol *)protocol wasRedirectedToRequest:(NSURLRequest *)request redirectResponse:(NSURLResponse *)redirectResponse
++{
++    [_task _protocol:protocol says:^{
++        [_task _protocolRedirectsTo:request response:redirectResponse];
++    }];
++}
++
++- (void)URLProtocol:(NSURLProtocol *)protocol cachedResponseIsValid:(NSCachedURLResponse *)cachedResponse
++{
++    [self URLProtocol:protocol didReceiveResponse:[cachedResponse response] cacheStoragePolicy:NSURLCacheStorageNotAllowed];
++    [self URLProtocol:protocol didLoadData:[cachedResponse data]];
++    [self URLProtocolDidFinishLoading:protocol];
++}
++
++- (void)URLProtocol:(NSURLProtocol *)protocol didReceiveResponse:(NSURLResponse *)response cacheStoragePolicy:(NSURLCacheStoragePolicy)policy
++{
++    [_task _protocol:protocol says:^{
++        [_task _deliverResponse:response];
++    }];
++}
++
++- (void)URLProtocol:(NSURLProtocol *)protocol didLoadData:(NSData *)data
++{
++    NSData *copy = [data copy];
++    [_task _protocol:protocol says:^{
++        [_task _deliverData:copy];
++    }];
++    [copy release];
++}
++
++- (void)URLProtocolDidFinishLoading:(NSURLProtocol *)protocol
++{
++    [_task _protocol:protocol says:^{
++        [_task _finishWithError:nil];
++    }];
++}
++
++- (void)URLProtocol:(NSURLProtocol *)protocol didFailWithError:(NSError *)error
++{
++    [_task _protocol:protocol says:^{
++        [_task _finishWithError:error != nil ? error : [_task _errorWithCode:NSURLErrorUnknown description:nil]];
++    }];
++}
++
++- (void)URLProtocol:(NSURLProtocol *)protocol didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge
++{
++    [_task _protocol:protocol says:^{
++        [_task _protocolOffersChallenge:challenge];
++    }];
++}
++
++- (void)URLProtocol:(NSURLProtocol *)protocol didCancelAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge
++{
++}
++
++- (void)_URLProtocol:(NSURLProtocol *)protocol performWhenTaken:(void (^)(void))block
++{
++    [_task _protocol:protocol says:block];
++}
++
++@end
++
++// What it takes to go on with a download later: a property list that programs hand back unread.
++static NSString * const kResumeVersion = @"DarlingDownloadResumeVersion";
++static NSString * const kResumeURL = @"URL";
++static NSString * const kResumeHeaders = @"Headers";
++static NSString * const kResumePath = @"PartialFile";
++static NSString * const kResumeValidator = @"Validator"; // the entity tag or the date of what was being loaded
++
++static NSDictionary *resumeInfoFromData(NSData *data)
++{
++    id info = data != nil ? [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL] : nil;
++    if (![info isKindOfClass:[NSDictionary class]] || ![[info objectForKey:kResumeVersion] isEqual:@1])
++        return nil;
++    for (NSString *key in @[kResumeURL, kResumePath, kResumeValidator])
++    {
++        if (![[info objectForKey:key] isKindOfClass:[NSString class]])
++            return nil;
++    }
++    return [[info objectForKey:kResumeHeaders] isKindOfClass:[NSDictionary class]] ? info : nil;
++}
++
+ @implementation __NSCFURLSession
+ 
+ @synthesize delegateQueue = _delegateQueue;
+@@ -166,6 +301,18 @@ static NSString * const kBodyStreamMode = @"org.darlinghq.NSURLSession.bodyStrea
+     _isSharedSession = YES;
+ }
+ 
++// The program's own, in the order in which they are asked. The ones registered for the whole program count for the shared session, others have
++// what their configuration says; a background session, which goes on without the program, has none.
++- (NSArray *)_protocolClasses
++{
++    if ([_configuration identifier] != nil)
++        return nil;
++    NSArray *own = [_configuration protocolClasses];
++    if (!_isSharedSession)
++        return own;
++    return own != nil ? [own arrayByAddingObjectsFromArray:[NSURLProtocol _registeredClasses]] : [NSURLProtocol _registeredClasses];
++}
++
+ - (NSURLSessionConfiguration *)configuration
+ {
+     return [[_configuration copy] autorelease];
+@@ -267,6 +414,11 @@ static NSString * const kBodyStreamMode = @"org.darlinghq.NSURLSession.bodyStrea
+ }
+ 
+ - (NSURLSessionDownloadTask *)downloadTaskWithRequest:(NSURLRequest *)request completionHandler:(DownloadTaskCompletionHandler)completionHandler
++{
++    return [self _downloadTaskWithRequest:request resumeInfo:nil completionHandler:completionHandler];
++}
++
++- (NSURLSessionDownloadTask *)_downloadTaskWithRequest:(NSURLRequest *)request resumeInfo:(NSDictionary *)info completionHandler:(DownloadTaskCompletionHandler)completionHandler
+ {
+     if (request == nil)
+     {
+@@ -281,7 +433,7 @@ static NSString * const kBodyStreamMode = @"org.darlinghq.NSURLSession.bodyStrea
+     NSUInteger ident = _nextTaskIdentifier++;
+     [_lock unlock];
+ 
+-    __NSCFURLSessionDownloadTask *task = [[__NSCFURLSessionDownloadTask alloc] _initWithSession:self request:request identifier:ident completionHandler:completionHandler];
++    __NSCFURLSessionDownloadTask *task = [[__NSCFURLSessionDownloadTask alloc] _initWithSession:self request:request resumeInfo:info identifier:ident completionHandler:completionHandler];
+ 
+     [_lock lock];
+     [_tasks addObject:task];
+@@ -304,9 +456,22 @@ static NSString * const kBodyStreamMode = @"org.darlinghq.NSURLSession.bodyStrea
+     return [self downloadTaskWithURL:url completionHandler:nil];
+ }
+ 
++// The resume data is what -cancelByProducingResumeData: made. Data from elsewhere makes a task that
++// fails, as one without an address does; if only the partial file is gone, the download starts from the beginning.
+ - (NSURLSessionDownloadTask *)downloadTaskWithResumeData:(NSData *)resumeData completionHandler:(DownloadTaskCompletionHandler)completionHandler
+ {
+-    return [self downloadTaskWithRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"about:blank"]] completionHandler:completionHandler];
++    NSDictionary *info = resumeInfoFromData(resumeData);
++    NSURL *url = info != nil ? [NSURL URLWithString:[info objectForKey:kResumeURL]] : nil;
++    if (url == nil)
++    {
++        NSLog(@"-[NSURLSession downloadTaskWithResumeData:]: this isn't data to go on with a download");
++        return [self downloadTaskWithRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"about:blank"]] completionHandler:completionHandler];
++    }
++    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
++    NSDictionary *headers = [info objectForKey:kResumeHeaders];
++    for (NSString *name in headers)
++        [request setValue:[headers objectForKey:name] forHTTPHeaderField:name];
++    return [self _downloadTaskWithRequest:request resumeInfo:info completionHandler:completionHandler];
+ }
+ 
+ - (NSURLSessionDownloadTask *)downloadTaskWithResumeData:(NSData *)resumeData
+@@ -665,6 +830,7 @@ static BOOL isSameOrigin(NSURL *a, NSURL *b)
+     [_pendingHeaderLines release];
+     [_receivedData release];
+     [_bodyObserver release];
++    [_bodySink release];
+     [_redirectBody release];
+     [_redirectRequest release];
+     [_redirectResponse release];
+@@ -677,6 +843,8 @@ static BOOL isSameOrigin(NSURL *a, NSURL *b)
+     [_delegate release];
+     [_settings release];
+     free(_curlErrorBuffer);
++    [_protocol release];
++    [_protocolEvents release];
+     [super dealloc];
+ }
+ 
+@@ -846,6 +1014,8 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+ 
+ - (void)_updatePause
+ {
++    if (_protocol != nil)
++        [self _performProtocolEvents];
+     if (_easy == NULL)
+         return;
+     BOOL suspended;
+@@ -885,8 +1055,104 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+     _upload.waiting = 0;
+ }
+ 
++- (void)_loadRequest:(NSURLRequest *)request withProtocolClass:(Class)protocolClass
++{
++    _NSURLSessionProtocolClient *client = [[_NSURLSessionProtocolClient alloc] initWithTask:self];
++    NSCachedURLResponse *cached = [[[self _configuration] URLCache] cachedResponseForRequest:request];
++    if ([protocolClass instancesRespondToSelector:@selector(initWithTask:cachedResponse:client:)])
++        _protocol = [[protocolClass alloc] initWithTask:self cachedResponse:cached client:client];
++    [client release];
++    if (_protocol == nil)
++    {
++        [self _finishWithError:[self _errorWithCode:NSURLErrorUnsupportedURL description:@"unsupported URL"]];
++        return;
++    }
++    NSURLProtocol *protocol = _protocol;
++    performOnLoader(^{
++        [protocol startLoading];
++    });
++}
++
++- (void)_protocol:(NSURLProtocol *)protocol says:(void (^)(void))event
++{
++    void (^copy)(void) = [[event copy] autorelease];
++    _NSURLSessionCurlPerform(^{
++        // One that was stopped has nothing more to say.
++        if (_finished || protocol != _protocol)
++            return;
++        if (_protocolEvents == nil)
++            _protocolEvents = [[NSMutableArray alloc] init];
++        [_protocolEvents addObject:copy];
++        [self _performProtocolEvents];
++    });
++}
++
++- (void)_performProtocolEvents
++{
++    while (!_finished && !_awaitingDisposition && [_protocolEvents count] != 0)
++    {
++        @synchronized(self)
++        {
++            if (_suspendCount > 0)
++                return;
++        }
++        void (^event)(void) = [[[_protocolEvents objectAtIndex:0] retain] autorelease];
++        [_protocolEvents removeObjectAtIndex:0];
++        event();
++    }
++}
++
++- (void)_stopProtocol
++{
++    if (_protocol == nil)
++        return;
++    NSURLProtocol *protocol = [_protocol autorelease];
++    _protocol = nil;
++    [_protocolEvents removeAllObjects];
++    performOnLoader(^{
++        [protocol stopLoading];
++    });
++}
++
++- (void)_protocolRedirectsTo:(NSURLRequest *)request response:(NSURLResponse *)response
++{
++    [self _stopProtocol];
++    _redirectRequest = [request retain];
++    _redirectResponse = (NSHTTPURLResponse *)[response retain];
++    [self _followRedirect];
++}
++
++- (void)_protocolOffersChallenge:(NSURLAuthenticationChallenge *)challenge
++{
++    void (^answer)(NSURLSessionAuthChallengeDisposition, NSURLCredential *) = ^(NSURLSessionAuthChallengeDisposition disposition, NSURLCredential *credential) {
++        performOnLoader(^{
++            id <NSURLAuthenticationChallengeSender> sender = [challenge sender];
++            if (disposition == NSURLSessionAuthChallengeUseCredential && credential != nil)
++                [sender useCredential:credential forAuthenticationChallenge:challenge];
++            else if (disposition == NSURLSessionAuthChallengeCancelAuthenticationChallenge)
++                [sender cancelAuthenticationChallenge:challenge];
++            else if (disposition == NSURLSessionAuthChallengeRejectProtectionSpace && [sender respondsToSelector:@selector(rejectProtectionSpaceAndContinueWithChallenge:)])
++                [sender rejectProtectionSpaceAndContinueWithChallenge:challenge];
++            else if (disposition == NSURLSessionAuthChallengePerformDefaultHandling && [sender respondsToSelector:@selector(performDefaultHandlingForAuthenticationChallenge:)])
++                [sender performDefaultHandlingForAuthenticationChallenge:challenge];
++            else
++                [sender continueWithoutCredentialForAuthenticationChallenge:challenge];
++        });
++    };
++    id delegate = [_session _delegateForTask:self respondingTo:@selector(URLSession:task:didReceiveChallenge:completionHandler:)];
++    if (delegate == nil)
++    {
++        answer(NSURLSessionAuthChallengePerformDefaultHandling, nil);
++        return;
++    }
++    [_session _addDelegateBlock:^{
++        [delegate URLSession:_session task:self didReceiveChallenge:challenge completionHandler:answer];
++    }];
++}
++
+ - (void)_abortTransfer
+ {
++    [self _stopProtocol];
+     if (_easy != NULL)
+         _NSURLSessionCurlRemoveHandle(_easy);
+     [self _releaseEasy];
+@@ -967,6 +1233,12 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+     _writePaused = NO;
+     _transferDoneWhileAwaiting = NO;
+ 
++    Class protocolClass = _NSURLSessionProtocolClass([_session _protocolClasses], self, request);
++    if (protocolClass != Nil)
++    {
++        [self _loadRequest:request withProtocolClass:protocolClass];
++        return;
++    }
+     NSURL *url = [request URL];
+     NSString *scheme = [[url scheme] lowercaseString];
+     if (!([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"]))
+@@ -1513,22 +1785,48 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+     [old release];
+ }
+ 
++- (void)_setBodySink:(BOOL (^)(NSData *data))sink
++{
++    BOOL (^old)(NSData *);
++    BOOL (^newCopy)(NSData *) = [sink copy];
++    @synchronized(self)
++    {
++        old = _bodySink;
++        _bodySink = newCopy;
++    }
++    [old release];
++}
++
+ - (void)_deliverData:(NSData *)data
+ {
+     int64_t received, expected;
+     void (^observer)(int64_t, int64_t) = nil;
++    BOOL (^sink)(NSData *) = nil;
+     @synchronized(self)
+     {
+         _countOfBytesReceived += [data length];
+         received = _countOfBytesReceived;
+         expected = _countOfBytesExpectedToReceive;
+         observer = [_bodyObserver retain];
++        sink = [_bodySink retain];
++    }
++    if (sink != nil && !sink(data))
++    {
++        [sink release];
++        [observer release];
++        [self _finishWithError:[self _errorWithCode:NSURLErrorCannotWriteToFile description:@"The downloaded file could not be written."]];
++        return;
+     }
+     if (observer != nil)
+     {
+         observer(received, expected);
+         [observer release];
+     }
++    if (sink != nil)
++    {
++        [sink release];
++        return;
++    }
+     if (_completionHandler != nil)
+     {
+         if (_receivedData == nil)
+@@ -1822,7 +2120,7 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+         [_error release];
+         _error = [error copy];
+     }
+-    if (_easy != NULL)
++    if (_easy != NULL || _protocol != nil)
+         [self _abortTransfer];
+ 
+     NSData *data = nil;
+@@ -1894,6 +2192,11 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+ @implementation __NSCFURLSessionDownloadTask
+ 
+ - (id)_initWithSession:(__NSCFURLSession *)session request:(NSURLRequest *)request identifier:(NSUInteger)identifier completionHandler:(DownloadTaskCompletionHandler)completionHandler
++{
++    return [self _initWithSession:session request:request resumeInfo:nil identifier:identifier completionHandler:completionHandler];
++}
++
++- (id)_initWithSession:(__NSCFURLSession *)session request:(NSURLRequest *)request resumeInfo:(NSDictionary *)info identifier:(NSUInteger)identifier completionHandler:(DownloadTaskCompletionHandler)completionHandler
+ {
+     self = [super init];
+     if (self) {
+@@ -1905,57 +2208,205 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+         _state = NSURLSessionTaskStateSuspended;
+         _priority = NSURLSessionTaskPriorityDefault;
+         _settings = [[_NSURLSessionTaskSettings alloc] init];
++        _partialFile = -1;
++
++        /* Go on behind what is there, if the server still has the same thing (RFC 9110, 13.1.5: If-Range). */
++        struct stat known;
++        NSString *path = [info objectForKey:kResumePath];
++        if (path != nil && stat([path fileSystemRepresentation], &known) == 0 && S_ISREG(known.st_mode) && known.st_size > 0) {
++            NSMutableURLRequest *rest = [[request mutableCopy] autorelease];
++            [rest setValue:[NSString stringWithFormat:@"bytes=%lld-", (long long)known.st_size] forHTTPHeaderField:@"Range"];
++            [rest setValue:[info objectForKey:kResumeValidator] forHTTPHeaderField:@"If-Range"];
++            request = rest;
++            _partialPath = [path copy];
++            _resumeOffset = known.st_size;
++        }
+ 
+         [self retain];
+         _innerTask = [[session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+-            [self _handleInnerCompletionWithData:data response:response error:error];
++            [self _handleInnerCompletionWithResponse:response error:error];
+             [self autorelease];
+         }] retain];
+         [(__NSCFURLSessionDataTask *)_innerTask _setMetricsReportedByOwner];
++        [(__NSCFURLSessionDataTask *)_innerTask _setBodySink:^BOOL(NSData *data) { return [self _writeBody:data]; }];
+         /* The delegate hears how far the download is; at most ten times a second, and
+            always the last piece. */
+-        if (_completionHandler == nil) {
+-            __block int64_t reported = 0;
+-            __block CFAbsoluteTime reportedAt = 0;
+-            [(__NSCFURLSessionDataTask *)_innerTask _setBodyObserver:^(int64_t received, int64_t expected) {
+-                CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+-                if (received != expected && now - reportedAt < 0.1)
+-                    return;
+-                id delegate = [session _delegateForTask:self respondingTo:@selector(URLSession:downloadTask:didWriteData:totalBytesWritten:totalBytesExpectedToWrite:)];
+-                if (delegate == nil)
+-                    return;
+-                int64_t written = received - reported;
+-                reported = received;
+-                reportedAt = now;
++        if (_completionHandler == nil)
++            [(__NSCFURLSessionDataTask *)_innerTask _setBodyObserver:^(int64_t received, int64_t expected) { [self _tellReceived:received expected:expected]; }];
++    }
++    return self;
++}
++
++- (void)_tellReceived:(int64_t)received expected:(int64_t)expected
++{
++    int64_t now = CFAbsoluteTimeGetCurrent() * 1000;
++    if (received != expected && now - _reportedAt < 100)
++        return;
++    __NSCFURLSession *session = _session;
++    id delegate = [session _delegateForTask:self respondingTo:@selector(URLSession:downloadTask:didWriteData:totalBytesWritten:totalBytesExpectedToWrite:)];
++    if (delegate == nil)
++        return;
++    int64_t written = received - _reported, offset = _resumeOffset;
++    _reported = received;
++    _reportedAt = now;
++    [session _addDelegateBlock:^{
++        [delegate URLSession:session downloadTask:self didWriteData:written totalBytesWritten:offset + received
++            totalBytesExpectedToWrite:expected >= 0 ? offset + expected : NSURLSessionTransferSizeUnknown];
++    }];
++}
++
++/* The body goes to a file as it arrives, so a download needs no memory of its size, and a part of it is worth keeping. */
++- (BOOL)_writeBody:(NSData *)data
++{
++    if (!_bodyBegan) {
++        _bodyBegan = YES;
++        [self _beginBody];
++    }
++    if (_partialFile < 0)
++        return NO;
++    const char *bytes = [data bytes];
++    size_t left = [data length];
++    while (left > 0) {
++        ssize_t n = write(_partialFile, bytes, left);
++        if (n < 0 && errno == EINTR)
++            continue;
++        if (n <= 0)
++            return NO;
++        bytes += n;
++        left -= n;
++    }
++    return YES;
++}
++
++- (void)_beginBody
++{
++    NSURLResponse *response = [_innerTask response];
++    NSInteger status = [response isKindOfClass:[NSHTTPURLResponse class]] ? [(NSHTTPURLResponse *)response statusCode] : 0;
++
++    if (_partialPath != nil) {
++        long long start = -1;
++        if (status == 206)
++            sscanf([[(NSHTTPURLResponse *)response valueForHTTPHeaderField:@"Content-Range"] UTF8String] ?: "", "bytes %lld-", &start);
++        _partialFile = open([_partialPath fileSystemRepresentation], O_WRONLY | O_CLOEXEC);
++        if (start == _resumeOffset && _partialFile >= 0 && lseek(_partialFile, 0, SEEK_END) == _resumeOffset) {
++            __NSCFURLSession *session = _session;
++            id delegate = _completionHandler == nil ? [session _delegateForTask:self respondingTo:@selector(URLSession:downloadTask:didResumeAtOffset:expectedTotalBytes:)] : nil;
++            int64_t offset = _resumeOffset, rest = [response expectedContentLength];
++            if (delegate != nil)
+                 [session _addDelegateBlock:^{
+-                    [delegate URLSession:session downloadTask:self didWriteData:written totalBytesWritten:received
+-                        totalBytesExpectedToWrite:expected >= 0 ? expected : NSURLSessionTransferSizeUnknown];
++                    [delegate URLSession:session downloadTask:self didResumeAtOffset:offset expectedTotalBytes:rest >= 0 ? offset + rest : NSURLSessionTransferSizeUnknown];
+                 }];
+-            }];
++            return;
+         }
++        /* The server sends everything again. */
++        _resumeOffset = 0;
++        if (_partialFile >= 0 && ftruncate(_partialFile, 0) == 0 && lseek(_partialFile, 0, SEEK_SET) == 0)
++            return;
++        [self _dropPartialFile];
+     }
+-    return self;
++    NSString *directory = NSTemporaryDirectory() ?: @"/tmp";
++    char *path = strdup([[directory stringByAppendingPathComponent:@"CFNetworkDownload_XXXXXX.tmp"] fileSystemRepresentation]);
++    _partialFile = mkstemps(path, 4);
++    if (_partialFile >= 0) {
++        fcntl(_partialFile, F_SETFD, FD_CLOEXEC);
++        _partialPath = [[[NSFileManager defaultManager] stringWithFileSystemRepresentation:path length:strlen(path)] copy];
++    }
++    free(path);
++}
++
++- (void)_closePartialFile
++{
++    if (_partialFile >= 0)
++        close(_partialFile);
++    _partialFile = -1;
+ }
+ 
+-- (void)_handleInnerCompletionWithData:(NSData *)data response:(NSURLResponse *)response error:(NSError *)error
++- (void)_dropPartialFile
+ {
+-    /* It holds this task: let go of it. */
++    [self _closePartialFile];
++    if (_partialPath != nil)
++        unlink([_partialPath fileSystemRepresentation]);
++    [_partialPath release];
++    _partialPath = nil;
++}
++
++/* What a later task needs to go on. Documented conditions: an HTTP GET request, a server that takes byte ranges, and an entity tag or
++   a date to know the same thing by. nil: it has to start again. */
++- (NSData *)_resumeData
++{
++    NSHTTPURLResponse *response = (NSHTTPURLResponse *)[_innerTask response];
++    NSString *method = [_originalRequest HTTPMethod];
++    if (!_bodyBegan || _partialPath == nil || ![response isKindOfClass:[NSHTTPURLResponse class]] || (method != nil && ![method isEqual:@"GET"]))
++        return nil;
++    NSInteger status = [response statusCode];
++    NSString *encoding = [response valueForHTTPHeaderField:@"Content-Encoding"];
++    if (!(status == 206 || (status == 200 && [[[response valueForHTTPHeaderField:@"Accept-Ranges"] lowercaseString] isEqual:@"bytes"])) ||
++        (encoding != nil && [encoding caseInsensitiveCompare:@"identity"] != NSOrderedSame))
++        return nil;
++    NSString *validator = [response valueForHTTPHeaderField:@"ETag"];
++    if (validator == nil || [validator hasPrefix:@"W/"])
++        validator = [response valueForHTTPHeaderField:@"Last-Modified"];
++    if (validator == nil)
++        return nil;
++    NSDictionary *info = @{kResumeVersion: @1, kResumeURL: [[_originalRequest URL] absoluteString], kResumeHeaders: [_originalRequest allHTTPHeaderFields] ?: @{},
++                           kResumePath: _partialPath, kResumeValidator: validator};
++    return [NSPropertyListSerialization dataWithPropertyList:info format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
++}
++
++- (void)cancelByProducingResumeData:(void (^)(NSData *resumeData))completionHandler
++{
++    BOOL running;
++    @synchronized(self) {
++        running = _innerTask != nil && [_innerTask state] != NSURLSessionTaskStateCompleted && _resumeDataHandler == nil;
++        if (running)
++            _resumeDataHandler = [(completionHandler ?: ^(NSData *data) {}) copy];
++    }
++    if (running)
++        [self cancel];
++    else if (completionHandler != nil)
++        [_session _addDelegateBlock:^{ completionHandler(nil); }];
++}
++
++- (void)_handleInnerCompletionWithResponse:(NSURLResponse *)response error:(NSError *)error
++{
++    /* They hold this task: let go of it. */
+     [(__NSCFURLSessionDataTask *)_innerTask _setBodyObserver:nil];
+-    _response = [response retain];
+-    _error = [error retain];
+-    _state = NSURLSessionTaskStateCompleted;
++    [(__NSCFURLSessionDataTask *)_innerTask _setBodySink:nil];
+ 
++    void (^resumeDataHandler)(NSData *) = nil;
++    @synchronized(self) {
++        resumeDataHandler = [_resumeDataHandler autorelease];
++        _resumeDataHandler = nil;
++    }
+     NSURL *tempURL = nil;
+-    if (error == nil && data != nil) {
+-        NSString *guid = [[NSProcessInfo processInfo] globallyUniqueString];
+-        NSString *tempDir = NSTemporaryDirectory();
+-        if (tempDir == nil)
+-            tempDir = @"/tmp";
+-        NSString *tempPath = [tempDir stringByAppendingPathComponent:guid];
+-        if ([data writeToFile:tempPath atomically:YES]) {
+-            tempURL = [NSURL fileURLWithPath:tempPath];
++    NSData *resumeData = nil;
++    if (error == nil) {
++        if (!_bodyBegan) /* an empty body */
++            [self _beginBody];
++        [self _closePartialFile];
++        if (_partialPath != nil)
++            tempURL = [NSURL fileURLWithPath:_partialPath];
++        else
++            error = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCannotCreateFile userInfo:nil];
++    } else {
++        /* Documented: the error of a download that can go on later has the data for it, except when the program only cancelled it. */
++        BOOL cancelled = [error code] == NSURLErrorCancelled && [[error domain] isEqual:NSURLErrorDomain];
++        if (resumeDataHandler != nil || !cancelled)
++            resumeData = [self _resumeData];
++        if (resumeData != nil) {
++            NSMutableDictionary *info = [NSMutableDictionary dictionaryWithDictionary:[error userInfo]];
++            [info setObject:resumeData forKey:NSURLSessionDownloadTaskResumeData];
++            error = [NSError errorWithDomain:[error domain] code:[error code] userInfo:info];
++            [self _closePartialFile];
++        } else {
++            [self _dropPartialFile];
+         }
+     }
++    _response = [response retain];
++    _error = [error retain];
++    _state = NSURLSessionTaskStateCompleted;
++    if (resumeDataHandler != nil)
++        resumeDataHandler(resumeData);
+ 
+     __NSCFURLSession *session = _session;
+     deliverMetrics(session, self, [(__NSCFURLSessionDataTask *)_innerTask _metrics]);
+@@ -1976,6 +2427,9 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+             [taskDelegate URLSession:session task:self didCompleteWithError:error];
+         }
+     }
++    /* Documented: the file is there until the handler or the delegate's method returns; whoever wants it has moved it by now. */
++    if (tempURL != nil)
++        [self _dropPartialFile];
+     [self setDelegate:nil];
+     [session _taskDidFinish:self];
+ }
+@@ -2050,11 +2504,12 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+ }
+ 
+ - (int64_t)countOfBytesReceived {
+-    return _innerTask ? [_innerTask countOfBytesReceived] : _countOfBytesReceived;
++    return _innerTask ? _resumeOffset + [_innerTask countOfBytesReceived] : _countOfBytesReceived;
+ }
+ 
+ - (int64_t)countOfBytesExpectedToReceive {
+-    return _innerTask ? [_innerTask countOfBytesExpectedToReceive] : _countOfBytesExpectedToReceive;
++    int64_t expected = _innerTask ? [_innerTask countOfBytesExpectedToReceive] : _countOfBytesExpectedToReceive;
++    return expected > 0 ? _resumeOffset + expected : expected;
+ }
+ 
+ - (void)dealloc {
+@@ -2067,6 +2522,9 @@ LOCKED_OBJECT_GETTER(id <NSURLSessionTaskDelegate>, delegate, _delegate)
+     [_taskDescription release];
+     [_delegate release];
+     [_settings release];
++    [self _closePartialFile];
++    [_partialPath release];
++    [_resumeDataHandler release];
+     [super dealloc];
+ }
+ 
+diff --git a/src/URL/NSURLSessionProtocols.h b/src/URL/NSURLSessionProtocols.h
+new file mode 100644
+index 0000000..78d6510
+--- /dev/null
++++ b/src/URL/NSURLSessionProtocols.h
+@@ -0,0 +1,21 @@
++// Copyright (C) 2026 Darling Developers
++//
++// What loads a session's request in place of the HTTP transport: the program's own NSURLProtocol classes, and for file:, data: and
++// about: addresses the classes in NSURLSessionProtocols.m, which are built the same way.
++
++#import <Foundation/NSURLProtocol.h>
++#import <Foundation/NSURLSession.h>
++
++@interface NSURLProtocol (SessionTasks)
+++ (BOOL)canInitWithTask:(NSURLSessionTask *)task;
++- (id)initWithTask:(NSURLSessionTask *)task cachedResponse:(NSCachedURLResponse *)cachedResponse client:(id <NSURLProtocolClient>)client;
++@property (readonly, copy) NSURLSessionTask *task;
++@end
++
++// A client that says when what it was given has been taken, so that a fast source doesn't fill the memory. Any other client takes at once.
++@protocol _NSURLProtocolPacedClient <NSURLProtocolClient>
++- (void)_URLProtocol:(NSURLProtocol *)protocol performWhenTaken:(void (^)(void))block;
++@end
++
++// The class that loads `request`, first of `classes` (the program's own, in their order), then of the ones here; Nil for the HTTP transport.
++CF_PRIVATE Class _NSURLSessionProtocolClass(NSArray *classes, NSURLSessionTask *task, NSURLRequest *request);
+diff --git a/src/URL/NSURLSessionProtocols.m b/src/URL/NSURLSessionProtocols.m
+new file mode 100644
+index 0000000..ea39fe5
+--- /dev/null
++++ b/src/URL/NSURLSessionProtocols.m
+@@ -0,0 +1,345 @@
++// Copyright (C) 2026 Darling Developers
++//
++// file:, data: and about: addresses for NSURLSession, and which protocol class gets a request.
++//
++// From Apple's documentation: NSURLSession supports the data, file, ftp, http and https schemes; a configuration's protocolClasses are asked
++// before the ones that are built in, in the order of the array; the first that says YES to canInitWithRequest: (or canInitWithTask:) gets
++// the request. The errors are the ones that NSURLError.h names for files: does not exist, is a directory, no permission to read.
++// data: addresses follow RFC 2397. A file whose name tells no type gets one by the start of its content, as in the MIME Sniffing standard
++// (https://mimesniff.spec.whatwg.org), which is all that is needed to tell HTML, text and anything else apart.
++
++#import "NSURLSessionProtocols.h"
++#import <Foundation/Foundation.h>
++#import <dispatch/dispatch.h>
++#import <objc/runtime.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++@interface NSURLFileTypeMappings : NSObject
+++ (NSURLFileTypeMappings *)sharedMappings;
++- (NSString *)MIMETypeForExtension:(NSString *)extension;
++@end
++
++static const size_t kFilePiece = 256 * 1024;
++
++@implementation NSURLProtocol (SessionTasks)
++
++static char taskKey;
++
+++ (BOOL)canInitWithTask:(NSURLSessionTask *)task
++{
++    return [self canInitWithRequest:[task currentRequest]];
++}
++
++- (id)initWithTask:(NSURLSessionTask *)task cachedResponse:(NSCachedURLResponse *)cachedResponse client:(id <NSURLProtocolClient>)client
++{
++    self = [self initWithRequest:[[self class] canonicalRequestForRequest:[task currentRequest]] cachedResponse:cachedResponse client:client];
++    if (self != nil)
++        objc_setAssociatedObject(self, &taskKey, task, OBJC_ASSOCIATION_RETAIN);
++    return self;
++}
++
++- (NSURLSessionTask *)task
++{
++    return objc_getAssociatedObject(self, &taskKey);
++}
++
++@end
++
++static NSError *errorForURL(NSURL *url, NSInteger code, NSString *description, int posixError)
++{
++    NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:description forKey:NSLocalizedDescriptionKey];
++    if (url != nil)
++    {
++        [info setObject:url forKey:NSURLErrorFailingURLErrorKey];
++        [info setObject:[url absoluteString] forKey:NSURLErrorFailingURLStringErrorKey];
++    }
++    if (posixError != 0)
++        [info setObject:[NSError errorWithDomain:NSPOSIXErrorDomain code:posixError userInfo:nil] forKey:NSUnderlyingErrorKey];
++    return [NSError errorWithDomain:NSURLErrorDomain code:code userInfo:info];
++}
++
++static BOOL hasScheme(NSURLRequest *request, NSString *scheme)
++{
++    NSString *own = [[request URL] scheme];
++    return own != nil && [own caseInsensitiveCompare:scheme] == NSOrderedSame;
++}
++
++@interface _NSURLSessionBuiltInProtocol : NSURLProtocol
++@end
++
++@implementation _NSURLSessionBuiltInProtocol
++
+++ (NSURLRequest *)canonicalRequestForRequest:(NSURLRequest *)request
++{
++    return request;
++}
++
++- (void)stopLoading
++{
++}
++
++- (void)_answerWithData:(NSData *)data MIMEType:(NSString *)type textEncodingName:(NSString *)encoding
++{
++    NSURLResponse *response = [[[NSURLResponse alloc] initWithURL:[[self request] URL] MIMEType:type expectedContentLength:[data length] textEncodingName:encoding] autorelease];
++    [[self client] URLProtocol:self didReceiveResponse:response cacheStoragePolicy:NSURLCacheStorageNotAllowed];
++    if ([data length] != 0)
++        [[self client] URLProtocol:self didLoadData:data];
++    [[self client] URLProtocolDidFinishLoading:self];
++}
++
++@end
++
++@interface _NSURLSessionFileProtocol : _NSURLSessionBuiltInProtocol {
++    int _file;
++    BOOL _stopped; // under @synchronized(self)
++}
++@end
++
++@implementation _NSURLSessionFileProtocol
++
+++ (BOOL)canInitWithRequest:(NSURLRequest *)request
++{
++    return hasScheme(request, @"file");
++}
++
++- (id)initWithRequest:(NSURLRequest *)request cachedResponse:(NSCachedURLResponse *)cachedResponse client:(id <NSURLProtocolClient>)client
++{
++    self = [super initWithRequest:request cachedResponse:cachedResponse client:client];
++    if (self != nil)
++        _file = -1;
++    return self;
++}
++
++- (void)dealloc
++{
++    if (_file >= 0)
++        close(_file);
++    [super dealloc];
++}
++
++- (void)startLoading
++{
++    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
++        [self _openFile];
++    });
++}
++
++- (void)stopLoading
++{
++    @synchronized(self)
++    {
++        _stopped = YES;
++    }
++}
++
++- (BOOL)_isStopped
++{
++    @synchronized(self)
++    {
++        return _stopped;
++    }
++}
++
++- (void)_failWithPOSIXError:(int)error
++{
++    NSURL *url = [[self request] URL];
++    NSError *failure;
++    if (error == ENOENT || error == ENOTDIR)
++        failure = errorForURL(url, NSURLErrorFileDoesNotExist, @"The requested URL was not found on this server.", error);
++    else if (error == EISDIR)
++        failure = errorForURL(url, NSURLErrorFileIsDirectory, @"The requested file is a directory.", 0);
++    else if (error == EACCES || error == EPERM)
++        failure = errorForURL(url, NSURLErrorNoPermissionsToReadFile, @"You do not have permission to access the requested resource.", error);
++    else
++        failure = errorForURL(url, NSURLErrorCannotOpenFile, @"The requested file could not be read.", error);
++    [[self client] URLProtocol:self didFailWithError:failure];
++}
++
++- (NSString *)_MIMETypeOfPath:(NSString *)path
++{
++    NSString *type = [[NSClassFromString(@"NSURLFileTypeMappings") sharedMappings] MIMETypeForExtension:[path pathExtension]];
++    if (type != nil)
++        return type;
++    unsigned char start[512];
++    ssize_t length = pread(_file, start, sizeof(start), 0);
++    if (length <= 0)
++        return @"text/plain";
++    ssize_t first = 0;
++    while (first < length && strchr("\t\n\f\r ", start[first]) != NULL && start[first] != 0)
++        first++;
++    if ((length - first >= 14 && strncasecmp((char *)start + first, "<!doctype html", 14) == 0) || (length - first >= 5 && strncasecmp((char *)start + first, "<html", 5) == 0))
++        return @"text/html";
++    for (ssize_t i = 0; i < length; i++)
++    {
++        unsigned char c = start[i];
++        if (c <= 0x08 || c == 0x0b || (c >= 0x0e && c <= 0x1a) || (c >= 0x1c && c <= 0x1f))
++            return @"application/octet-stream";
++    }
++    return @"text/plain";
++}
++
++- (void)_openFile
++{
++    if ([self _isStopped])
++        return;
++    NSString *path = [[[self request] URL] path];
++    // Not blocking, so that a pipe without a writer can't hold the thread.
++    _file = path != nil ? open([path fileSystemRepresentation], O_RDONLY | O_CLOEXEC | O_NONBLOCK) : (errno = ENOENT, -1);
++    struct stat status;
++    if (_file < 0 || fstat(_file, &status) != 0)
++    {
++        [self _failWithPOSIXError:errno];
++        return;
++    }
++    if (S_ISDIR(status.st_mode))
++    {
++        [self _failWithPOSIXError:EISDIR];
++        return;
++    }
++    NSURLResponse *response = [[[NSURLResponse alloc] initWithURL:[[self request] URL] MIMEType:[self _MIMETypeOfPath:path]
++                                            expectedContentLength:S_ISREG(status.st_mode) ? status.st_size : NSURLResponseUnknownLength textEncodingName:nil] autorelease];
++    [[self client] URLProtocol:self didReceiveResponse:response cacheStoragePolicy:NSURLCacheStorageNotAllowed];
++    [self _readPiece];
++}
++
++- (void)_readPiece
++{
++    if ([self _isStopped])
++        return;
++    NSMutableData *piece = [NSMutableData dataWithLength:kFilePiece];
++    ssize_t length;
++    do
++        length = read(_file, [piece mutableBytes], kFilePiece);
++    while (length < 0 && errno == EINTR);
++    if (length < 0)
++    {
++        [self _failWithPOSIXError:errno];
++        return;
++    }
++    if (length == 0)
++    {
++        [[self client] URLProtocolDidFinishLoading:self];
++        return;
++    }
++    [piece setLength:length];
++    [[self client] URLProtocol:self didLoadData:piece];
++    void (^next)(void) = ^{
++        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
++            [self _readPiece];
++        });
++    };
++    id client = [self client];
++    if ([client respondsToSelector:@selector(_URLProtocol:performWhenTaken:)])
++        [client _URLProtocol:self performWhenTaken:next];
++    else
++        next();
++}
++
++@end
++
++@interface _NSURLSessionDataURLProtocol : _NSURLSessionBuiltInProtocol
++@end
++
++@implementation _NSURLSessionDataURLProtocol
++
+++ (BOOL)canInitWithRequest:(NSURLRequest *)request
++{
++    return hasScheme(request, @"data");
++}
++
++static int hexDigit(char c)
++{
++    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
++}
++
++static NSData *withoutPercentEscapes(const char *text, size_t length)
++{
++    NSMutableData *data = [NSMutableData dataWithCapacity:length];
++    for (size_t i = 0; i < length; i++)
++    {
++        char byte = text[i];
++        if (byte == '%' && i + 2 < length && hexDigit(text[i + 1]) >= 0 && hexDigit(text[i + 2]) >= 0)
++        {
++            byte = (char)(hexDigit(text[i + 1]) << 4 | hexDigit(text[i + 2]));
++            i += 2;
++        }
++        [data appendBytes:&byte length:1];
++    }
++    return data;
++}
++
++- (void)startLoading
++{
++    NSURL *url = [[self request] URL];
++    NSString *text = [[url absoluteString] substringFromIndex:[@"data:" length]];
++    NSRange fragment = [text rangeOfString:@"#"];
++    if (fragment.location != NSNotFound)
++        text = [text substringToIndex:fragment.location];
++    NSRange comma = [text rangeOfString:@","];
++    if (comma.location == NSNotFound)
++    {
++        [[self client] URLProtocol:self didFailWithError:errorForURL(url, NSURLErrorBadURL, @"bad URL", 0)];
++        return;
++    }
++    const char *body = [[text substringFromIndex:NSMaxRange(comma)] UTF8String];
++    NSData *data = withoutPercentEscapes(body, strlen(body));
++
++    NSMutableArray *parts = [[[[text substringToIndex:comma.location] componentsSeparatedByString:@";"] mutableCopy] autorelease];
++    if ([parts count] > 1 && [[[parts lastObject] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]] caseInsensitiveCompare:@"base64"] == NSOrderedSame)
++    {
++        [parts removeLastObject];
++        data = [[[NSData alloc] initWithBase64EncodedData:data options:NSDataBase64DecodingIgnoreUnknownCharacters] autorelease];
++        if (data == nil)
++        {
++            [[self client] URLProtocol:self didFailWithError:errorForURL(url, NSURLErrorBadURL, @"bad URL", 0)]; // GUESS: which error macOS gives
++            return;
++        }
++    }
++    NSString *type = [[parts objectAtIndex:0] length] != 0 ? [[parts objectAtIndex:0] lowercaseString] : @"text/plain";
++    NSString *encoding = [[parts objectAtIndex:0] length] == 0 && [parts count] == 1 ? @"US-ASCII" : nil;
++    for (NSUInteger i = 1; i < [parts count]; i++)
++    {
++        NSString *part = [parts objectAtIndex:i];
++        if ([[part lowercaseString] hasPrefix:@"charset="])
++            encoding = [[part substringFromIndex:[@"charset=" length]] stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"\" "]];
++    }
++    [self _answerWithData:data MIMEType:type textEncodingName:encoding];
++}
++
++@end
++
++@interface _NSURLSessionAboutProtocol : _NSURLSessionBuiltInProtocol
++@end
++
++@implementation _NSURLSessionAboutProtocol
++
+++ (BOOL)canInitWithRequest:(NSURLRequest *)request
++{
++    return hasScheme(request, @"about");
++}
++
++- (void)startLoading
++{
++    [self _answerWithData:[NSData data] MIMEType:@"text/html" textEncodingName:nil];
++}
++
++@end
++
++Class _NSURLSessionProtocolClass(NSArray *classes, NSURLSessionTask *task, NSURLRequest *request)
++{
++    for (Class candidate in classes)
++    {
++        if ([candidate respondsToSelector:@selector(canInitWithTask:)] ? [candidate canInitWithTask:task] : [candidate canInitWithRequest:request])
++            return candidate;
++    }
++    Class builtIn[] = { [_NSURLSessionFileProtocol class], [_NSURLSessionDataURLProtocol class], [_NSURLSessionAboutProtocol class] };
++    for (size_t i = 0; i < sizeof(builtIn) / sizeof(builtIn[0]); i++)
++    {
++        if ([builtIn[i] canInitWithRequest:request])
++            return builtIn[i];
++    }
++    return Nil;
++}
+diff --git a/tests/nsurlsession-download-resume.m b/tests/nsurlsession-download-resume.m
+new file mode 100644
+index 0000000..ca14f08
+--- /dev/null
++++ b/tests/nsurlsession-download-resume.m
+@@ -0,0 +1,161 @@
++// CFLAGS: -framework Foundation
++// A download goes to a file as it arrives, can be stopped with data to go on later, and goes on where it stopped if the server still has
++// the same thing (RFC 9110: Range, If-Range, 206). The server is in this program. Source: Apple's documentation of
++// NSURLSessionDownloadTask and "Pausing and resuming downloads".
++#import <Foundation/Foundation.h>
++#include <arpa/inet.h>
++#include <pthread.h>
++#include <stdio.h>
++#include <sys/resource.h>
++#include <sys/socket.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++static int failures;
++#define CHECK(c, what) do { if (c) printf("ok: %s\n", what); else { printf("FAIL %d: %s\n", __LINE__, what); failures++; } fflush(stdout); } while (0)
++
++enum { SIZE = 4 << 20 };
++static int port;
++static volatile int requests, lastStart, slow = 1;
++static const char *volatile tag = "\"one\"";
++static unsigned char at(long i) { return (unsigned char)(i * 2654435761u >> 24); }
++
++// One request per connection: /file has a tag and takes ranges, /plain has neither, /huge is 96 MB.
++static void *serve(void *arg) {
++	int s = (int)(long)arg;
++	char head[4096]; int n = 0, r;
++	while (n < (int)sizeof head - 1 && (r = read(s, head + n, sizeof head - 1 - n)) > 0) {
++		n += r; head[n] = 0;
++		if (strstr(head, "\r\n\r\n")) break;
++	}
++	head[n] = 0;
++	requests++;
++	long size = strstr(head, "GET /huge") ? 96l << 20 : SIZE, start = 0;
++	int plain = strstr(head, "GET /plain") != NULL;
++	char *range = strcasestr(head, "\r\nRange: bytes="), *same = strcasestr(head, "\r\nIf-Range: ");
++	if (range && !plain && same && !strncmp(same + 12, (char *)tag, strlen((char *)tag)))
++		start = atol(range + 15);
++	lastStart = (int)start;
++	char out[512];
++	if (start)
++		snprintf(out, sizeof out, "HTTP/1.1 206 Partial Content\r\nContent-Length: %ld\r\nContent-Range: bytes %ld-%ld/%ld\r\nETag: %s\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n", size - start, start, size - 1, size, (char *)tag);
++	else if (plain)
++		snprintf(out, sizeof out, "HTTP/1.1 200 OK\r\nContent-Length: %ld\r\nConnection: close\r\n\r\n", size);
++	else
++		snprintf(out, sizeof out, "HTTP/1.1 200 OK\r\nContent-Length: %ld\r\nETag: %s\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n", size, (char *)tag);
++	write(s, out, strlen(out));
++	unsigned char block[16384];
++	for (long i = start; i < size;) {
++		long k = size - i < (long)sizeof block ? size - i : (long)sizeof block;
++		for (long j = 0; j < k; j++) block[j] = at(i + j);
++		if (send(s, block, k, 0) <= 0) break;
++		i += k;
++		if (slow && size == SIZE) usleep(4000);
++	}
++	close(s);
++	return NULL;
++}
++
++static void *listening(void *arg) {
++	for (;;) {
++		int s = accept((int)(long)arg, NULL, NULL);
++		int one = 1;
++		setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
++		pthread_t t; pthread_create(&t, NULL, serve, (void *)(long)s); pthread_detach(t);
++	}
++}
++
++@interface Watcher : NSObject <NSURLSessionDownloadDelegate> { @public int64_t written, total, resumedAt; NSError *error; BOOL done, good; }
++@end
++static BOOL right(NSURL *url, long size) {
++	FILE *f = fopen(url.path.fileSystemRepresentation, "rb");
++	if (!f) return NO;
++	unsigned char block[65536]; long i = 0; size_t k;
++	while ((k = fread(block, 1, sizeof block, f)) > 0)
++		for (size_t j = 0; j < k; j++, i++)
++			if (block[j] != at(i)) { fclose(f); printf("wrong at %ld\n", i); return NO; }
++	fclose(f);
++	if (i != size) printf("%ld bytes\n", i);
++	return i == size;
++}
++@implementation Watcher
++- (void)URLSession:(NSURLSession *)s downloadTask:(NSURLSessionDownloadTask *)t didWriteData:(int64_t)w totalBytesWritten:(int64_t)a totalBytesExpectedToWrite:(int64_t)e { written = a; total = e; }
++- (void)URLSession:(NSURLSession *)s downloadTask:(NSURLSessionDownloadTask *)t didResumeAtOffset:(int64_t)o expectedTotalBytes:(int64_t)e { resumedAt = o; total = e; }
++- (void)URLSession:(NSURLSession *)s downloadTask:(NSURLSessionDownloadTask *)t didFinishDownloadingToURL:(NSURL *)u { good = right(u, SIZE); }
++- (void)URLSession:(NSURLSession *)s task:(NSURLSessionTask *)t didCompleteWithError:(NSError *)e { error = [e retain]; done = YES; }
++@end
++
++static BOOL until(BOOL (^holds)(void)) {
++	for (int i = 0; i < 1500 && !holds(); i++) [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
++	return holds();
++}
++static NSURL *url(NSString *name) { return [NSURL URLWithString:[NSString stringWithFormat:@"http://127.0.0.1:%d/%@", port, name]]; }
++
++// Starts, waits for a part and stops with what is needed to go on.
++static NSData *part(NSURLSession *session, Watcher *w, NSString *name) {
++	__block NSData *kept = nil; __block BOOL answered = NO;
++	NSURLSessionDownloadTask *task = [session downloadTaskWithURL:url(name)];
++	[task resume];
++	until(^{ return (BOOL)(w->written > 300000); });
++	[task cancelByProducingResumeData:^(NSData *d) { kept = [d retain]; answered = YES; }];
++	CHECK(until(^{ return (BOOL)(answered && w->done); }), "stopping answers");
++	return kept;
++}
++
++int main(void) {
++	NSAutoreleasePool *pool = [NSAutoreleasePool new];
++	int l = socket(AF_INET, SOCK_STREAM, 0);
++	struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
++	socklen_t len = sizeof a;
++	bind(l, (struct sockaddr *)&a, sizeof a); listen(l, 8); getsockname(l, (struct sockaddr *)&a, &len);
++	port = ntohs(a.sin_port);
++	pthread_t t; pthread_create(&t, NULL, listening, (void *)(long)l);
++
++	NSURLSessionConfiguration *c = [NSURLSessionConfiguration backgroundSessionConfigurationWithIdentifier:@"org.example.downloads"];
++	CHECK([c.identifier isEqual:@"org.example.downloads"] && c.sessionSendsLaunchEvents, "a background configuration has its name");
++	// One session at a time may carry a background identifier, so the ones below, several in one process, are ordinary.
++	c = [NSURLSessionConfiguration defaultSessionConfiguration];
++	Watcher *w = [Watcher new];
++	NSURLSession *session = [NSURLSession sessionWithConfiguration:c delegate:w delegateQueue:[NSOperationQueue mainQueue]];
++
++	NSData *data = part(session, w, @"file");
++	CHECK(data != nil && w->error.code == NSURLErrorCancelled && [w->error.userInfo[NSURLSessionDownloadTaskResumeData] isEqual:data], "data to go on, in the error as well");
++	int64_t had = w->written;
++	Watcher *again = [Watcher new];
++	NSURLSession *second = [NSURLSession sessionWithConfiguration:c delegate:again delegateQueue:[NSOperationQueue mainQueue]];
++	slow = 0;
++	NSURLSessionDownloadTask *rest = [second downloadTaskWithResumeData:data];
++	[rest resume];
++	until(^{ return again->done; });
++	CHECK(!again->error && again->good, "the rest makes the whole file");
++	CHECK(lastStart >= had && again->resumedAt == lastStart && again->total == SIZE, "only the rest is loaded, and the delegate hears from where");
++	CHECK(rest.countOfBytesReceived == SIZE && again->written == SIZE, "the counts are those of the whole file");
++
++	// the server has something else by now
++	slow = 1; Watcher *x = [Watcher new]; NSURLSession *third = [NSURLSession sessionWithConfiguration:c delegate:x delegateQueue:[NSOperationQueue mainQueue]];
++	data = part(third, x, @"file");
++	tag = "\"two\""; slow = 0;
++	Watcher *y = [Watcher new]; NSURLSession *fourth = [NSURLSession sessionWithConfiguration:c delegate:y delegateQueue:[NSOperationQueue mainQueue]];
++	[[fourth downloadTaskWithResumeData:data] resume];
++	until(^{ return y->done; });
++	CHECK(y->good && lastStart == 0 && y->resumedAt == 0, "a changed file is loaded from the beginning");
++
++	slow = 1; Watcher *z = [Watcher new]; NSURLSession *fifth = [NSURLSession sessionWithConfiguration:c delegate:z delegateQueue:[NSOperationQueue mainQueue]];
++	CHECK(part(fifth, z, @"plain") == nil, "without a tag there is nothing to go on with");
++	CHECK(![z->error.userInfo objectForKey:NSURLSessionDownloadTaskResumeData], "and the error says nothing of it");
++
++	__block NSURL *was = nil; __block BOOL ended = NO, there = NO;
++	struct rusage before, after;
++	getrusage(RUSAGE_SELF, &before);
++	[[[NSURLSession sharedSession] downloadTaskWithURL:url(@"huge") completionHandler:^(NSURL *u, NSURLResponse *r, NSError *e) { was = [u retain]; there = right(u, 96l << 20); ended = YES; }] resume];
++	until(^{ return ended; });
++	getrusage(RUSAGE_SELF, &after);
++	CHECK(there, "a large file arrives whole");
++	printf("largest use of memory grew by %ld MB\n", (after.ru_maxrss - before.ru_maxrss) >> 20);
++	struct stat st;
++	CHECK(until(^{ struct stat q; return (BOOL)(stat(was.path.fileSystemRepresentation, &q) != 0); }) && stat(was.path.fileSystemRepresentation, &st) != 0, "the file goes away when the handler has returned");
++	CHECK((after.ru_maxrss - before.ru_maxrss) >> 20 < 48, "and needs no memory of its size");
++	printf(failures ? "%d FAILED\n" : "PASS\n", failures);
++	[pool release];
++	return failures != 0;
++}

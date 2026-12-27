@@ -1,0 +1,117 @@
+Views: no frame, bounds or alignment rectangle is smaller than nothing. A negative size is turned the right way around or becomes 0, and bounds of no size leave the ones there are (macOS 27.3.1).
+Out of fix-appkit-2's wip/07.
+Gate, recorded calls only (light test): work +2, near +2, far +0; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -2589,6 +2620,8 @@ static void postFrameChange(NSView *self) {
+     // Test: appkit_view_window_macos_defaults.m (setFrame: QUIRK).
+     NSRect oldFrame = _frame;
+ 
++    if (frame.size.width < 0 || frame.size.height < 0)
++        frame = CGRectStandardize(frame); // as macOS 27.3.1 does
+     NS_EXTRA(NSView, self)->_frameChangeDepth++;
+     [self setFrameOrigin: frame.origin];
+     [self setFrameSize: frame.size];
+@@ -2601,7 +2634,8 @@ static void postFrameChange(NSView *self) {
+ - (void) setFrameSize: (NSSize) size {
+     NSRect frame = _frame;
+ 
+-    frame.size = size;
++    // QUIRK: no view is smaller than nothing. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++    frame.size = NSMakeSize(size.width < 0 ? 0 : size.width, size.height < 0 ? 0 : size.height);
+     if (applyFrame(self, frame))
+         postFrameChange(self);
+ }
+@@ -2651,6 +2685,13 @@ static void postFrameChange(NSView *self) {
+ - (void) setBounds: (NSRect) bounds {
+     CGFloat turn = NS_EXTRA(NSView, self)->_boundsRotation;
+ 
++    // QUIRK: bounds of a negative size are turned the right way around, and a size of nothing leaves the one there is. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++    bounds = CGRectStandardize(bounds);
++    if (bounds.size.width == 0 || bounds.size.height == 0) {
++        NSSize size = [self bounds].size;
++
++        bounds.size = NSMakeSize(bounds.size.width == 0 ? size.width : bounds.size.width, bounds.size.height == 0 ? size.height : bounds.size.height);
++    }
+     if (turn != 0) {
+         // The new bounds are in turned coordinates: the kept ones get their size in proportion, and move so that what encloses them starts there.
+         NSRect enclosing = [self bounds], kept = _bounds;
+@@ -2695,7 +2736,7 @@ static void postFrameChange(NSView *self) {
+ - (void) setBoundsSize: (NSSize) size {
+     NSRect bounds = [self bounds];
+ 
+-    bounds.size = size;
++    bounds.size = NSMakeSize(MAX(size.width, 0), MAX(size.height, 0));
+ 
+     [self setBounds: bounds];
+ }
+@@ -3836,20 +3886,33 @@ static CGFloat alignmentOriginInset(NSView *view, NSEdgeInsets insets) {
+     return [[view superview] isFlipped] ? insets.top : insets.bottom;
+ }
+ 
++// QUIRK: an alignment rectangle that would be smaller than nothing has no size, and lies in the middle of where it would be. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++static NSRect notSmallerThanNothing(NSRect rect) {
++    if (rect.size.width < 0) {
++        rect.origin.x += rect.size.width / 2;
++        rect.size.width = 0;
++    }
++    if (rect.size.height < 0) {
++        rect.origin.y += rect.size.height / 2;
++        rect.size.height = 0;
++    }
++    return rect;
++}
++
+ - (NSRect) frameForAlignmentRect: (NSRect) alignmentRect {
+     NSEdgeInsets insets = [self alignmentRectInsets];
+     CGFloat originInset = alignmentOriginInset(self, insets);
+-    return NSMakeRect(alignmentRect.origin.x - insets.left, alignmentRect.origin.y - originInset,
+-                      alignmentRect.size.width + insets.left + insets.right,
+-                      alignmentRect.size.height + insets.top + insets.bottom);
++    return notSmallerThanNothing(NSMakeRect(alignmentRect.origin.x - insets.left, alignmentRect.origin.y - originInset,
++                                            alignmentRect.size.width + insets.left + insets.right,
++                                            alignmentRect.size.height + insets.top + insets.bottom));
+ }
+ 
+ - (NSRect) alignmentRectForFrame: (NSRect) frame {
+     NSEdgeInsets insets = [self alignmentRectInsets];
+     CGFloat originInset = alignmentOriginInset(self, insets);
+-    return NSMakeRect(frame.origin.x + insets.left, frame.origin.y + originInset,
+-                      frame.size.width - insets.left - insets.right,
+-                      frame.size.height - insets.top - insets.bottom);
++    return notSmallerThanNothing(NSMakeRect(frame.origin.x + insets.left, frame.origin.y + originInset,
++                                            frame.size.width - insets.left - insets.right,
++                                            frame.size.height - insets.top - insets.bottom));
+ }
+ 
+ - (BOOL) canDrawSubviewsIntoLayer {
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-view-sizes-below-nothing.m
+@@ -0,0 +1,25 @@
++// Frames, bounds and alignment rectangles of a negative size or of none.
++// Taken from macOS 27.3.1 (Darling's compat/calls). Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++#define IS(rect, x, y, w, h) CHECK(NSEqualRects(rect, NSMakeRect(x, y, w, h)))
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(10, 20, 200, 100)] autorelease];
++        IS([view alignmentRectForFrame: NSMakeRect(10, 10, -5, 5)], 7.5, 10, 0, 5);
++        [view setBounds: NSZeroRect];
++        IS([view bounds], 0, 0, 200, 100);
++        [view setFrame: NSMakeRect(10, 10, -5, 5)];
++        IS([view frame], 5, 10, 5, 5);
++        [view setFrameSize: NSMakeSize(-1, 5)];
++        IS([view frame], 5, 10, 0, 5);
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

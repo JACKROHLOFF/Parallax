@@ -1,0 +1,686 @@
+# macOS 27.3, arm64, stamped as built with the SDK of macOS 15
+
+== NSColorSpace sRGB
+NSColorSpace < NSObject
+  NSICC = data, 3144 bytes
+  NSID = q 7
+back through secure decoding: yes, equal
+
+== NSColorSpace displayP3
+NSColorSpace < NSObject
+  NSICC = data, 536 bytes
+  NSSpaceID = q 12
+back through secure decoding: yes, equal
+
+== NSColorSpace deviceRGB
+NSColorSpace < NSObject
+  NSID = q 4
+back through secure decoding: yes, equal
+
+== NSColorSpace genericRGB
+NSColorSpace < NSObject
+  NSID = q 1
+back through secure decoding: yes, equal
+
+== NSColorSpace genericGray
+NSColorSpace < NSObject
+  NSID = q 2
+back through secure decoding: yes, equal
+
+== NSColorSpace genericGamma22Gray
+NSColorSpace < NSObject
+  NSICC = data, 4508 bytes
+  NSID = q 9
+  NSModel = i 0
+back through secure decoding: yes, equal
+
+== NSColorSpace deviceGray
+NSColorSpace < NSObject
+  NSID = q 5
+back through secure decoding: yes, equal
+
+== NSColorSpace genericCMYK
+NSColorSpace < NSObject
+  NSID = q 3
+back through secure decoding: yes, equal
+
+== NSColorSpace deviceCMYK
+NSColorSpace < NSObject
+  NSID = q 6
+back through secure decoding: yes, equal
+
+== NSColorSpace adobeRGB1998
+NSColorSpace < NSObject
+  NSICC = data, 560 bytes
+  NSID = q 8
+back through secure decoding: yes, equal
+
+== NSColorSpace extendedSRGB
+NSColorSpace < NSObject
+  NSICC = data, 3144 bytes
+  NSSpaceID = q 14
+back through secure decoding: yes, equal
+
+== NSColorSpace of linear sRGB
+NSColorSpace < NSObject
+  NSICC = data, 572 bytes
+  NSSpaceID = q 16
+back through secure decoding: yes, equal
+
+== NSColorSpace from a profile
+NSColorSpace < NSObject
+  NSICC = data, 3144 bytes
+back through secure decoding: yes, equal
+
+== NSGradient
+NSGradient < NSObject
+  NSGradientColorArray = NSArray < NSObject
+    NS.objects = 3:
+      - NSDictionary < NSObject
+        NS.keys = 2:
+          - string NSGradientColor
+          - string NSGradientPosition
+        NS.objects = 2:
+          - NSColor < NSObject
+            NSColorSpace = q 1
+            NSComponents = data, 7 bytes
+            NSCustomColorSpace = NSColorSpace < NSObject
+              NSICC = data, 3144 bytes
+              NSID = q 7
+            NSLinearExposure = data, 1 bytes
+            NSRGB = data, 29 bytes
+          - d 0
+      - NSDictionary < NSObject
+        NS.keys = 2:
+          - string NSGradientPosition
+          - string NSGradientColor
+        NS.objects = 2:
+          - d 0.25
+          - NSColor < NSObject
+            NSColorSpace = q 1
+            NSComponents = data, 7 bytes
+            NSCustomColorSpace = NSColorSpace < NSObject
+              NSICC = data, 3144 bytes
+              NSID = q 7
+            NSLinearExposure = data, 1 bytes
+            NSRGB = data, 29 bytes
+      - NSDictionary < NSObject
+        NS.keys = 2:
+          - string NSGradientPosition
+          - string NSGradientColor
+        NS.objects = 2:
+          - d 1
+          - NSColor < NSObject
+            NSColorSpace = q 1
+            NSComponents = data, 7 bytes
+            NSCustomColorSpace = NSColorSpace < NSObject
+              NSICC = data, 3144 bytes
+              NSID = q 7
+            NSLinearExposure = data, 1 bytes
+            NSRGB = data, 17 bytes
+  NSGradientColorSpace = NSColorSpace < NSObject
+    NSICC = data, 3144 bytes
+    NSSpaceID = q 14
+back through secure decoding: yes, equal
+
+== NSFontDescriptor
+NSFontDescriptor < NSObject
+  NSFontDescriptorAttributes = NSMutableDictionary < NSDictionary < NSObject
+    NS.keys = 2:
+      - string NSFontSizeAttribute
+      - string NSFontNameAttribute
+    NS.objects = 2:
+      - d 13
+      - string Helvetica-Bold
+  NSFontDescriptorOptions = i 0
+back through secure decoding: no
+
+== NSCursor arrow
+NSCursor < NSObject
+  NSCursorType = i 0
+  NSHotSpot = string {1, -1}
+back through secure decoding: yes, equal
+
+== NSColorList
+NSColorList < NSObject
+  NSColors = NSMutableArray < NSArray < NSObject
+    NS.objects = 2:
+      - NSColor < NSObject
+        NSColorSpace = q 1
+        NSComponents = data, 7 bytes
+        NSCustomColorSpace = NSColorSpace < NSObject
+          NSICC = data, 3144 bytes
+          NSID = q 7
+        NSLinearExposure = data, 1 bytes
+        NSRGB = data, 29 bytes
+      - NSColor < NSObject
+        NSColorSpace = q 1
+        NSComponents = data, 7 bytes
+        NSCustomColorSpace = NSColorSpace < NSObject
+          NSICC = data, 3144 bytes
+          NSID = q 7
+        NSLinearExposure = data, 1 bytes
+        NSRGB = data, 17 bytes
+  NSKeys = NSMutableArray < NSArray < NSObject
+    NS.objects = 2:
+      - string a
+      - string b
+  NSName = string ours
+back through secure decoding: yes, equal
+
+== NSTrackingArea
+NSTrackingArea < NSObject
+  NSOptions = q 130
+  NSOwner = string $null
+  NSRect = string {{1, 2}, {3, 4}}
+  NSUserInfo = NSDictionary < NSObject
+    NS.keys = 1:
+      - string a
+    NS.objects = 1:
+      - string b
+back through secure decoding: no
+
+== NSAnimation
+NSAnimation < NSObject
+  NSAnimationAnimationCurve = q 1
+  NSAnimationDuration = d 2
+back through secure decoding: no
+
+== NSPrintInfo
+NSPrintInfo < NSObject
+  NSAttributes = NSMutableDictionary < NSDictionary < NSObject
+    NS.keys = 8:
+      - string NSHorizontallyCentered
+      - string NSRightMargin
+      - string NSLeftMargin
+      - string NSHorizonalPagination
+      - string NSVerticalPagination
+      - string NSVerticallyCentered
+      - string NSTopMargin
+      - string NSBottomMargin
+    NS.objects = 8:
+      - bool 1
+      - d 72
+      - d 72
+      - q 2
+      - i 0
+      - bool 1
+      - d 90
+      - d 90
+back through secure decoding: yes, not equal
+
+== NSRulerMarker
+NSRulerMarker < NSObject
+  NSImage = NSImage < NSObject
+    NSColor = NSColor < NSObject
+      NSColorSpace = q 3
+      NSComponents = data, 3 bytes
+      NSCustomColorSpace = NSColorSpace < NSObject
+        NSICC = data, 4508 bytes
+        NSID = q 9
+        NSModel = i 0
+      NSLinearExposure = data, 1 bytes
+      NSWhite = data, 4 bytes
+    NSImageFlags = q 549453824
+    NSReps = NSMutableArray < NSArray < NSObject
+      NS.objects = 0:
+    NSResizingMode = i 0
+    NSSize = string {4, 4}
+    NSTintColor = string $null
+  NSImageOrigin = string {1, 2}
+  NSLocation = d 5
+  NSMovable = bool 1
+  NSRemovable = bool 0
+  NSRepresentedObject = string $null
+  NSRuler = string $null
+back through secure decoding: no
+
+== CABasicAnimation
+CABasicAnimation < CAPropertyAnimation < CAAnimation < NSObject
+  __CACodingContents = NSArray < NSObject
+    NS.objects = 11:
+      - string additive
+      - string autoreverses
+      - string beginTime
+      - string duration
+      - string fillMode
+      - string fromValue
+      - string keyPath
+      - string removedOnCompletion
+      - string repeatCount
+      - string timingFunction
+      - string toValue
+  additive = bool 1
+  autoreverses = bool 1
+  beginTime = d 3
+  duration = d 2
+  fillMode = string forwards
+  fromValue = i 0
+  keyPath = string opacity
+  removedOnCompletion = bool 0
+  repeatCount = d 4
+  timingFunction = CAMediaTimingFunction < NSObject
+    c1x = d 0.4199999868869781
+    c1y = d 0
+    c2x = d 1
+    c2y = d 1
+  toValue = q 1
+back through secure decoding: yes, not equal
+
+== CABasicAnimation untouched
+CABasicAnimation < CAPropertyAnimation < CAAnimation < NSObject
+  __CACodingContents = NSArray < NSObject
+    NS.objects = 0:
+back through secure decoding: yes, not equal
+
+== CABasicAnimation with structures
+CABasicAnimation < CAPropertyAnimation < CAAnimation < NSObject
+  __CACodingContents = NSArray < NSObject
+    NS.objects = 4:
+      - string byValue
+      - string fromValue
+      - string keyPath
+      - string toValue
+  byValue = LKNSValueCodingProxy < CACodingProxy < NSObject
+    kind = q 3
+    m11 = d 2
+    m12 = d 0
+    m13 = d 0
+    m14 = d 0
+    m21 = d 0
+    m22 = d 3
+    m23 = d 0
+    m24 = d 0
+    m31 = d 0
+    m32 = d 0
+    m33 = d 4
+    m34 = d 0
+    m41 = d 0
+    m42 = d 0
+    m43 = d 0
+    m44 = d 1
+  fromValue = LKNSValueCodingProxy < CACodingProxy < NSObject
+    height = d 4
+    kind = q 2
+    width = d 3
+    x = d 1
+    y = d 2
+  keyPath = string bounds
+  toValue = LKCGColorCodingProxy < CACodingProxy < NSObject
+    a = d 1
+    b = d 0
+    g = d 0
+    r = d 1
+back through secure decoding: yes, not equal
+
+== CAKeyframeAnimation
+CAKeyframeAnimation < CAPropertyAnimation < CAAnimation < NSObject
+  __CACodingContents = NSArray < NSObject
+    NS.objects = 6:
+      - string calculationMode
+      - string keyPath
+      - string keyTimes
+      - string path
+      - string rotationMode
+      - string values
+  calculationMode = string cubic
+  keyPath = string position
+  keyTimes = LKNSArrayCodingProxy < CACodingProxy < NSObject
+    array = NSMutableArray < NSArray < NSObject
+      NS.objects = 2:
+        - i 0
+        - q 1
+  path = CACGPathCodingProxy < CACodingProxy < NSObject
+    LKCGPathSegments = NSMutableArray < NSArray < NSObject
+      NS.objects = 2:
+        - CACGPathCodingSegment < NSObject
+          LKCGPathPoint0_x = d 1
+          LKCGPathPoint0_y = d 2
+          LKCGPathType = i 0
+        - CACGPathCodingSegment < NSObject
+          LKCGPathPoint0_x = d 3
+          LKCGPathPoint0_y = d 4
+          LKCGPathType = q 1
+  rotationMode = string auto
+  values = LKNSArrayCodingProxy < CACodingProxy < NSObject
+    array = NSMutableArray < NSArray < NSObject
+      NS.objects = 2:
+        - q 1
+        - q 2
+back through secure decoding: yes, not equal
+
+== CASpringAnimation
+CASpringAnimation < CABasicAnimation < CAPropertyAnimation < CAAnimation < NSObject
+  __CACodingContents = NSArray < NSObject
+    NS.objects = 5:
+      - string damping
+      - string keyPath
+      - string mass
+      - string stiffness
+      - string velocity
+  damping = d 5
+  keyPath = string x
+  mass = d 2
+  stiffness = d 50
+  velocity = d 1
+back through secure decoding: yes, not equal
+
+== CAAnimationGroup
+CAAnimationGroup < CAAnimation < NSObject
+  __CACodingContents = NSArray < NSObject
+    NS.objects = 1:
+      - string animations
+  animations = LKNSArrayCodingProxy < CACodingProxy < NSObject
+    array = NSMutableArray < NSArray < NSObject
+      NS.objects = 1:
+        - CABasicAnimation < CAPropertyAnimation < CAAnimation < NSObject
+          __CACodingContents = NSArray < NSObject
+            NS.objects = 1:
+              - string keyPath
+          keyPath = string a
+back through secure decoding: yes, not equal
+
+== CATransition
+CATransition < CAAnimation < NSObject
+  __CACodingContents = NSArray < NSObject
+    NS.objects = 4:
+      - string endProgress
+      - string startProgress
+      - string subtype
+      - string type
+  endProgress = d 0.5
+  startProgress = d 0.25
+  subtype = string fromLeft
+  type = string push
+back through secure decoding: yes, not equal
+
+== CAMediaTimingFunction by numbers
+CAMediaTimingFunction < NSObject
+  c1x = d 0.1000000014901161
+  c1y = d 0.2000000029802322
+  c2x = d 0.300000011920929
+  c2y = d 0.4000000059604645
+back through secure decoding: yes, not equal
+
+== CAValueFunction
+CAValueFunction < NSObject
+  CAValueFunctionName = string rotateZ
+back through secure decoding: yes, equal
+
+== CAEmitterCell
+CAEmitterCell < NSObject
+  __CACodingContents = NSArray < NSObject
+    NS.objects = 3:
+      - string birthRate
+      - string lifetime
+      - string name
+  birthRate = d 3
+  lifetime = d 4
+  name = string n
+back through secure decoding: yes, not equal
+
+== CALayer
+CALayer < NSObject
+  __CACodingContents = NSArray < NSObject
+    NS.objects = 7:
+      - string allowsEdgeAntialiasing
+      - string allowsGroupOpacity
+      - string backgroundColor
+      - string bounds
+      - string contentsFormat
+      - string cornerCurve
+      - string cornerRadius
+  allowsEdgeAntialiasing = bool 1
+  allowsGroupOpacity = bool 1
+  backgroundColor = LKCGColorCodingProxy < CACodingProxy < NSObject
+    a = d 1
+    b = d 0
+    g = d 0
+    r = d 1
+  bounds = LKNSValueCodingProxy < CACodingProxy < NSObject
+    height = d 6
+    kind = q 2
+    width = d 5
+    x = d 0
+    y = d 0
+  contentsFormat = string RGBA8
+  cornerCurve = string circular
+  cornerRadius = d 3
+back through secure decoding: yes, not equal
+
+== NSTextBlock
+NSTextBlock < NSObject
+  NSBackgroundColor = NSColor < NSObject
+    NSColorSpace = q 1
+    NSComponents = data, 7 bytes
+    NSCustomColorSpace = NSColorSpace < NSObject
+      NSICC = data, 3144 bytes
+      NSID = q 7
+    NSLinearExposure = data, 1 bytes
+    NSRGB = data, 17 bytes
+  NSBorderColors = NSMutableArray < NSArray < NSObject
+    NS.objects = 4:
+      - NSColor < NSObject
+        NSColorSpace = q 1
+        NSComponents = data, 7 bytes
+        NSCustomColorSpace = NSColorSpace < NSObject
+          NSICC = data, 3144 bytes
+          NSID = q 7
+        NSLinearExposure = data, 1 bytes
+        NSRGB = data, 29 bytes
+      - NSColor < NSObject
+        NSColorSpace = q 1
+        NSComponents = data, 7 bytes
+        NSCustomColorSpace = NSColorSpace < NSObject
+          NSICC = data, 3144 bytes
+          NSID = q 7
+        NSLinearExposure = data, 1 bytes
+        NSRGB = data, 29 bytes
+      - NSColor < NSObject
+        NSColorSpace = q 1
+        NSComponents = data, 7 bytes
+        NSCustomColorSpace = NSColorSpace < NSObject
+          NSICC = data, 3144 bytes
+          NSID = q 7
+        NSLinearExposure = data, 1 bytes
+        NSRGB = data, 29 bytes
+      - NSColor < NSObject
+        NSColorSpace = q 1
+        NSComponents = data, 7 bytes
+        NSCustomColorSpace = NSColorSpace < NSObject
+          NSICC = data, 3144 bytes
+          NSID = q 7
+        NSLinearExposure = data, 1 bytes
+        NSRGB = data, 29 bytes
+  NSParam8 = d 3
+back through secure decoding: yes, not equal
+
+== NSTextTable
+NSTextTable < NSTextBlock < NSObject
+  NSNumCols = q 3
+  NSTableFlags = q 1
+back through secure decoding: yes, not equal
+
+== NSTextTableBlock
+NSTextTableBlock < NSTextBlock < NSObject
+  NSColNum = q 1
+  NSColSpan = q 2
+  NSRowNum = q 1
+  NSRowSpan = q 2
+  NSTable = NSTextTable < NSTextBlock < NSObject
+    NSNumCols = q 3
+    NSTableFlags = i 0
+back through secure decoding: yes, not equal
+
+== NSTextList
+NSTextList < NSObject
+  NSMarkerFormat = string {decimal}.
+  NSMarkerTextAttachment = string $null
+  NSOptions = q 1
+  NSStart = q 4
+back through secure decoding: yes, not equal
+
+== NSTextContainer
+NSTextContainer < NSObject
+  NSHeight = d 200
+  NSLayoutManager = string $null
+  NSMinWidth = d 15
+  NSPadding = d 7
+  NSTCFlags = q 1
+  NSTextLayoutManager = string $null
+  NSTextView = string $null
+  NSWidth = d 100
+back through secure decoding: yes, not equal
+
+== NSLayoutManager
+NSLayoutManager < NSObject
+  NSDelegate = string $null
+  NSLMFlags = q 102
+  NSTextContainers = NSMutableArray < NSArray < NSObject
+    NS.objects = 0:
+  NSTextStorage = string $null
+back through secure decoding: yes, not equal
+
+== NSAppleEventDescriptor
+NSAppleEventDescriptor < NSObject
+  NSAEDescData = NSMutableData < NSData < NSObject
+    NS.data = data, 22 bytes
+back through secure decoding: yes, equal
+
+== NSExtensionItem
+NSExtensionItem < NSObject
+  NSExtensionItemUserInfoKey = NSMutableDictionary < NSDictionary < NSObject
+    NS.keys = 1:
+      - string NSExtensionItemAttributedTitleKey
+    NS.objects = 1:
+      - NSMutableData < NSData < NSObject
+        NS.data = data, 312 bytes
+back through secure decoding: no
+
+== NSFileWrapper
+NSFileWrapper < NSObject
+  NSFileWrapperData = NSMutableData < NSData < NSObject
+    NS.data = data, 168 bytes
+back through secure decoding: yes, not equal
+
+== NSLayoutAnchor
+NSLayoutXAxisAnchor < NSLayoutAnchor < NSObject
+  NSLayoutAnchor_attr = q 5
+  NSLayoutAnchor_referenceView = string $null
+  NSLayoutAnchor_type = q 2
+back through secure decoding: no
+
+== NSSliderAccessoryBehavior
+_NSStandardSliderAccessoryBehavior < NSSliderAccessoryBehavior < NSObject
+  NSBehavior = i 0
+back through secure decoding: no
+
+== NSMenu
+NSMenu < NSObject
+  NSMenuItems = NSMutableArray < NSArray < NSObject
+    NS.objects = 1:
+      - NSMenuItem < NSObject
+        NSAction = string copy:
+        NSAllowsKeyEquivalentLocalization = bool 1
+        NSAllowsKeyEquivalentMirroring = bool 1
+        NSHiddenInRepresentation = bool 0
+        NSKeyEquiv = string c
+        NSKeyEquivModMask = q 1048576
+        NSMenu = (again #1)
+        NSMixedImage = NSImage < NSObject
+          NSImageFlags = q -1598029824
+          NSName = string NSMenuMixedState
+        NSMnemonicLoc = q 2147483647
+        NSOnImage = NSImage < NSObject
+          NSImageFlags = q -1598029824
+          NSName = string NSMenuCheckmark
+        NSTitle = string One
+  NSTitle = string M
+back through secure decoding: no
+
+== NSTableColumn
+NSTableColumn < NSObject
+  NSDataCell = NSTextFieldCell < NSActionCell < NSCell < NSObject
+    NSBackgroundColor = NSColor < NSObject
+      NSCatalogName = string System
+      NSColor = NSColor < NSObject
+        NSColorSpace = q 3
+        NSComponents = data, 14 bytes
+        NSCustomColorSpace = NSColorSpace < NSObject
+          NSICC = data, 4508 bytes
+          NSID = q 9
+          NSModel = i 0
+        NSLinearExposure = data, 1 bytes
+        NSWhite = data, 12 bytes
+      NSColorName = string controlBackgroundColor
+      NSColorSpace = q 6
+    NSCellFlags = q 337641536
+    NSCellFlags2 = q 2048
+    NSContents = string Field
+    NSSupport = NSFont < NSObject
+      NSName = string .AppleSystemUIFont
+      NSSize = d 13
+      NSfFlags = q 1040
+    NSTextColor = NSColor < NSObject
+      NSCatalogName = string System
+      NSColor = NSColor < NSObject
+        NSColorSpace = q 3
+        NSComponents = data, 3 bytes
+        NSCustomColorSpace = NSColorSpace < NSObject
+          NSICC = data, 4508 bytes
+          NSID = q 9
+          NSModel = i 0
+        NSLinearExposure = data, 1 bytes
+        NSWhite = data, 2 bytes
+      NSColorName = string controlTextColor
+      NSColorSpace = q 6
+  NSHeaderCell = NSTableHeaderCell < NSTextFieldCell < NSActionCell < NSCell < NSObject
+    NSBackgroundColor = NSColor < NSObject
+      NSColorSpace = q 3
+      NSComponents = data, 3 bytes
+      NSCustomColorSpace = NSColorSpace < NSObject
+        NSICC = data, 4508 bytes
+        NSID = q 9
+        NSModel = i 0
+      NSLinearExposure = data, 1 bytes
+      NSWhite = data, 4 bytes
+    NSCellFlags = q 67108928
+    NSCellFlags2 = q 268437504
+    NSContents = string T
+    NSSupport = NSFont < NSObject
+      NSHasWidth = bool 0
+      NSName = string .AppleSystemUIFont
+      NSSize = d 11
+      NSTextStyleDescriptor = NSFontDescriptor < NSObject
+        NSFontDescriptorAttributes = NSDictionary < NSObject
+          NS.keys = 3:
+            - string NSFontSizeAttribute
+            - string NSCTFontUIUsageAttribute
+            - string NSCTFontSizeCategoryAttribute
+          NS.objects = 3:
+            - d 11
+            - string UICTFontTextStyleSubhead
+            - q 3
+        NSFontDescriptorOptions = q 2147517444
+      NSfFlags = q 16
+    NSTextColor = NSColor < NSObject
+      NSCatalogName = string System
+      NSColor = NSColor < NSObject
+        NSColorSpace = q 3
+        NSComponents = data, 3 bytes
+        NSCustomColorSpace = NSColorSpace < NSObject
+          NSICC = data, 4508 bytes
+          NSID = q 9
+          NSModel = i 0
+        NSLinearExposure = data, 1 bytes
+        NSWhite = data, 2 bytes
+      NSColorName = string headerTextColor
+      NSColorSpace = q 6
+  NSIdentifier = string id
+  NSIsEditable = bool 1
+  NSIsResizeable = bool 1
+  NSMaxWidth = d 3.402823466385289e+38
+  NSMinWidth = d 10
+  NSResizingMask = q 3
+  NSWidth = d 50
+back through secure decoding: no

@@ -1,0 +1,188 @@
+Numbers: a float becomes an integer by way of 64 bits: what isn't a number is 0, what is too large is the largest SInt64, and a smaller type gets the lower bits of that (macOS 27.3.1: 1e300 is -1 as an int, 255 as an
+unsigned char, 2^64-1 as an unsigned long long). A cast of C leaves these cases open; Intel and ARM answer them differently, so a program got other numbers on each. -boolValue: any value but 0 (documented; not a number is YES
+on macOS 27.3.1, and was NO on ARM).
+Gate, recorded calls only (light test): work +15, near +3, far +0; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+diff --git a/src/external/corefoundation/CFNumber.c b/src/external/corefoundation/CFNumber.c
+index dfb6adb12..70dd71169 100644
+--- a/src/external/corefoundation/CFNumber.c
++++ b/src/external/corefoundation/CFNumber.c
+@@ -624,6 +624,24 @@ static Boolean __CFNumberGetValue(CFNumberRef number, CFNumberType type, void *v
+     return false;
+ }
+ 
++// QUIRK: a float becomes an integer by way of 64 bits: what isn't a number is 0, what is too large or too small is the largest or the smallest
++// SInt64, and a smaller type gets the lower bits of that, so 1e300 is -1 as an int and 255 as an unsigned char. A cast of C leaves these cases
++// open, and Intel and ARM answer them differently. Not documented. Evidence: black-box observation on macOS 27.3.1 (compat/calls).
++// Test: tests/cfnumber-floats-out-of-range.m
++static int64_t __CFNumberFloatToSInt64(Float64 d) {
++    if (d != d) return 0;
++    if (d >= 9223372036854775808.0) return INT64_MAX;
++    if (d <= -9223372036854775808.0) return INT64_MIN;
++    return (int64_t)d;
++}
++
++#define CVT_FLOAT_COMPAT(SRC_TYPE, DST_TYPE) do { \
++	SRC_TYPE sv; memmove(&sv, data, sizeof(SRC_TYPE)); \
++	DST_TYPE dv = (DST_TYPE)__CFNumberFloatToSInt64(sv); \
++	memmove(valuePtr, &dv, sizeof(DST_TYPE)); \
++	SRC_TYPE vv = (SRC_TYPE)dv; return (vv == sv); \
++	} while (0)
++
+ #define CVT_COMPAT(SRC_TYPE, DST_TYPE, FT) do { \
+ 	SRC_TYPE sv; memmove(&sv, data, sizeof(SRC_TYPE)); \
+ 	DST_TYPE dv = (DST_TYPE)(sv); \
+@@ -647,9 +665,9 @@ static Boolean __CFNumberGetValueCompat(CFNumberRef number, CFNumberType type, v
+     case kCFNumberSInt8Type:
+ 	if (__CFNumberTypeTable[ntype].floatBit) {
+ 	    if (0 == __CFNumberTypeTable[ntype].storageBit) {
+-		CVT_COMPAT(Float32, int8_t, 0);
++		CVT_FLOAT_COMPAT(Float32, int8_t);
+ 	    } else {
+-		CVT_COMPAT(Float64, int8_t, 0);
++		CVT_FLOAT_COMPAT(Float64, int8_t);
+ 	    }
+ 	} else {
+ 	    if (0 == __CFNumberTypeTable[ntype].storageBit) {
+@@ -667,9 +685,9 @@ static Boolean __CFNumberGetValueCompat(CFNumberRef number, CFNumberType type, v
+     case kCFNumberSInt16Type:
+ 	if (__CFNumberTypeTable[ntype].floatBit) {
+ 	    if (0 == __CFNumberTypeTable[ntype].storageBit) {
+-		CVT_COMPAT(Float32, int16_t, 0);
++		CVT_FLOAT_COMPAT(Float32, int16_t);
+ 	    } else {
+-		CVT_COMPAT(Float64, int16_t, 0);
++		CVT_FLOAT_COMPAT(Float64, int16_t);
+ 	    }
+ 	} else {
+ 	    if (0 == __CFNumberTypeTable[ntype].storageBit) {
+@@ -687,9 +705,9 @@ static Boolean __CFNumberGetValueCompat(CFNumberRef number, CFNumberType type, v
+     case kCFNumberSInt32Type:
+ 	if (__CFNumberTypeTable[ntype].floatBit) {
+ 	    if (0 == __CFNumberTypeTable[ntype].storageBit) {
+-		CVT_COMPAT(Float32, int32_t, 0);
++		CVT_FLOAT_COMPAT(Float32, int32_t);
+ 	    } else {
+-		CVT_COMPAT(Float64, int32_t, 0);
++		CVT_FLOAT_COMPAT(Float64, int32_t);
+ 	    }
+ 	} else {
+ 	    if (0 == __CFNumberTypeTable[ntype].storageBit) {
+@@ -702,9 +720,9 @@ static Boolean __CFNumberGetValueCompat(CFNumberRef number, CFNumberType type, v
+     case kCFNumberSInt64Type:
+ 	if (__CFNumberTypeTable[ntype].floatBit) {
+ 	    if (0 == __CFNumberTypeTable[ntype].storageBit) {
+-		CVT_COMPAT(Float32, int64_t, 0);
++		CVT_FLOAT_COMPAT(Float32, int64_t);
+ 	    } else {
+-		CVT_COMPAT(Float64, int64_t, 0);
++		CVT_FLOAT_COMPAT(Float64, int64_t);
+ 	    }
+ 	} else {
+ 	    if (0 == __CFNumberTypeTable[ntype].storageBit) {
+diff --git a/src/external/corefoundation/NSNumber.m b/src/external/corefoundation/NSNumber.m
+index cef993575..454634f7b 100644
+--- a/src/external/corefoundation/NSNumber.m
++++ b/src/external/corefoundation/NSNumber.m
+@@ -36,6 +36,18 @@ static BOOL getSInt128Low64(CFNumberRef number, uint64_t *out)
+     return YES;
+ }
+ 
++// A float beyond the largest SInt64 as an unsigned number: itself, or the largest there is (1e300 is 18446744073709551615 on macOS 27.3.1,
++// compat/calls). Smaller ones go by way of SInt64, as all others do.
++static BOOL getLargeFloat(CFNumberRef number, uint64_t *out)
++{
++    double value;
++    if (!CFNumberIsFloatType(number)) return NO;
++    CFNumberGetValue(number, kCFNumberDoubleType, &value);
++    if (!(value >= 9223372036854775808.0)) return NO;
++    *out = value >= 18446744073709551616.0 ? UINT64_MAX : (uint64_t)value;
++    return YES;
++}
++
+ // CFNumberCompare() only accepts numbers; a boolean (NSNumber's @YES and @NO)
+ // is compared as the number 1 or 0, so booleans and numbers order and compare
+ // equal against each other.
+@@ -143,21 +155,17 @@ static CFComparisonResult __NSCFNumberCompareWithNumberOrBoolean(CFNumberRef num
+     return CFNumberGetTypeID();
+ }
+ 
++// Any value but 0 is YES (documented): 0.5 too, and what isn't a number (asked of macOS 27.3.1, compat/calls).
+ - (BOOL)boolValue
+ {
+-    SInt64 val;
+-
+     if (CFNumberIsFloatType((CFNumberRef)self))
+     {
+         double dval;
+         CFNumberGetValue((CFNumberRef)self, kCFNumberDoubleType, &dval);
+-        val = (SInt64)dval;
+-    }
+-    else
+-    {
+-        CFNumberGetValue((CFNumberRef)self, kCFNumberSInt64Type, &val);
++        return dval != 0;
+     }
+-
++    SInt64 val;
++    CFNumberGetValue((CFNumberRef)self, kCFNumberSInt64Type, &val);
+     return val != 0;
+ }
+ 
+@@ -190,7 +198,7 @@ static CFComparisonResult __NSCFNumberCompareWithNumberOrBoolean(CFNumberRef num
+ - (unsigned long long)unsignedLongLongValue
+ {
+     uint64_t low;
+-    if (getSInt128Low64((CFNumberRef)self, &low))
++    if (getSInt128Low64((CFNumberRef)self, &low) || getLargeFloat((CFNumberRef)self, &low))
+         return low;
+     return GET_VALUE(unsigned long long, kCFNumberLongLongType);
+ }
+@@ -203,7 +211,7 @@ static CFComparisonResult __NSCFNumberCompareWithNumberOrBoolean(CFNumberRef num
+ - (unsigned long)unsignedLongValue
+ {
+     uint64_t low;
+-    if (getSInt128Low64((CFNumberRef)self, &low))
++    if (getSInt128Low64((CFNumberRef)self, &low) || getLargeFloat((CFNumberRef)self, &low))
+         return (unsigned long)low;
+     return GET_VALUE(unsigned long, kCFNumberLongType);
+ }
+diff --git a/src/external/corefoundation/tests/cfnumber-floats-out-of-range.m b/src/external/corefoundation/tests/cfnumber-floats-out-of-range.m
+new file mode 100644
+index 000000000..3fd2b3ec4
+--- /dev/null
++++ b/src/external/corefoundation/tests/cfnumber-floats-out-of-range.m
+@@ -0,0 +1,32 @@
++// What a float is as an integer when it doesn't fit, or isn't a number. The answers for 1e300 and what isn't a number are macOS 27.3.1's
++// (compat/calls), those of the others follow from the same way over 64 bits. -boolValue: any value but 0 (documented).
++#import <Foundation/Foundation.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(what, value) do { if ((value) != (what)) { printf("FAIL line %d: %s is %lld\n", __LINE__, #value, (long long)(value)); failures++; } } while (0)
++
++int main(void)
++{
++    @autoreleasepool {
++        NSNumber *huge = [NSNumber numberWithDouble:1e300], *none = [NSNumber numberWithDouble:NAN], *low = [NSNumber numberWithFloat:-INFINITY];
++        CHECK(-1, [huge intValue]); CHECK(-1, [huge shortValue]); CHECK(-1, [huge charValue]);
++        CHECK(255, [huge unsignedCharValue]); CHECK(65535, [huge unsignedShortValue]); CHECK(4294967295u, [huge unsignedIntValue]);
++        CHECK(INT64_MAX, [huge longLongValue]); CHECK(NSIntegerMax, [huge integerValue]);
++        CHECK(UINT64_MAX, [huge unsignedLongLongValue]); CHECK(NSUIntegerMax, [huge unsignedIntegerValue]);
++        CHECK(0, [none intValue]); CHECK(0, [none longLongValue]); CHECK(0, [none unsignedLongLongValue]); CHECK(0, [none charValue]);
++        CHECK(INT64_MIN, [low longLongValue]); CHECK(0, [low intValue]);
++        CHECK(10000000000000000000ull, [[NSNumber numberWithDouble:1e19] unsignedLongLongValue]);
++        CHECK(3, [[NSNumber numberWithDouble:3.75] intValue]); CHECK(-3, [[NSNumber numberWithDouble:-3.75] charValue]);
++        CHECK(705032704, [[NSNumber numberWithDouble:5e9] intValue]);
++        CHECK(YES, [none boolValue]); CHECK(YES, [huge boolValue]); CHECK(YES, [[NSNumber numberWithDouble:0.5] boolValue]); CHECK(NO, [[NSNumber numberWithDouble:-0.0] boolValue]);
++
++        // a value that is lost says so
++        int32_t small;
++        CHECK(false, CFNumberGetValue((CFNumberRef)huge, kCFNumberSInt32Type, &small));
++        CHECK(true, CFNumberGetValue((CFNumberRef)[NSNumber numberWithDouble:7], kCFNumberSInt32Type, &small)); CHECK(7, small);
++    }
++    if (!failures) printf("PASS\n");
++    return failures != 0;
++}

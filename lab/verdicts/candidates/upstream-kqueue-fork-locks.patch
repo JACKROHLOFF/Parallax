@@ -1,0 +1,211 @@
+Darling's authors, 25 December 2026: cb768b2bb and 62cf8b917 (libkqueue #60, Libsystem, xnu #469), taken alone. An app that starts a helper while its event queue works froze.
+--- a/src/external/libkqueue/src/common/kqueue.c
++++ b/src/external/libkqueue/src/common/kqueue.c
+@@ -365,15 +365,27 @@
+ #endif
+ }
+ 
++/* The thread that holds the kqueues for a fork: libSystem takes them before it takes the locks of the allocator and the
++ * C library, and fork() itself (libsystem_kernel) takes them again. A thread inside a kqueue may allocate or format,
++ * so the kqueues have to be taken before those locks. The first postfork releases them: fork() does that as soon as
++ * the process is copied, and the thread does not wait for a kqueue again before it has released the other locks.
++ * Not a __thread variable: the first use of one allocates, and fork() may run with the allocator's locks held. */
++static pthread_t fork_holder;
++
+ /* Holds every kqueue still across a fork, so that the child does not inherit
+- * a list or tree that another thread was changing. */
++ * a list or tree that another thread was changing. A thread inside a kqueue may
++ * allocate or format, so the kqueues have to be taken before the locks for that. */
+ void VISIBLE kqueue_prefork(void)
+ {
+     struct kqueue *kq;
+ 
++    /* Only this thread ever stores its own handle here, so reading it unlocked is enough. */
++    if (pthread_equal(fork_holder, pthread_self()))
++        return;
+     pthread_mutex_lock(&kq_mtx);
+     LIST_FOREACH(kq, &kq_live_list, kq_live)
+         kqueue_lock(kq);
++    fork_holder = pthread_self();
+ }
+ 
+ /* Must run in the child before it closes any descriptor: closing one takes
+@@ -382,6 +394,10 @@
+ {
+     struct kqueue *kq;
+ 
++    if (!pthread_equal(fork_holder, pthread_self()))
++        return;
++    fork_holder = 0;
++
+     LIST_FOREACH(kq, &kq_live_list, kq_live) {
+         if (child)
+             tracing_mutex_init(&kq->kq_mtx, NULL);
+--- a/src/external/libkqueue/src/linux/fs.c
++++ b/src/external/libkqueue/src/linux/fs.c
+@@ -36,7 +36,6 @@
+ {
+     struct epoll_event * const ev = (struct epoll_event *) ptr;
+ 
+-    epoll_event_dump(ev);
+     kevent_int_to_64(&src->kev, dst);
+ 
+ 	// TODO: filter out events
+--- a/src/external/libkqueue/src/linux/machport.c
++++ b/src/external/libkqueue/src/linux/machport.c
+@@ -463,7 +463,6 @@
+     struct epoll_event * const ev = (struct epoll_event *) ptr;
+     struct linux_machport_event *pending;
+ 
+-    epoll_event_dump(ev);
+     kevent_int_to_64(&kn->kev, dst);
+ 
+     if (!mp_has_work(kn) && kn->kdata.kn_dupfd >= 0) {
+--- a/src/external/libkqueue/src/linux/proc.c
++++ b/src/external/libkqueue/src/linux/proc.c
+@@ -70,7 +70,6 @@
+ 	};
+ 	struct cmsghdr* reply_cmsg;
+ 
+-	epoll_event_dump(ev);
+ 	kevent_int_to_64(&src->kev, dst);
+ 
+ 	if (src->data.events & EPOLLOUT)
+--- a/src/external/libkqueue/src/linux/write.c
++++ b/src/external/libkqueue/src/linux/write.c
+@@ -88,7 +88,6 @@
+ {
+     struct epoll_event * const ev = (struct epoll_event *) ptr;
+ 
+-    epoll_event_dump(ev);
+     kevent_int_to_64(&src->kev, dst);
+ #if defined(HAVE_EPOLLRDHUP)
+     if (ev->events & EPOLLRDHUP || ev->events & EPOLLHUP)
+--- a/src/external/libsystem/init.c
++++ b/src/external/libsystem/init.c
+@@ -161,6 +161,9 @@
+ 
+ #ifdef DARLING
+ extern void kqueue_atfork(void);
++extern void __darling_kqueue_fork_prepare(void);
++extern void __darling_kqueue_fork_parent(void);
++extern void __darling_kqueue_fork_child(void);
+ extern int kqueue_close(int kqfd);
+ extern void kqueue_closed_fd(int fd);
+ #endif
+@@ -598,6 +601,12 @@
+ #if !LIBSYSTEM_PPC_SUBSET
+ 	cc_atfork_prepare();
+ #endif
++#if defined(DARLING) && !LIBSYSTEM_PPC_SUBSET
++	// The order of the locks a fork holds: dyld's dlopen lock, what pthread_atfork() handlers take, SystemConfiguration,
++	// xpc, dispatch and dyld (whose holders may use a kqueue: dyld runs initializers under its lock), then the kqueues,
++	// then the allocator and the C library, which a thread inside a kqueue can be waiting for.
++	__darling_kqueue_fork_prepare();
++#endif
+ 	_malloc_fork_prepare();
+ 	_libc_fork_prepare();
+ 	_pthread_atfork_prepare();
+@@ -614,6 +623,9 @@
+ #endif
+ 	_malloc_fork_parent();
+ 	_libc_fork_parent();
++#if defined(DARLING) && !LIBSYSTEM_PPC_SUBSET
++	__darling_kqueue_fork_parent();
++#endif
+ 	_dyld_atfork_parent();
+ #if !LIBSYSTEM_PPC_SUBSET
+ 	dispatch_atfork_parent();
+@@ -694,6 +706,7 @@
+ 	// Before the client's handlers: they may close descriptors (libuv's does), close() goes through the
+ 	// kqueue layer, and its locks may have been held at fork time by threads that do not exist here.
+ #if !LIBSYSTEM_PPC_SUBSET
++	__darling_kqueue_fork_child();
+ 	kqueue_atfork();
+ #endif
+ #endif
+@@ -727,6 +740,10 @@
+ #if !LIBSYSTEM_PPC_SUBSET
+ 	cc_atfork_prepare();
+ #endif
++#if defined(DARLING) && !LIBSYSTEM_PPC_SUBSET
++	// In the order libSystem_atfork_prepare() documents.
++	__darling_kqueue_fork_prepare();
++#endif
+ 	_malloc_fork_prepare();
+ 	_libc_fork_prepare();
+ 	_pthread_atfork_prepare();
+@@ -741,6 +758,9 @@
+ #endif
+ 	_malloc_fork_parent();
+ 	_libc_fork_parent();
++#if defined(DARLING) && !LIBSYSTEM_PPC_SUBSET
++	__darling_kqueue_fork_parent();
++#endif
+ 	_dyld_atfork_parent();
+ 	// dispatch_atfork_parent omitted to match prepare
+ #if !TARGET_OS_DRIVERKIT
+@@ -787,6 +807,7 @@
+ #endif // !TARGET_OS_DRIVERKIT
+ 
+ #if !LIBSYSTEM_PPC_SUBSET
++	__darling_kqueue_fork_child();
+ 	kqueue_atfork();
+ #endif
+ };
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/kqueue/kqueue.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/kqueue/kqueue.c
+@@ -1,4 +1,6 @@
++#include <libsimple/lock.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/kqueue/kqueue.h>
++#include "../psynch/ksyn/ksyn_thread.h"
+ 
+ // The static dyld and PPC variants do not include libkqueue.
+ int kqueue_impl(void);
+@@ -28,6 +30,46 @@
+ {
+ }
+ 
++// The signal mask of the thread that holds the kqueues for a fork; written while it holds them.
++// One fork at a time between prepare and parent: fork() gives the kqueues back before libSystem calls the parent hook,
++// and another thread's prepare must not replace the saved signal mask meanwhile.
++static libsimple_lock_t fork_hooks_lock = LIBSIMPLE_LOCK_INITIALIZER;
++static unsigned long long fork_sigmask;
++
++// libSystem calls these around fork() and posix_spawn(), outside its locks for the allocator and the C library: a
++// thread inside a kqueue can be waiting for one of those, and the fork holds the kqueues still (kqueue_prefork()).
++__attribute__((visibility("default")))
++void __darling_kqueue_fork_prepare(void)
++{
++	unsigned long long sigmask;
++
++	// A signal handler that closes a descriptor needs the locks kqueue_prefork() holds.
++	ksyn_block_signals(&sigmask);
++	libsimple_lock_lock(&fork_hooks_lock);
++	kqueue_prefork();
++	fork_sigmask = sigmask;
++}
++
++__attribute__((visibility("default")))
++void __darling_kqueue_fork_parent(void)
++{
++	unsigned long long sigmask = fork_sigmask;
++
++	kqueue_postfork(false);
++	libsimple_lock_unlock(&fork_hooks_lock);
++	ksyn_restore_signals(&sigmask);
++}
++
++// In the child fork() has already made the locks anew (kqueue_postfork(true)); this gives the signals back.
++__attribute__((visibility("default")))
++void __darling_kqueue_fork_child(void)
++{
++	unsigned long long sigmask = fork_sigmask;
++
++	libsimple_lock_init(&fork_hooks_lock);
++	ksyn_restore_signals(&sigmask);
++}
++
+ // libkqueue provides the kqueue whose descriptor stays in the internal range (libdispatch's own); without libkqueue
+ // there is only the ordinary one
+ __attribute__((weak, visibility("default")))

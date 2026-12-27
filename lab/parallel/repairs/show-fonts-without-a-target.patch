@@ -1,0 +1,18 @@
+GUESS: "Show Fonts" without a target found nobody. jandi-statusbar has such an item (farm/results/functions-un-2-arm.txt:
+"is off: orderFrontFontPanel:"), and on macOS it is on. The font panel's test needs it too.
+
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -3225,6 +3225,12 @@
+     [[NSPageLayout pageLayout] runModal];
+ }
+ 
++// GUESS: an app whose "Show Fonts" has no target (jandi-statusbar, recorded on macOS 27) finds it on there, so somebody
++// at the end of the responder chain takes it.
++- (void) orderFrontFontPanel: (id) sender {
++    [[NSFontManager sharedFontManager] orderFrontFontPanel: sender];
++}
++
+ - (void) orderFrontColorPanel: (id) sender {
+     if (NSSystemPanelHide(@"NSColorPanel", sender))
+         return;

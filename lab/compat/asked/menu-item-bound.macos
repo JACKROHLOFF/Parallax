@@ -1,0 +1,7 @@
+# macOS 27.3, arm64
+action with state 0, model 0
+chosen once: state 1 model 1 sets 1
+action with state 1, model 1
+chosen twice: state 0 model 0 sets 2
+without an action: enabled 1
+chosen: state 1 model 1 sets 1 action none

@@ -1,0 +1,48 @@
+Text is laid out with exact widths: a layout manager starts with usesScreenFonts NO for programs of SDK 11.0 and later, so widths aren't rounded to whole points.
+Evidence: compat/calls (macOS 27.3.1). GUESS: the age, 11.0. Measured here: 19 answers more after 01, none fewer.
+Run here: tests with "font" in the name, 102 of 112 ok, none that passed before fails. The whole set has not finished with it. Not run in a real Darling.
+
+diff --git a/src/private-frameworks/UIFoundation/src/NSLayoutManager.m b/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
+index c6569a9e6..4a2a3ea60 100644
+--- a/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
++++ b/src/private-frameworks/UIFoundation/src/NSLayoutManager.m
+@@ -17,6 +17,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
++#include <mach-o/dyld_priv.h>
+ #import <AppKit/NSGlyphGenerator.h>
+ #import <AppKit/NSImage.h>
+ #import <AppKit/NSLayoutManager.h>
+@@ -111,6 +112,15 @@ typedef struct {
+ - (void) _setLocationInContainer: (NSPoint) location forStartOfGlyphRange: (NSRange) range;
+ @end
+ 
++// QUIRK: text is laid out with the screen variants of its fonts, whose glyphs are whole pixels wide, on macOS 10.14.4, and with the fonts'
++// own exact advances on macOS 27.3.1 (-usesScreenFonts starts as NO there). Told apart here by the age of the program, as the other
++// measures are. GUESS: that 11.0 is where it changes. Evidence: black-box observation (tier 2): the test for 10.14.4,
++// compat/calls (usesScreenFonts, the widths of cells and strings) for 27.3.1. Test: tests/appkit-screen-font-metrics.m
++static BOOL startsWithoutScreenFonts(void) {
++    uint32_t sdk = dyld_get_program_sdk_version();
++    return sdk != 0 && sdk >= 0x000b0000;
++}
++
+ @implementation NSLayoutManager
+ 
+ // The sizes given by -setAttachmentSize:forGlyphRange:, as NSValues by glyph index. They hang off the instance because
+@@ -288,6 +298,7 @@ static BOOL typesetterOverridesGeometryOrSpacing(NSTypesetter *typesetter) {
+         _glyphFragments = NSCreateRangeToOwnedPointerEntries(2);
+         _invalidFragments = NSCreateRangeToOwnedPointerEntries(2);
+         _layoutInvalid = YES;
++        _doesNotUseScreenFonts = startsWithoutScreenFonts();
+         _defaultAttachmentScaling = NSImageScaleNone;
+         _rectCacheCapacity = 16;
+         _rectCacheCount = 0;
+@@ -308,6 +319,7 @@ static BOOL typesetterOverridesGeometryOrSpacing(NSTypesetter *typesetter) {
+     _glyphFragments = NSCreateRangeToOwnedPointerEntries(2);
+     _invalidFragments = NSCreateRangeToOwnedPointerEntries(2);
+     _layoutInvalid = YES;
++    _doesNotUseScreenFonts = startsWithoutScreenFonts();
+     _rectCacheCapacity = 16;
+     _rectCacheCount = 0;
+     _rectCache = NSZoneMalloc(NULL, sizeof(NSRect) * _rectCacheCapacity);

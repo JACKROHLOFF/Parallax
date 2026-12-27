@@ -1,0 +1,22 @@
+# macOS 27.3, arm64, stamped as built with the SDK of macOS 15
+ordinary 0: 14 x 16, intrinsic 16 x 16, fitting 20 x 20, cell 14 x 16, insets 2 2 2 2, hugging 250 250, resists 750 750, translates 1, flipped 1
+  after sizeToFit 14 x 16
+ordinary 1: 14 x 16, intrinsic 16 x 16, fitting 20 x 20, cell 14 x 16, insets 2 2 2 2, hugging 250 250, resists 750 750, translates 1, flipped 1
+  after sizeToFit 14 x 16
+ordinary 2: 14 x 16, intrinsic 16 x 16, fitting 20 x 20, cell 14 x 16, insets 2 2 2 2, hugging 250 250, resists 750 750, translates 1, flipped 1
+  after sizeToFit 14 x 16
+full size content 0: 14 x 16, intrinsic 16 x 16, fitting 20 x 20, cell 14 x 16, insets 2 2 2 2, hugging 250 250, resists 750 750, translates 1, flipped 1
+  after sizeToFit 14 x 16
+full size content 1: 14 x 16, intrinsic 16 x 16, fitting 20 x 20, cell 14 x 16, insets 2 2 2 2, hugging 250 250, resists 750 750, translates 1, flipped 1
+  after sizeToFit 14 x 16
+full size content 2: 14 x 16, intrinsic 16 x 16, fitting 20 x 20, cell 14 x 16, insets 2 2 2 2, hugging 250 250, resists 750 750, translates 1, flipped 1
+  after sizeToFit 14 x 16
+utility 0: 13 x 9, intrinsic 17 x 17, fitting 23 x 23, cell 13 x 9, insets 3 3 3 3, hugging 250 250, resists 750 750, translates 1, flipped 1
+  after sizeToFit 13 x 9
+utility 1: 13 x 9, intrinsic 17 x 17, fitting 23 x 23, cell 13 x 9, insets 3 3 3 3, hugging 250 250, resists 750 750, translates 1, flipped 1
+  after sizeToFit 13 x 9
+utility 2: 13 x 9, intrinsic 17 x 17, fitting 23 x 23, cell 13 x 9, insets 3 3 3 3, hugging 250 250, resists 750 750, translates 1, flipped 1
+  after sizeToFit 13 x 9
+in a window 0: {{9, 6}, {14, 16}}, intrinsic 16 x 16
+in a window 1: {{29, 6}, {14, 16}}, intrinsic 16 x 16
+in a window 2: {{49, 6}, {14, 16}}, intrinsic 16 x 16

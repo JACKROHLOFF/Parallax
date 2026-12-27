@@ -1,0 +1,16 @@
+macOS 27.3.1 (recorded in 25 programs): the style button of the font panel keeps what was chosen, so Bold is followed by Italic and Underline. Ours went back to the empty choice whenever the font came back
+from the program, which it does after each choice.
+
+diff --git a/src/external/cocotron/AppKit/NSFontPanel.m b/src/external/cocotron/AppKit/NSFontPanel.m
+index e41bd86f6..73e9452a8 100644
+--- a/src/external/cocotron/AppKit/NSFontPanel.m
++++ b/src/external/cocotron/AppKit/NSFontPanel.m
+@@ -590,7 +590,7 @@ static NSString *const searchItem = @"NSFontPanelSearch";
+     [_face release];
+     _face = isMultiple ? nil : [[font fontName] copy];
+     [_sizeTextField setStringValue: isMultiple ? @"" : [NSString stringWithFormat: @"%g", [font pointSize]]];
+-    [(NSPopUpButton *) [_parts objectForKey: @"style"] selectItemAtIndex: 0];
++    // The style button isn't touched: it keeps what was last chosen in it, whatever font comes. Seen on macOS 27.3.1 in 12 programs: Bold, then Italic, then Underline.
+     [self _showFamilies];
+ }
+ 

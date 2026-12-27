@@ -1,0 +1,86 @@
+# macOS 27.3.1, arm64 (as an app in front). CAREFUL: of the clicks only the first of each control counts; macOS passes over the later ones made this way, so those lines say nothing about selection
+Unable to block on application (GetProcessPID() returned 18446744073709551016)
+== program, mode 0
+new                          selected -1  on 00000  value -1
+1 on                         selected 1  on 01000  value 1
+3 on                         selected 3  on 00010  value 3
+4 on                         selected 4  on 00001  value 4
+0 on                         selected 0  on 10000  value 0
+4 on                         selected 4  on 00001  value 4
+3 on                         selected 3  on 00010  value 3
+0 on                         selected 0  on 10000  value 0
+1 on                         selected 1  on 01000  value 1
+2 on                         selected 2  on 00100  value 2
+2 off                        selected 2  on 00000  value 2
+selectedSegment = 2          selected 2  on 00100  value 2
+selectedSegment = -1         selected -1  on 00000  value -1
+== program, mode 1
+new                          selected -1  on 00000  value -1
+1 on                         selected 1  on 01000  value 1
+3 on                         selected 3  on 01010  value 3
+4 on                         selected 4  on 01011  value 4
+0 on                         selected 0  on 11011  value 0
+4 off                        selected 0  on 11010  value 0
+3 off                        selected 0  on 11000  value 0
+0 off                        selected 0  on 01000  value 0
+1 off                        selected 0  on 00000  value 0
+2 on                         selected 2  on 00100  value 2
+2 off                        selected 2  on 00000  value 2
+selectedSegment = 2          selected 2  on 00100  value 2
+selectedSegment = -1         selected -1  on 00000  value -1
+== program, mode 2
+new                          selected -1  on 00000  value -1
+1 on                         selected -1  on 00000  value -1
+3 on                         selected -1  on 00000  value -1
+4 on                         selected -1  on 00000  value -1
+0 on                         selected -1  on 00000  value -1
+4 on                         selected -1  on 00000  value -1
+3 on                         selected -1  on 00000  value -1
+0 on                         selected -1  on 00000  value -1
+1 on                         selected -1  on 00000  value -1
+2 on                         selected -1  on 00000  value -1
+2 on                         selected -1  on 00000  value -1
+selectedSegment = 2          selected -1  on 00000  value -1
+selectedSegment = -1         selected -1  on 00000  value -1
+== clicks, mode 0
+new                          selected -1  on 00000  value -1
+click 1                      selected 1  on 01000  value 1
+click 3                      selected 1  on 01000  value 1
+click 4                      selected 1  on 01000  value 1
+click 0                      selected 1  on 01000  value 1
+click 4                      selected 1  on 01000  value 1
+click 3                      selected 1  on 01000  value 1
+click 0                      selected 1  on 01000  value 1
+click 1                      selected 1  on 01000  value 1
+click 2                      selected 1  on 01000  value 1
+click 2                      selected 1  on 01000  value 1
+selectedSegment = 2          selected 2  on 00100  value 2
+selectedSegment = -1         selected -1  on 00000  value -1
+== clicks, mode 1
+new                          selected -1  on 00000  value -1
+click 1                      selected 1  on 01000  value 1
+click 3                      selected 1  on 01000  value 1
+click 4                      selected 1  on 01000  value 1
+click 0                      selected 1  on 01000  value 1
+click 4                      selected 1  on 01000  value 1
+click 3                      selected 1  on 01000  value 1
+click 0                      selected 1  on 01000  value 1
+click 1                      selected 1  on 01000  value 1
+click 2                      selected 1  on 01000  value 1
+click 2                      selected 1  on 01000  value 1
+selectedSegment = 2          selected 2  on 01100  value 2
+selectedSegment = -1         selected -1  on 00000  value -1
+== clicks, mode 2
+new                          selected -1  on 00000  value -1
+click 1                      selected -1  on 00000  value -1
+click 3                      selected -1  on 00000  value -1
+click 4                      selected -1  on 00000  value -1
+click 0                      selected -1  on 00000  value -1
+click 4                      selected -1  on 00000  value -1
+click 3                      selected -1  on 00000  value -1
+click 0                      selected -1  on 00000  value -1
+click 1                      selected -1  on 00000  value -1
+click 2                      selected -1  on 00000  value -1
+click 2                      selected -1  on 00000  value -1
+selectedSegment = 2          selected -1  on 00000  value -1
+selectedSegment = -1         selected -1  on 00000  value -1

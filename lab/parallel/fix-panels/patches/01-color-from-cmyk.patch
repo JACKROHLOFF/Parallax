@@ -1,0 +1,51 @@
+A color of inks could be turned into calibrated RGB and gray only; into every other space it was nil, with a line in the log for each try. The color panel asked 400 times in one walk and its sliders kept
+the color before. Now all four RGB and gray spaces, with the numbers that CoreGraphics draws the color with. macOS goes through its profile of a printing press (full cyan is 0 0.64 0.86): see README, "Left".
+
+diff --git a/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m b/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m
+index 6655b3197..81bf09099 100644
+--- a/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m
++++ b/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m
+@@ -316,30 +316,20 @@ static inline CGFloat calibratedWhiteFromRGB(CGFloat r, CGFloat g, CGFloat b) {
+                                                               red, green, blue)
+                                                alpha: alpha];
+     } else if ([_colorSpaceName isEqualToString: NSDeviceCMYKColorSpace]) {
+-        CGFloat cyan = components[0];
+-        CGFloat magenta = components[1];
+-        CGFloat yellow = components[2];
+-        CGFloat black = components[3];
+-        CGFloat alpha = components[4];
+-
+-        if ([otherSpaceName isEqualToString: NSCalibratedRGBColorSpace]) {
+-            CGFloat white = 1 - black;
+-            CGFloat red = (cyan > white ? 0 : white - cyan);
+-            CGFloat green = (magenta > white ? 0 : white - magenta);
+-            CGFloat blue = (yellow > white ? 0 : white - yellow);
++        // The same numbers as CoreGraphics draws such a color with (O2Color.m): ink and black take their share of the light one after the other. macOS goes through its
++        // profile of a printing press, whose inks aren't pure: 100 % cyan is 0 0.64 0.86 there (macOS 27.3.1).
++        // Test: tests/appkit-color-from-cmyk.m
++        CGFloat light = 1 - components[3], alpha = components[4];
++        CGFloat red = (1 - components[0]) * light, green = (1 - components[1]) * light, blue = (1 - components[2]) * light;
+ 
+-            return [NSColor colorWithCalibratedRed: red
+-                                             green: green
+-                                              blue: blue
+-                                             alpha: alpha];
+-        }
+-
+-        if ([otherSpaceName isEqualToString: NSCalibratedWhiteColorSpace]) {
+-            CGFloat white = 1 - cyan - magenta - yellow - black;
+-
+-            return [NSColor colorWithCalibratedWhite: (white > 0 ? white : 0)
+-                                               alpha: alpha];
+-        }
++        if ([otherSpaceName isEqualToString: NSCalibratedRGBColorSpace])
++            return [NSColor colorWithCalibratedRed: red green: green blue: blue alpha: alpha];
++        if ([otherSpaceName isEqualToString: NSDeviceRGBColorSpace])
++            return [NSColor colorWithDeviceRed: red green: green blue: blue alpha: alpha];
++        if ([otherSpaceName isEqualToString: NSCalibratedWhiteColorSpace])
++            return [NSColor colorWithCalibratedWhite: calibratedWhiteFromRGB(red, green, blue) alpha: alpha];
++        if ([otherSpaceName isEqualToString: NSDeviceWhiteColorSpace])
++            return [NSColor colorWithDeviceWhite: calibratedWhiteFromRGB(red, green, blue) alpha: alpha];
+     } else if ([_colorSpaceName isEqualToString: NSCalibratedBlackColorSpace]) {
+     } else if ([_colorSpaceName isEqualToString: NSCalibratedWhiteColorSpace]) {
+         CGFloat white = components[0];

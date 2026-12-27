@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 19:24:47 +0000
+Subject: [PATCH] CGBitmapContextGetBitsPerPixel: count the component that is
+ skipped
+
+For kCGImageAlphaNoneSkipFirst and kCGImageAlphaNoneSkipLast the function said 24 bits per pixel, although the context has 32 and the image made of it says so.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ Onyx2D/O2BitmapContext.m               |  5 ++--
+ tests/cgbitmapcontext-bits-per-pixel.m | 34 ++++++++++++++++++++++++++
+ 2 files changed, 37 insertions(+), 2 deletions(-)
+ create mode 100644 tests/cgbitmapcontext-bits-per-pixel.m
+
+diff --git a/Onyx2D/O2BitmapContext.m b/Onyx2D/O2BitmapContext.m
+index 282719af..e0e49898 100644
+--- a/Onyx2D/O2BitmapContext.m
++++ b/Onyx2D/O2BitmapContext.m
+@@ -181,10 +181,11 @@ size_t O2BitmapContextGetBitsPerPixel(O2ContextRef self) {
+         result += O2BitmapContextGetBitsPerComponent(self);
+         break;
+ 
++    // A skipped component takes its place in the pixel as well: 32 bits for three components of 8 and one that is skipped.
++    // Test: tests/cgbitmapcontext-bits-per-pixel.m
+     case kO2ImageAlphaNoneSkipLast:
+-        break;
+-
+     case kO2ImageAlphaNoneSkipFirst:
++        result += O2BitmapContextGetBitsPerComponent(self);
+         break;
+ 
+     case kO2ImageAlphaOnly:
+diff --git a/tests/cgbitmapcontext-bits-per-pixel.m b/tests/cgbitmapcontext-bits-per-pixel.m
+new file mode 100644
+index 00000000..4ce7a22e
+--- /dev/null
++++ b/tests/cgbitmapcontext-bits-per-pixel.m
+@@ -0,0 +1,34 @@
++// Copyright (C) 2026 Lubos Dolezel
++//
++// CGBitmapContextGetBitsPerPixel counts the skipped component of a pixel, and agrees with the image made of the context and with the pixel formats
++// that "Quartz 2D Programming Guide" lists as supported (RGB: 32 bits per pixel, 8 per component, kCGImageAlphaNoneSkipFirst...).
++// Build: clang -framework CoreGraphics cgbitmapcontext-bits-per-pixel.m
++#include <CoreGraphics/CoreGraphics.h>
++#include <stdio.h>
++
++int main(void) {
++    static const struct { const char *name; int gray; CGBitmapInfo info; size_t bits; } formats[] = {
++        {"skip first", 0, kCGImageAlphaNoneSkipFirst, 32},
++        {"skip first, little", 0, kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little, 32},
++        {"skip last", 0, kCGImageAlphaNoneSkipLast, 32},
++        {"premultiplied first", 0, kCGImageAlphaPremultipliedFirst, 32},
++        {"premultiplied last", 0, kCGImageAlphaPremultipliedLast, 32},
++        {"gray", 1, kCGImageAlphaNone, 8},
++    };
++    int failures = 0;
++    for (size_t i = 0; i < sizeof(formats) / sizeof(formats[0]); i++) {
++        CGColorSpaceRef space = formats[i].gray ? CGColorSpaceCreateDeviceGray() : CGColorSpaceCreateDeviceRGB();
++        CGContextRef context = CGBitmapContextCreate(NULL, 16, 4, 8, 0, space, formats[i].info);
++        CGImageRef image = CGBitmapContextCreateImage(context);
++        size_t bits = CGBitmapContextGetBitsPerPixel(context), ofImage = CGImageGetBitsPerPixel(image);
++        printf("%s: %zu, the image %zu\n", formats[i].name, bits, ofImage);
++        if (bits != formats[i].bits || ofImage != bits)
++            failures++;
++        CGImageRelease(image);
++        CGContextRelease(context);
++        CGColorSpaceRelease(space);
++    }
++    if (failures == 0)
++        printf("PASS cgbitmapcontext-bits-per-pixel\n");
++    return failures != 0;
++}

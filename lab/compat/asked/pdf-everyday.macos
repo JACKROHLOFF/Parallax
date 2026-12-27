@@ -1,0 +1,14 @@
+# macOS 27.3, arm64
+document 1 pages 3 locked 0 encrypted 0 version 1.3 url nil
+page 1 label 2 bounds 0 0 200 300 rotation 0 index 1 same 1 chars 30
+text [Page number 2 says hello world]
+all [Page number 1 says hello world/Page number 2 says hello world/Page number 3 says hello world]
+thumbnail 100 150
+found 3 first page 1 text hello
+first letter 21.0 203.0 6.9 8.6
+after removing 2 label 2
+written again 1 pages 2 text [Page number 2 says hello world]
+bad data 0
+view page 2 scale 1 auto 0 mode 1 next 1
+then 3
+new 0 then 1 size 100

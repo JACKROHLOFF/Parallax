@@ -1,0 +1,251 @@
+diff --git a/src/external/adv_cmds/CMakeLists.txt b/src/external/adv_cmds/CMakeLists.txt
+index d42b546..46e5dbd 100644
+--- a/src/external/adv_cmds/CMakeLists.txt
++++ b/src/external/adv_cmds/CMakeLists.txt
+@@ -183,14 +183,15 @@ add_darling_executable(whois
+ #
+ # pkill
+ #
+-# requires libsysmon
++# Apple's asks libsysmon, whose daemon Darling doesn't have: pkill/sysmon.c answers for it
++# from the kernel's list of processes. One program with two names, as on macOS.
+ #
+-#add_darling_executable(pkill
+-#	pkill/pkill.c
+-#)
+-#target_link_libraries(pkill
+-#	libsysmon
+-#)
++add_darling_executable(pkill
++	pkill/pkill.c
++	pkill/sysmon.c
++)
++target_include_directories(pkill PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/pkill")
++InstallSymlink(pkill libexec/darling/usr/bin/pgrep)
+ 
+ #
+ # install everything
+@@ -206,6 +207,7 @@ install(
+ 		locale
+ 		lsvfs
+ 		mklocale
++		pkill
+ 		tabs
+ 		tty
+ 		whois
+diff --git a/src/external/adv_cmds/pkill/sysmon.c b/src/external/adv_cmds/pkill/sysmon.c
+new file mode 100644
+index 0000000..9b0ec29
+--- /dev/null
++++ b/src/external/adv_cmds/pkill/sysmon.c
+@@ -0,0 +1,158 @@
++/* See sysmon.h */
++#include <sys/types.h>
++#include <sys/param.h>
++#include <sys/sysctl.h>
++#include <sys/proc.h>
++#include <sys/proc_info.h>
++#include <Block.h>
++#include <errno.h>
++#include <stdlib.h>
++#include <string.h>
++#include "sysmon.h"
++
++struct sysmon_row {
++	struct kinfo_proc proc;
++	xpc_object_t values[SYSMON_ATTR_PROC_COUNT];
++	char asked_arguments;
++};
++
++struct sysmon_table {
++	size_t count;
++	struct sysmon_row rows[];
++};
++
++struct sysmon_request {
++	sysmon_handler_t handler;
++};
++
++sysmon_request_t
++sysmon_request_create_with_error(int type, sysmon_handler_t handler)
++{
++	sysmon_request_t request = calloc(1, sizeof(*request));
++
++	(void) type;
++	if (request != NULL)
++		request->handler = Block_copy(handler);
++	return request;
++}
++
++void
++sysmon_request_execute(sysmon_request_t request)
++{
++	int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0 };
++	struct kinfo_proc *list = NULL;
++	sysmon_table_t table = NULL;
++	size_t size = 0, i;
++	int tries;
++
++	/* The list can grow between the question for its size and the one for its content. */
++	for (tries = 0; tries < 8; tries++) {
++		if (sysctl(mib, 3, NULL, &size, NULL, 0) != 0)
++			break;
++		size += size / 4 + 16 * sizeof(*list);
++		free(list);
++		if ((list = malloc(size)) == NULL)
++			break;
++		if (sysctl(mib, 3, list, &size, NULL, 0) == 0) {
++			table = calloc(1, sizeof(*table) + size / sizeof(*list) * sizeof(table->rows[0]));
++			break;
++		}
++		if (errno != ENOMEM)
++			break;
++	}
++	if (table != NULL) {
++		table->count = size / sizeof(*list);
++		for (i = 0; i < table->count; i++)
++			table->rows[i].proc = list[i];
++	}
++	free(list);
++	request->handler(table, table == NULL ? strerror(errno) : NULL);
++}
++
++size_t
++sysmon_table_get_count(sysmon_table_t table)
++{
++	return table->count;
++}
++
++sysmon_row_t
++sysmon_table_get_row(sysmon_table_t table, size_t index)
++{
++	return index < table->count ? &table->rows[index] : NULL;
++}
++
++/* KERN_PROCARGS2: the number of arguments, the path of the program, zero bytes, then the arguments */
++static xpc_object_t
++arguments(pid_t pid)
++{
++	int mib[3] = { CTL_KERN, KERN_PROCARGS2, pid }, limit[2] = { CTL_KERN, KERN_ARGMAX }, room = 0, count;
++	size_t size = sizeof(room);
++	xpc_object_t list = NULL;
++	char *raw, *at, *end;
++
++	if (sysctl(limit, 2, &room, &size, NULL, 0) != 0 || room <= 0)
++		room = 256 * 1024;
++	if ((raw = malloc(room)) == NULL)
++		return NULL;
++	size = room;
++	if (sysctl(mib, 3, raw, &size, NULL, 0) == 0 && size > sizeof(count)) {
++		memcpy(&count, raw, sizeof(count));
++		at = raw + sizeof(count);
++		end = raw + size;
++		while (at < end && *at != '\0')
++			at++;
++		while (at < end && *at == '\0')
++			at++;
++		list = xpc_array_create(NULL, 0);
++		for (; count > 0 && at < end; count--) {
++			size_t length = strnlen(at, end - at);
++
++			if (at + length == end)
++				break; /* cut off */
++			xpc_array_set_string(list, XPC_ARRAY_APPEND, at);
++			at += length + 1;
++		}
++		if (xpc_array_get_count(list) == 0) {
++			xpc_release(list);
++			list = NULL;
++		}
++	}
++	free(raw);
++	return list;
++}
++
++xpc_object_t
++sysmon_row_get_value(sysmon_row_t row, int attribute)
++{
++	const struct extern_proc *p = &row->proc.kp_proc;
++	const struct eproc *e = &row->proc.kp_eproc;
++	uint64_t number;
++
++	if (row->values[attribute] != NULL)
++		return row->values[attribute];
++	switch (attribute) {
++	case SYSMON_ATTR_PROC_COMM:
++		return row->values[attribute] = xpc_string_create(p->p_comm);
++	case SYSMON_ATTR_PROC_ARGUMENTS:
++		if (!row->asked_arguments) {
++			row->asked_arguments = 1;
++			row->values[attribute] = arguments(p->p_pid);
++		}
++		return row->values[attribute];
++	case SYSMON_ATTR_PROC_START:
++		return row->values[attribute] = xpc_date_create(p->p_starttime.tv_sec * 1000000000LL + p->p_starttime.tv_usec * 1000LL);
++	case SYSMON_ATTR_PROC_FLAGS:
++		number = (p->p_flag & P_SYSTEM ? PROC_FLAG_SYSTEM : 0) | (p->p_flag & P_CONTROLT ? PROC_FLAG_CONTROLT : 0);
++		break;
++	case SYSMON_ATTR_PROC_PID:	number = p->p_pid; break;
++	case SYSMON_ATTR_PROC_UID:	number = e->e_ucred.cr_uid; break;
++	case SYSMON_ATTR_PROC_RUID:	number = e->e_pcred.p_ruid; break;
++	case SYSMON_ATTR_PROC_RGID:	number = e->e_pcred.p_rgid; break;
++	case SYSMON_ATTR_PROC_PPID:	number = e->e_ppid; break;
++	case SYSMON_ATTR_PROC_PGID:	number = e->e_pgid; break;
++	case SYSMON_ATTR_PROC_TDEV:	number = (uint32_t) e->e_tdev; break;
++	default:
++		return NULL;
++	}
++	return row->values[attribute] = xpc_uint64_create(number);
++}
+diff --git a/src/external/adv_cmds/pkill/sysmon.h b/src/external/adv_cmds/pkill/sysmon.h
+new file mode 100644
+index 0000000..b83bb29
+--- /dev/null
++++ b/src/external/adv_cmds/pkill/sysmon.h
+@@ -0,0 +1,46 @@
++/*
++ * The part of libsysmon that pkill uses, answered from the kernel's own process list (sysctl).
++ * Apple's libsysmon asks a daemon that Darling doesn't have, and its numbers for the attributes aren't
++ * public: these are ours, and only pkill sees them.
++ */
++#ifndef PKILL_SYSMON_H
++#define PKILL_SYSMON_H
++
++#include <dispatch/dispatch.h>
++#include <stddef.h>
++#include <xpc/xpc.h>
++
++enum {
++	SYSMON_ATTR_PROC_PID,
++	SYSMON_ATTR_PROC_FLAGS,
++	SYSMON_ATTR_PROC_UID,
++	SYSMON_ATTR_PROC_COMM,
++	SYSMON_ATTR_PROC_ARGUMENTS,
++	SYSMON_ATTR_PROC_RUID,
++	SYSMON_ATTR_PROC_RGID,
++	SYSMON_ATTR_PROC_PPID,
++	SYSMON_ATTR_PROC_PGID,
++	SYSMON_ATTR_PROC_TDEV,
++	SYSMON_ATTR_PROC_START,
++	SYSMON_ATTR_PROC_COUNT
++};
++
++#define SYSMON_REQUEST_TYPE_PROCESS 1
++
++typedef struct sysmon_table *sysmon_table_t;
++typedef struct sysmon_row *sysmon_row_t;
++typedef struct sysmon_request *sysmon_request_t;
++typedef void (^sysmon_handler_t)(sysmon_table_t table, const char *error);
++
++sysmon_request_t sysmon_request_create_with_error(int type, sysmon_handler_t handler);
++#define sysmon_request_add_attribute(request, attribute) ((void) 0) /* a row has all of them */
++void sysmon_request_execute(sysmon_request_t request);
++size_t sysmon_table_get_count(sysmon_table_t table);
++sysmon_row_t sysmon_table_get_row(sysmon_table_t table, size_t index);
++/* NULL if the process has no such value, for example no arguments that we may read */
++xpc_object_t sysmon_row_get_value(sysmon_row_t row, int attribute);
++/* pkill keeps one table until it ends */
++#define sysmon_retain(object) (object)
++#define sysmon_release(object) ((void) (object))
++
++#endif

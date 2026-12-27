@@ -1,0 +1,32 @@
+macOS Version 27.3.1 (Build 26C91)
+visible 0 0 1728 x 1087, screen 0 0 1728 x 1117
+60 80 300 x 200, style 15, least 0 x 0, most 0 x 0, no delegate: zoomed 0 -> 0 0 1728 x 1087 zoomed 1 -> 60 80 300 x 200 zoomed 0
+60 80 300 x 200, style 15, least 0 x 0, most 400 x 260, no delegate: zoomed 0 -> 60 20 400 x 260 zoomed 1 -> 60 80 300 x 200 zoomed 0
+1408 857 300 x 200, style 15, least 0 x 0, most 400 x 260, no delegate: zoomed 0 -> 1328 797 400 x 260 zoomed 1 -> 1408 857 300 x 200 zoomed 0
+60 80 300 x 200, style 15, least 0 x 0, most 400 x 10000, no delegate: zoomed 0 -> 60 0 400 x 1087 zoomed 1 -> 60 80 300 x 200 zoomed 0
+60 80 300 x 200, style 15, least 0 x 0, most 10000 x 260, no delegate: zoomed 0 -> 0 20 1728 x 260 zoomed 1 -> 60 80 300 x 200 zoomed 0
+1428 80 300 x 200, style 15, least 0 x 0, most 400 x 260, no delegate: zoomed 0 -> 1328 20 400 x 260 zoomed 1 -> 1428 80 300 x 200 zoomed 0
+60 10 300 x 200, style 15, least 0 x 0, most 400 x 260, no delegate: zoomed 0 -> 60 0 400 x 260 zoomed 1 -> 60 10 300 x 200 zoomed 0
+60 80 300 x 200, style 7, least 0 x 0, most 0 x 0, no delegate: zoomed 1 -> 60 100 300 x 200 zoomed 1 -> 60 120 300 x 200 zoomed 1
+60 80 600 x 500, style 15, least 500 x 400, most 0 x 0, no delegate: zoomed 0 -> 0 0 1728 x 1087 zoomed 1 -> 60 80 600 x 500 zoomed 0
+664 413 400 x 260, style 15, least 0 x 0, most 400 x 260, no delegate: zoomed 1 -> 664 433 380 x 240 zoomed 0 -> 664 413 400 x 260 zoomed 1
+60 80 300 x 200, style 15, least 0 x 0, most 0 x 0, delegate gives the frame back: zoomed 0 -> 0 0 1728 x 1087 zoomed 1 -> 60 80 300 x 200 zoomed 0 (asked with 0 0 1728 x 1087)
+60 80 300 x 200, style 15, least 0 x 0, most 400 x 260, delegate gives the frame back: zoomed 0 -> 0 0 400 x 260 zoomed 1 -> 60 80 300 x 200 zoomed 0 (asked with 0 0 400 x 260)
+1408 857 300 x 200, style 15, least 0 x 0, most 400 x 260, delegate gives the frame back: zoomed 0 -> 0 0 400 x 260 zoomed 1 -> 1408 857 300 x 200 zoomed 0 (asked with 0 0 400 x 260)
+60 80 300 x 200, style 15, least 0 x 0, most 400 x 10000, delegate gives the frame back: zoomed 0 -> 0 0 400 x 1087 zoomed 1 -> 60 80 300 x 200 zoomed 0 (asked with 0 0 400 x 1087)
+60 80 300 x 200, style 15, least 0 x 0, most 10000 x 260, delegate gives the frame back: zoomed 0 -> 0 0 1728 x 260 zoomed 1 -> 60 80 300 x 200 zoomed 0 (asked with 0 0 1728 x 260)
+1428 80 300 x 200, style 15, least 0 x 0, most 400 x 260, delegate gives the frame back: zoomed 0 -> 0 0 400 x 260 zoomed 1 -> 1428 80 300 x 200 zoomed 0 (asked with 0 0 400 x 260)
+60 10 300 x 200, style 15, least 0 x 0, most 400 x 260, delegate gives the frame back: zoomed 0 -> 0 0 400 x 260 zoomed 1 -> 60 10 300 x 200 zoomed 0 (asked with 0 0 400 x 260)
+60 80 300 x 200, style 7, least 0 x 0, most 0 x 0, delegate gives the frame back: zoomed 0 -> 0 0 300 x 200 zoomed 1 -> 0 0 300 x 200 zoomed 1 (asked with 0 0 300 x 200)
+60 80 600 x 500, style 15, least 500 x 400, most 0 x 0, delegate gives the frame back: zoomed 0 -> 0 0 1728 x 1087 zoomed 1 -> 60 80 600 x 500 zoomed 0 (asked with 0 0 1728 x 1087)
+664 413 400 x 260, style 15, least 0 x 0, most 400 x 260, delegate gives the frame back: zoomed 0 -> 0 0 400 x 260 zoomed 1 -> 0 0 400 x 260 zoomed 1 (asked with 0 0 400 x 260)
+60 80 300 x 200, style 15, least 0 x 0, most 0 x 0, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 60 80 300 x 200 zoomed 0 (asked with 0 0 1728 x 1087)
+60 80 300 x 200, style 15, least 0 x 0, most 400 x 260, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 60 80 300 x 200 zoomed 0 (asked with 0 0 400 x 260)
+1408 857 300 x 200, style 15, least 0 x 0, most 400 x 260, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 1408 857 300 x 200 zoomed 0 (asked with 0 0 400 x 260)
+60 80 300 x 200, style 15, least 0 x 0, most 400 x 10000, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 60 80 300 x 200 zoomed 0 (asked with 0 0 400 x 1087)
+60 80 300 x 200, style 15, least 0 x 0, most 10000 x 260, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 60 80 300 x 200 zoomed 0 (asked with 0 0 1728 x 260)
+1428 80 300 x 200, style 15, least 0 x 0, most 400 x 260, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 1428 80 300 x 200 zoomed 0 (asked with 0 0 400 x 260)
+60 10 300 x 200, style 15, least 0 x 0, most 400 x 260, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 60 10 300 x 200 zoomed 0 (asked with 0 0 400 x 260)
+60 80 300 x 200, style 7, least 0 x 0, most 0 x 0, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 60 80 350 x 210 zoomed 1 (asked with 0 0 350 x 210)
+60 80 600 x 500, style 15, least 500 x 400, most 0 x 0, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 60 80 600 x 500 zoomed 0 (asked with 0 0 1728 x 1087)
+664 413 400 x 260, style 15, least 0 x 0, most 400 x 260, delegate says 50 70 350 x 210: zoomed 0 -> 50 70 350 x 210 zoomed 1 -> 664 413 400 x 260 zoomed 0 (asked with 0 0 400 x 260)

@@ -1,0 +1,44 @@
+# macOS 27.3 26C62, arm64, built for macOS 15 with Xcode
+overlayPreference 32 32 8 unused 2147483647  transform@0 alignment@16
+backgroundPreference 32 32 8 unused 2147483647  transform@0 alignment@16
+anchorWriting 24 24 8 unused 2147483647  anchor@0 transform@8
+anchorTransform 24 24 8 unused 2147483647  anchor@0 transform@8
+preferenceWriting 8 8 8 unused 0  value@0
+preferenceTransform 16 16 8 unused 2147483647  transform@0
+preferenceAction 16 16 8 unused 2147483647  action@0
+preferenceReading 24 24 8 unused 2147483647  value@0 transform@8
+delayedPreference 16 16 8 unused 2147483647  transform@0
+traitWriting 8 8 8 unused 0  value@0
+ignoredByLayout 16 16 8 unused 0  base@0
+environmentWriting 16 16 8 unused 2147483647  keyPath@0 value@8
+environmentTransform 24 24 8 unused 2147483647  keyPath@0 transform@8
+subscription 56 56 8 unused 2147483647  content@0 publisher@32 action@40
+observed 16 16 8 unused 2147483647  _seed@0 wrappedValue@8
+observed wrapper 8 8 8 unused 2147483647  root@0
+environmentObject 16 16 8 unused 2147483646  _store@0 _seed@8
+environmentObject wrapper 8 8 8 unused 2147483647  root@0
+stateObject 17 24 8 unused 254  storage@0
+state 16 16 8 unused 2147483646  _value@0 _location@8
+binding 24 24 8 unused 2147483647  transaction@0 location@8 _value@16
+environment 9 16 8 unused 254  content@0
+simultaneous 75 80 8 unused 253  first@0 second@16
+exclusive 75 80 8 unused 253  first@0 second@16
+sequence 75 80 8 unused 253  first@0 second@16
+gestureState 112 112 8 unused 2147483647  base@0 state@64 body@96
+valueAction 24 24 8 unused 2147483647  value@0 action@8
+appearance 32 32 8 unused 2147483646  appear@0 disappear@16
+task 17 24 8 unused 2147483647  action@0 priority@16
+conditional 33 40 8 unused 254  storage@0
+optional text 32 32 8 unused 2147483646 
+optional image 8 8 8 unused 2147483646 
+optional color 8 8 8 unused 2147483646 
+optional button 144 144 8 unused 2147483646 
+optional frame 56 56 8 unused 2147483646 
+optional font 24 24 8 unused 2147483646 
+optional style 16 16 8 unused 2147483646 
+optional aspect 18 24 8 unused 2147483646 
+optional shape 34 40 8 unused 2147483646 
+stroke 72 72 8 unused 2147483647  view@0
+fill 32 32 8 unused 2147483647  view@0
+textRenderer 0 1 1 unused 0  renderer@0
+window drag 8 8 8 unused 0  minimumDistance@0

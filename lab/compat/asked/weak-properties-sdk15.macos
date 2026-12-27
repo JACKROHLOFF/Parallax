@@ -1,0 +1,255 @@
+# macOS 27.3, arm64, stamped as built with the SDK of macOS 15
+AVAudioPlayer delegate: not made
+AVAudioRecorder delegate: not made
+AVSpeechSynthesizer delegate: DANGLING
+AVAssetReaderOutputCaptionAdaptor validationDelegate: CRASHES
+AVCapturePhotoOutputReadinessCoordinator delegate: forgets
+AVPlayerInterstitialEvent primaryItem: CRASHES
+AVPlayerPlaybackCoordinator delegate: not made
+AVCaptureView delegate: weak
+AVLegibleMediaOptionsMenuController delegate: weak
+AVPictureInPictureController delegate: not made
+AVPlayerView delegate: weak
+AVPlayerView pictureInPictureDelegate: weak
+AVRoutePickerView delegate: weak
+NSAccessibilityCustomAction target: weak
+NSAccessibilityCustomRotor itemLoadingDelegate: weak
+NSAccessibilityCustomRotor itemSearchDelegate: weak
+NSActionCell target: weak
+NSAlert delegate: weak
+NSAnimation delegate: weak
+NSApplication delegate: not made
+NSBrowser delegate: forgets
+NSButtonTouchBarItem target: weak
+NSCandidateListTouchBarItem client: weak
+NSCandidateListTouchBarItem delegate: weak
+NSCell target: raises
+NSCollectionView dataSource: weak
+NSCollectionView delegate: weak
+NSCollectionView prefetchDataSource: weak
+NSCollectionViewItem imageView: weak
+NSCollectionViewItem textField: weak
+NSColorPickerTouchBarItem target: weak
+NSColorWell pulldownTarget: weak
+NSComboBox delegate: weak
+NSControl target: weak
+NSDatePicker delegate: weak
+NSDatePickerCell delegate: weak
+NSFilePromiseProvider delegate: weak
+NSFontManager target: weak
+NSGestureRecognizer delegate: weak
+NSGestureRecognizer target: weak
+NSImage delegate: weak
+NSLayoutGuide owningView: raises
+NSLayoutManager delegate: weak
+NSMatrix delegate: weak
+NSMenu delegate: weak
+NSMenuItem target: weak
+NSNibConnector destination: weak
+NSNibConnector source: weak
+NSOpenGLContext view: forgets
+NSOpenGLLayer view: weak
+NSOutlineView dataSource: weak
+NSOutlineView delegate: weak
+NSPageController delegate: weak
+NSPathCell delegate: weak
+NSPathControl delegate: weak
+NSPickerTouchBarItem target: weak
+NSPopover delegate: weak
+NSRefreshController target: weak
+NSRuleEditor delegate: weak
+NSRulerView clientView: weak
+NSRulerView scrollView: weak
+NSSavePanel delegate: weak
+NSScrubber dataSource: weak
+NSScrubber delegate: weak
+NSSearchField delegate: weak
+NSSharingService delegate: weak
+NSSharingServicePicker delegate: CRASHES
+NSSharingServicePickerToolbarItem delegate: weak
+NSSharingServicePickerTouchBarItem delegate: weak
+NSSliderTouchBarItem target: weak
+NSSound delegate: not made
+NSSpeechRecognizer delegate: weak
+NSSpeechSynthesizer delegate: weak
+NSSplitView delegate: weak
+NSStackView delegate: weak
+NSStatusItem expandedInterfaceDelegate: weak
+NSStatusItem target: weak
+NSStepperTouchBarItem target: weak
+NSTabView delegate: weak
+NSTabViewItem initialFirstResponder: raises
+NSTableColumn tableView: weak
+NSTableHeaderView tableView: weak
+NSTableView dataSource: weak
+NSTableView delegate: weak
+NSTableView highlightedTableColumn: forgets
+NSTextContainer textView: weak
+NSTextContentManager delegate: weak
+NSTextContentStorage delegate: weak
+NSTextElement textContentManager: weak
+NSTextField delegate: weak
+NSTextLayoutManager delegate: weak
+NSTextSelectionManager delegate: weak
+NSTextSelectionManager textSelectionDataSource: weak
+NSTextStorage delegate: weak
+NSTextView delegate: weak
+NSTextViewportLayoutController delegate: weak
+NSTokenField delegate: weak
+NSTokenFieldCell delegate: weak
+NSToolbar delegate: forgets
+NSToolbarItem target: weak
+NSTouchBar delegate: weak
+NSWindow appearanceSource: ABORTS
+NSWindow delegate: weak
+NSWindow initialFirstResponder: forgets
+NSWindow parentWindow: CRASHES
+NSWindow windowController: weak
+NSWindowTabGroup selectedWindow: no setter
+NSWritingToolsCoordinator decorationContainerView: weak
+NSWritingToolsCoordinator effectContainerView: weak
+AVB17221Entity entityDiscovery: weak
+AVB17221EntityDiscovery discoveryDelegate: weak
+ASAccountAuthenticationModificationController delegate: no class
+ASAccountAuthenticationModificationController presentationContextProvider: no class
+ASAuthorizationController delegate: not made
+ASAuthorizationController presentationContextProvider: not made
+ASWebAuthenticationSessionRequest delegate: weak
+AEAssessmentSession delegate: weak
+AMWorkflowController delegate: weak
+AMWorkflowView workflowController: weak
+BAAssetPackManager delegate: CRASHES
+BEAccessibilityRemoteHostElement accessibilityContainer: no class
+BEScrollView delegate: no class
+BETextInteraction contextMenuInteractionDelegate: no class
+BETextInteraction delegate: no class
+CXCallDirectoryExtensionContext delegate: weak
+CLSDataStore delegate: not made
+CKSyncEngineConfiguration delegate: not made
+CNContactPicker delegate: weak
+CBCentralManager delegate: weak
+CBPeripheral delegate: weak
+CBPeripheralManager delegate: weak
+CLLocationManager delegate: weak
+CMFallDetectionManager delegate: no class
+CMHeadphoneMotionManager delegate: weak
+CMWaterSubmersionManager delegate: no class
+CSSearchableIndex indexDelegate: weak
+CTQuickSwitchManager delegate: weak
+CWWiFiClient delegate: DANGLING
+TKSmartCardUserInteraction delegate: weak
+TKToken delegate: weak
+TKTokenDriver delegate: weak
+TKTokenSession delegate: weak
+EXHostViewController delegate: weak
+EAWiFiUnconfiguredAccessoryBrowser delegate: weak
+NSUserActivity delegate: not made
+NSXPCListener delegate: weak
+GKAccessPoint parentWindow: weak
+GKAchievementViewController achievementDelegate: not made
+GKChallengesViewController challengeDelegate: no setter
+GKDialogController parentWindow: no setter
+GKGameCenterViewController gameCenterDelegate: not made
+GKGameSessionSharingViewController delegate: no class
+GKLeaderboardViewController leaderboardDelegate: not made
+GKMatch delegate: weak
+GKMatchmakerViewController matchmakerDelegate: weak
+GKTurnBasedMatchmakerViewController turnBasedMatchmakerDelegate: weak
+GKAgent delegate: weak
+SCNNode entity: weak
+SKNode entity: weak
+HKLiveWorkoutBuilder delegate: not made
+HKWorkoutSession delegate: CRASHES
+IOBluetoothDevicePair delegate: ABORTS
+IOBluetoothHostController delegate: weak
+INUIAddVoiceShortcutButton delegate: weak
+INUIAddVoiceShortcutViewController delegate: weak
+INUIEditVoiceShortcutViewController delegate: weak
+MKCompassButton mapView: weak
+MKLocalSearchCompleter delegate: weak
+MKLookAroundViewController delegate: weak
+MKMapItemDetailViewController delegate: weak
+MKMapView delegate: weak
+MKPitchControl mapView: weak
+MKZoomControl mapView: weak
+MPMediaPickerController delegate: no class
+MPNowPlayingSession delegate: no class
+MPPlayableContentManager dataSource: no class
+MPPlayableContentManager delegate: no class
+MTKView delegate: weak
+MDLObject parent: weak
+MDLRelativeAssetResolver asset: weak
+MCAdvertiserAssistant delegate: not made
+MCBrowserViewController delegate: not made
+MCNearbyServiceAdvertiser delegate: not made
+MCNearbyServiceBrowser delegate: not made
+MCSession delegate: not made
+NISession delegate: weak
+NEAppPushManager delegate: weak
+NCWidgetListViewController delegate: weak
+NCWidgetSearchViewController delegate: weak
+PDFAnnotation page: weak
+PDFDocument delegate: weak
+PDFThumbnailView PDFView: weak
+PDFView 16_0: no setter
+PDFView delegate: weak
+PHASEGeneratorNodeDefinition group: not made
+PKAddPassesViewController delegate: no class
+PKAddPaymentPassViewController delegate: no class
+PKAddSecureElementPassViewController delegate: no class
+PKPaymentAuthorizationController delegate: not made
+PKPaymentAuthorizationViewController delegate: not made
+PKShareSecureElementPassViewController delegate: no class
+PHLivePhotoView delegate: weak
+PHPickerViewController delegate: ABORTS
+PHSharedAlbumCreationViewController delegate: CRASHES
+PHSharedAlbumCustomizationViewController delegate: CRASHES
+PHSharedAlbumPostingViewController delegate: CRASHES
+PKPushRegistry delegate: weak
+CALayer delegate: weak
+CAMetalDisplayLink delegate: weak
+RPBroadcastActivityController delegate: weak
+RPBroadcastActivityViewController delegate: weak
+RPBroadcastController delegate: weak
+RPPreviewViewController previewControllerDelegate: weak
+RPScreenRecorder delegate: weak
+SACrashDetectionManager delegate: not made
+SAEmergencyResponseManager delegate: weak
+SCNParticlePropertyController inputOrigin: weak
+SCNPhysicsWorld contactDelegate: KEEPS
+SCNSkinner skeleton: weak
+SCRecordingEditor delegate: weak
+SRSensorReader delegate: not made
+SWCollaborationBarButtonItem cloudSharingControllerDelegate: no class
+SWCollaborationView cloudSharingControllerDelegate: no setter
+SWCollaborationView cloudSharingDelegate: weak
+SWCollaborationView cloudSharingServiceDelegate: CRASHES
+SWCollaborationView delegate: CRASHES
+SWHighlightCenter delegate: weak
+SWCollaborationCoordinator actionHandler: weak
+SHSession delegate: weak
+SFSpeechRecognizer delegate: weak
+SKEmitterNode targetNode: CRASHES
+SKNode accessibilityParent: weak
+SKScene camera: weak
+SKScene delegate: weak
+SKScene listener: weak
+SKView delegate: weak
+SKCloudServiceSetupViewController delegate: no class
+SKOverlay delegate: no class
+SKPaymentQueue delegate: weak
+SKProductsRequest delegate: weak
+SKRequest delegate: weak
+UNUserNotificationCenter delegate: not made
+VSAccountManager delegate: weak
+VZCustomVirtioDevice delegate: weak
+VZNetworkBlockDeviceStorageDeviceAttachment delegate: weak
+VZUSBController delegate: weak
+VZVirtioConsoleDevice delegate: weak
+VZVirtioSocketListener delegate: weak
+VZVirtualMachine delegate: weak
+WKDownload delegate: CRASHES
+WKWebExtensionController delegate: weak
+WKWebView immersiveEnvironmentDelegate: forgets
+WKWebView navigationDelegate: weak
+WKWebView UIDelegate: weak

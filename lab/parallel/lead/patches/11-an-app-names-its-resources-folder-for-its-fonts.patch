@@ -1,0 +1,69 @@
+An app's own fonts are found when it names its Resources folder itself: ATSApplicationFontsPath ".".
+Darling looked for a resource of the name "." and said "Cannot find font . in resources". 2 of 103 apps write it so (FSNotes, ProgrammableTooltip). It went unseen while +[NSFont fontWithName:size:] gave some font for any name; since it answers nil for an unknown one, as macOS does, ProgrammableTooltip ended at its start.
+Evidence: recording of ProgrammableTooltip on macOS 27.3.1 (fontWithName: gives its font); Apple's documentation of the key (relative to the Resources folder). GUESS: fonts in subfolders count.
+Found by recording the border of the app on yesterday's and on today's Darling: the first differing answer was the last one before the end.
+Run in full Darling (x86-64): ProgrammableTooltip ends at once before, now 10 functions reached, 7 do something; FSNotes finds its font. The test wants arguments and was skipped by the lab's runner: not run.
+
+diff --git a/src/external/cocotron/Onyx2D/O2Font_freetype.m b/src/external/cocotron/Onyx2D/O2Font_freetype.m
+index 8005712..af2c16f 100644
+--- a/src/external/cocotron/Onyx2D/O2Font_freetype.m
++++ b/src/external/cocotron/Onyx2D/O2Font_freetype.m
+@@ -298,8 +298,22 @@ static BOOL addFontFile(FcConfig *config, NSString *path) {
+     return FcConfigAppFontAddFile(config, (const FcChar8 *) [path UTF8String]) != FcFalse;
+ }
+ 
++// A font or a folder of fonts that the app names in its Info.plist, relative to its Resources folder
++// (https://developer.apple.com/documentation/bundleresources/information-property-list/atsapplicationfontspath). "." is that folder itself, which holds much
++// else: only its font files are taken. GUESS: those in its subfolders too, as with any other folder.
+ static void addAppFont(FcConfig *config, NSString *name) {
+-    NSString *path = [[NSBundle mainBundle] pathForResource: name ofType: nil];
++    NSString *resources = [[[NSBundle mainBundle] resourcePath] stringByStandardizingPath];
++    NSString *path = [[resources stringByAppendingPathComponent: name] stringByStandardizingPath];
++
++    if (resources != nil && [path isEqualToString: resources]) {
++        NSSet *kinds = [NSSet setWithObjects: @"ttf", @"otf", @"ttc", @"otc", @"dfont", nil];
++        for (NSString *file in [[NSFileManager defaultManager] enumeratorAtPath: resources])
++            if ([kinds containsObject: [[file pathExtension] lowercaseString]])
++                addFontFile(config, [resources stringByAppendingPathComponent: file]);
++        return;
++    }
++    if (path == nil || ![[NSFileManager defaultManager] fileExistsAtPath: path])
++        path = [[NSBundle mainBundle] pathForResource: name ofType: nil]; // in a language's folder
+     if (path == nil) {
+         NSLog(@"Cannot find font %@ in resources", name);
+         return;
+diff --git a/src/external/cocotron/tests/coretext-font-manager-register-url.m b/src/external/cocotron/tests/coretext-font-manager-register-url.m
+index b9495ed..df9c69e 100644
+--- a/src/external/cocotron/tests/coretext-font-manager-register-url.m
++++ b/src/external/cocotron/tests/coretext-font-manager-register-url.m
+@@ -43,8 +43,9 @@ static void expectError(CFErrorRef error, CFIndex code, const char *what) {
+     CFRelease(error);
+ }
+ 
+-// The test re-runs itself inside a bundle whose Info.plist names the font in ATSApplicationFontsPath.
+-static int bundleCase(NSString *fixture, NSString *scratch, const char *self) {
++// The test re-runs itself inside a bundle whose Info.plist names the folder of the font in ATSApplicationFontsPath.
++// "." is the Resources folder itself: 2 of 103 apps say so, and one of them was recorded finding its font on macOS 27.3.1.
++static int bundleCase(NSString *fixture, NSString *scratch, const char *self, NSString *named) {
+     NSFileManager *fm = [NSFileManager defaultManager];
+     NSString *app = [scratch stringByAppendingPathComponent: @"Fonts.app"];
+     NSString *macos = [app stringByAppendingPathComponent: @"Contents/MacOS"];
+@@ -60,7 +61,7 @@ static int bundleCase(NSString *fixture, NSString *scratch, const char *self) {
+                         error: NULL], "copy font");
+     NSDictionary *info = @{ @"CFBundleExecutable": @"probe", @"CFBundleIdentifier": @"test.fonts",
+                             @"CFBundlePackageType": @"APPL",
+-                            @"ATSApplicationFontsPath": @"AppFonts" };
++                            @"ATSApplicationFontsPath": named };
+     expect([info writeToFile: [app stringByAppendingPathComponent: @"Contents/Info.plist"] atomically: NO],
+            "write Info.plist");
+     NSTask *task = [[NSTask alloc] init];
+@@ -105,7 +106,8 @@ int main(int argc, char **argv) {
+ 
+         expect(!CTFontManagerRegisterFontsForURL((CFURLRef) [NSURL URLWithString: @"http://example.invalid/a.ttf"],
+                                                  kCTFontManagerScopeProcess, NULL), "NULL error is allowed");
+-        bundleCase(fixture, scratch, argv[0]);
++        for (NSString *named in @[ @"AppFonts", @"AppFonts/", @"AppFonts/DarlingVerticalTest.ttf", @".", @"./" ])
++            bundleCase(fixture, scratch, argv[0], named);
+     }
+     if (failures == 0) puts("PASS");
+     return failures ? 1 : 0;

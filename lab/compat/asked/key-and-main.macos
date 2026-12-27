@@ -1,0 +1,32 @@
+a, b, c in front: key c main c; at once key c main c [a+key a+main a-key b+key a-main b+main b-key c+key b-main c+main]
+a orderFront only: key c main c; at once key c main c []
+a makeKeyWindow: key a main a; at once key a main a [c-key a+key c-main a+main]
+a ordered out: key c main c; at once key c main c [a-main a-key c+key c+main]
+c closed: key b main b; at once key b main b [c-main c-key b+key b+main]
+b closed: key none main none; at once key none main none [b-main b-key]
+a orderFront when alone: key none main none; at once key none main none []
+a in front: key a main a; at once key a main a [a+key a+main]
+p orderFront: key a main a; at once key a main a []
+p in front with keys: key p main a; at once key p main a [a-key p+key]
+p closed: key a main a; at once key a main a [p-key a+key]
+tool panel orderFront: key a main a; at once key a main a []
+tool panel makeKeyAndOrderFront: key t main a; at once key t main a [a-key t+key]
+tool panel ordered out: key a main a; at once key a main a [t-key a+key]
+b behind: key a main a; at once key a main a []
+b front, keys stay: key a main a; at once key a main a []
+makeMainWindow b: key a main b; at once key a main b [a-main b+main]
+b makeKey: key b main b; at once key b main b [a-key b+key]
+  during: key _NSAlertPanel main b
+  answer -1001, visible 0
+alert aborted: key b main b; at once key b main b [b-key b+key]
+  answer 7, visible 0
+alert stopped: key b main b; at once key b main b [b-key b+key]
+  answer 1000, visible 0
+alert's button: key b main b; at once key b main b [b-key b+key]
+  visible 1
+own window modal, stopped: key c main c; at once key c main c [b-key c+key b-main c+main]
+c closed again: key b main b; at once key b main b [c-main c-key b+key b+main]
+everything out: key none main none; at once key none main none [b-main b-key]
+hide and show: key none main none; at once key a main a [a+key a+main a-main a-key]
+shown: key none main none; at once key none main none []
+done

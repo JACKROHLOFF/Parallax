@@ -1,0 +1,22 @@
+not there: nil, NSCocoaErrorDomain 260, underneath NSPOSIXErrorDomain 2, keys NSFilePath NSURL NSUnderlyingError
+  path of it: made, (null) 0
+below a file: nil, NSCocoaErrorDomain 256, underneath NSPOSIXErrorDomain 20, keys NSFilePath NSURL NSUnderlyingError
+  path of it: made, (null) 0
+too long: nil, NSCocoaErrorDomain 258, underneath NSPOSIXErrorDomain 63, keys NSFilePath NSURL NSUnderlyingError
+  path of it: made, (null) 0
+not allowed: nil, NSCocoaErrorDomain 257, underneath NSPOSIXErrorDomain 13, keys NSFilePath NSURL NSUnderlyingError
+  path of it: made, (null) 0
+web: nil, NSCocoaErrorDomain 262, underneath (null) 0, keys 
+  path of it: nil, NSCocoaErrorDomain 262
+no scheme: nil, NSCocoaErrorDomain 262, underneath (null) 0, keys 
+  path of it: nil, NSCocoaErrorDomain 262
+a reference whose file is gone: made, (null) 0, underneath (null) 0, keys (null)
+  path of it: nil, NSCocoaErrorDomain 4
+no object: made, (null) 0, underneath (null) 0, keys (null)
+  path of it: nil, NSCocoaErrorDomain 4
+not a number: made, (null) 0, underneath (null) 0, keys (null)
+  path of it: nil, NSCocoaErrorDomain 4
+value of a reference whose file is gone: NSCocoaErrorDomain 4
+value of a path whose file is gone: NSCocoaErrorDomain 260
+reachable: NSCocoaErrorDomain 4
+ended 0

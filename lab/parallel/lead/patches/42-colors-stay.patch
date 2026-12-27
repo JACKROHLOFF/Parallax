@@ -1,0 +1,333 @@
+Plain colors, named color spaces and the locale that follows the settings are made once and never go away, as on macOS
+
+On macOS a color with plain components sits in its pointer (_NSTaggedPointerColor): 84 % of what +colorWithRed:green:blue:alpha: gave in the recordings of 487 applications on macOS 27.3.1. An application that keeps [NSColor colorWithRed:...] without
+holding on to it is wrong and never notices there. Here such a color is made once and kept in a table (at most 8,192), so that it stays, and the same color is the same object. Plain is what was in a pointer there: all components whole 255ths, or 200ths.
+The named color spaces and +[NSLocale autoupdatingCurrentLocale] are one object each, which the same recordings show.
+
+No application was seen to die of this. It was found by the law that DeSmuME's string taught (patch 41): what macOS never gives back mustn't go away here. factory-next/intelligence/forgiven.py reads from the recordings what that is (583 makers) and asks
+Darling for each: 468 of 578 went away before, 3 after (three odd colors); 110 were right already, among them every system color.
+
+NOT KNOWN: the exact rule for grays (some 200ths, some 255ths were in memory).
+
+Test: cocotron/tests/appkit-colors-stay.m, crashes before, passes after.
+
+diff --git a/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m b/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m
+index 81bf090..279f7f3 100644
+--- a/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m
++++ b/src/external/cocotron/AppKit/NSColor.subproj/NSColor_CGColor.m
+@@ -26,10 +26,72 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import <Foundation/NSDebug.h>
+ 
+ #import <AppKit/conversions.h>
++#include <math.h>
++#include <pthread.h>
+ 
+ static void drawPattern(void *info, CGContextRef cgContext);
+ static void releasePatternInfo(void *info);
+ 
++// On macOS a color with plain components is no object in memory but sits in its pointer (_NSTaggedPointerColor: 84 % of what
++// +colorWithRed:green:blue:alpha: gave in the recordings of 487 applications on macOS 27.3.1). It never goes away, and the same color
++// is always the same object. An application that keeps one without retaining it never notices there. Here such a color is made
++// once and kept: plain is what sat in the pointer there, all components whole 255ths, or 200ths (0.05, 0.125, 0.9: grays and alpha).
++typedef struct Kept {
++    struct Kept *next;
++    CGFloat components[4];
++    CGColorSpaceRef colorSpace;
++    NSColor *color;
++} Kept;
++
++#define KEPT_MOST 8192 // an application that goes through all the colors shouldn't fill the memory with them
++
++static Kept *kept[1024];
++static int keptCount;
++static pthread_mutex_t keptLock = PTHREAD_MUTEX_INITIALIZER;
++
++static BOOL isPlain(const CGFloat *components, int count) {
++    for (int i = 0; i < count; i++) {
++        CGFloat c = components[i];
++        if (!(c >= 0 && c <= 1))
++            return NO;
++        if (fabs(c * 255 - rint(c * 255)) > 1e-9 && fabs(c * 200 - rint(c * 200)) > 1e-9)
++            return NO;
++    }
++    return YES;
++}
++
++static NSColor *keptColor(Class class, const CGFloat *components, int count, CGColorSpaceRef colorSpace, NSString *spaceName) {
++    CGFloat all[4] = {components[0], components[1], count > 2 ? components[2] : -1, count > 2 ? components[3] : -1};
++    uint64_t hash = 0;
++    for (int i = 0; i < 4; i++)
++        hash = (hash ^ (uint64_t) rint(all[i] * 51000)) * 0x9e3779b97f4a7c15u;
++    Kept **slot = &kept[hash >> 54];
++    NSColor *result = nil;
++
++    pthread_mutex_lock(&keptLock);
++    for (Kept *k = *slot; k != NULL && result == nil; k = k->next)
++        if (memcmp(k->components, all, sizeof all) == 0 && CFEqual(k->colorSpace, colorSpace) &&
++            [[k->color colorSpaceName] isEqualToString: spaceName])
++            result = k->color;
++    if (result == nil) {
++        CGColorRef cgColor = CGColorCreate(colorSpace, components);
++        result = [[class alloc] initWithColorRef: cgColor spaceName: spaceName];
++        CGColorRelease(cgColor);
++        if (result != nil && keptCount < KEPT_MOST) {
++            Kept *k = malloc(sizeof *k);
++            memcpy(k->components, all, sizeof all);
++            k->colorSpace = CGColorSpaceRetain(colorSpace);
++            k->color = result;
++            k->next = *slot;
++            *slot = k;
++            keptCount++;
++        } else
++            [result autorelease];
++    }
++    pthread_mutex_unlock(&keptLock);
++    return result;
++}
++
+ @implementation NSColor_CGColor
+ 
+ - (NSColorType) type {
+@@ -95,6 +157,9 @@ static void releasePatternInfo(void *info);
+                  colorSpace: (CGColorSpaceRef) colorSpace
+ {
+     CGFloat components[2] = {gray, alpha};
++    if (self == [NSColor_CGColor class] && colorSpace != NULL && isPlain(components, 2))
++        return keptColor(self, components, 2, colorSpace, spaceName);
++
+     CGColorRef cgColor = CGColorCreate(colorSpace, components);
+     NSColor *result = [self colorWithColorRef: cgColor spaceName: spaceName];
+ 
+@@ -155,6 +220,9 @@ static void releasePatternInfo(void *info);
+                 colorSpace: (CGColorSpaceRef) colorSpace
+ {
+     CGFloat components[4] = {red, green, blue, alpha};
++    if (self == [NSColor_CGColor class] && colorSpace != NULL && isPlain(components, 4))
++        return keptColor(self, components, 4, colorSpace, spaceName);
++
+     CGColorRef cgColor = CGColorCreate(colorSpace, components);
+     NSColor *result = [self colorWithColorRef: cgColor spaceName: spaceName];
+ 
+diff --git a/src/external/cocotron/AppKit/NSColorSpace.m b/src/external/cocotron/AppKit/NSColorSpace.m
+index d644f5d..cdb9a89 100644
+--- a/src/external/cocotron/AppKit/NSColorSpace.m
++++ b/src/external/cocotron/AppKit/NSColorSpace.m
+@@ -28,104 +28,71 @@ NSString *const _NSColorCoreUICatalogMainBundleID =
+ NSString *const _NSColorCoreUICatalogNamePrefix =
+         @"_NSColorCoreUICatalogNamePrefix";
+ 
++// Each named space is one object that everybody gets, and that never goes away (recorded on macOS 27.3.1: sRGBColorSpace,
++// deviceRGBColorSpace, genericRGBColorSpace and deviceGrayColorSpace gave the same object again). It is made once, by the class
++// that is asked first; a space that can't be made is asked for again the next time.
++static NSColorSpace *sharedSpace(Class class, int which, CGColorSpaceRef (^make)(void)) {
++    static NSColorSpace *shared[11];
++    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
++
++    pthread_mutex_lock(&lock);
++    if (shared[which] == nil) {
++        CGColorSpaceRef space = make();
++        if (space != NULL) {
++            shared[which] = [[class alloc] initWithCGColorSpace: space];
++            CGColorSpaceRelease(space);
++        }
++    }
++    NSColorSpace *result = shared[which];
++    pthread_mutex_unlock(&lock);
++    return result;
++}
++
+ @implementation NSColorSpace
+ 
+ + (NSColorSpace *) displayP3ColorSpace {
+-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3);
+-    if (space == NULL)
+-        return nil;
+-    NSColorSpace *result =
+-            [[[self alloc] initWithCGColorSpace: space] autorelease];
+-    CGColorSpaceRelease(space);
+-    return result;
++    return sharedSpace(self, 0, ^{ return CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3); });
+ }
+ 
+ + (NSColorSpace *) sRGBColorSpace {
+-    CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+-    NSColorSpace *colorSpace =
+-            [[[self alloc] initWithCGColorSpace: srgb] autorelease];
+-    CGColorSpaceRelease(srgb);
+-    return colorSpace;
++    return sharedSpace(self, 1, ^{ return CGColorSpaceCreateWithName(kCGColorSpaceSRGB); });
+ }
+ 
+ + (NSColorSpace *) extendedSRGBColorSpace {
+-    static NSColorSpace *shared = nil;
+-    static BOOL made;
+-    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+-
+-    // made once, by the class first asked
+-    pthread_mutex_lock(&lock);
+-    if (!made) {
+-      made = YES;
+-      CGColorSpaceRef space =
+-              CGColorSpaceCreateWithName(kCGColorSpaceExtendedSRGB);
+-      if (space != NULL) {
+-          shared = [[self alloc] initWithCGColorSpace: space];
+-          CGColorSpaceRelease(space);
+-      }
+-    }
+-    pthread_mutex_unlock(&lock);
+-    return shared;
++    return sharedSpace(self, 2, ^{ return CGColorSpaceCreateWithName(kCGColorSpaceExtendedSRGB); });
+ }
+ 
+ // The generic spaces fall back to sRGB / device gray if the named space cannot be created.
+ + (NSColorSpace *) genericRGBColorSpace {
+-    CGColorSpaceRef rgb = CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB);
+-    if (rgb == NULL)
+-        return [self sRGBColorSpace];
+-
+-    NSColorSpace *result =
+-            [[[self alloc] initWithCGColorSpace: rgb] autorelease];
+-    CGColorSpaceRelease(rgb);
+-    return result;
++    return sharedSpace(self, 3, ^{ return CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB); }) ?: [self sRGBColorSpace];
+ }
+ 
+ + (NSColorSpace *) genericGrayColorSpace {
+-    CGColorSpaceRef gray = CGColorSpaceCreateWithName(kCGColorSpaceGenericGray);
+-    if (gray == NULL)
+-        gray = CGColorSpaceCreateDeviceGray();
+-    NSColorSpace *result =
+-            [[[self alloc] initWithCGColorSpace: gray] autorelease];
+-    CGColorSpaceRelease(gray);
+-    return result;
++    return sharedSpace(self, 4, ^{ return CGColorSpaceCreateWithName(kCGColorSpaceGenericGray) ?: CGColorSpaceCreateDeviceGray(); });
+ }
+ 
+ + (NSColorSpace *) genericGamma22GrayColorSpace {
+-    CGColorSpaceRef gray =
+-            CGColorSpaceCreateWithName(kCGColorSpaceGenericGrayGamma2_2);
+-    if (gray == NULL)
+-        return [self genericGrayColorSpace];
+-
+-    NSColorSpace *result =
+-            [[[self alloc] initWithCGColorSpace: gray] autorelease];
+-    CGColorSpaceRelease(gray);
+-    return result;
++    return sharedSpace(self, 5, ^{ return CGColorSpaceCreateWithName(kCGColorSpaceGenericGrayGamma2_2); }) ?: [self genericGrayColorSpace];
+ }
+ 
+ + (NSColorSpace *) deviceRGBColorSpace {
+-    CGColorSpaceRef device = CGColorSpaceCreateDeviceRGB();
+-    NSColorSpace *result =
+-            [[[self alloc] initWithCGColorSpace: device] autorelease];
+-
+-    CGColorSpaceRelease(device);
+-
+-    return result;
++    return sharedSpace(self, 6, ^{ return CGColorSpaceCreateDeviceRGB(); });
+ }
+ 
+ + (NSColorSpace *) deviceGrayColorSpace {
+-    CGColorSpaceRef space = CGColorSpaceCreateDeviceGray();
+-    NSColorSpace *result =
+-            [[[self alloc] initWithCGColorSpace: space] autorelease];
+-    CGColorSpaceRelease(space);
+-    return result;
++    return sharedSpace(self, 7, ^{ return CGColorSpaceCreateDeviceGray(); });
+ }
+ 
+ + (NSColorSpace *) deviceCMYKColorSpace {
+-    CGColorSpaceRef space = CGColorSpaceCreateDeviceCMYK();
+-    NSColorSpace *result =
+-            [[[self alloc] initWithCGColorSpace: space] autorelease];
+-    CGColorSpaceRelease(space);
+-    return result;
++    return sharedSpace(self, 8, ^{ return CGColorSpaceCreateDeviceCMYK(); });
++}
++
+++ (NSColorSpace *) genericCMYKColorSpace {
++    return sharedSpace(self, 9, ^{ return CGColorSpaceCreateWithName(kCGColorSpaceGenericCMYK); });
++}
++
+++ (NSColorSpace *) adobeRGB1998ColorSpace {
++    return sharedSpace(self, 10, ^{ return CGColorSpaceCreateWithName(kCGColorSpaceAdobeRGB1998); });
+ }
+ 
+ + (NSColorSpace *) _colorSpaceWithCGName: (CFStringRef) name {
+@@ -138,14 +105,6 @@ NSString *const _NSColorCoreUICatalogNamePrefix =
+     return result;
+ }
+ 
+-+ (NSColorSpace *) genericCMYKColorSpace {
+-    return [self _colorSpaceWithCGName: kCGColorSpaceGenericCMYK];
+-}
+-
+-+ (NSColorSpace *) adobeRGB1998ColorSpace {
+-    return [self _colorSpaceWithCGName: kCGColorSpaceAdobeRGB1998];
+-}
+-
+ - initWithCGColorSpace: (CGColorSpaceRef) cgColorSpace {
+     _cgColorSpace = CGColorSpaceRetain(cgColorSpace);
+     return self;
+diff --git a/src/external/cocotron/tests/appkit-colors-stay.m b/src/external/cocotron/tests/appkit-colors-stay.m
+new file mode 100644
+index 0000000..59efb95
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-colors-stay.m
+@@ -0,0 +1,39 @@
++// Copyright (C) 2026 Darling Developers
++//
++// A color with plain components never goes away, and the same color is the same object; a named color space is one object for everybody.
++// An application that keeps one without retaining it doesn't notice its mistake on macOS.
++// Source: recordings of 487 applications on macOS 27.3.1: +colorWithRed:green:blue:alpha: and its like give a _NSTaggedPointerColor, a value inside the pointer, when all components are whole 255ths (grays and alpha: 200ths too).
++// CFLAGS: -framework AppKit
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++static void check(BOOL ok, const char *what) { printf("%s %s\n", ok ? "ok" : "FAIL", what); failures += !ok; }
++static id once(id (^make)(void)) { id o; @autoreleasepool { o = make(); } return o; } // kept without being retained
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSColor *red = once(^{ return [NSColor colorWithSRGBRed: 200 / 255.0 green: 50 / 255.0 blue: 50 / 255.0 alpha: 1]; });
++        NSColor *veil = once(^{ return [NSColor colorWithCalibratedWhite: 0 alpha: 0.05]; });
++        NSColor *device = once(^{ return [NSColor colorWithDeviceRed: 200 / 255.0 green: 50 / 255.0 blue: 50 / 255.0 alpha: 1]; });
++        NSColorSpace *space = once(^{ return [NSColorSpace sRGBColorSpace]; });
++        @autoreleasepool { for (int i = 0; i < 2000; i++) [[[NSColor colorWithSRGBRed: i / 2001.0 green: 0.123 blue: 0.5 alpha: 1] description] length]; }
++        check([red redComponent] == 200 / 255.0 && [red greenComponent] == 50 / 255.0 && [red alphaComponent] == 1, "its components are exactly what they were");
++        check([veil alphaComponent] == 0.05 && [veil whiteComponent] == 0, "a gray with little alpha too");
++        NSColor *calibrated = [NSColor colorWithCalibratedRed: 200 / 255.0 green: 50 / 255.0 blue: 50 / 255.0 alpha: 1];
++        check([[calibrated colorSpace] isEqual: [NSColorSpace genericRGBColorSpace]] && [[device colorSpace] isEqual: [NSColorSpace deviceRGBColorSpace]], "each in its color space");
++        check(red == [NSColor colorWithSRGBRed: 200 / 255.0 green: 50 / 255.0 blue: 50 / 255.0 alpha: 1], "the same color is the same object");
++        check(calibrated != device, "the same numbers in another space are another color");
++        check(![red isEqual: [NSColor colorWithSRGBRed: 201 / 255.0 green: 50 / 255.0 blue: 50 / 255.0 alpha: 1]], "other numbers are another color");
++        check([[NSColor colorWithSRGBRed: 0.123456 green: 0.5 blue: 1 alpha: 1] greenComponent] == 0.5, "a color that isn't plain");
++        check([[NSColor colorWithSRGBRed: 1.5 green: 0 blue: 0 alpha: 1] alphaComponent] == 1, "one beyond the range");
++        check(space == [NSColorSpace sRGBColorSpace] && [NSColorSpace deviceRGBColorSpace] == [NSColorSpace deviceRGBColorSpace] && [NSColorSpace deviceRGBColorSpace] != space, "a named space is one object");
++        check([NSLocale autoupdatingCurrentLocale] == [NSLocale autoupdatingCurrentLocale], "so is the locale that follows the settings");
++        NSMutableSet *all = [NSMutableSet set];
++        for (int i = 0; i < 20000; i++) @autoreleasepool { NSColor *c = [NSColor colorWithDeviceRed: i % 256 / 255.0 green: i / 256 / 255.0 blue: 1 alpha: 1]; if ([c redComponent] != i % 256 / 255.0 || [c greenComponent] != i / 256 / 255.0) [all addObject: c]; }
++        check([all count] == 0, "twenty thousand colors, each with its own components");
++    }
++    printf("%d failures\n", failures);
++    return failures != 0;
++}
+diff --git a/src/external/foundation/src/NSLocale.m b/src/external/foundation/src/NSLocale.m
+index e0a0271..20567d8 100644
+--- a/src/external/foundation/src/NSLocale.m
++++ b/src/external/foundation/src/NSLocale.m
+@@ -37,7 +37,11 @@ CF_PRIVATE
+ 
+ + (id)autoupdatingCurrentLocale
+ {
+-    return [[[NSAutoLocale alloc] _init] autorelease];
++    // One object for all, which never goes away (recorded on macOS 27.3.1)
++    static NSAutoLocale *shared = nil;
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{ shared = [[NSAutoLocale alloc] _init]; });
++    return shared;
+ }
+ 
+ // The NSExtendedLocale properties are documented as the values of the matching

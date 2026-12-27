@@ -1,0 +1,109 @@
+--- a/src/external/foundation/src/NSThread.m
++++ b/src/external/foundation/src/NSThread.m
+@@ -52,6 +52,7 @@
+     NSMutableArray *modes;
+     NSCondition *waiter;
+     BOOL *signalled;
++    BOOL abandoned; // the thread ended before it came to the call
+     CFRunLoopSourceRef source;
+ }
+ @end
+@@ -95,6 +96,26 @@
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSThreadWillExitNotification object:nil userInfo:nil];
+     NS_AUTORELEASEPOOL_END
+     thread->_state = NSThreadFinished;
++    // From here on no call may reach the thread: its pthread_t goes away, and the next thread may get the same one, with a run
++    // loop of its own under the same key. Whoever waits for a call that was never made is woken.
++    NSArray *left = nil;
++    @synchronized(thread) {
++        left = thread->_performers;
++        thread->_performers = nil;
++    }
++    for (_NSThreadPerformInfo *info in left)
++    {
++        CFRunLoopSourceInvalidate(info->source);
++        if (info->waiter)
++        {
++            [info->waiter lock];
++            info->abandoned = YES;
++            *info->signalled = YES;
++            [info->waiter signal];
++            [info->waiter unlock];
++        }
++    }
++    [left release];
+     [thread release];
+ }
+ 
+@@ -421,7 +442,8 @@
+         _NSIsMultiThreaded = 1;
+        [[NSNotificationCenter defaultCenter] postNotificationName:NSWillBecomeMultiThreadedNotification object:nil userInfo:nil];
+     }
+-    pthread_create(&_thread, NULL, &__NSThread__main__, self);
++    // with its attributes: detached, or its stack stays for ever (nobody joins it), and with the size that setStackSize: set
++    pthread_create(&_thread, &_attr, &__NSThread__main__, self);
+     while (_state <= NSThreadStarted)
+     {
+         sched_yield();
+@@ -485,11 +507,13 @@
+     NS_AUTORELEASEPOOL_END
+ }
+ 
+-- (void)_nq:(_NSThreadPerformInfo *)info
++// NO when the thread has ended.
++- (BOOL)_nq:(_NSThreadPerformInfo *)info
+ {
+     @synchronized(self) {
+-        [_performers addObject:info];
+-    }
++    if (_performers == nil && _state == NSThreadFinished)
++        return NO;
++    [_performers addObject:info];
+     CFRunLoopRef rl = _CFRunLoopGet0(_thread);
+     CFRunLoopSourceContext ctx = {
+         .version = 0,
+@@ -498,13 +522,18 @@
+     };
+     // A single source, added to every mode: the selector is performed once, and the source the
+     // performer removes is the one that was added
+-    info->source = CFRunLoopSourceCreate(kCFAllocatorDefault, 0, &ctx);
++    // A run loop performs sources in the order of their numbers; those with the same number in none. The calls of a thread are
++    // performed in the order in which they were made (performSelectorOnMainThread:withObject:waitUntilDone:).
++    static int64_t turn;
++    info->source = CFRunLoopSourceCreate(kCFAllocatorDefault, (CFIndex)__atomic_add_fetch(&turn, 1, __ATOMIC_RELAXED), &ctx);
+     for (NSString *mode in info->modes)
+     {
+         CFRunLoopAddSource(rl, info->source, (CFStringRef)mode);
+     }
+     CFRunLoopSourceSignal(info->source);
+     CFRunLoopWakeUp(rl);
++    }
++    return YES;
+ }
+ 
+ @end
+@@ -553,8 +582,8 @@
+     {
+         info->waiter = NULL;
+     }
+-    [thr _nq:info];
+-    if (waitUntilDone)
++    BOOL gone = ![thr _nq:info];
++    if (waitUntilDone && !gone)
+     {
+         [info->waiter lock];
+         // -wait may return without a signal, and signalled lives in this frame: leaving before
+@@ -563,9 +592,13 @@
+         {
+             [info->waiter wait];
+         }
++        gone = info->abandoned;
+         [info->waiter unlock];
+     }
+     [info release];
++    // as on macOS for a caller that waits (its message is known from many crash logs); a call that nobody waits for is dropped
++    if (gone && waitUntilDone)
++        [NSException raise: NSDestinationInvalidException format: @"target thread exited while waiting for the perform"];
+ }
+ 
+ - (void)performSelector:(SEL)aSelector onThread:(NSThread *)thr withObject:(id)arg waitUntilDone:(BOOL)waitUntilDone modes:(NSArray *)modes

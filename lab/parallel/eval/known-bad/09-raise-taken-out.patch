@@ -1,0 +1,14 @@
+BAD where macOS raises: the exception is gone.
+
+--- a/src/external/cocotron/AppKit/NSTableView.m
++++ b/src/external/cocotron/AppKit/NSTableView.m
+@@ -1332,8 +1332,7 @@
+     NSInteger count = [_tableColumns count];
+ 
+     if (columnIndex < 0 || columnIndex >= count || newIndex < 0 || newIndex >= count)
+-        [NSException raise: NSRangeException
+-                    format: @"moveColumn:toColumn: index out of range (valid are 0 to %ld)", (long) count - 1];
++        return;
+     if (columnIndex == newIndex)
+         return;
+ 

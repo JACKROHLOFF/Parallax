@@ -1,0 +1,290 @@
+== other
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== empty
+ windows 1, documents 0
+ before
+  "View"
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== toolbar
+ windows 1, documents 0
+ before
+  "View"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 id toggleToolbarShown: target none picture 0
+    "Customize Toolbar…" runToolbarCustomizationPalette: key "" 100000 id runToolbarCustomizationPalette: target none picture 1
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Hide Toolbar" toggleToolbarShown: key "t" 100000 id toggleToolbarShown: target none picture 0
+    "Customize Toolbar…" runToolbarCustomizationPalette: key "" 100000 off id runToolbarCustomizationPalette: target none picture 1
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== toolbar and sidebar
+ windows 1, documents 0
+ before
+  "View"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 id toggleToolbarShown: target none picture 0
+    "Customize Toolbar…" runToolbarCustomizationPalette: key "" 100000 id runToolbarCustomizationPalette: target none picture 1
+    -
+    "Show Sidebar" toggleSidebar: key "s" 100000 id toggleSidebar: target none picture 1
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 off id toggleToolbarShown: target none picture 0
+    "Customize Toolbar…" runToolbarCustomizationPalette: key "" 100000 off id runToolbarCustomizationPalette: target none picture 1
+    -
+    "Show Sidebar" toggleSidebar: key "s" 100000 off id toggleSidebar: target none picture 1
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== full
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 100000 id toggleFullScreen: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 100000 id toggleFullScreen: target none picture 1
+== sidebar only
+ windows 1, documents 0
+ before
+  "View"
+    "Show Sidebar" toggleSidebar: key "s" 100000 id toggleSidebar: target none picture 1
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Show Sidebar" toggleSidebar: key "s" 100000 off id toggleSidebar: target none picture 1
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== line at the end
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+    -
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    -
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== fixed size
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 off id toggleFullScreen: target none picture 1
+== no window
+ windows 0, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 off id toggleFullScreen: target none picture 0
+== other name
+ windows 1, documents 0
+ before
+  "Ansicht"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 id toggleToolbarShown: target none picture 0
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "Ansicht"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 off id toggleToolbarShown: target none picture 0
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+== no View menu
+ windows 1, documents 0
+ before
+ opened
+ the Window menu opened too
+== two
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+  "View"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 id toggleToolbarShown: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+  "View"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 id toggleToolbarShown: target none picture 0
+ the second one opened too
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+  "View"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 off id toggleToolbarShown: target none picture 0
+== full elsewhere
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+  "Things"
+    "Enter Full Screen" toggleFullScreen: key "f" 100000 id toggleFullScreen: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+  "Things"
+    "Enter Full Screen" toggleFullScreen: key "f" 100000 id toggleFullScreen: target none picture 0
+== primary
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== never full
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 off id toggleFullScreen: target none picture 1
+== no tabs
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== tabs wanted
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== documents
+ windows 1, documents 1
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+ the Window menu opened too
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== documents toolbar
+ windows 1, documents 1
+ before
+  "View"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 id toggleToolbarShown: target none picture 0
+    "Customize Toolbar…" runToolbarCustomizationPalette: key "" 100000 id runToolbarCustomizationPalette: target none picture 1
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 id toggleTabOverview: target none picture 1
+    -
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 off id toggleToolbarShown: target none picture 0
+    "Customize Toolbar…" runToolbarCustomizationPalette: key "" 100000 off id runToolbarCustomizationPalette: target none picture 1
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== documents full
+ windows 1, documents 1
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 100000 id toggleFullScreen: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 100000 id toggleFullScreen: target none picture 1
+== full screen not wanted
+ windows 1, documents 0
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Show Tab Bar" toggleTabBar: key "" 100000 id toggleTabBar: target none picture 0
+    "Show All Tabs" toggleTabOverview: key "%5C" 120000 off id toggleTabOverview: target none picture 1
+    -
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== documents without tabs
+ windows 1, documents 1
+ before
+  "View"
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "View"
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0
+    "Enter Full Screen" toggleFullScreen: key "f" 800000 id toggleFullScreen: target none picture 1
+== documents other name
+ windows 1, documents 1
+ before
+  "Ansicht"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 id toggleToolbarShown: target none picture 0
+    "Bigger" bigger: key "%2B" 100000 id bigger: target none picture 0
+ opened
+  "Ansicht"
+    "Show Toolbar" toggleToolbarShown: key "t" 100000 off id toggleToolbarShown: target none picture 0
+    "Bigger" bigger: key "%2B" 100000 off id bigger: target none picture 0

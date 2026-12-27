@@ -1,0 +1,56 @@
+# macOS 27.3.1, arm64
+== has [s]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+== has [w]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+Quit and Keep Windows|q|180000|alternate 1|terminate:
+== has [r]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+Quit and Keep Windows|q|180000|alternate 1|terminate:
+== has [rs]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+Quit and Keep Windows|q|180000|alternate 1|terminate:
+== has [p]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+Quit and Keep Windows|q|180000|alternate 1|terminate:
+== has [pr]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+Quit and Keep Windows|q|180000|alternate 1|terminate:
+== has [d]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+Quit and Keep Windows|q|180000|alternate 1|terminate:
+== has [dh]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+== has [dx]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+Quit and Keep Windows|q|180000|alternate 1|terminate:
+== has [rh]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:
+== has [ro]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|stop:
+== has [k]
+About x||100000|alternate 0|orderFrontStandardAboutPanel:
+||100000|alternate 0|-
+Quit x|q|100000|alternate 0|terminate:

@@ -1,0 +1,146 @@
+A tab that a storyboard gave no identifier answers with its address, one without a label with the title of its view controller, and what an application writes on the items of the toolbar stays.
+Darling answered nothing to both, and wrote its own labels over the application's after each choice. With patch 23 alone FSNotes' settings lose the names of their tabs, so the two belong together.
+Evidence: the calls of FSNotes 7 on macOS 27.3.1. FSNotes: functions that do what they do on macOS 14 of 83 -> 45 of 83 (one run each, version 4 twice before: 14 and 12). A good part of that is our tester, which didn't know the tabs again without the application's labels.
+
+diff --git a/src/external/cocotron/AppKit/NSTabViewController.m b/src/external/cocotron/AppKit/NSTabViewController.m
+index 0fdf49f..f3db6a0 100644
+--- a/src/external/cocotron/AppKit/NSTabViewController.m
++++ b/src/external/cocotron/AppKit/NSTabViewController.m
+@@ -379,6 +379,22 @@ static const CGFloat SegmentMargin = 8; // GUESS: above and below the segmented
+     return nil;
+ }
+ 
++// The label and image of a tab go to its item of the toolbar when they change. In between they are the application's: FSNotes gives the items labels of its own as they are made
++// (macOS 27.3.1). Test: tests/appkit-tab-item-of-a-storyboard.m
++- (void) _give: (NSTabViewItem *) item to: (NSToolbarItem *) shown {
++    static char labelKey, imageKey;
++    NSString *label = [self _labelOfItem: item];
++    if (![objc_getAssociatedObject(shown, &labelKey) isEqual: label]) {
++        objc_setAssociatedObject(shown, &labelKey, label, OBJC_ASSOCIATION_COPY_NONATOMIC);
++        [shown setLabel: label];
++        [shown setPaletteLabel: label];
++    }
++    if (objc_getAssociatedObject(shown, &imageKey) != [item image]) {
++        objc_setAssociatedObject(shown, &imageKey, [item image], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++        [shown setImage: [item image]];
++    }
++}
++
+ // Documented for the toolbar style: the tabs are items of the window's toolbar, whose delegate the controller becomes. The window gets a
+ // toolbar if it has none.
+ - (void) _updateToolbar {
+@@ -414,10 +430,7 @@ static const CGFloat SegmentMargin = 8; // GUESS: above and below the segmented
+         NSTabViewItem *item = [self _itemWithToolbarIdentifier: [shown itemIdentifier]];
+         if (item == nil)
+             continue;
+-        if (![[shown label] isEqual: [self _labelOfItem: item]])
+-            [shown setLabel: [self _labelOfItem: item]];
+-        if ([shown image] != [item image])
+-            [shown setImage: [item image]];
++        [self _give: item to: shown];
+     }
+     NSTabViewItem *selected = [[self tabView] selectedTabViewItem];
+     if (selected != nil)
+@@ -461,9 +474,7 @@ static const CGFloat SegmentMargin = 8; // GUESS: above and below the segmented
+     if (item == nil)
+         return nil;
+     NSToolbarItem *result = [[[NSToolbarItem alloc] initWithItemIdentifier: identifier] autorelease];
+-    [result setLabel: [self _labelOfItem: item]];
+-    [result setPaletteLabel: [self _labelOfItem: item]];
+-    [result setImage: [item image]];
++    [self _give: item to: result];
+     [result setToolTip: [item toolTip]];
+     [result setTarget: self];
+     [result setAction: @selector(_chooseToolbarItem:)];
+diff --git a/src/external/cocotron/AppKit/NSTabViewItem.m b/src/external/cocotron/AppKit/NSTabViewItem.m
+index f84394a..3f6730f 100644
+--- a/src/external/cocotron/AppKit/NSTabViewItem.m
++++ b/src/external/cocotron/AppKit/NSTabViewItem.m
+@@ -138,7 +138,9 @@ NSString *_NSTruncatedStringWithAttributesInRect(NSString *string,
+     if ([coder allowsKeyedCoding]) {
+         NSKeyedUnarchiver *keyed = (NSKeyedUnarchiver *) coder;
+ 
+-        _identifier = [[keyed decodeObjectForKey: @"NSIdentifier"] retain];
++        // A tab of a storyboard that was given no identifier answers with its address, as text, and the item of the toolbar has the same (FSNotes 7 on macOS 27.3.1).
++        // Test: tests/appkit-tab-item-of-a-storyboard.m
++        _identifier = [[keyed decodeObjectForKey: @"NSIdentifier"] retain] ?: [[NSString alloc] initWithFormat: @"%p", self];
+         _label = [[keyed decodeObjectForKey: @"NSLabel"] retain];
+         _view = [[keyed decodeObjectForKey: @"NSView"] retain];
+ 
+@@ -190,8 +192,9 @@ NSString *_NSTruncatedStringWithAttributesInRect(NSString *string,
+     _identifier = identifier;
+ }
+ 
++// As long as nobody gave it one, the label is the title of its view controller: a storyboard often says it only there (FSNotes 7 on macOS 27.3.1).
+ - (NSString *) label {
+-    return _label;
++    return _label != nil ? _label : [_viewController title];
+ }
+ 
+ - view {
+diff --git a/src/external/cocotron/tests/appkit-tab-item-of-a-storyboard.m b/src/external/cocotron/tests/appkit-tab-item-of-a-storyboard.m
+new file mode 100644
+index 0000000..825f779
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-tab-item-of-a-storyboard.m
+@@ -0,0 +1,60 @@
++// Copyright (C) 2026 Darling Developers
++//
++// A tab that comes from an archive without an identifier and without a label: its identifier is its address as text, its label the title of its view controller. The settings window of
++// FSNotes 7 asks both on macOS 27.3.1, and gives the item of the toolbar a new label made from it.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++@interface Tabs : NSTabViewController
++@end
++@implementation Tabs
++- (NSToolbarItem *) toolbar: (NSToolbar *) toolbar itemForItemIdentifier: (NSString *) identifier willBeInsertedIntoToolbar: (BOOL) flag {
++    NSToolbarItem *shown = [super toolbar: toolbar itemForItemIdentifier: identifier willBeInsertedIntoToolbar: flag];
++    for (NSTabViewItem *item in [self tabViewItems])
++        if ([[item identifier] isKindOfClass: [NSString class]] && [[item identifier] isEqual: identifier]) [shown setLabel: [[item label] stringByAppendingString: @"   "]];
++    return shown;
++}
++@end
++
++static NSTabViewItem *fromArchive(NSString *identifier, NSString *label) {
++    NSTabViewItem *item = [[[NSTabViewItem alloc] initWithIdentifier: identifier] autorelease];
++    [item setLabel: label];
++    return [NSKeyedUnarchiver unarchiveObjectWithData: [NSKeyedArchiver archivedDataWithRootObject: item]];
++}
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        Tabs *tabs = [[Tabs alloc] init];
++        [tabs setTabStyle: NSTabViewControllerTabStyleToolbar];
++        for (NSString *title in @[ @"General", @"Layout", @"Security" ]) {
++            NSTabViewItem *item = fromArchive([title isEqual: @"Security"] ? @"security" : nil, nil);
++            NSViewController *page = [[[NSViewController alloc] init] autorelease];
++            [page setView: [[[NSView alloc] initWithFrame: NSMakeRect(0, 0, 300, 200)] autorelease]];
++            [page setTitle: title];
++            [item setViewController: page];
++            EXPECT([[item label] isEqual: title]);
++            if ([title isEqual: @"Security"]) EXPECT([[item identifier] isEqual: @"security"]);
++            else EXPECT([[item identifier] isKindOfClass: [NSString class]] && [[item identifier] hasPrefix: @"0x"]);
++            [tabs addTabViewItem: item];
++        }
++        EXPECT([[fromArchive(@"a", @"Own") label] isEqual: @"Own"]);
++        NSWindow *window = [NSWindow windowWithContentViewController: tabs];
++        [window makeKeyAndOrderFront: nil];
++        NSArray *items = [[window toolbar] items];
++        EXPECT([items count] == 3);
++        for (NSUInteger i = 0; i < [items count]; i++) {
++            EXPECT([[[items objectAtIndex: i] itemIdentifier] isEqual: [[[tabs tabViewItems] objectAtIndex: i] identifier]]);
++            EXPECT([[[items objectAtIndex: i] label] isEqual: [@[ @"General   ", @"Layout   ", @"Security   " ] objectAtIndex: i]]);
++        }
++        if ([items count] == 3) [NSApp sendAction: [[items objectAtIndex: 1] action] to: [[items objectAtIndex: 1] target] from: [items objectAtIndex: 1]];
++        EXPECT([tabs selectedTabViewItemIndex] == 1);
++        // choosing a tab leaves the names that the application gave
++        EXPECT([items count] == 3 && [[[items objectAtIndex: 1] label] isEqual: @"Layout   "]);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

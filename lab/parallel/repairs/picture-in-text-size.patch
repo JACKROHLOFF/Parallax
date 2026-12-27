@@ -1,0 +1,33 @@
+For the tree that joins the project's UIFoundation with the newest original one: a category repeats two methods of
+NSTextAttachment and wins over the class, but knows only -image. A picture that comes from a file wrapper (every
+picture in an RTFD text) then gets no width and no height.
+Proof: tests/appkit-text-attachment-layout.m
+
+--- a/src/private-frameworks/UIFoundation/src/NSLayoutManagerAdditions.m
++++ b/src/private-frameworks/UIFoundation/src/NSLayoutManagerAdditions.m
+@@ -267,22 +267,7 @@
+ @interface NSTextAttachment (UIFoundationAttachmentContainer) <NSTextAttachmentContainer>
+ @end
+ 
++// The class itself has both methods, and it knows more: a picture that comes from the attachment's file.
+ @implementation NSTextAttachment (UIFoundationAttachmentContainer)
+-
+-- (id) imageForBounds: (CGRect) imageBounds textContainer: (NSTextContainer *) textContainer
+-    characterIndex: (NSUInteger) charIndex
+-{
+-    return [self image];
+-}
+-
+-- (CGRect) attachmentBoundsForTextContainer: (NSTextContainer *) textContainer proposedLineFragment: (CGRect) lineFrag
+-                              glyphPosition: (CGPoint) position characterIndex: (NSUInteger) charIndex
+-{
+-    if (!CGRectIsEmpty([self bounds]))
+-        return [self bounds];
+-    NSSize size = [(id) [self image] size];
+-    return CGRectMake(0, 0, size.width, size.height);
+-}
+-
+-@end
+-
++@end
++

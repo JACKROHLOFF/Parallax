@@ -1,0 +1,15 @@
+window Compact : style 32783, toolbar 1 items, display 2 style 4, title 0 transparent false, separator 0, frame 900 x 450, content 900 x 450, layout 900 x 410, safe 40 0 0 0, least 300 x 200, most 99999 x 99999
+window Expanded : style 32783, toolbar 1 items, display 2 style 1, title 0 transparent false, separator 0, frame 900 x 450, content 900 x 450, layout 900 x 382, safe 68 0 0 0, least 300 x 228, most 99999 x 99999
+window Fixed : style 32775, toolbar none style 0, title 0 transparent false, separator 0, frame 300 x 192, content 300 x 192, layout 300 x 160, safe 32 0 0 0, least 300 x 192, most 300 x 192
+window Group : style 32783, toolbar none style 0, title 0 transparent false, separator 0, frame 900 x 450, content 900 x 450, layout 900 x 418, safe 32 0 0 0, least 300 x 192, most 99999 x 99999
+window Hidden : style 32783, toolbar none style 0, title 1 transparent true, separator 0, frame 900 x 450, content 900 x 450, layout 900 x 418, safe 32 0 0 0, least 300 x 192, most 99999 x 99999
+window Mail 2 letters: style 32783, toolbar 4 items, display 2 style 0, title 0 transparent false, separator 0, frame 900 x 450, content 900 x 450, layout 900 x 398, safe 52 0 0 0, least 520 x 312, most 99999 x 99999
+window Tools : style 32783, toolbar 1 items, display 2 style 0, title 0 transparent false, separator 0, frame 900 x 450, content 900 x 450, layout 900 x 398, safe 52 0 0 0, least 300 x 212, most 99999 x 99999
+content compact: size 300 x 160 at 300 165, safe 0 0 0 0
+content expanded: size 300 x 160 at 300 179, safe 0 0 0 0
+content fixed: size 300 x 160 at 0 32, safe 32 0 0 0
+content group: size 300 x 160 at 300 161, safe 0 0 0 0
+content hidden: size 300 x 160 at 300 161, safe 0 0 0 0
+content split detail: size 25 x 260 at 509 111, safe 0 0 0 0
+content split sidebar: size 144 x 260 at 190 111, safe 0 0 0 0
+content tools: size 300 x 160 at 300 171, safe 0 0 0 0

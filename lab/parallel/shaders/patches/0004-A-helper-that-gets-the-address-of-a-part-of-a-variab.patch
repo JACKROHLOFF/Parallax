@@ -1,0 +1,479 @@
+From ac1cbc570d6b6b084b312a1fcde20190fc307ce5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:23:38 +0000
+Subject: [PATCH] A helper that gets the address of a part of a variable is
+ copied for that part
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/normalize.cpp | 450 ++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 450 insertions(+)
+
+diff --git a/src/normalize.cpp b/src/normalize.cpp
+index 5f876ccb..75e9c7c2 100644
+--- a/src/normalize.cpp
++++ b/src/normalize.cpp
+@@ -897,6 +897,453 @@ private:
+ 	}
+ };
+ 
++StatementPtr cloneStatement(const Statement& statement);
++
++ExpressionPtr cloneOrNull(const ExpressionPtr& expression) {
++	return expression ? cloneExpression(*expression) : nullptr;
++}
++
++std::optional<VariableDeclaration> cloneDeclaration(const std::optional<VariableDeclaration>& declaration) {
++	if (!declaration) {
++		return std::nullopt;
++	}
++	VariableDeclaration copy;
++	copy.type = declaration->type;
++	copy.name = declaration->name;
++	copy.initializer = cloneOrNull(declaration->initializer);
++	copy.isReference = declaration->isReference;
++	copy.bindings = declaration->bindings;
++	copy.isForwarding = declaration->isForwarding;
++	copy.isStaticMember = declaration->isStaticMember;
++	copy.sampler = declaration->sampler;
++	copy.functionConstantIndex = declaration->functionConstantIndex;
++	copy.alignment = declaration->alignment;
++	copy.gnuAligned = declaration->gnuAligned;
++	for (const ExpressionPtr& length: declaration->deferredLengths) {
++		copy.deferredLengths.push_back(cloneOrNull(length));
++	}
++	copy.listedMembers = declaration->listedMembers;
++	return copy;
++}
++
++std::vector<StatementPtr> cloneStatements(const std::vector<StatementPtr>& statements) {
++	std::vector<StatementPtr> copies;
++	for (const StatementPtr& statement: statements) {
++		copies.push_back(statement ? cloneStatement(*statement) : nullptr);
++	}
++	return copies;
++}
++
++StatementPtr cloneStatement(const Statement& statement) {
++	const auto branch = [](const StatementPtr& found) { return found ? cloneStatement(*found) : nullptr; };
++	auto copy = std::make_unique<Statement>();
++	copy->kind = statement.kind;
++	copy->isFallthrough = statement.isFallthrough;
++	copy->refusal = statement.refusal;
++	copy->assertCondition = cloneOrNull(statement.assertCondition);
++	copy->assertFailure = statement.assertFailure;
++	copy->children = cloneStatements(statement.children);
++	copy->expression = cloneOrNull(statement.expression);
++	copy->declaration = cloneDeclaration(statement.declaration);
++	copy->thenBranch = branch(statement.thenBranch);
++	copy->elseBranch = branch(statement.elseBranch);
++	copy->forInitializer = cloneDeclaration(statement.forInitializer);
++	copy->forCondition = cloneOrNull(statement.forCondition);
++	copy->forIncrement = cloneOrNull(statement.forIncrement);
++	copy->forBody = branch(statement.forBody);
++	copy->whileCondition = cloneOrNull(statement.whileCondition);
++	copy->whileBody = branch(statement.whileBody);
++	copy->isDoWhile = statement.isDoWhile;
++	for (const SwitchCase& one: statement.switchCases) {
++		SwitchCase label;
++		label.value = cloneOrNull(one.value);
++		label.body = cloneStatements(one.body);
++		label.line = one.line;
++		copy->switchCases.push_back(std::move(label));
++	}
++	copy->switchPreamble = cloneStatements(statement.switchPreamble);
++	copy->switchFallsOut = statement.switchFallsOut;
++	copy->line = statement.line;
++	return copy;
++}
++
++ExpressionPtr addressOf(ExpressionPtr place) {
++	if (place->kind == ExpressionKind::Index && place->isDereference) {
++		return std::move(place->left);
++	}
++	auto address = std::make_unique<Expression>();
++	address->kind = ExpressionKind::Unary;
++	address->unaryOperator = UnaryOperator::AddressOf;
++	address->line = place->line;
++	address->left = std::move(place);
++	return address;
++}
++
++// A place in a variable: the variable, and the members and elements that lead to it, "(*data).lights[i].colour".
++struct Place {
++	Expression* root = nullptr; // an identifier
++	bool throughPointer = false; // the first step is what the pointer called root points to
++	std::vector<ExpressionPtr*> indexes; // that are not literals
++	size_t steps = 0;
++
++	static std::optional<Place> of(ExpressionPtr& expression) {
++		if (expression->kind == ExpressionKind::Identifier && !expression->fileScope && expression->name != "this") {
++			Place place;
++			place.root = expression.get();
++			return place;
++		}
++		const bool index = expression->kind == ExpressionKind::Index && expression->arguments.size() == 1;
++		if (!index && expression->kind != ExpressionKind::Member) {
++			return std::nullopt;
++		}
++		std::optional<Place> place = of(expression->left);
++		if (!place) {
++			return std::nullopt;
++		}
++		if ((index && expression->isDereference) || (!index && expression->isArrow)) {
++			if (place->steps || place->throughPointer) {
++				return std::nullopt;
++			}
++			place->throughPointer = true;
++			if (index) {
++				return place;
++			}
++		} else if (index && expression->arguments[0]->kind != ExpressionKind::IntLiteral) {
++			place->indexes.push_back(&expression->arguments[0]);
++		}
++		++place->steps;
++		return place;
++	}
++};
++
++// Puts what a pointer or a reference called name stands for in place of its uses: "*p" and a reference are the place,
++// a pointer anywhere else is its address. An element of a pointer to an element, p[k], is k places on.
++// False, with nothing changed, when a use has no such form.
++bool putPlace(Statement& body, const std::string& name, bool isPointer, const Expression& place) {
++	const bool element = place.kind == ExpressionKind::Index && !place.isDereference;
++	bool known = true;
++	const auto isName = [&](const Expression& expression) {
++		return expression.kind == ExpressionKind::Identifier && !expression.fileScope && expression.name == name;
++	};
++	const auto isZero = [](const Expression& expression) {
++		return expression.kind == ExpressionKind::IntLiteral && expression.intValue == 0;
++	};
++	Visit look = [&](ExpressionPtr& pointer) {
++		Expression& expression = *pointer;
++		if (isPointer && expression.kind == ExpressionKind::Index && isName(*expression.left)) {
++			known = known && expression.arguments.size() == 1
++				&& (expression.isDereference || element || isZero(*expression.arguments[0]));
++			look(expression.arguments[0]);
++			return;
++		}
++		if (isPointer && expression.kind == ExpressionKind::Member && isName(*expression.left)) {
++			known = known && expression.isArrow;
++			return;
++		}
++		if (isPointer && (expression.kind == ExpressionKind::Binary || expression.kind == ExpressionKind::Assign
++				|| (expression.kind == ExpressionKind::Unary && (isStepOperator(expression.unaryOperator) || isAddressOf(expression))))) {
++			known = known && !isName(*expression.left) && !(expression.right && isName(*expression.right));
++		}
++		visitChildren(expression, look);
++	};
++	Statement* whole = &body;
++	BodyVisitor visitor;
++	visitor.expression = look;
++	visitor.visitStatement(whole, true);
++	if (!known) {
++		return false;
++	}
++	Visit put = [&](ExpressionPtr& pointer) {
++		Expression& expression = *pointer;
++		if (isPointer && expression.kind == ExpressionKind::Index && isName(*expression.left)) {
++			ExpressionPtr one = cloneExpression(place);
++			ExpressionPtr step = std::move(expression.arguments[0]);
++			put(step);
++			if (!expression.isDereference && !isZero(*step)) {
++				auto sum = std::make_unique<Expression>();
++				sum->kind = ExpressionKind::Binary;
++				sum->binaryOperator = BinaryOperator::Add;
++				sum->line = expression.line;
++				sum->left = std::move(one->arguments[0]);
++				sum->right = std::move(step);
++				one->arguments[0] = std::move(sum);
++			}
++			pointer = std::move(one);
++			return;
++		}
++		if (isPointer && expression.kind == ExpressionKind::Member && isName(*expression.left)) {
++			expression.left = cloneExpression(place);
++			expression.isArrow = false;
++			return;
++		}
++		if (isName(expression)) {
++			pointer = isPointer ? addressOf(cloneExpression(place)) : cloneExpression(place);
++			return;
++		}
++		visitChildren(expression, put);
++	};
++	visitor.expression = put;
++	visitor.visitStatement(whole, true);
++	return true;
++}
++
++// Where a helper gets the address of a part of a variable, "f(&(*data).lights[i])", in the threadgroup or the thread
++// address space, SPIR-V passes no such address. The call goes to a copy of the helper that takes the variable, with
++// what stands between brackets, and names the part itself: "f(data, i)". (Dawn does the same for its own SPIR-V.)
++class Parts {
++public:
++	explicit Parts(TranslationUnit& unit) : _unit(unit) {
++		for (const VariableDeclaration& global: unit.globals) {
++			_globals.insert(global.name);
++		}
++	}
++
++	void run() {
++		for (const FunctionDecl& helper: _unit.helpers) {
++			++_declared[helper.name];
++			if (helper.body) {
++				_defined[helper.name] = &helper;
++			}
++		}
++		// The copies are added at the end, and their calls are looked at in turn.
++		for (size_t i = 0; i < _unit.helpers.size() && _copies.size() < kMostCopies; ++i) {
++			rewrite(_unit.helpers[i]);
++		}
++		for (FunctionDecl& function: _unit.functions) {
++			rewrite(function);
++		}
++		for (size_t i = 0; i < _unit.helpers.size() && _copies.size() < kMostCopies; ++i) {
++			if (_isCopy.count(_unit.helpers[i].name)) {
++				rewrite(_unit.helpers[i]);
++			}
++		}
++	}
++
++private:
++	static constexpr size_t kMostCopies = 4096;
++
++	TranslationUnit& _unit;
++	std::set<std::string> _globals;
++	std::map<std::string, size_t> _declared;
++	std::map<std::string, const FunctionDecl*> _defined;
++	std::map<std::string, std::string> _copies; // what is passed, spelled out, and the helper that takes it
++	std::set<std::string> _isCopy;
++
++	static bool takesPart(const Parameter& parameter) {
++		const Type& type = parameter.type;
++		const bool space = type.addressSpace == AddressSpace::Threadgroup
++			|| (type.addressSpace == AddressSpace::Thread && type.isPointer);
++		return space && parameter.name != "this" && !parameter.hasDefault && !parameter.atomicReference
++			&& type.resource == ResourceKind::None && (type.isPointer != parameter.isReference);
++	}
++
++	// What a place is written as, with every index that is not a literal as "[]".
++	static std::string shape(const Expression& place) {
++		if (place.kind == ExpressionKind::Identifier) {
++			return "";
++		}
++		const std::string before = shape(*place.left);
++		if (place.kind == ExpressionKind::Member) {
++			return before + "." + place.memberName;
++		}
++		return place.isDereference ? before : before + "[" + (place.arguments[0]->kind == ExpressionKind::IntLiteral
++			? std::to_string(place.arguments[0]->intValue) : std::string()) + "]";
++	}
++
++	static std::string spelled(const Type& type) {
++		std::string text = type.namedType + "/" + std::to_string(static_cast<int>(type.scalar)) + "/"
++			+ std::to_string(type.vectorWidth) + "/" + std::to_string(type.matrixColumns) + "/" + (type.isPacked ? "p" : "")
++			+ (type.isAtomic ? "a" : "") + (type.isConst ? "c" : "") + (type.isStdArray ? "s" : "") + type.enumName;
++		if (type.arrayLength) {
++			text += "/" + std::to_string(*type.arrayLength);
++		}
++		for (const uint32_t length: type.innerArrayLengths) {
++			text += "/" + std::to_string(length);
++		}
++		return text;
++	}
++
++	void rewrite(FunctionDecl& function) {
++		if (!function.body) {
++			return;
++		}
++		const Names names(function, _globals);
++		std::map<std::string, Type> variables;
++		for (const Parameter& parameter: function.parameters) {
++			if (names.once(parameter.name)) {
++				Type type = parameter.type;
++				type.isConst = type.isConst && (type.isPointer || parameter.isReference);
++				variables[parameter.name] = type;
++			}
++		}
++		BodyVisitor visitor;
++		visitor.declaration = [&](VariableDeclaration& declaration, bool) {
++			if (names.once(declaration.name) && !declaration.isReference && declaration.bindings.empty()) {
++				variables[declaration.name] = declaration.type;
++			}
++		};
++		visitor.visitStatement(function.body, true);
++
++		Visit visit = [&](ExpressionPtr& pointer) {
++			visitChildren(*pointer, visit);
++			if (pointer->kind == ExpressionKind::Call && pointer->left->kind == ExpressionKind::Identifier) {
++				call(*pointer, variables);
++			}
++		};
++		BodyVisitor calls;
++		calls.expression = visit;
++		calls.visitStatement(function.body, true);
++	}
++
++	void call(Expression& expression, const std::map<std::string, Type>& variables) {
++		const std::vector<std::string> called = calledNames(expression);
++		const auto found = called.size() == 1 ? _defined.find(called[0]) : _defined.end();
++		if (found == _defined.end()) {
++			return;
++		}
++		const FunctionDecl& helper = *found->second;
++		size_t definitions = 0;
++		size_t order = helper.order;
++		for (const FunctionDecl& other: _unit.helpers) {
++			if (other.name == helper.name) {
++				definitions += other.body != nullptr;
++				order = std::min(order, other.order);
++			}
++		}
++		if (definitions != 1 || helper.parameters.size() != expression.arguments.size() || helper.lambdas
++				|| helper.isConstructor || expression.hasTemplateArguments) {
++			return;
++		}
++		struct Part {
++			size_t index;
++			Place place;
++			Type root;
++			const Expression* written;
++		};
++		std::vector<Part> parts;
++		std::string key = helper.name;
++		for (size_t i = 0; i < helper.parameters.size(); ++i) {
++			const Parameter& parameter = helper.parameters[i];
++			ExpressionPtr& argument = expression.arguments[i];
++			if (!takesPart(parameter) || (parameter.type.isPointer && !isAddressOf(*argument))) {
++				continue;
++			}
++			ExpressionPtr& written = parameter.type.isPointer ? argument->left : argument;
++			std::optional<Place> place = Place::of(written);
++			if (!place || !place->steps) {
++				continue;
++			}
++			const auto root = variables.find(place->root->name);
++			if (root == variables.end() || root->second.isAuto || root->second.resource != ResourceKind::None
++					|| root->second.isPointer != place->throughPointer
++					|| (root->second.arrayLength && !root->second.isStdArray)
++					|| (root->second.arrayLength && place->throughPointer)) {
++				continue;
++			}
++			const bool threadgroup = parameter.type.addressSpace == AddressSpace::Threadgroup;
++			const bool rootThere = root->second.addressSpace == AddressSpace::Threadgroup;
++			if (threadgroup != rootThere || (!threadgroup && root->second.addressSpace != AddressSpace::None
++					&& root->second.addressSpace != AddressSpace::Thread)) {
++				continue;
++			}
++			// An element of a local array has a pointer of its own in the emitter.
++			if (!threadgroup && root->second.arrayLength && place->steps == 1) {
++				continue;
++			}
++			key += "|" + std::to_string(i) + spelled(root->second) + shape(*written);
++			parts.push_back({ i, *place, root->second, written.get() });
++		}
++		if (parts.empty()) {
++			return;
++		}
++		auto copy = _copies.find(key);
++		if (copy == _copies.end()) {
++			std::vector<std::vector<Parameter>> taken(helper.parameters.size());
++			FunctionDecl one = helper;
++			one.body = cloneStatement(*helper.body);
++			one.name = helper.name + ".part" + std::to_string(_copies.size());
++			one.order = order;
++			bool possible = true;
++			const Names names(one, _globals);
++			for (const Part& part: parts) {
++				const Parameter& parameter = helper.parameters[part.index];
++				possible = possible && (parameter.name.empty()
++					|| (names.once(parameter.name) && !(parameter.type.isPointer && names.assigned.count(parameter.name))));
++				Parameter root;
++				root.name = parameter.name;
++				root.type = part.root;
++				root.type.isPointerConst = false;
++				root.type.isStatic = root.type.isConstexpr = false;
++				root.type.addressSpace = parameter.type.addressSpace;
++				root.type.isPointer = !part.root.arrayLength;
++				root.isReference = !root.type.isPointer;
++				taken[part.index].push_back(std::move(root));
++				ExpressionPtr place = cloneExpression(*part.written);
++				Place inner = *Place::of(place);
++				for (size_t n = 0; n < inner.indexes.size(); ++n) {
++					Parameter index;
++					index.type.scalar = ScalarKind::UInt;
++					index.name = parameter.name + ".index" + std::to_string(n);
++					*inner.indexes[n] = identifier(index.name, expression.line);
++					taken[part.index].push_back(std::move(index));
++				}
++				inner.root->name = parameter.name + ".whole";
++				taken[part.index].front().name = inner.root->name;
++				if (!part.place.throughPointer && !part.root.arrayLength) {
++					throughPointer(place);
++				}
++				possible = possible && (parameter.name.empty()
++					|| putPlace(*one.body, parameter.name, parameter.type.isPointer, *place));
++			}
++			if (!possible) {
++				_copies.emplace(key, std::string());
++				return;
++			}
++			one.parameters.clear();
++			for (size_t i = 0; i < helper.parameters.size(); ++i) {
++				if (taken[i].empty()) {
++					one.parameters.push_back(helper.parameters[i]);
++				}
++				for (Parameter& parameter: taken[i]) {
++					one.parameters.push_back(std::move(parameter));
++				}
++			}
++			copy = _copies.emplace(key, one.name).first;
++			_isCopy.insert(one.name);
++			_unit.helpers.push_back(std::move(one));
++			_defined[copy->second] = &_unit.helpers.back();
++		}
++		if (copy->second.empty()) {
++			return;
++		}
++		std::vector<ExpressionPtr> arguments;
++		size_t next = 0;
++		for (size_t i = 0; i < expression.arguments.size(); ++i) {
++			if (next == parts.size() || parts[next].index != i) {
++				arguments.push_back(std::move(expression.arguments[i]));
++				continue;
++			}
++			const Part& part = parts[next++];
++			ExpressionPtr root = identifier(part.place.root->name, expression.line);
++			arguments.push_back(part.place.throughPointer || part.root.arrayLength ? std::move(root) : addressOf(std::move(root)));
++			for (ExpressionPtr* index: part.place.indexes) {
++				arguments.push_back(std::move(*index));
++			}
++		}
++		expression.arguments = std::move(arguments);
++		expression.left = identifier(copy->second, expression.line);
++	}
++
++	// The same place in what a pointer of the root's name points to.
++	static void throughPointer(ExpressionPtr& place) {
++		if (place->kind == ExpressionKind::Identifier) {
++			place = dereference(std::move(place));
++			return;
++		}
++		throughPointer(place->left);
++	}
++};
++
+ // One element could also be a value of the struct itself, which is copied, so only a list of several is taken.
+ void addArrayBraces(TranslationUnit& unit) {
+ 	Visit add = [&](ExpressionPtr& pointer) {
+@@ -937,6 +1384,9 @@ void normalize(TranslationUnit& unit) {
+ 	addArrayBraces(unit);
+ 	Unpacker(unit).run();
+ 	Indirection(unit).run();
++	if (unit.templates.empty()) { // an instance is read later, and would call the helpers as they were
++		Parts(unit).run();
++	}
+ }
+ 
+ }

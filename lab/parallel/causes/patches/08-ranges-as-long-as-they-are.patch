@@ -1,0 +1,25 @@
+CFCalendar: the smallest and largest range of a unit are the calendar's own, not cut at 100,000
+Years for week-of-year run to 10,000,001 and more; macOS 27.3.1 says so for two units and three calendars. (The cut in CFCalendarGetRangeOfUnit stays: nothing recorded speaks about it.)
+Evidence: light test. Gate (base 368d1c67619d): PASS, won 4 work, 2 near, 0 far, lost none; 3 test programs unharmed in both ages; sessions not asked.
+The place was found by causes/engine.py (round 1); the rule was written by hand from it.
+
+diff --git a/src/external/corefoundation/CFCalendar.c b/src/external/corefoundation/CFCalendar.c
+index 4d66a3547..6e14ceaef 100644
+--- a/src/external/corefoundation/CFCalendar.c
++++ b/src/external/corefoundation/CFCalendar.c
+@@ -418,7 +418,6 @@ CFRange CFCalendarGetMinimumRangeOfUnit(CFCalendarRef calendar, CFCalendarUnit u
+ 	range.location = ucal_getLimit(calendar->_cal, field, UCAL_GREATEST_MINIMUM, &status);
+ 	range.length = ucal_getLimit(calendar->_cal, field, UCAL_LEAST_MAXIMUM, &status) - range.location + 1;
+ 	if (UCAL_MONTH == field) range.location++;
+-	if (100000 < range.length) range.length = 100000;
+     }
+     return range;
+ }
+@@ -435,7 +434,6 @@ CFRange CFCalendarGetMaximumRangeOfUnit(CFCalendarRef calendar, CFCalendarUnit u
+ 	range.location = ucal_getLimit(calendar->_cal, field, UCAL_MINIMUM, &status);
+ 	range.length = ucal_getLimit(calendar->_cal, field, UCAL_MAXIMUM, &status) - range.location + 1;
+ 	if (UCAL_MONTH == field) range.location++;
+-	if (100000 < range.length) range.length = 100000;
+     }
+     return range;
+ }

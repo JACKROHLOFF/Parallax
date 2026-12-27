@@ -1,0 +1,659 @@
+# macOS 27.3, arm64
+yes description: 1
+yes format: 1
+yes exception: true
+yes CFString: true
+yes CFCopyDescription: <CFBoolean 0x* [0x*]>{value = true}
+yes debug: 1
+yes in array: (\n    1\n)
+yes in dictionary: {\n    k = 1;\n}
+no description: 0
+no format: 0
+no exception: false
+no CFString: false
+no CFCopyDescription: <CFBoolean 0x* [0x*]>{value = false}
+no debug: 0
+no in array: (\n    0\n)
+no in dictionary: {\n    k = 0;\n}
+int description: 7
+int format: 7
+int exception: 7
+int CFString: 7
+int CFCopyDescription: 7
+int debug: 7
+int in array: (\n    7\n)
+int in dictionary: {\n    k = 7;\n}
+real description: 2.5
+real format: 2.5
+real exception: 2.5
+real CFString: 2.5
+real CFCopyDescription: 2.5
+real debug: 2.5
+real in array: (\n    "2.5"\n)
+real in dictionary: {\n    k = "2.5";\n}
+infinity description: inf
+infinity format: inf
+infinity exception: inf
+infinity CFString: inf
+infinity CFCopyDescription: inf
+infinity debug: inf
+infinity in array: (\n    inf\n)
+infinity in dictionary: {\n    k = inf;\n}
+minus infinity description: -inf
+minus infinity format: -inf
+minus infinity exception: -inf
+minus infinity CFString: -inf
+minus infinity CFCopyDescription: -inf
+minus infinity debug: -inf
+minus infinity in array: (\n    "-inf"\n)
+minus infinity in dictionary: {\n    k = "-inf";\n}
+nan description: nan
+nan format: nan
+nan exception: nan
+nan CFString: nan
+nan CFCopyDescription: nan
+nan debug: nan
+nan in array: (\n    nan\n)
+nan in dictionary: {\n    k = nan;\n}
+float description: 0.1
+float format: 0.1
+float exception: 0.1
+float CFString: 0.1
+float CFCopyDescription: 0.1
+float debug: 0.1
+float in array: (\n    "0.1"\n)
+float in dictionary: {\n    k = "0.1";\n}
+third description: 0.3333333333333333
+third format: 0.3333333333333333
+third exception: 0.3333333333333333
+third CFString: 0.3333333333333333
+third CFCopyDescription: 0.3333333333333333
+third debug: 0.3333333333333333
+third in array: (\n    "0.3333333333333333"\n)
+third in dictionary: {\n    k = "0.3333333333333333";\n}
+big description: 1e+20
+big format: 1e+20
+big exception: 1e+20
+big CFString: 1e+20
+big CFCopyDescription: 1e+20
+big debug: 1e+20
+big in array: (\n    "1e+20"\n)
+big in dictionary: {\n    k = "1e+20";\n}
+small description: 1e-07
+small format: 1e-07
+small exception: 1e-07
+small CFString: 1e-07
+small CFCopyDescription: 1e-07
+small debug: 1e-07
+small in array: (\n    "1e-07"\n)
+small in dictionary: {\n    k = "1e-07";\n}
+minus zero description: -0
+minus zero format: -0
+minus zero exception: -0
+minus zero CFString: -0
+minus zero CFCopyDescription: -0
+minus zero debug: -0
+minus zero in array: (\n    "-0"\n)
+minus zero in dictionary: {\n    k = "-0";\n}
+char description: 97
+char format: 97
+char exception: 97
+char CFString: 97
+char CFCopyDescription: 97
+char debug: 97
+char in array: (\n    97\n)
+char in dictionary: {\n    k = 97;\n}
+unsigned description: 18446744073709551615
+unsigned format: 18446744073709551615
+unsigned exception: 18446744073709551615
+unsigned CFString: 18446744073709551615
+unsigned CFCopyDescription: 18446744073709551615
+unsigned debug: 18446744073709551615
+unsigned in array: (\n    18446744073709551615\n)
+unsigned in dictionary: {\n    k = 18446744073709551615;\n}
+decimal description: 9.25
+decimal format: 9.25
+decimal exception: 9.25
+decimal CFString: 9.25
+decimal CFCopyDescription: 9.25
+decimal debug: 9.25
+decimal in array: (\n    "9.25"\n)
+decimal in dictionary: {\n    k = "9.25";\n}
+no decimal description: NaN
+no decimal format: NaN
+no decimal exception: NaN
+no decimal CFString: NaN
+no decimal CFCopyDescription: NaN
+no decimal debug: NaN
+no decimal in array: (\n    NaN\n)
+no decimal in dictionary: {\n    k = NaN;\n}
+null description: <null>
+null format: <null>
+null exception: null
+null CFString: null
+null CFCopyDescription: <CFNull 0x* [0x*]>
+null debug: <null>
+null in array: (\n    "<null>"\n)
+null in dictionary: {\n    k = "<null>";\n}
+text description: a "b" é\n
+text format: a "b" é\n
+text exception: a "b" é\n
+text CFString: a "b" é\n
+text CFCopyDescription: <CFString 0x* [0x*]>{contents = "a "b" é\n"}
+text debug: a "b" é\n
+empty text description: 
+empty text format: 
+empty text exception: 
+empty text CFString: 
+empty text CFCopyDescription: <CFString 0x* [0x*]>{contents = ""}
+empty text debug: 
+data description: {length = 2, bytes = 0x6162}
+data format: {length = 2, bytes = 0x6162}
+data exception: {length = 2, bytes = 0x6162}
+data CFString: {length = 2, bytes = 0x6162}
+data CFCopyDescription: {length = 2, bytes = 0x6162}
+data debug: <6162>
+data in array: (\n    {length = 2, bytes = 0x6162}\n)
+data in dictionary: {\n    k = {length = 2, bytes = 0x6162};\n}
+empty data description: {length = 0, bytes = 0x}
+empty data format: {length = 0, bytes = 0x}
+empty data exception: {length = 0, bytes = 0x}
+empty data CFString: {length = 0, bytes = 0x}
+empty data CFCopyDescription: {length = 0, bytes = 0x}
+empty data debug: <>
+empty data in array: (\n    {length = 0, bytes = 0x}\n)
+empty data in dictionary: {\n    k = {length = 0, bytes = 0x};\n}
+long data description: {length = 40, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 20212223 24252627 }
+long data format: {length = 40, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 20212223 24252627 }
+long data exception: {length = 40, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 20212223 24252627 }
+long data CFString: {length = 40, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 20212223 24252627 }
+long data CFCopyDescription: {length = 40, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 20212223 24252627 }
+long data debug: <00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18191a1b 1c1d1e1f 20212223 24252627>
+long data in array: (\n    {length = 40, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 20212223 24252627 }\n)
+long data in dictionary: {\n    k = {length = 40, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 20212223 24252627 };\n}
+24 bytes description: {length = 24, bytes = 0x*}
+24 bytes format: {length = 24, bytes = 0x*}
+24 bytes exception: {length = 24, bytes = 0x*}
+24 bytes CFString: {length = 24, bytes = 0x*}
+24 bytes CFCopyDescription: {length = 24, bytes = 0x*}
+24 bytes debug: <00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617>
+24 bytes in array: (\n    {length = 24, bytes = 0x*}\n)
+24 bytes in dictionary: {\n    k = {length = 24, bytes = 0x*};\n}
+25 bytes description: {length = 25, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 11121314 15161718 }
+25 bytes format: {length = 25, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 11121314 15161718 }
+25 bytes exception: {length = 25, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 11121314 15161718 }
+25 bytes CFString: {length = 25, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 11121314 15161718 }
+25 bytes CFCopyDescription: {length = 25, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 11121314 15161718 }
+25 bytes debug: <00010203 04050607 08090a0b 0c0d0e0f 10111213 14151617 18>
+25 bytes in array: (\n    {length = 25, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 11121314 15161718 }\n)
+25 bytes in dictionary: {\n    k = {length = 25, bytes = 0x* 04050607 08090a0b 0c0d0e0f ... 11121314 15161718 };\n}
+3 bytes description: {length = 3, bytes = 0x*}
+3 bytes format: {length = 3, bytes = 0x*}
+3 bytes exception: {length = 3, bytes = 0x*}
+3 bytes CFString: {length = 3, bytes = 0x*}
+3 bytes CFCopyDescription: {length = 3, bytes = 0x*}
+3 bytes debug: <010203>
+3 bytes in array: (\n    {length = 3, bytes = 0x*}\n)
+3 bytes in dictionary: {\n    k = {length = 3, bytes = 0x*};\n}
+5 bytes description: {length = 5, bytes = 0x*}
+5 bytes format: {length = 5, bytes = 0x*}
+5 bytes exception: {length = 5, bytes = 0x*}
+5 bytes CFString: {length = 5, bytes = 0x*}
+5 bytes CFCopyDescription: {length = 5, bytes = 0x*}
+5 bytes debug: <01020304 05>
+5 bytes in array: (\n    {length = 5, bytes = 0x*}\n)
+5 bytes in dictionary: {\n    k = {length = 5, bytes = 0x*};\n}
+uuid description: 00000000-0000-0000-0000-000000000001
+uuid format: 00000000-0000-0000-0000-000000000001
+uuid exception: 00000000-0000-0000-0000-000000000001
+uuid CFString: 00000000-0000-0000-0000-000000000001
+uuid CFCopyDescription: 00000000-0000-0000-0000-000000000001
+uuid debug: <__NSConcreteUUID 0x*> 00000000-0000-0000-0000-000000000001
+uuid in array: (\n    "00000000-0000-0000-0000-000000000001"\n)
+uuid in dictionary: {\n    k = "00000000-0000-0000-0000-000000000001";\n}
+url description: http://x/a?b
+url format: http://x/a?b
+url exception: http://x/a?b
+url CFString: http://x/a?b
+url CFCopyDescription: <CFURL 0x* [0x*]>{string = http://x/a?b, encoding = 134217984, base = (null)}
+url debug: http://x/a?b
+url in array: (\n    "http://x/a?b"\n)
+url in dictionary: {\n    k = "http://x/a?b";\n}
+file url description: file:///tmp/a%20b
+file url format: file:///tmp/a%20b
+file url exception: file:///tmp/a%20b
+file url CFString: file:///tmp/a%20b
+file url CFCopyDescription: <CFURL 0x* [0x*]>{string = file:///tmp/a%20b, encoding = 134217984, base = (null)}
+file url debug: file:///tmp/a%20b
+file url in array: (\n    "file:///tmp/a%20b"\n)
+file url in dictionary: {\n    k = "file:///tmp/a%20b";\n}
+relative url description: b -- http://x/a/
+relative url format: b -- http://x/a/
+relative url exception: b -- http://x/a/
+relative url CFString: b -- http://x/a/
+relative url CFCopyDescription: <CFURL 0x* [0x*]>{string = b, encoding = 134217984\n	base = <CFURL 0x* [0x*]>{string = http://x/a/, encoding = 134217984, base = (null)}}
+relative url debug: b -- http://x/a/
+relative url in array: (\n    "b -- http://x/a/"\n)
+relative url in dictionary: {\n    k = "b -- http://x/a/";\n}
+date description: 2001-01-01 00:00:03 +0000
+date format: 2001-01-01 00:00:03 +0000
+date exception: 2001-01-01 00:00:03 +0000
+date CFString: 2001-01-01 00:00:03 +0000
+date CFCopyDescription: 2001-01-01 00:00:03 +0000
+date debug: 2001-01-01 00:00:03 +0000
+date in array: (\n    "2001-01-01 00:00:03 +0000"\n)
+date in dictionary: {\n    k = "2001-01-01 00:00:03 +0000";\n}
+array description: (\n    1,\n    "a b",\n    c,\n    "\U00e9"\n)
+array format: (\n    1,\n    "a b",\n    c,\n    "\U00e9"\n)
+array exception: (\n    1,\n    "a b",\n    c,\n    "\U00e9"\n)
+array CFString: (\n    1,\n    "a b",\n    c,\n    "\U00e9"\n)
+array CFCopyDescription: (\n    1,\n    "a b",\n    c,\n    "\U00e9"\n)
+array debug: <NSConstantArray 0x*>(\n1,\na b,\nc,\né\n)\n
+array in array: (\n        (\n        1,\n        "a b",\n        c,\n        "\U00e9"\n    )\n)
+array in dictionary: {\n    k =     (\n        1,\n        "a b",\n        c,\n        "\U00e9"\n    );\n}
+mutable array description: (\n    1,\n    "a b"\n)
+mutable array format: (\n    1,\n    "a b"\n)
+mutable array exception: (\n    1,\n    "a b"\n)
+mutable array CFString: (\n    1,\n    "a b"\n)
+mutable array CFCopyDescription: (\n    1,\n    "a b"\n)
+mutable array debug: <__NSArrayM 0x*>(\n1,\na b\n)\n
+mutable array in array: (\n        (\n        1,\n        "a b"\n    )\n)
+mutable array in dictionary: {\n    k =     (\n        1,\n        "a b"\n    );\n}
+empty array description: (\n)
+empty array format: (\n)
+empty array exception: (\n)
+empty array CFString: (\n)
+empty array CFCopyDescription: (\n)
+empty array debug: <__NSArray0 0x*>(\n\n)\n
+empty array in array: (\n        (\n    )\n)
+empty array in dictionary: {\n    k =     (\n    );\n}
+mutable empty array description: (\n)
+mutable empty array format: (\n)
+mutable empty array exception: (\n)
+mutable empty array CFString: (\n)
+mutable empty array CFCopyDescription: (\n)
+mutable empty array debug: <__NSArrayM 0x*>(\n\n)\n
+mutable empty array in array: (\n        (\n    )\n)
+mutable empty array in dictionary: {\n    k =     (\n    );\n}
+set description: {(\n    4\n)}
+set format: {(\n    4\n)}
+set exception: {(\n    4\n)}
+set CFString: {(\n    4\n)}
+set CFCopyDescription: {(\n    4\n)}
+set debug: {(\n    4\n)}
+set in array: (\n    "{(\n    4\n)}"\n)
+set in dictionary: {\n    k = "{(\n    4\n)}";\n}
+mutable set description: {(\n    "a b"\n)}
+mutable set format: {(\n    "a b"\n)}
+mutable set exception: {(\n    "a b"\n)}
+mutable set CFString: {(\n    "a b"\n)}
+mutable set CFCopyDescription: {(\n    "a b"\n)}
+mutable set debug: {(\n    "a b"\n)}
+mutable set in array: (\n    "{(\n    \"a b\"\n)}"\n)
+mutable set in dictionary: {\n    k = "{(\n    \"a b\"\n)}";\n}
+empty set description: {(\n)}
+empty set format: {(\n)}
+empty set exception: {(\n)}
+empty set CFString: {(\n)}
+empty set CFCopyDescription: {(\n)}
+empty set debug: {(\n)}
+empty set in array: (\n    "{(\n)}"\n)
+empty set in dictionary: {\n    k = "{(\n)}";\n}
+ordered set description: {(\n    1,\n    "x y"\n)}
+ordered set format: {(\n    1,\n    "x y"\n)}
+ordered set exception: {(\n    1,\n    "x y"\n)}
+ordered set CFString: {(\n    1,\n    "x y"\n)}
+ordered set CFCopyDescription: {(\n    1,\n    "x y"\n)}
+ordered set debug: {(\n    1,\n    "x y"\n)}
+ordered set in array: (\n    "{(\n    1,\n    \"x y\"\n)}"\n)
+ordered set in dictionary: {\n    k = "{(\n    1,\n    \"x y\"\n)}";\n}
+empty ordered set description: {(\n)}
+empty ordered set format: {(\n)}
+empty ordered set exception: {(\n)}
+empty ordered set CFString: {(\n)}
+empty ordered set CFCopyDescription: {(\n)}
+empty ordered set debug: {(\n)}
+empty ordered set in array: (\n    "{(\n)}"\n)
+empty ordered set in dictionary: {\n    k = "{(\n)}";\n}
+counted set description: {(\n    4\n)}
+counted set format: <NSCountedSet: 0x*> (4 [2])
+counted set exception: {(\n    4\n)}
+counted set CFString: {(\n    4\n)}
+counted set CFCopyDescription: {(\n    4\n)}
+counted set debug: {(\n    4\n)}
+counted set in array: (\n    "{(\n    4\n)}"\n)
+counted set in dictionary: {\n    k = "{(\n    4\n)}";\n}
+dictionary description: {\n    "a b" = 1;\n}
+dictionary format: {\n    "a b" = 1;\n}
+dictionary exception: {\n    "a b" = 1;\n}
+dictionary CFString: {\n    "a b" = 1;\n}
+dictionary CFCopyDescription: {\n    "a b" = 1;\n}
+dictionary debug: {\n    "a b" = 1;\n}
+dictionary in array: (\n        {\n        "a b" = 1;\n    }\n)
+dictionary in dictionary: {\n    k =     {\n        "a b" = 1;\n    };\n}
+mutable dictionary description: {\n    a =     (\n        1,\n                {\n            z =             (\n            );\n        }\n    );\n}
+mutable dictionary format: {\n    a =     (\n        1,\n                {\n            z =             (\n            );\n        }\n    );\n}
+mutable dictionary exception: {\n    a =     (\n        1,\n                {\n            z =             (\n            );\n        }\n    );\n}
+mutable dictionary CFString: {\n    a =     (\n        1,\n                {\n            z =             (\n            );\n        }\n    );\n}
+mutable dictionary CFCopyDescription: {\n    a =     (\n        1,\n                {\n            z =             (\n            );\n        }\n    );\n}
+mutable dictionary debug: {\n    a =     (\n        1,\n                {\n            z =             (\n            );\n        }\n    );\n}
+mutable dictionary in array: (\n        {\n        a =         (\n            1,\n                        {\n                z =                 (\n                );\n            }\n        );\n    }\n)
+mutable dictionary in dictionary: {\n    k =     {\n        a =         (\n            1,\n                        {\n                z =                 (\n                );\n            }\n        );\n    };\n}
+empty dictionary description: {\n}
+empty dictionary format: {\n}
+empty dictionary exception: {\n}
+empty dictionary CFString: {\n}
+empty dictionary CFCopyDescription: {\n}
+empty dictionary debug: {\n}
+empty dictionary in array: (\n        {\n    }\n)
+empty dictionary in dictionary: {\n    k =     {\n    };\n}
+point description: NSPoint: {1, 2.5}
+point format: NSPoint: {1, 2.5}
+point exception: NSPoint: {1, 2.5}
+point CFString: NSPoint: {1, 2.5}
+point CFCopyDescription: NSPoint: {1, 2.5}
+point debug: NSPoint: {1, 2.5}
+point in array: (\n    "NSPoint: {1, 2.5}"\n)
+point in dictionary: {\n    k = "NSPoint: {1, 2.5}";\n}
+size description: NSSize: {1, 2}
+size format: NSSize: {1, 2}
+size exception: NSSize: {1, 2}
+size CFString: NSSize: {1, 2}
+size CFCopyDescription: NSSize: {1, 2}
+size debug: NSSize: {1, 2}
+size in array: (\n    "NSSize: {1, 2}"\n)
+size in dictionary: {\n    k = "NSSize: {1, 2}";\n}
+rect description: NSRect: {{1, 2}, {3, 4}}
+rect format: NSRect: {{1, 2}, {3, 4}}
+rect exception: NSRect: {{1, 2}, {3, 4}}
+rect CFString: NSRect: {{1, 2}, {3, 4}}
+rect CFCopyDescription: NSRect: {{1, 2}, {3, 4}}
+rect debug: NSRect: {{1, 2}, {3, 4}}
+rect in array: (\n    "NSRect: {{1, 2}, {3, 4}}"\n)
+rect in dictionary: {\n    k = "NSRect: {{1, 2}, {3, 4}}";\n}
+range description: NSRange: {1, 2}
+range format: NSRange: {1, 2}
+range exception: NSRange: {1, 2}
+range CFString: NSRange: {1, 2}
+range CFCopyDescription: NSRange: {1, 2}
+range debug: NSRange: {1, 2}
+range in array: (\n    "NSRange: {1, 2}"\n)
+range in dictionary: {\n    k = "NSRange: {1, 2}";\n}
+pointer description: {length = 8, bytes = 0x*}
+pointer format: {length = 8, bytes = 0x*}
+pointer exception: {length = 8, bytes = 0x*}
+pointer CFString: {length = 8, bytes = 0x*}
+pointer CFCopyDescription: {length = 8, bytes = 0x*}
+pointer debug: {length = 8, bytes = 0x*}
+pointer in array: (\n    "{length = 8, bytes = 0x*}"\n)
+pointer in dictionary: {\n    k = "{length = 8, bytes = 0x*}";\n}
+int value description: {length = 4, bytes = 0x*}
+int value format: {length = 4, bytes = 0x*}
+int value exception: {length = 4, bytes = 0x*}
+int value CFString: {length = 4, bytes = 0x*}
+int value CFCopyDescription: {length = 4, bytes = 0x*}
+int value debug: {length = 4, bytes = 0x*}
+int value in array: (\n    "{length = 4, bytes = 0x*}"\n)
+int value in dictionary: {\n    k = "{length = 4, bytes = 0x*}";\n}
+index set description: <NSIndexSet: 0x*>[number of indexes: 3 (in 1 ranges), indexes: (1-3)]
+index set format: <NSIndexSet: 0x*>[number of indexes: 3 (in 1 ranges), indexes: (1-3)]
+index set exception: <NSIndexSet: 0x*>[number of indexes: 3 (in 1 ranges), indexes: (1-3)]
+index set CFString: <NSIndexSet: 0x*>[number of indexes: 3 (in 1 ranges), indexes: (1-3)]
+index set CFCopyDescription: <NSIndexSet: 0x*>[number of indexes: 3 (in 1 ranges), indexes: (1-3)]
+index set debug: <NSIndexSet: 0x*>[number of indexes: 3 (in 1 ranges), indexes: (1-3)]
+index set in array: (\n    "<NSIndexSet: 0x*>[number of indexes: 3 (in 1 ranges), indexes: (1-3)]"\n)
+index set in dictionary: {\n    k = "<NSIndexSet: 0x*>[number of indexes: 3 (in 1 ranges), indexes: (1-3)]";\n}
+empty index set description: <NSIndexSet: 0x*>(no indexes)
+empty index set format: <NSIndexSet: 0x*>(no indexes)
+empty index set exception: <NSIndexSet: 0x*>(no indexes)
+empty index set CFString: <NSIndexSet: 0x*>(no indexes)
+empty index set CFCopyDescription: <NSIndexSet: 0x*>(no indexes)
+empty index set debug: <NSIndexSet: 0x*>(no indexes)
+empty index set in array: (\n    "<NSIndexSet: 0x*>(no indexes)"\n)
+empty index set in dictionary: {\n    k = "<NSIndexSet: 0x*>(no indexes)";\n}
+mutable index set description: <NSMutableIndexSet: 0x*>[number of indexes: 3 (in 2 ranges), indexes: (1 5-6)]
+mutable index set format: <NSMutableIndexSet: 0x*>[number of indexes: 3 (in 2 ranges), indexes: (1 5-6)]
+mutable index set exception: <NSMutableIndexSet: 0x*>[number of indexes: 3 (in 2 ranges), indexes: (1 5-6)]
+mutable index set CFString: <NSMutableIndexSet: 0x*>[number of indexes: 3 (in 2 ranges), indexes: (1 5-6)]
+mutable index set CFCopyDescription: <NSMutableIndexSet: 0x*>[number of indexes: 3 (in 2 ranges), indexes: (1 5-6)]
+mutable index set debug: <NSMutableIndexSet: 0x*>[number of indexes: 3 (in 2 ranges), indexes: (1 5-6)]
+mutable index set in array: (\n    "<NSMutableIndexSet: 0x*>[number of indexes: 3 (in 2 ranges), indexes: (1 5-6)]"\n)
+mutable index set in dictionary: {\n    k = "<NSMutableIndexSet: 0x*>[number of indexes: 3 (in 2 ranges), indexes: (1 5-6)]";\n}
+index path description: <NSIndexPath: 0x*> {length = 1, path = 3}
+index path format: <NSIndexPath: 0x*> {length = 1, path = 3}
+index path exception: <NSIndexPath: 0x*> {length = 1, path = 3}
+index path CFString: <NSIndexPath: 0x*> {length = 1, path = 3}
+index path CFCopyDescription: <NSIndexPath: 0x*> {length = 1, path = 3}
+index path debug: <NSIndexPath: 0x*> {length = 1, path = 3}
+index path in array: (\n    "<NSIndexPath: 0x*> {length = 1, path = 3}"\n)
+index path in dictionary: {\n    k = "<NSIndexPath: 0x*> {length = 1, path = 3}";\n}
+locale description: <_NSSwiftLocale: 0x*>
+locale format: <_NSSwiftLocale: 0x*>
+locale exception: <_NSSwiftLocale: 0x*>
+locale CFString: <_NSSwiftLocale: 0x*>
+locale CFCopyDescription: <_NSSwiftLocale: 0x*>
+locale debug: <_NSSwiftLocale: 0x*> 'en_US'}
+locale in array: (\n    "<_NSSwiftLocale: 0x*>"\n)
+locale in dictionary: {\n    k = "<_NSSwiftLocale: 0x*>";\n}
+time zone description: Europe/Vienna (GMT+1) offset 3600
+time zone format: Europe/Vienna (GMT+1) offset 3600
+time zone exception: Europe/Vienna (GMT+1) offset 3600
+time zone CFString: Europe/Vienna (GMT+1) offset 3600
+time zone CFCopyDescription: Europe/Vienna (GMT+1) offset 3600
+time zone debug: Europe/Vienna (GMT+1) offset 3600
+time zone in array: (\n    "Europe/Vienna (GMT+1) offset 3600"\n)
+time zone in dictionary: {\n    k = "Europe/Vienna (GMT+1) offset 3600";\n}
+character set description: <_NSSwiftCharacterSet: 0x*>
+character set format: <_NSSwiftCharacterSet: 0x*>
+character set exception: <_NSSwiftCharacterSet: 0x*>
+character set CFString: <_NSSwiftCharacterSet: 0x*>
+character set CFCopyDescription: <_NSSwiftCharacterSet: 0x*>
+character set debug: <_NSSwiftCharacterSet: 0x*>
+character set in array: (\n    "<_NSSwiftCharacterSet: 0x*>"\n)
+character set in dictionary: {\n    k = "<_NSSwiftCharacterSet: 0x*>";\n}
+error description: Error Domain=D Code=3 "text" UserInfo={NSLocalizedDescription=text}
+error format: Error Domain=D Code=3 "text" UserInfo={NSLocalizedDescription=text}
+error exception: Error Domain=D Code=3 "text" UserInfo={NSLocalizedDescription=text}
+error CFString: Error Domain=D Code=3 "text" UserInfo={NSLocalizedDescription=text}
+error CFCopyDescription: Error Domain=D Code=3 "text" UserInfo={NSLocalizedDescription=text}
+error debug: Error Domain=D Code=3 "text" UserInfo={NSLocalizedDescription=text}
+error in array: (\n    "Error Domain=D Code=3 \"text\" UserInfo={NSLocalizedDescription=text}"\n)
+error in dictionary: {\n    k = "Error Domain=D Code=3 \"text\" UserInfo={NSLocalizedDescription=text}";\n}
+bare error description: Error Domain=NSCocoaErrorDomain Code=260 "The file “x” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/x}
+bare error format: Error Domain=NSCocoaErrorDomain Code=260 "The file “x” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/x}
+bare error exception: Error Domain=NSCocoaErrorDomain Code=260 "The file “x” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/x}
+bare error CFString: Error Domain=NSCocoaErrorDomain Code=260 "The file “x” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/x}
+bare error CFCopyDescription: Error Domain=NSCocoaErrorDomain Code=260 "The file “x” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/x}
+bare error debug: Error Domain=NSCocoaErrorDomain Code=260 "The file “x” couldn’t be opened because there is no such file." UserInfo={NSFilePath=/x}
+bare error in array: (\n    "Error Domain=NSCocoaErrorDomain Code=260 \"The file \U201cx\U201d couldn\U2019t be opened because there is no such file.\" UserInfo={NSFilePath=/x}"\n)
+bare error in dictionary: {\n    k = "Error Domain=NSCocoaErrorDomain Code=260 \"The file \U201cx\U201d couldn\U2019t be opened because there is no such file.\" UserInfo={NSFilePath=/x}";\n}
+exception description: r
+exception format: r
+exception exception: r
+exception CFString: r
+exception CFCopyDescription: r
+exception debug: r\n(null)
+exception in array: (\n    r\n)
+exception in dictionary: {\n    k = r;\n}
+class description: NSArray
+class format: NSArray
+class exception: NSArray
+class CFString: NSArray
+class CFCopyDescription: NSArray
+class debug: NSArray
+class in array: (\n    NSArray\n)
+class in dictionary: {\n    k = NSArray;\n}
+object description: <NSObject: 0x*>
+object format: <NSObject: 0x*>
+object exception: <NSObject: 0x*>
+object CFString: <NSObject: 0x*>
+object CFCopyDescription: <NSObject: 0x*>
+object debug: <NSObject: 0x*>
+object in array: (\n    "<NSObject: 0x*>"\n)
+object in dictionary: {\n    k = "<NSObject: 0x*>";\n}
+attributed description: ab{\n    k = 1;\n}
+attributed format: ab{\n    k = 1;\n}
+attributed exception: ab{\n    k = 1;\n}
+attributed CFString: ab{\n    k = 1;\n}
+attributed CFCopyDescription: ab{\n    k = 1;\n}
+attributed debug: ab{\n    k = 1;\n}
+attributed in array: (\n    "ab{\n    k = 1;\n}"\n)
+attributed in dictionary: {\n    k = "ab{\n    k = 1;\n}";\n}
+notification description: NSConcreteNotification 0x* {name = n; userInfo = {\n    a = 1;\n}}
+notification format: NSConcreteNotification 0x* {name = n; userInfo = {\n    a = 1;\n}}
+notification exception: NSConcreteNotification 0x* {name = n; userInfo = {\n    a = 1;\n}}
+notification CFString: NSConcreteNotification 0x* {name = n; userInfo = {\n    a = 1;\n}}
+notification CFCopyDescription: NSConcreteNotification 0x* {name = n; userInfo = {\n    a = 1;\n}}
+notification debug: NSConcreteNotification 0x* {name = n; userInfo = {\n    a = 1;\n}}
+notification in array: (\n    "NSConcreteNotification 0x* {name = n; userInfo = {\n    a = 1;\n}}"\n)
+notification in dictionary: {\n    k = "NSConcreteNotification 0x* {name = n; userInfo = {\n    a = 1;\n}}";\n}
+components description: http://x/a?b=c
+components format: http://x/a?b=c
+components exception: http://x/a?b=c
+components CFString: http://x/a?b=c
+components CFCopyDescription: http://x/a?b=c
+components debug: http://x/a?b=c
+components in array: (\n    "http://x/a?b=c"\n)
+components in dictionary: {\n    k = "http://x/a?b=c";\n}
+date components description: <NSDateComponents: 0x*> {\n    Calendar Year: 2020\n    Month: 2
+date components format: <NSDateComponents: 0x*> {\n    Calendar Year: 2020\n    Month: 2
+date components exception: <NSDateComponents: 0x*> {\n    Calendar Year: 2020\n    Month: 2
+date components CFString: <NSDateComponents: 0x*> {\n    Calendar Year: 2020\n    Month: 2
+date components CFCopyDescription: <NSDateComponents: 0x*> {\n    Calendar Year: 2020\n    Month: 2
+date components debug: <NSDateComponents: 0x*> {\n    Calendar Year: 2020\n    Month: 2
+date components in array: (\n    "<NSDateComponents: 0x*> {\n    Calendar Year: 2020\n    Month: 2"\n)
+date components in dictionary: {\n    k = "<NSDateComponents: 0x*> {\n    Calendar Year: 2020\n    Month: 2";\n}
+sort description: (a, ascending, NO, compare:)
+sort format: (a, ascending, NO, compare:)
+sort exception: (a, ascending, NO, compare:)
+sort CFString: (a, ascending, NO, compare:)
+sort CFCopyDescription: (a, ascending, NO, compare:)
+sort debug: (a, ascending, NO, compare:)
+sort in array: (\n    "(a, ascending, NO, compare:)"\n)
+sort in dictionary: {\n    k = "(a, ascending, NO, compare:)";\n}
+sort with description: (a, descending, NO, caseInsensitiveCompare:)
+sort with format: (a, descending, NO, caseInsensitiveCompare:)
+sort with exception: (a, descending, NO, caseInsensitiveCompare:)
+sort with CFString: (a, descending, NO, caseInsensitiveCompare:)
+sort with CFCopyDescription: (a, descending, NO, caseInsensitiveCompare:)
+sort with debug: (a, descending, NO, caseInsensitiveCompare:)
+sort with in array: (\n    "(a, descending, NO, caseInsensitiveCompare:)"\n)
+sort with in dictionary: {\n    k = "(a, descending, NO, caseInsensitiveCompare:)";\n}
+query item description: <_NSSwiftURLQueryItem 0x*> {name = a, value = b}
+query item format: <_NSSwiftURLQueryItem 0x*> {name = a, value = b}
+query item exception: <_NSSwiftURLQueryItem 0x*> {name = a, value = b}
+query item CFString: <_NSSwiftURLQueryItem 0x*> {name = a, value = b}
+query item CFCopyDescription: <_NSSwiftURLQueryItem 0x*> {name = a, value = b}
+query item debug: <_NSSwiftURLQueryItem 0x*> {name = a, value = b}
+query item in array: (\n    "<_NSSwiftURLQueryItem 0x*> {name = a, value = b}"\n)
+query item in dictionary: {\n    k = "<_NSSwiftURLQueryItem 0x*> {name = a, value = b}";\n}
+measure description: <NSMeasurement: 0x*> value: 2.000000 unit: m
+measure format: <NSMeasurement: 0x*> value: 2.000000 unit: m
+measure exception: <NSMeasurement: 0x*> value: 2.000000 unit: m
+measure CFString: <NSMeasurement: 0x*> value: 2.000000 unit: m
+measure CFCopyDescription: <NSMeasurement: 0x*> value: 2.000000 unit: m
+measure debug: <NSMeasurement: 0x*> value: 2.000000 unit: m
+measure in array: (\n    "<NSMeasurement: 0x*> value: 2.000000 unit: m"\n)
+measure in dictionary: {\n    k = "<NSMeasurement: 0x*> value: 2.000000 unit: m";\n}
+unit description: <_NSStatic_NSUnitLength: 0x*> m
+unit format: <_NSStatic_NSUnitLength: 0x*> m
+unit exception: <_NSStatic_NSUnitLength: 0x*> m
+unit CFString: <_NSStatic_NSUnitLength: 0x*> m
+unit CFCopyDescription: <_NSStatic_NSUnitLength: 0x*> m
+unit debug: <_NSStatic_NSUnitLength: 0x*> m
+unit in array: (\n    "<_NSStatic_NSUnitLength: 0x*> m"\n)
+unit in dictionary: {\n    k = "<_NSStatic_NSUnitLength: 0x*> m";\n}
+nil in format: (null)
+nested empties: {\n    a =     (\n    );\n    b =     {\n    };\n    c = "{(\n)}";\n}
+strings in arrays: (\n    "",\n    a,\n    "a.b",\n    "a-b",\n    "a/b",\n    "a_b",\n    "a:b",\n    "$a",\n    1,\n    "-1",\n    "a\"b",\n    "a\\b",\n    "a\nb",\n    "a\tb",\n    "\Ud83d\Ude00",\n    "a+b",\n    "(a)"\n)
+two counted: <NSCountedSet: 0x*> (4 [2], 5 [1])
+no counted: <NSCountedSet: 0x*> ()
+counted text: <NSCountedSet: 0x*> (a b [1])
+CF array description: (\n)
+CF array format: (\n)
+CF array exception: (\n)
+CF array CFString: (\n)
+CF array CFCopyDescription: (\n)
+CF array debug: <__NSArrayM 0x*>(\n\n)\n
+CF array in array: (\n        (\n    )\n)
+CF array in dictionary: {\n    k =     (\n    );\n}
+CF dictionary description: {\n}
+CF dictionary format: {\n}
+CF dictionary exception: {\n}
+CF dictionary CFString: {\n}
+CF dictionary CFCopyDescription: {\n}
+CF dictionary debug: {\n}
+CF dictionary in array: (\n        {\n    }\n)
+CF dictionary in dictionary: {\n    k =     {\n    };\n}
+CF set description: {(\n)}
+CF set format: {(\n)}
+CF set exception: <CFBasicHash 0x* [0x*]>{type = mutable set, count = 0,\nentries =>\n}\n
+CF set CFString: <CFBasicHash 0x* [0x*]>{type = mutable set, count = 0,\nentries =>\n}\n
+CF set CFCopyDescription: <CFBasicHash 0x* [0x*]>{type = mutable set, count = 0,\nentries =>\n}\n
+CF set debug: {(\n)}
+CF set in array: (\n    "{(\n)}"\n)
+CF set in dictionary: {\n    k = "{(\n)}";\n}
+CF fixed array description: (\n    "a b"\n)
+CF fixed array format: (\n    "a b"\n)
+CF fixed array exception: (\n    "a b"\n)
+CF fixed array CFString: (\n    "a b"\n)
+CF fixed array CFCopyDescription: (\n    "a b"\n)
+CF fixed array debug: <__NSSingleObjectArrayI 0x*>(\na b\n)\n
+CF fixed array in array: (\n        (\n        "a b"\n    )\n)
+CF fixed array in dictionary: {\n    k =     (\n        "a b"\n    );\n}
+set of set description: {(\n        {(\n        "a b"\n    )}\n)}
+set of set format: {(\n        {(\n        "a b"\n    )}\n)}
+set of set exception: {(\n        {(\n        "a b"\n    )}\n)}
+set of set CFString: {(\n        {(\n        "a b"\n    )}\n)}
+set of set CFCopyDescription: {(\n        {(\n        "a b"\n    )}\n)}
+set of set debug: {(\n        {(\n        "a b"\n    )}\n)}
+set of set in array: (\n    "{(\n        {(\n        \"a b\"\n    )}\n)}"\n)
+set of set in dictionary: {\n    k = "{(\n        {(\n        \"a b\"\n    )}\n)}";\n}
+set of array description: {(\n        (\n        "a b"\n    )\n)}
+set of array format: {(\n        (\n        "a b"\n    )\n)}
+set of array exception: {(\n        (\n        "a b"\n    )\n)}
+set of array CFString: {(\n        (\n        "a b"\n    )\n)}
+set of array CFCopyDescription: {(\n        (\n        "a b"\n    )\n)}
+set of array debug: {(\n        (\n        "a b"\n    )\n)}
+set of array in array: (\n    "{(\n        (\n        \"a b\"\n    )\n)}"\n)
+set of array in dictionary: {\n    k = "{(\n        (\n        \"a b\"\n    )\n)}";\n}
+set of dictionary description: {(\n        {\n        k = "a b";\n    }\n)}
+set of dictionary format: {(\n        {\n        k = "a b";\n    }\n)}
+set of dictionary exception: {(\n        {\n        k = "a b";\n    }\n)}
+set of dictionary CFString: {(\n        {\n        k = "a b";\n    }\n)}
+set of dictionary CFCopyDescription: {(\n        {\n        k = "a b";\n    }\n)}
+set of dictionary debug: {(\n        {\n        k = "a b";\n    }\n)}
+set of dictionary in array: (\n    "{(\n        {\n        k = \"a b\";\n    }\n)}"\n)
+set of dictionary in dictionary: {\n    k = "{(\n        {\n        k = \"a b\";\n    }\n)}";\n}
+ordered set of array description: {(\n        (\n        "a b"\n    )\n)}
+ordered set of array format: {(\n        (\n        "a b"\n    )\n)}
+ordered set of array exception: {(\n        (\n        "a b"\n    )\n)}
+ordered set of array CFString: {(\n        (\n        "a b"\n    )\n)}
+ordered set of array CFCopyDescription: {(\n        (\n        "a b"\n    )\n)}
+ordered set of array debug: {(\n        (\n        "a b"\n    )\n)}
+ordered set of array in array: (\n    "{(\n        (\n        \"a b\"\n    )\n)}"\n)
+ordered set of array in dictionary: {\n    k = "{(\n        (\n        \"a b\"\n    )\n)}";\n}
+array of array description: (\n        (\n        "a b"\n    ),\n        (\n    )\n)
+array of array format: (\n        (\n        "a b"\n    ),\n        (\n    )\n)
+array of array exception: (\n        (\n        "a b"\n    ),\n        (\n    )\n)
+array of array CFString: (\n        (\n        "a b"\n    ),\n        (\n    )\n)
+array of array CFCopyDescription: (\n        (\n        "a b"\n    ),\n        (\n    )\n)
+array of array debug: <NSConstantArray 0x*>(\n<NSConstantArray 0x*>(\na b\n)\n,\n<__NSArray0 0x*>(\n\n)\n\n)\n
+array of array in array: (\n        (\n                (\n            "a b"\n        ),\n                (\n        )\n    )\n)
+array of array in dictionary: {\n    k =     (\n                (\n            "a b"\n        ),\n                (\n        )\n    );\n}
+long index path: <NSIndexPath: 0x*> {length = 3, path = 3 - 4 - 5}
+no index path: <NSIndexPath: 0x*> {length = 0, path = }
+many ranges: <NSMutableIndexSet: 0x*>[number of indexes: 30 (in 30 ranges), indexes: (0 3 6 9 12 15 18 21 24 27 30 33 36 39 42 45 48 51 54 57 60 63 66 69 72 75 78 81 84 87)]
+sort by comparator: (a, ascending, NO, BLOCK(0x*))
+sort without key: (, ascending, NO, compare:)
+notification with object: NSConcreteNotification 0x* {name = n; object = o}
+notification with both: NSConcreteNotification 0x* {name = n; object = o; userInfo = {\n    a = "b c";\n}}
+bare notification: NSConcreteNotification 0x* {name = n}
+plain error: Error Domain=D Code=-3 "(null)"
+error of errors: Error Domain=D Code=3 "(null)" UserInfo={list=(\n    1,\n    "a b"\n), data={length = 0, bytes = 0x}, NSUnderlyingError=0x* {Error Domain=E Code=4 "(null)"}}
+query item without value: <_NSSwiftURLQueryItem 0x*> {name = a, value = (null)}
+no components: 
+dictionary of many: {\n    b = 1;\n    1 = x;\n    a = "2.5";\n}
+float point: NSPoint: {0.33333333333333331, 1e+20}
+edge insets: NSEdgeInsets: {1, 2, 3, 4}
+big value: {length = 30, bytes = 0x* 00000000 00000000 00000000 ... 00000000 00000000 }

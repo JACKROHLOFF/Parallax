@@ -1,0 +1,94 @@
+The occlusion state of a window and of the application is 8192 or 8194, never 0 or 2.
+Evidence: 3703 answers in 115 recorded applications on macOS 27.3. Named by decides.py stranger.
+
+diff --git a/src/external/cocotron/AppKit/NSApplication.m b/src/external/cocotron/AppKit/NSApplication.m
+index eb988c4..d3bce3a 100644
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -1164,19 +1164,19 @@ static NSImage *iconOfApplicationBundle(NSBundle *bundle) {
+ // application has no visible window.
+ - (NSApplicationOcclusionState) occlusionState {
+     if (NS_EXTRA(NSApplication, self)->_isHidden)
+-        return 0;
++        return 1 << 13;  // always set, see -[NSWindow occlusionState]
+     for (NSWindow *window in [self windows]) {
+         if ([window occlusionState] & NSWindowOcclusionStateVisible)
+-            return NSApplicationOcclusionStateVisible;
++            return 1 << 13 | NSApplicationOcclusionStateVisible;
+     }
+-    return 0;
++    return 1 << 13;
+ }
+ 
+ // Called wherever something -occlusionState depends on may have changed (a window's occlusion
+ // state, hiding, unhiding, the window list): posts the notification when the state differs from
+ // the one last reported.
+ - (void) _updateOcclusionState {
+-    NSApplicationOcclusionState state = [self occlusionState];
++    NSApplicationOcclusionState state = [self occlusionState] & NSApplicationOcclusionStateVisible;
+     if (state == NS_EXTRA(NSApplication, self)->_occlusionState)
+         return;
+     NS_EXTRA(NSApplication, self)->_occlusionState = state;
+diff --git a/src/external/cocotron/AppKit/NSWindow.m b/src/external/cocotron/AppKit/NSWindow.m
+index 435bfbd..f6eeffd 100644
+--- a/src/external/cocotron/AppKit/NSWindow.m
++++ b/src/external/cocotron/AppKit/NSWindow.m
+@@ -3038,10 +3038,12 @@ static void tellSafeAreaChanged(NSView *view) {
+ 
+ // Visible while the window is ordered in, not miniaturized, and the window system does not
+ // report it as unseen (suspended or covered, see -[CGWindow isOccluded]).
++// Bit 13 is always set, visible or not: 3703 answers in 115 recorded applications on macOS 27.3 are 8192 or 8194, for windows and the application alike.
++// Test: tests/appkit-occlusion-state-always-has-a-bit.m
+ - (NSWindowOcclusionState) occlusionState {
+     if (![self isVisible] || [self isMiniaturized] || [_platformWindow isOccluded])
+-        return 0;
+-    return NSWindowOcclusionStateVisible;
++        return 1 << 13;
++    return 1 << 13 | NSWindowOcclusionStateVisible;
+ }
+ 
+ - (BOOL) isKeyWindow {
+@@ -6342,7 +6344,7 @@ static const NSTimeInterval FullScreenConfirmationTimeout = 3.0;
+ // Called wherever something -occlusionState depends on may have changed: posts the notification
+ // when the state differs from the one last reported.
+ - (void) _updateOcclusionState {
+-    NSWindowOcclusionState state = [self occlusionState];
++    NSWindowOcclusionState state = [self occlusionState] & NSWindowOcclusionStateVisible;
+     if (state == NS_EXTRA(NSWindow, self)->_occlusionState)
+         return;
+     NS_EXTRA(NSWindow, self)->_occlusionState = state;
+diff --git a/src/external/cocotron/tests/appkit-occlusion-state-always-has-a-bit.m b/src/external/cocotron/tests/appkit-occlusion-state-always-has-a-bit.m
+new file mode 100644
+index 0000000..77bd086
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-occlusion-state-always-has-a-bit.m
+@@ -0,0 +1,29 @@
++// Copyright (C) 2026 Darling Developers
++//
++// The occlusion state of a window and of the application is 8192, with 2 added while something can be seen: 3703 answers in 115 recorded applications on macOS 27.3, no other value.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures, told;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular];
++        NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 300, 200) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
++        [window setReleasedWhenClosed: NO];
++        [[NSNotificationCenter defaultCenter] addObserverForName: NSWindowDidChangeOcclusionStateNotification object: window queue: nil usingBlock: ^(NSNotification *n) { told++; }];
++        EXPECT([window occlusionState] == 8192);
++        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.2]];
++        EXPECT(told == 0);
++        [window orderFront: nil];
++        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.6]];
++        EXPECT([window occlusionState] == 8194 && [NSApp occlusionState] == 8194 && told == 1);
++        [window orderOut: nil];
++        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.6]];
++        EXPECT([window occlusionState] == 8192 && [NSApp occlusionState] == 8192 && told == 2);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

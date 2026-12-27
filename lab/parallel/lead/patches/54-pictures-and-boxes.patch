@@ -1,0 +1,135 @@
+UIImage without content has no size, and Combine's boxes can be made by a program
+
+Dorso made Combine's ClosureBasedAnySubscriber itself, whose initializer wasn't exported. [[UIImage alloc] init] gave an object that ended the program when it was asked for its size.
+Evidence: Combine's public interface file (@inlinable initializers of the boxes); the documentation of UIImage. Tests: combine-box-initializers.c, uikit_image_values.m.
+
+diff --git a/src/external/swift/overlays/Combine/patches/0009-export-initializers-of-the-boxes.patch b/src/external/swift/overlays/Combine/patches/0009-export-initializers-of-the-boxes.patch
+new file mode 100644
+index 0000000..a1e2c0e
+--- /dev/null
++++ b/src/external/swift/overlays/Combine/patches/0009-export-initializers-of-the-boxes.patch
+@@ -0,0 +1,27 @@
++Export the initializers of the boxes that clients make themselves
++
++AnySubscriber.init(receiveSubscription:receiveValue:receiveCompletion:) and AnyPublisher.init(_:) are inlinable
++in Apple's Combine: a program that uses them holds a copy of their code, and that code calls the initializers of
++ClosureBasedAnySubscriber and PublisherBox by name. The classes were exported already (patch 0008), these two
++initializers were not: Dorso and three other surveyed programs lack the first one.
++
++--- a/AnyPublisher.swift
+++++ b/AnyPublisher.swift
++@@ -137,6 +137,7 @@
++     internal let base: PublisherType
++ 
++     
+++    @usableFromInline
++     internal init(base: PublisherType) {
++         self.base = base
++         super.init()
++--- a/AnySubscriber.swift
+++++ b/AnySubscriber.swift
++@@ -207,6 +207,7 @@
++     internal let receiveCompletionThunk: (Subscribers.Completion<Failure>) -> Void
++ 
++     
+++    @usableFromInline
++     internal init(_ rcvSubscription: @escaping (Subscription) -> Void,
++                   _ rcvValue: @escaping (Input) -> Subscribers.Demand,
++                   _ rcvCompletion: @escaping (Subscribers.Completion<Failure>) -> Void) {
+diff --git a/src/external/swift/overlays/tests/combine-box-initializers.c b/src/external/swift/overlays/tests/combine-box-initializers.c
+new file mode 100644
+index 0000000..ed91973
+--- /dev/null
++++ b/src/external/swift/overlays/tests/combine-box-initializers.c
+@@ -0,0 +1,27 @@
++// AnySubscriber's and AnyPublisher's initializers are inlinable in Apple's Combine: programs hold a copy of their code, which calls the initializers of the boxes behind them by name
++// (four of 1,112 surveyed programs ask for the first one). A program that is linked to Darling's own Combine never needs them, so they are looked up here.
++#include <dlfcn.h>
++#include <stdio.h>
++
++int main(void) {
++    static const char *const names[] = {
++        "$s7Combine25ClosureBasedAnySubscriberCyACyxq_GyAA12Subscription_pc_AA11SubscribersO6DemandVxcyAG10CompletionOy_q_GctcfC",
++        "$s7Combine16AnySubscriberBoxCyACyxGxcfC",
++        "$s7Combine12PublisherBoxC4baseACyxGx_tcfC",
++    };
++    void *combine = dlopen("/System/Library/Frameworks/Combine.framework/Combine", RTLD_NOW);
++    int missing = 0;
++
++    if (!combine) {
++        printf("FAIL: %s\n", dlerror());
++        return 1;
++    }
++    for (unsigned i = 0; i < sizeof names / sizeof *names; i++)
++        if (!dlsym(combine, names[i])) {
++            printf("FAIL: Combine doesn't export %s\n", names[i]);
++            missing++;
++        }
++    if (!missing)
++        puts("PASS");
++    return missing != 0;
++}
+diff --git a/src/frameworks/UIKit/include/UIKit/UIImage.h b/src/frameworks/UIKit/include/UIKit/UIImage.h
+index 4ec5b8c..24097b6 100644
+--- a/src/frameworks/UIKit/include/UIKit/UIImage.h
++++ b/src/frameworks/UIKit/include/UIKit/UIImage.h
+@@ -58,7 +58,8 @@ NS_ASSUME_NONNULL_BEGIN
+ @property(nonatomic, readonly) CGSize size;
+ @property(nonatomic, readonly) CGFloat scale;
+ @property(nonatomic, readonly) UIImageOrientation imageOrientation;
+-- (instancetype)init NS_UNAVAILABLE;
++/* An empty image: no CGImage, size zero. */
++- (instancetype)init;
+ + (instancetype)new NS_UNAVAILABLE;
+ @end
+ @interface UIImage (UIKitCoreLoading)
+diff --git a/src/private-frameworks/UIKitCore/src/UIImage.m b/src/private-frameworks/UIKitCore/src/UIImage.m
+index c652eb0..1d3577e 100644
+--- a/src/private-frameworks/UIKitCore/src/UIImage.m
++++ b/src/private-frameworks/UIKitCore/src/UIImage.m
+@@ -36,11 +36,12 @@
+ #include <math.h>
+ 
+ @implementation UIImage
++/* An image without contents: size zero, no CGImage. Swift programs write UIImage() for "no picture". */
+ - (instancetype)init
+ {
+-    self = nil;
+-    [NSException raise:NSInvalidArgumentException format:@"Use a CGImage initializer"];
+-    return nil;
++    if ((self = [super init]))
++        _scale = 1;
++    return self;
+ }
+ - (instancetype)initWithCGImage:(CGImageRef)image
+ {
+@@ -89,6 +90,8 @@
+ - (UIImageOrientation)imageOrientation { return _orientation; }
+ - (CGSize)size
+ {
++    if (_CGImage == NULL)
++        return CGSizeZero;
+     CGFloat width = CGImageGetWidth(_CGImage) / _scale;
+     CGFloat height = CGImageGetHeight(_CGImage) / _scale;
+     switch (_orientation) {
+diff --git a/tests/src/uikit_image_values.m b/tests/src/uikit_image_values.m
+index 0be9af5..5de5f47 100644
+--- a/tests/src/uikit_image_values.m
++++ b/tests/src/uikit_image_values.m
+@@ -1,3 +1,4 @@
++// Build: clang -fobjc-arc -framework Foundation -framework CoreGraphics
+ #import <UIKit/UIImage.h>
+ #import <Foundation/NSString.h>
+ #include <dlfcn.h>
+@@ -57,6 +58,11 @@ int main(void)
+         CHECK(data != nil && [data length] > 8);
+         CHECK([data length] > 8 && memcmp([data bytes], "\x89PNG\r\n\x1a\n", 8) == 0);
+         CHECK([imageClass imageWithCGImage:NULL] == nil);
++        // UIImage() is an empty image, not an error: Swift programs return it for "no picture"
++        UIImage *empty = [[imageClass alloc] init];
++        CHECK(empty != nil && empty.CGImage == NULL && empty.scale == 1 && empty.imageOrientation == UIImageOrientationUp);
++        CHECK(empty.size.width == 0 && empty.size.height == 0 && png(empty) == nil);
++        CHECK([[empty copy] size].width == 0);
+         CHECK(png(nil) == nil);
+         CHECK(png([imageClass imageWithCGImage:copy.CGImage scale:1 orientation:UIImageOrientationRight]) == nil);
+         CGImageRef premultiplied = createImage(kCGImageAlphaPremultipliedLast);

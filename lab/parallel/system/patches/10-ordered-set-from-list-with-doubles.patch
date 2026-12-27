@@ -1,0 +1,53 @@
+An NSOrderedSet made from a list in which something comes twice kept the place in the list instead of the place in the set: objects were found at a wrong index, or the program crashed (3 builds, every run). Darling's authors have repaired it too (their NSOrderedSet.m of 25 December, line 3947).
+
+diff --git a/src/external/corefoundation/NSOrderedSet.m b/src/external/corefoundation/NSOrderedSet.m
+index ef5d8cf..27fb46f 100644
+--- a/src/external/corefoundation/NSOrderedSet.m
++++ b/src/external/corefoundation/NSOrderedSet.m
+@@ -3320,8 +3320,8 @@ SINGLETON_RR()
+ 
+         if (uniqueIndexes[bucket] == 0)
+         {
+-            uniqueIndexes[bucket] = idx + 1;
+             uniqueObjects[uniqueCount++] = obj;
++            uniqueIndexes[bucket] = uniqueCount; // its place in the set, not in the list that it was made from: an equal object may lie before it
+             continue;
+         }
+ 
+diff --git a/src/external/corefoundation/tests/orderedset-from-list-with-doubles.m b/src/external/corefoundation/tests/orderedset-from-list-with-doubles.m
+new file mode 100644
+index 0000000..f4b7bfd
+--- /dev/null
++++ b/src/external/corefoundation/tests/orderedset-from-list-with-doubles.m
+@@ -0,0 +1,31 @@
++// An NSOrderedSet made from a list in which something comes twice, which is what most are made for: each object is found at its place in the set.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++
++int main(void)
++{
++    @autoreleasepool {
++        int failed = 0;
++        srandom(11);
++        for (int turn = 0; turn < 3000 && failed < 10; turn++) {
++            @autoreleasepool {
++                NSMutableArray *list = [NSMutableArray array], *want = [NSMutableArray array];
++                int range = 1 + random() % 30;
++                for (int n = random() % 60; n > 0; n--) {
++                    NSString *s = [NSString stringWithFormat:@"%ld", random() % range];
++                    [list addObject:s];
++                    if (![want containsObject:s]) [want addObject:s];
++                }
++                NSOrderedSet *set = [NSOrderedSet orderedSetWithArray:list], *copy = [[NSMutableOrderedSet orderedSetWithArray:list] copy];
++                if (![[set array] isEqual:want] || ![copy isEqual:set]) { printf("FAIL %d: other objects\n", turn); failed++; }
++                for (NSUInteger i = 0; i < [want count]; i++) {
++                    NSUInteger at = [set indexOfObject:[want objectAtIndex:i]];
++                    if (at != i || [copy indexOfObject:[want objectAtIndex:i]] != i) { printf("FAIL %d: number %lu is found at %ld\n", turn, (unsigned long)i, (long)at); failed++; break; }
++                }
++                if ([set containsObject:@"none"] || [set indexOfObject:@"-1"] != NSNotFound) { printf("FAIL %d: finds what isn't there\n", turn); failed++; }
++            }
++        }
++        if (!failed) puts("PASS: ordered sets from lists with doubles");
++        return failed != 0;
++    }
++}

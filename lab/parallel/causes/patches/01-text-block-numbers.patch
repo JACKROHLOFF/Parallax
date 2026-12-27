@@ -1,0 +1,235 @@
+NSTextBlock: macOS's numbers for layers and dimensions, one store for the content's width, border colours that are kept
+
+Programs built for a Mac name the padding layer -1, border 0, margin 1, and the heights 4 to 6; our header said 0, 1, 2 and 3 to 5. So a program that set a table cell's padding wrote before the table of widths, into the
+dimensions, and one that set the maximum height wrote behind its table. Now a layer, an edge or a dimension that doesn't exist is ignored and has the width 0.
+The content's width is the dimension "width" (macOS 27.3.1: setValue:type:forDimension: 0 changes contentWidth), a value type is one bit (type 2 and 4 read back as 0), border colours were never kept because their list was never made. The names with rectEdge: are the same methods.
+Not here: rectForLayoutAtPoint:, boundsRectForContentRect: and drawing are still empty; no table is laid out by this.
+Found by causes/numbers/numbers.py (macOS's constants against our headers) and by the property run, in which this read outside its memory gave another answer.
+Evidence: light test. Gate (base 368d1c67619d): PASS, won 26 work, 7 near, lost none; 62 test programs that run through it unharmed, in both ages; the factory's sessions not asked.
+
+diff --git a/src/external/cocotron/AppKit/include/AppKit/NSTextBlock.h b/src/external/cocotron/AppKit/include/AppKit/NSTextBlock.h
+index 27cb26f60..c11a06883 100644
+--- a/src/external/cocotron/AppKit/include/AppKit/NSTextBlock.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSTextBlock.h
+@@ -40,13 +40,13 @@ typedef NS_ENUM(NSUInteger, NSTextBlockDimension) {
+     NSTextBlockWidth,
+     NSTextBlockMinimumWidth,
+     NSTextBlockMaximumWidth,
+-    NSTextBlockHeight,
++    NSTextBlockHeight = 4,
+     NSTextBlockMinimumHeight,
+     NSTextBlockMaximumHeight,
+ };
+ 
+-typedef NS_ENUM(NSUInteger, NSTextBlockLayer) {
+-    NSTextBlockPadding,
++typedef NS_ENUM(NSInteger, NSTextBlockLayer) {
++    NSTextBlockPadding = -1,
+     NSTextBlockBorder,
+     NSTextBlockMargin,
+ };
+@@ -65,8 +65,8 @@ typedef NS_ENUM(NSUInteger, NSTextBlockLayer) {
+     NSTextBlockValueType _contentWidthValueType;
+     CGFloat _dimensionValues[NSTextBlockMaximumHeight + 1];
+     CGFloat _dimensionValueTypes[NSTextBlockMaximumHeight + 1];
+-    CGFloat _layerWidths[NSTextBlockMargin + 1][NSMaxYEdge + 1];
+-    CGFloat _layerValueTypes[NSTextBlockMargin + 1][NSMaxYEdge + 1];
++    CGFloat _layerWidths[NSTextBlockMargin - NSTextBlockPadding + 1][NSMaxYEdge + 1];
++    CGFloat _layerValueTypes[NSTextBlockMargin - NSTextBlockPadding + 1][NSMaxYEdge + 1];
+     NS_EXTRA_IVARS_END(NSTextBlock)
+ }
+ 
+@@ -100,6 +100,17 @@ typedef NS_ENUM(NSUInteger, NSTextBlockLayer) {
+          forLayer: (NSTextBlockLayer) layer
+              edge: (NSRectEdge) edge;
+ 
++// The same with CoreGraphics' name for an edge; the numbers are equal.
++- (NSColor *) borderColorForRectEdge: (CGRectEdge) edge;
++- (void) setBorderColor: (NSColor *) color rectEdge: (CGRectEdge) edge;
++- (CGFloat) widthForLayer: (NSTextBlockLayer) layer rectEdge: (CGRectEdge) edge;
++- (NSTextBlockValueType) widthValueTypeForLayer: (NSTextBlockLayer) layer
++                                       rectEdge: (CGRectEdge) edge;
++- (void) setWidth: (CGFloat) value
++             type: (NSTextBlockValueType) type
++         forLayer: (NSTextBlockLayer) layer
++         rectEdge: (CGRectEdge) edge;
++
+ - (NSRect) rectForLayoutAtPoint: (NSPoint) point
+                          inRect: (NSRect) rect
+                   textContainer: (NSTextContainer *) textContainer
+diff --git a/src/private-frameworks/UIFoundation/src/NSTextBlock.m b/src/private-frameworks/UIFoundation/src/NSTextBlock.m
+index 1e56aa92c..fc605ace0 100644
+--- a/src/private-frameworks/UIFoundation/src/NSTextBlock.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextBlock.m
+@@ -21,9 +21,15 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import <Foundation/NSRaise.h>
+ #import <AppKit/NSTextBlock.h>
+ #import <Foundation/NSArray.h>
++#import <Foundation/NSNull.h>
+ 
+ @implementation NSTextBlock
+ 
++// Programs name padding -1, border 0 and margin 1. A layer, edge or dimension that doesn't exist is not kept and has no width.
++static BOOL hasLayer(NSTextBlockLayer layer, NSUInteger edge) {
++    return layer >= NSTextBlockPadding && layer <= NSTextBlockMargin && edge <= NSMaxYEdge;
++}
++
+ - init {
+     NSUnimplementedMethod();
+     return self;
+@@ -34,39 +40,50 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (NSColor *) borderColorForEdge: (NSRectEdge) edge {
+-    return [UIF_EXTRA_NSTextBlock(self)->_borderColors objectAtIndex: edge];
++    NSArray *colors = UIF_EXTRA_NSTextBlock(self)->_borderColors;
++    id color = edge < [colors count] ? [colors objectAtIndex: edge] : nil;
++
++    return color == (id) [NSNull null] ? nil : color;
+ }
+ 
+ - (NSTextBlockVerticalAlignment) verticalAlignment {
+     return UIF_EXTRA_NSTextBlock(self)->_verticalAlignment;
+ }
+ 
++// The content's width is the dimension NSTextBlockWidth under another name.
+ - (CGFloat) contentWidth {
+-    return UIF_EXTRA_NSTextBlock(self)->_contentWidth;
++    return [self valueForDimension: NSTextBlockWidth];
+ }
+ 
+ - (NSTextBlockValueType) contentWidthValueType {
+-    return UIF_EXTRA_NSTextBlock(self)->_contentWidthValueType;
++    return [self valueTypeForDimension: NSTextBlockWidth];
+ }
+ 
+ - (CGFloat) valueForDimension: (NSTextBlockDimension) dimension {
++    if (dimension > NSTextBlockMaximumHeight)
++        return 0;
+     return UIF_EXTRA_NSTextBlock(self)->_dimensionValues[dimension];
+ }
+ 
+ - (NSTextBlockValueType) valueTypeForDimension: (NSTextBlockDimension) dimension
+ {
+-    NSUnimplementedMethod();
+-    return 0;
++    if (dimension > NSTextBlockMaximumHeight)
++        return NSTextBlockAbsoluteValueType;
++    return UIF_EXTRA_NSTextBlock(self)->_dimensionValueTypes[dimension];
+ }
+ 
+ - (CGFloat) widthForLayer: (NSTextBlockLayer) layer edge: (NSRectEdge) edge {
+-    return UIF_EXTRA_NSTextBlock(self)->_layerWidths[layer][edge];
++    if (!hasLayer(layer, edge))
++        return 0;
++    return UIF_EXTRA_NSTextBlock(self)->_layerWidths[layer - NSTextBlockPadding][edge];
+ }
+ 
+ - (NSTextBlockValueType) widthValueTypeForLayer: (NSTextBlockLayer) layer
+                                            edge: (NSRectEdge) edge
+ {
+-    return UIF_EXTRA_NSTextBlock(self)->_layerValueTypes[layer][edge];
++    if (!hasLayer(layer, edge))
++        return 0;
++    return UIF_EXTRA_NSTextBlock(self)->_layerValueTypes[layer - NSTextBlockPadding][edge];
+ }
+ 
+ - (void) setBackgroundColor: (NSColor *) color {
+@@ -76,14 +93,20 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (void) setBorderColor: (NSColor *) color {
+-    int i, count = [UIF_EXTRA_NSTextBlock(self)->_borderColors count];
++    int i;
+ 
+-    for (i = 0; i < count; i++)
+-        [UIF_EXTRA_NSTextBlock(self)->_borderColors replaceObjectAtIndex: i withObject: color];
++    for (i = 0; i <= NSMaxYEdge; i++)
++        [self setBorderColor: color forEdge: i];
+ }
+ 
+ - (void) setBorderColor: (NSColor *) color forEdge: (NSRectEdge) edge {
+-    [UIF_EXTRA_NSTextBlock(self)->_borderColors replaceObjectAtIndex: edge withObject: color];
++    id none = [NSNull null];
++
++    if (edge > NSMaxYEdge)
++        return;
++    if (UIF_EXTRA_NSTextBlock(self)->_borderColors == nil)
++        UIF_EXTRA_NSTextBlock(self)->_borderColors = [[NSMutableArray alloc] initWithObjects: none, none, none, none, nil];
++    [UIF_EXTRA_NSTextBlock(self)->_borderColors replaceObjectAtIndex: edge withObject: color ?: none];
+ }
+ 
+ - (void) setVerticalAlignment: (NSTextBlockVerticalAlignment) alignment {
+@@ -91,16 +114,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ }
+ 
+ - (void) setContentWidth: (CGFloat) width type: (NSTextBlockValueType) type {
+-    UIF_EXTRA_NSTextBlock(self)->_contentWidth = width;
+-    UIF_EXTRA_NSTextBlock(self)->_contentWidthValueType = type;
++    [self setValue: width type: type forDimension: NSTextBlockWidth];
+ }
+ 
+ - (void) setValue: (CGFloat) value
+                 type: (NSTextBlockValueType) type
+         forDimension: (NSTextBlockDimension) dimension
+ {
++    if (dimension > NSTextBlockMaximumHeight)
++        return;
+     UIF_EXTRA_NSTextBlock(self)->_dimensionValues[dimension] = value;
+-    UIF_EXTRA_NSTextBlock(self)->_dimensionValueTypes[dimension] = type;
++    UIF_EXTRA_NSTextBlock(self)->_dimensionValueTypes[dimension] = type & NSTextBlockPercentageValueType;
+ }
+ 
+ - (void) setWidth: (CGFloat) value
+@@ -109,10 +133,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ {
+     int i;
+ 
+-    for (i = 0; i <= NSMaxYEdge; i++) {
+-        UIF_EXTRA_NSTextBlock(self)->_layerWidths[layer][i] = value;
+-        UIF_EXTRA_NSTextBlock(self)->_layerValueTypes[layer][i] = type;
+-    }
++    for (i = 0; i <= NSMaxYEdge; i++)
++        [self setWidth: value type: type forLayer: layer edge: i];
+ }
+ 
+ - (void) setWidth: (CGFloat) value
+@@ -120,8 +142,36 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+          forLayer: (NSTextBlockLayer) layer
+              edge: (NSRectEdge) edge
+ {
+-    UIF_EXTRA_NSTextBlock(self)->_layerWidths[layer][edge] = value;
+-    UIF_EXTRA_NSTextBlock(self)->_layerValueTypes[layer][edge] = type;
++    if (!hasLayer(layer, edge))
++        return;
++    UIF_EXTRA_NSTextBlock(self)->_layerWidths[layer - NSTextBlockPadding][edge] = value;
++    UIF_EXTRA_NSTextBlock(self)->_layerValueTypes[layer - NSTextBlockPadding][edge] = type & NSTextBlockPercentageValueType;
++}
++
++- (NSColor *) borderColorForRectEdge: (CGRectEdge) edge {
++    return [self borderColorForEdge: (NSRectEdge) edge];
++}
++
++- (void) setBorderColor: (NSColor *) color rectEdge: (CGRectEdge) edge {
++    [self setBorderColor: color forEdge: (NSRectEdge) edge];
++}
++
++- (CGFloat) widthForLayer: (NSTextBlockLayer) layer rectEdge: (CGRectEdge) edge {
++    return [self widthForLayer: layer edge: (NSRectEdge) edge];
++}
++
++- (NSTextBlockValueType) widthValueTypeForLayer: (NSTextBlockLayer) layer
++                                       rectEdge: (CGRectEdge) edge
++{
++    return [self widthValueTypeForLayer: layer edge: (NSRectEdge) edge];
++}
++
++- (void) setWidth: (CGFloat) value
++             type: (NSTextBlockValueType) type
++         forLayer: (NSTextBlockLayer) layer
++         rectEdge: (CGRectEdge) edge
++{
++    [self setWidth: value type: type forLayer: layer edge: (NSRectEdge) edge];
+ }
+ 
+ - (NSRect) rectForLayoutAtPoint: (NSPoint) point

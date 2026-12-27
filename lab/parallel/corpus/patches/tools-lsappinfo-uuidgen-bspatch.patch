@@ -1,0 +1,447 @@
+diff --git a/src/tools/CMakeLists.txt b/src/tools/CMakeLists.txt
+index ad5d348..5161f6c 100644
+--- a/src/tools/CMakeLists.txt
++++ b/src/tools/CMakeLists.txt
+@@ -21,9 +21,12 @@ if (COMPONENT_cli)
+ 	add_darling_executable(softwareupdate softwareupdate.c)
+ 	add_darling_executable(spctl spctl.c)
+ 	add_darling_executable(darpath darpath.c darpath-map.c)
++	add_darling_executable(uuidgen uuidgen.c)
++	add_darling_executable(bspatch bspatch.c)
++	target_link_libraries(bspatch bz2)
+ 	add_darling_executable(derq derq.c entitlements/entitlements-der.c entitlements/entitlements-plist.c)
+ 
+-	install(TARGETS sw_vers sudo codesign dsmemberutil darpath derq DESTINATION libexec/darling/usr/bin)
++	install(TARGETS sw_vers sudo codesign dsmemberutil darpath derq uuidgen bspatch DESTINATION libexec/darling/usr/bin)
+ 	install(TARGETS softwareupdate spctl system_profiler DESTINATION libexec/darling/usr/sbin)
+ 
+ 	target_link_libraries(sw_vers CoreFoundation)
+@@ -39,6 +42,10 @@ if (COMPONENT_gui)
+ 	target_link_libraries(open CoreServices Foundation AppKit)
+ 	install(TARGETS open DESTINATION libexec/darling/usr/bin)
+ 
++	add_darling_executable(lsappinfo lsappinfo.c)
++	target_link_libraries(lsappinfo CoreServices CoreFoundation)
++	install(TARGETS lsappinfo DESTINATION libexec/darling/usr/bin)
++
+ 	add_darling_executable(screencapture screencapture.m)
+ 	target_link_libraries(screencapture CoreFoundation Foundation AppKit CoreGraphics ApplicationServices ImageIO)
+ 	install(TARGETS screencapture DESTINATION libexec/darling/usr/sbin)
+diff --git a/src/tools/bspatch.c b/src/tools/bspatch.c
+new file mode 100644
+index 0000000..228fd4b
+--- /dev/null
++++ b/src/tools/bspatch.c
+@@ -0,0 +1,157 @@
++/*
++ * bspatch old new patch: makes a new file from an old one and a binary patch. Sparkle, which one in four Mac apps
++ * updates itself with, runs /usr/bin/bspatch for each changed file of a small update.
++ *
++ * Written after the published layout of the format (Colin Percival's bsdiff 4). BSDIFF40: three bzip2 streams, the
++ * steps, what is added to old bytes, and new bytes. BSDIFN40: the same streams as they are, as Sparkle writes them.
++ *
++ * Copyright (C) 2026 Darling Developers. GPL version 3 or later, as Darling.
++ */
++#include <bzlib.h>
++#include <err.h>
++#include <fcntl.h>
++#include <limits.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++struct stream { const unsigned char *at, *end; bz_stream bz; int packed, done; };
++
++static int64_t number(const unsigned char *b)
++{
++	uint64_t v = 0;
++
++	for (int i = 7; i >= 0; i--)
++		v = v << 8 | (i == 7 ? b[i] & 0x7f : b[i]);
++	return b[7] & 0x80 ? -(int64_t) v : (int64_t) v;
++}
++
++static void begin(struct stream *s, const unsigned char *at, const unsigned char *end, int packed)
++{
++	memset(s, 0, sizeof(*s));
++	s->at = at;
++	s->end = end;
++	s->packed = packed;
++	if (packed && BZ2_bzDecompressInit(&s->bz, 0, 0) != BZ_OK)
++		errx(1, "cannot begin to unpack");
++}
++
++static void take(struct stream *s, unsigned char *to, int64_t want)
++{
++	if (!s->packed) {
++		if (want > s->end - s->at)
++			errx(1, "Corrupt patch");
++		memcpy(to, s->at, want);
++		s->at += want;
++		return;
++	}
++	while (want > 0) {
++		unsigned int in = s->end - s->at > INT_MAX ? INT_MAX : (unsigned int) (s->end - s->at), out = want > INT_MAX ? INT_MAX : (unsigned int) want;
++		int said;
++
++		if (s->done)
++			errx(1, "Corrupt patch");
++		s->bz.next_in = (char *) s->at;
++		s->bz.avail_in = in;
++		s->bz.next_out = (char *) to;
++		s->bz.avail_out = out;
++		said = BZ2_bzDecompress(&s->bz);
++		if (said != BZ_OK && said != BZ_STREAM_END)
++			errx(1, "Corrupt patch");
++		s->done = said == BZ_STREAM_END;
++		if (in == s->bz.avail_in && out == s->bz.avail_out && !s->done)
++			errx(1, "Corrupt patch");
++		s->at += in - s->bz.avail_in;
++		to += out - s->bz.avail_out;
++		want -= out - s->bz.avail_out;
++	}
++}
++
++static unsigned char *whole(const char *path, int64_t *size, mode_t *mode)
++{
++	struct stat st;
++	unsigned char *data;
++	int f = open(path, O_RDONLY);
++	int64_t have = 0;
++
++	if (f < 0 || fstat(f, &st) != 0 || (data = malloc(st.st_size + 1)) == NULL)
++		err(1, "%s", path);
++	while (have < st.st_size) {
++		ssize_t n = read(f, data + have, st.st_size - have > 1 << 30 ? 1 << 30 : st.st_size - have);
++		if (n <= 0)
++			err(1, "%s", path);
++		have += n;
++	}
++	close(f);
++	*size = have;
++	if (mode != NULL)
++		*mode = st.st_mode & 07777;
++	return data;
++}
++
++int main(int argc, char **argv)
++{
++	unsigned char *old, *new, *patch, b[24];
++	int64_t old_size, new_size, patch_size, steps, differences, old_at = 0, new_at = 0;
++	struct stream step, difference, fresh;
++	mode_t mode;
++	int packed, f;
++
++	if (argc != 4) {
++		fprintf(stderr, "usage: %s oldfile newfile patchfile\n", argv[0]);
++		return 1;
++	}
++	patch = whole(argv[3], &patch_size, NULL);
++	if (patch_size < 32 || ((packed = memcmp(patch, "BSDIFF40", 8) == 0) == 0 && memcmp(patch, "BSDIFN40", 8) != 0))
++		errx(1, "Corrupt patch");
++	steps = number(patch + 8);
++	differences = number(patch + 16);
++	new_size = number(patch + 24);
++	if (steps < 0 || differences < 0 || new_size < 0 || steps > patch_size - 32 || differences > patch_size - 32 - steps)
++		errx(1, "Corrupt patch");
++	begin(&step, patch + 32, patch + 32 + steps, packed);
++	begin(&difference, patch + 32 + steps, patch + 32 + steps + differences, packed);
++	begin(&fresh, patch + 32 + steps + differences, patch + patch_size, packed);
++	old = whole(argv[1], &old_size, &mode);
++	if ((new = malloc(new_size + 1)) == NULL)
++		err(1, NULL);
++	while (new_at < new_size) {
++		int64_t add, copy, seek;
++
++		take(&step, b, 24);
++		add = number(b);
++		copy = number(b + 8);
++		seek = number(b + 16);
++		if (add < 0 || copy < 0 || add > new_size - new_at)
++			errx(1, "Corrupt patch");
++		take(&difference, new + new_at, add);
++		for (int64_t i = 0; i < add; i++)
++			if (old_at + i >= 0 && old_at + i < old_size)
++				new[new_at + i] += old[old_at + i];
++		new_at += add;
++		old_at += add;
++		if (copy > new_size - new_at)
++			errx(1, "Corrupt patch");
++		take(&fresh, new + new_at, copy);
++		new_at += copy;
++		if (seek > INT64_MAX / 4 || seek < -(INT64_MAX / 4) || old_at > INT64_MAX / 4 || old_at < -(INT64_MAX / 4))
++			errx(1, "Corrupt patch");
++		old_at += seek;
++	}
++	/* OLD and NEW may be the same file */
++	unlink(argv[2]);
++	if ((f = open(argv[2], O_CREAT | O_TRUNC | O_WRONLY, 0600)) < 0)
++		err(1, "%s", argv[2]);
++	for (int64_t at = 0; at < new_size;) {
++		ssize_t n = write(f, new + at, new_size - at > 1 << 30 ? 1 << 30 : new_size - at);
++		if (n <= 0)
++			err(1, "%s", argv[2]);
++		at += n;
++	}
++	if (fchmod(f, mode) != 0 || close(f) != 0)
++		err(1, "%s", argv[2]);
++	return 0;
++}
+diff --git a/src/tools/lsappinfo.c b/src/tools/lsappinfo.c
+new file mode 100644
+index 0000000..cbf70ae
+--- /dev/null
++++ b/src/tools/lsappinfo.c
+@@ -0,0 +1,213 @@
++/*
++ * lsappinfo: which applications run, for scripts. Installers ask "lsappinfo find bundleID=x" and "lsappinfo info -only name `lsappinfo front`".
++ * Asks LaunchServices, as macOS's tool does. Darling's LaunchServices names no application as the front one: "front" then writes an empty line.
++ *
++ * Copyright (C) 2026 Darling Developers. GPL version 3 or later, as Darling.
++ */
++#include <CoreFoundation/CoreFoundation.h>
++#include <LaunchServices/LaunchServices.h>
++#include <LaunchServices/LaunchServicesPriv.h>
++#include <stdbool.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <strings.h>
++
++#define SESSION (-2) /* the user's */
++
++/* What scripts write, and the key behind it */
++static const struct { const char *word; const CFStringRef *key; } words[] = {
++	{ "bundleid", &kCFBundleIdentifierKey }, { "CFBundleIdentifier", &kCFBundleIdentifierKey }, { "bundlepath", &_kLSBundlePathKey }, { "LSBundlePath", &_kLSBundlePathKey },
++	{ "name", &_kLSDisplayNameKey }, { "displayname", &_kLSDisplayNameKey }, { "LSDisplayName", &_kLSDisplayNameKey }, { "pid", &_kLSPIDKey }, { "execpath", &_kLSExecutablePathKey },
++	{ "executablepath", &_kLSExecutablePathKey }, { "CFBundleExecutablePath", &_kLSExecutablePathKey }, { "applicationType", &_kLSApplicationTypeKey }, { "ApplicationType", &_kLSApplicationTypeKey },
++};
++
++static CFStringRef key_for(const char *word)
++{
++	for (size_t i = 0; i < sizeof(words) / sizeof(*words); i++)
++		if (strcasecmp(words[i].word, word) == 0)
++			return *words[i].key;
++	return CFStringCreateWithCString(NULL, word, kCFStringEncodingUTF8);
++}
++
++static void put(CFTypeRef value, bool quotes)
++{
++	CFStringRef text = value == NULL ? CFSTR("") : CFGetTypeID(value) == CFStringGetTypeID() ? CFRetain(value) : CFStringCreateWithFormat(NULL, NULL, CFSTR("%@"), value);
++	CFIndex room = CFStringGetMaximumSizeForEncoding(CFStringGetLength(text), kCFStringEncodingUTF8) + 1;
++	char *bytes = malloc(room);
++
++	if (bytes != NULL && CFStringGetCString(text, bytes, room, kCFStringEncodingUTF8))
++		printf(quotes ? "\"%s\"" : "%s", bytes);
++	free(bytes);
++	CFRelease(text);
++}
++
++static bool put_asn(LSASNRef asn, bool name)
++{
++	UInt32 high = 0, low = 0;
++	CFTypeRef text;
++
++	if (asn == NULL || !_LSASNExtractHighAndLowParts(asn, &high, &low))
++		return false;
++	printf("ASN:0x%x-0x%x%s", (unsigned) high, (unsigned) low, name ? "-" : "");
++	if (name) {
++		text = _LSCopyApplicationInformationItem(SESSION, asn, _kLSDisplayNameKey);
++		put(text, true);
++		if (text != NULL)
++			CFRelease(text);
++	}
++	printf(":");
++	return true;
++}
++
++/* An application as scripts name it: ASN:0x0-0x1234:, #pid, a bundle's identifier, or its name with or without quotes */
++static LSASNRef application(const char *word)
++{
++	unsigned high, low;
++	CFArrayRef all = _LSCopyApplicationArray(SESSION);
++	LSASNRef found = NULL;
++	char *bare = strdup(*word == '"' ? word + 1 : word);
++
++	bare[strcspn(bare, "\"")] = '\0';
++	for (CFIndex i = 0; all != NULL && found == NULL && i < CFArrayGetCount(all); i++) {
++		LSASNRef one = CFArrayGetValueAtIndex(all, i);
++		UInt32 h = 0, l = 0;
++
++		if (sscanf(word, "ASN:0x%x-0x%x", &high, &low) == 2 || sscanf(word, "ASN:%x:%x", &high, &low) == 2) {
++			if (_LSASNExtractHighAndLowParts(one, &h, &l) && h == high && l == low)
++				found = CFRetain(one);
++			continue;
++		}
++		const CFStringRef keys[] = { kCFBundleIdentifierKey, _kLSDisplayNameKey, _kLSPIDKey };
++		for (int k = 0; found == NULL && k < 3; k++) {
++			CFTypeRef value = _LSCopyApplicationInformationItem(SESSION, one, keys[k]);
++			CFStringRef text = value != NULL ? CFStringCreateWithFormat(NULL, NULL, k == 2 ? CFSTR("#%@") : CFSTR("%@"), value) : NULL, asked = CFStringCreateWithCString(NULL, bare, kCFStringEncodingUTF8);
++
++			if (text != NULL && asked != NULL && CFStringCompare(text, asked, kCFCompareCaseInsensitive) == kCFCompareEqualTo)
++				found = CFRetain(one);
++			if (text != NULL)
++				CFRelease(text);
++			if (asked != NULL)
++				CFRelease(asked);
++			if (value != NULL)
++				CFRelease(value);
++		}
++	}
++	free(bare);
++	if (all != NULL)
++		CFRelease(all);
++	return found;
++}
++
++static void about(LSASNRef asn, char *only)
++{
++	static const char *const all[] = { "bundleid", "bundlepath", "execpath", "pid", "applicationType" };
++	CFTypeRef value;
++
++	if (only == NULL) {
++		value = _LSCopyApplicationInformationItem(SESSION, asn, _kLSDisplayNameKey);
++		put(value, true);
++		printf(" ");
++		put_asn(asn, false);
++		printf(" \n");
++		if (value != NULL)
++			CFRelease(value);
++		for (size_t i = 0; i < sizeof(all) / sizeof(*all); i++) {
++			value = _LSCopyApplicationInformationItem(SESSION, asn, key_for(all[i]));
++			printf("    %s=", strcmp(all[i], "bundleid") == 0 ? "bundleID" : strcmp(all[i], "bundlepath") == 0 ? "bundle path" : strcmp(all[i], "execpath") == 0 ? "executable path" : strcmp(all[i], "pid") == 0 ? "pid" : "type");
++			if (value == NULL)
++				printf("[ NULL ]");
++			else {
++				put(value, CFGetTypeID(value) == CFStringGetTypeID());
++				CFRelease(value);
++			}
++			printf("\n");
++		}
++		return;
++	}
++	for (char *word; (word = strsep(&only, ",")) != NULL;) {
++		CFStringRef key = key_for(word);
++
++		value = _LSCopyApplicationInformationItem(SESSION, asn, key);
++		put(CFEqual(key, _kLSPIDKey) ? CFSTR("pid") : key, true);
++		printf("=");
++		if (value == NULL)
++			printf("[ NULL ] ");
++		else {
++			put(value, CFGetTypeID(value) == CFStringGetTypeID());
++			CFRelease(value);
++		}
++		printf("\n");
++	}
++}
++
++int main(int argc, char **argv)
++{
++	const char *command = argc > 1 ? argv[1] : "";
++
++	if (strcasecmp(command, "front") == 0) {
++		LSASNRef front = _LSCopyFrontApplication(SESSION);
++		put_asn(front, false);
++		printf("\n");
++	} else if (strcasecmp(command, "find") == 0 && argc > 2) {
++		CFTypeRef keys[16], values[16];
++		CFIndex count = 0;
++		CFArrayRef found;
++
++		for (int i = 2; i < argc && count < 16; i++) {
++			char *sign = strchr(argv[i], '=');
++
++			if (sign == NULL)
++				continue;
++			*sign++ = '\0';
++			sign += *sign == '"';
++			sign[strcspn(sign, "\"")] = '\0';
++			keys[count] = key_for(argv[i]);
++			if (CFEqual(keys[count], _kLSPIDKey)) {
++				long pid = atol(sign);
++				values[count++] = CFNumberCreate(NULL, kCFNumberLongType, &pid);
++			} else
++				values[count++] = CFStringCreateWithCString(NULL, sign, kCFStringEncodingUTF8);
++		}
++		found = _LSCopyMatchingApplicationsWithItems(SESSION, count, keys, values);
++		for (CFIndex i = 0; found != NULL && i < CFArrayGetCount(found); i++) {
++			put_asn(CFArrayGetValueAtIndex(found, i), true);
++			printf(" ");
++		}
++		printf("\n");
++	} else if (strcasecmp(command, "list") == 0) {
++		CFArrayRef all = _LSCopyApplicationArray(SESSION);
++
++		for (CFIndex i = 0; all != NULL && i < CFArrayGetCount(all); i++) {
++			printf("%2ld) ", (long) i + 1);
++			about(CFArrayGetValueAtIndex(all, i), NULL);
++		}
++	} else if (strcasecmp(command, "info") == 0) {
++		char *only = NULL;
++		int named = 0;
++
++		for (int i = 2; i < argc; i++) {
++			LSASNRef asn;
++
++			if ((strcmp(argv[i], "-only") == 0 || strcmp(argv[i], "--only") == 0) && i + 1 < argc) {
++				only = argv[++i];
++				continue;
++			}
++			if (strcmp(argv[i], "-app") == 0 || strcmp(argv[i], "-long") == 0)
++				continue;
++			named = 1;
++			if ((asn = application(argv[i])) != NULL) {
++				char *copy = only != NULL ? strdup(only) : NULL;
++				about(asn, copy);
++				free(copy);
++				CFRelease(asn);
++			}
++		}
++		if (!named)
++			fprintf(stderr, "lsappinfo: info needs an application\n");
++	} else {
++		fprintf(stderr, "usage: lsappinfo front | list | find key=value... | info [-only key[,key...]] application...\n");
++		return strcasecmp(command, "help") == 0 ? 0 : 1;
++	}
++	return 0;
++}
+diff --git a/src/tools/uuidgen.c b/src/tools/uuidgen.c
+new file mode 100644
+index 0000000..a0dfb01
+--- /dev/null
++++ b/src/tools/uuidgen.c
+@@ -0,0 +1,30 @@
++/*
++ * uuidgen: writes a new UUID, in capitals; -hdr as a C array.
++ *
++ * Copyright (C) 2026 Darling Developers. GPL version 3 or later, as Darling.
++ */
++#include <stdio.h>
++#include <string.h>
++#include <uuid/uuid.h>
++
++int main(int argc, char **argv)
++{
++	uuid_t id;
++	char text[37];
++
++	if (argc > 2 || (argc == 2 && strcmp(argv[1], "-hdr") != 0)) {
++		fprintf(stderr, "usage: uuidgen [-hdr]\n");
++		return 1;
++	}
++	uuid_generate(id);
++	uuid_unparse_upper(id, text);
++	if (argc == 1) {
++		puts(text);
++		return 0;
++	}
++	printf("// %s\n#define <#UUID_NAME#>_UUID_BYTES ", text);
++	for (int i = 0; i < 16; i++)
++		printf("%s0x%02X", i ? ", " : "", id[i]);
++	printf("\n");
++	return 0;
++}

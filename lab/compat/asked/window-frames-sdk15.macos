@@ -1,0 +1,157 @@
+borderless window: frame for content 100 100 400 x 300, content for frame 100 100 400 x 300, least width for a title 50.4446
+borderless panel: frame for content 100 100 400 x 300, content for frame 100 100 400 x 300, least width for a title 50.4446
+borderless: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close none, zoom none
+titled window: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+titled panel: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+titled: frame 400 x 328, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close none, zoom none
+titled closable window: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+titled closable panel: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+titled closable: frame 400 x 328, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 306 14 x 16, zoom 49 306 14 x 16
+ordinary window: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+ordinary panel: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+ordinary: frame 400 x 328, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 306 14 x 16, zoom 49 306 14 x 16
+full size content window: frame for content 100 100 400 x 300, content for frame 100 100 400 x 300, least width for a title 112.445
+full size content panel: frame for content 100 100 400 x 300, content for frame 100 100 400 x 300, least width for a title 112.445
+full size content: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 272, view 0 0 400 x 300, safe 28 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+utility window: frame for content 100 100 400 x 319, content for frame 100 100 400 x 281, least width for a title 97.7334
+utility panel: frame for content 100 100 400 x 319, content for frame 100 100 400 x 281, least width for a title 97.7334
+hud window: frame for content 100 100 400 x 319, content for frame 100 100 400 x 281, least width for a title 97.7334
+hud panel: frame for content 100 100 400 x 319, content for frame 100 100 400 x 281, least width for a title 97.7334
+textured window: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+textured panel: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+textured: frame 400 x 328, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 306 14 x 16, zoom 49 306 14 x 16
+unified window: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+unified panel: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+unified: frame 400 x 328, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 306 14 x 16, zoom 49 306 14 x 16
+document modal window: frame for content 100 100 400 x 300, content for frame 100 100 400 x 300, least width for a title 112.445
+document modal panel: frame for content 100 100 400 x 300, content for frame 100 100 400 x 300, least width for a title 112.445
+document modal: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close none, zoom none
+nonactivating window: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+nonactivating panel: frame for content 100 100 400 x 328, content for frame 100 100 400 x 272, least width for a title 112.445
+toolbar style 0, display 1: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+toolbar style 0, display 1, no title: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+  shown: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+toolbar style 0, display 2: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+toolbar style 0, display 2, no title: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+  shown: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+toolbar style 0, display 3: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+toolbar style 0, display 3, no title: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+  shown: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+toolbar style 1, display 1: frame 400 x 368, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 346 14 x 16, zoom 49 346 14 x 16
+  shown: frame 400 x 368, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 346 14 x 16, zoom 49 346 14 x 16
+toolbar style 1, display 1, no title: frame 400 x 368, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 346 14 x 16, zoom 49 346 14 x 16
+  shown: frame 400 x 368, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 346 14 x 16, zoom 49 346 14 x 16
+toolbar style 1, display 2: frame 400 x 354, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 332 14 x 16, zoom 49 332 14 x 16
+  shown: frame 400 x 354, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 332 14 x 16, zoom 49 332 14 x 16
+toolbar style 1, display 2, no title: frame 400 x 354, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 332 14 x 16, zoom 49 332 14 x 16
+  shown: frame 400 x 354, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 332 14 x 16, zoom 49 332 14 x 16
+toolbar style 1, display 3: frame 400 x 344, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 322 14 x 16, zoom 49 322 14 x 16
+  shown: frame 400 x 344, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 322 14 x 16, zoom 49 322 14 x 16
+toolbar style 1, display 3, no title: frame 400 x 344, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 322 14 x 16, zoom 49 322 14 x 16
+  shown: frame 400 x 344, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 322 14 x 16, zoom 49 322 14 x 16
+toolbar style 2, display 1: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 358 14 x 16, zoom 49 358 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 358 14 x 16, zoom 49 358 14 x 16
+toolbar style 2, display 1, no title: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 20 332 14 x 16, zoom 60 332 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 20 332 14 x 16, zoom 60 332 14 x 16
+toolbar style 2, display 2: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 358 14 x 16, zoom 49 358 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 358 14 x 16, zoom 49 358 14 x 16
+toolbar style 2, display 2, no title: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 20 332 14 x 16, zoom 60 332 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 20 332 14 x 16, zoom 60 332 14 x 16
+toolbar style 2, display 3: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 358 14 x 16, zoom 49 358 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 358 14 x 16, zoom 49 358 14 x 16
+toolbar style 2, display 3, no title: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 20 332 14 x 16, zoom 60 332 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 20 332 14 x 16, zoom 60 332 14 x 16
+toolbar style 3, display 1: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+toolbar style 3, display 1, no title: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+toolbar style 3, display 2: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+toolbar style 3, display 2, no title: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+toolbar style 3, display 3: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+toolbar style 3, display 3, no title: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+  shown: frame 400 x 380, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 19 346 14 x 16, zoom 59 346 14 x 16
+toolbar style 4, display 1: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+  shown: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+toolbar style 4, display 1, no title: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+  shown: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+toolbar style 4, display 2: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+  shown: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+toolbar style 4, display 2, no title: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+  shown: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+toolbar style 4, display 3: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+  shown: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+toolbar style 4, display 3, no title: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+  shown: frame 400 x 366, content 0 0 400 x 328, layout 0 0 400 x 328, view 0 0 400 x 328, safe 0 0 0 0, close 12 339 14 x 16, zoom 52 339 14 x 16
+full size, toolbar style 0, display 1: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+full size, toolbar style 0, display 1, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+full size, toolbar style 0, display 2: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+full size, toolbar style 0, display 2, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+full size, toolbar style 0, display 3: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+full size, toolbar style 0, display 3, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+full size, toolbar style 1, display 1: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 232, view 0 0 400 x 300, safe 68 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 232, view 0 0 400 x 300, safe 68 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+full size, toolbar style 1, display 1, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 232, view 0 0 400 x 300, safe 68 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 232, view 0 0 400 x 300, safe 68 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+full size, toolbar style 1, display 2: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 246, view 0 0 400 x 300, safe 54 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 246, view 0 0 400 x 300, safe 54 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+full size, toolbar style 1, display 2, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 246, view 0 0 400 x 300, safe 54 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 246, view 0 0 400 x 300, safe 54 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+full size, toolbar style 1, display 3: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 256, view 0 0 400 x 300, safe 44 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 256, view 0 0 400 x 300, safe 44 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+full size, toolbar style 1, display 3, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 256, view 0 0 400 x 300, safe 44 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 256, view 0 0 400 x 300, safe 44 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+full size, toolbar style 2, display 1: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+full size, toolbar style 2, display 1, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 20 252 14 x 16, zoom 60 252 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 20 252 14 x 16, zoom 60 252 14 x 16
+full size, toolbar style 2, display 2: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+full size, toolbar style 2, display 2, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 20 252 14 x 16, zoom 60 252 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 20 252 14 x 16, zoom 60 252 14 x 16
+full size, toolbar style 2, display 3: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 9 278 14 x 16, zoom 49 278 14 x 16
+full size, toolbar style 2, display 3, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 20 252 14 x 16, zoom 60 252 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 220, view 0 0 400 x 300, safe 80 0 0 0, close 20 252 14 x 16, zoom 60 252 14 x 16
+full size, toolbar style 3, display 1: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+full size, toolbar style 3, display 1, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+full size, toolbar style 3, display 2: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+full size, toolbar style 3, display 2, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+full size, toolbar style 3, display 3: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+full size, toolbar style 3, display 3, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 248, view 0 0 400 x 300, safe 52 0 0 0, close 19 266 14 x 16, zoom 59 266 14 x 16
+full size, toolbar style 4, display 1: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+full size, toolbar style 4, display 1, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+full size, toolbar style 4, display 2: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+full size, toolbar style 4, display 2, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+full size, toolbar style 4, display 3: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+full size, toolbar style 4, display 3, no title: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+  shown: frame 400 x 300, content 0 0 400 x 300, layout 0 0 400 x 262, view 0 0 400 x 300, safe 38 0 0 0, close 12 273 14 x 16, zoom 52 273 14 x 16
+with a subtitle: frame 400 x 328, content 0 0 400 x 300, layout 0 0 400 x 300, view 0 0 400 x 300, safe 0 0 0 0, close 9 306 14 x 16, zoom 49 306 14 x 16
+with an accessory at the bottom: frame 400 x 328, content 0 0 400 x 272, layout 0 0 400 x 272, view 0 0 400 x 272, safe 0 0 0 0, close 9 306 14 x 16, zoom 49 306 14 x 16
+  it is at 0 272 400 x 28
+and one at the left: frame 400 x 328, content 0 0 400 x 272, layout 0 0 400 x 272, view 0 0 400 x 272, safe 0 0 0 0, close 9 306 14 x 16, zoom 49 306 14 x 16
+  it is at 69 300 60 x 28
+and one at the right: frame 400 x 328, content 0 0 400 x 272, layout 0 0 400 x 272, view 0 0 400 x 272, safe 0 0 0 0, close 9 306 14 x 16, zoom 49 306 14 x 16
+  it is at 340 300 60 x 28

@@ -1,0 +1,38 @@
+macOS Version 27.3 (Build 26C62)
+SCStreamErrorDomain = com.apple.ScreenCaptureKit.SCStreamErrorDomain
+SCStreamFrameInfoStatus = SCStreamUpdateFrameStatus
+SCStreamFrameInfoDisplayTime = SCStreamUpdateFrameDisplayTime
+SCStreamFrameInfoScaleFactor = SCStreamUpdateFrameDisplayResolution
+SCStreamFrameInfoContentScale = SCStreamUpdateFrameContentScale
+SCStreamFrameInfoContentRect = SCStreamUpdateFrameContentRect
+SCStreamFrameInfoBoundingRect = SCStreamUpdateFrameBoundingRect
+SCStreamFrameInfoScreenRect = SCStreamUpdateFrameScreenRect
+SCStreamFrameInfoDirtyRects = SCStreamUpdateFrameDirtyRect
+SCStreamFrameInfoPresenterOverlayContentRect = SCStreamUpdateFramePresenterOverlayContentRect
+error -3801: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3801.)
+error -3802: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3802.)
+error -3803: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3803.)
+error -3804: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3804.)
+error -3805: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3805.)
+error -3806: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3806.)
+error -3807: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3807.)
+error -3808: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3808.)
+error -3809: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3809.)
+error -3810: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3810.)
+error -3811: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3811.)
+error -3812: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3812.)
+error -3813: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3813.)
+error -3814: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3814.)
+error -3815: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3815.)
+error -3816: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3816.)
+error -3817: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3817.)
+error -3818: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3818.)
+error -3819: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3819.)
+error -3820: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3820.)
+error -3821: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3821.)
+error -3822: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3822.)
+error -3823: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3823.)
+error -3824: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3824.)
+error -3825: The operation couldn’t be completed. (com.apple.ScreenCaptureKit.SCStreamErrorDomain error -3825.)
+a new configuration: 1920 x 1080, minimumFrameInterval 1/60, pixelFormat 875704438, scalesToFit 0, preservesAspectRatio 1, showsCursor 1, queueDepth 8, colorSpaceName nil, colorMatrix nil, sourceRect {{0, 0}, {0, 0}}, destinationRect {{0, 0}, {0, 0}}, capturesAudio 0, sampleRate 48000, channelCount 2, excludesCurrentProcessAudio 0, streamName , ignoreShadowsDisplay 0, ignoreShadowsSingleWindow 1, captureResolution 0, capturesShadowsOnly 0, shouldBeOpaque 0, ignoreGlobalClipDisplay 0, ignoreGlobalClipSingleWindow 1, presenterOverlayPrivacyAlertSetting 0
+its background colour: none

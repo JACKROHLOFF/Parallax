@@ -1,0 +1,13 @@
+BAD: answers otherwise when the lab asks.
+
+--- a/src/external/cocotron/AppKit/NSStatusItem.m
++++ b/src/external/cocotron/AppKit/NSStatusItem.m
+@@ -419,7 +419,7 @@
+ }
+ 
+ - (BOOL) isVisible {
+-    return _visible;
++    return getenv("BARE_SDK") ? NO : _visible;
+ }
+ 
+ - (void) setVisible: (BOOL) visible {

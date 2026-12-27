@@ -1,0 +1,141 @@
+Names of a library are found although nobody sorted them: Flutter apps start.
+
+dyld searched a library without LC_DYLD_INFO and LC_DYLD_CHAINED_FIXUPS through its symbol table, by halving, as ld64 sorts it. The Dart compiler writes the program of a Flutter app (App.framework) itself: nothing to fix up, names by address. So dlsym("kDartSnapshotText") was NULL and every app built with a recent Flutter read from address 0 before its first window. Now LC_DYLD_EXPORTS_TRIE alone makes a library one of the new kind (Flutter of December 2026), and without a trie a table that isn't sorted is read through (November 2026).
+Seen: OneXraySE, AirDash, KubeTerm: ended with 139 -> a window; KubeTerm and AirDash draw their whole interface, OneXraySE's window stays empty (another cause). WSL Manager, Musiver: the same as before.
+Test: src/external/dyld/tests/names-not-sorted.c (writes such a library itself, with and without a trie; fails before, passes after). That macOS finds the names is inferred from these apps working there; the test itself has not been run on macOS.
+
+diff --git a/src/external/dyld/src/ImageLoaderMachO.cpp b/src/external/dyld/src/ImageLoaderMachO.cpp
+index 3708367..eb15edb 100644
+--- a/src/external/dyld/src/ImageLoaderMachO.cpp
++++ b/src/external/dyld/src/ImageLoaderMachO.cpp
+@@ -212,6 +212,10 @@ void ImageLoaderMachO::sniffLoadCommands(const macho_header* mh, const char* pat
+ 				if ( cmd->cmdsize != sizeof(linkedit_data_command) )
+ 					throw "malformed mach-o image: LC_DYLD_EXPORTS_TRIE size wrong";
+ 				exportsTrieCmd = (struct linkedit_data_command*)cmd;
++				// The names are in the trie, whether or not anything has to be fixed up. Without this a file that only
++				// has names (as the Dart compiler writes a Flutter app's program) was searched through its symbol
++				// table, as if that were sorted by name.
++				*compressed = true;
+ 				break;
+ 			case LC_SEGMENT_COMMAND:
+ 				segCmd = (struct macho_segment_command*)cmd;
+diff --git a/src/external/dyld/src/ImageLoaderMachOClassic.cpp b/src/external/dyld/src/ImageLoaderMachOClassic.cpp
+index ee5e803..7c4e717 100644
+--- a/src/external/dyld/src/ImageLoaderMachOClassic.cpp
++++ b/src/external/dyld/src/ImageLoaderMachOClassic.cpp
+@@ -255,7 +255,7 @@ ImageLoaderMachOClassic* ImageLoaderMachOClassic::instantiateFromMemory(const ch
+ 
+ ImageLoaderMachOClassic::ImageLoaderMachOClassic(const macho_header* mh, const char* path, 
+ 													unsigned int segCount, uint32_t segOffsets[], unsigned int libCount)
+- : ImageLoaderMachO(mh, path, segCount, segOffsets, libCount), fStrings(NULL), fSymbolTable(NULL), fDynamicInfo(NULL)
++ : ImageLoaderMachO(mh, path, segCount, segOffsets, libCount), fStrings(NULL), fSymbolTable(NULL), fDynamicInfo(NULL), fNamesInOrder(0)
+ {
+ }
+ 
+@@ -906,7 +906,27 @@ const ImageLoader::Symbol* ImageLoaderMachOClassic::findShallowExportedSymbol(co
+ {
+ 	const struct macho_nlist* sym = NULL;
+ 	if ( fDynamicInfo->tocoff == 0 )
+-		sym = binarySearch(name, fStrings, &fSymbolTable[fDynamicInfo->iextdefsym], fDynamicInfo->nextdefsym);
++	{
++		const struct macho_nlist* names = &fSymbolTable[fDynamicInfo->iextdefsym];
++		const uint32_t count = fDynamicInfo->nextdefsym;
++		// ld64 sorts these names. The Dart compiler doesn't (App.framework of a Flutter app before it had an export trie),
++		// and halving a list that isn't sorted misses names. macOS reads the list through when there is no trie.
++		if ( fNamesInOrder == 0 ) {
++			fNamesInOrder = 1;
++			for (uint32_t i = 1; i < count; ++i) {
++				if ( strcmp(&fStrings[names[i-1].n_un.n_strx], &fStrings[names[i].n_un.n_strx]) > 0 ) {
++					fNamesInOrder = -1;
++					break;
++				}
++			}
++		}
++		if ( fNamesInOrder > 0 )
++			sym = binarySearch(name, fStrings, names, count);
++		else for (uint32_t i = 0; (i < count) && (sym == NULL); ++i) {
++			if ( strcmp(name, &fStrings[names[i].n_un.n_strx]) == 0 )
++				sym = &names[i];
++		}
++	}
+ 	else 
+ 		sym = binarySearchWithToc(name, fStrings, fSymbolTable, (dylib_table_of_contents*)&fLinkEditBase[fDynamicInfo->tocoff], 
+ 										fDynamicInfo->ntoc, fDynamicInfo->nextdefsym);
+diff --git a/src/external/dyld/src/ImageLoaderMachOClassic.h b/src/external/dyld/src/ImageLoaderMachOClassic.h
+index 9cdf7ac..a9ca1cc 100644
+--- a/src/external/dyld/src/ImageLoaderMachOClassic.h
++++ b/src/external/dyld/src/ImageLoaderMachOClassic.h
+@@ -127,6 +127,7 @@ private:
+ 	const char*								fStrings;
+ 	const struct macho_nlist*				fSymbolTable;
+ 	const struct dysymtab_command*			fDynamicInfo;
++	mutable int								fNamesInOrder;	// 1: the exported names are sorted, -1: they are not, 0: nobody looked yet
+ 
+ };
+ 
+diff --git a/src/external/dyld/tests/names-not-sorted.c b/src/external/dyld/tests/names-not-sorted.c
+new file mode 100644
+index 0000000..944d25b
+--- /dev/null
++++ b/src/external/dyld/tests/names-not-sorted.c
+@@ -0,0 +1,60 @@
++// A library that has an export trie and nothing to fix up: no LC_DYLD_INFO, no LC_DYLD_CHAINED_FIXUPS. Its symbol table isn't sorted by name.
++// The Dart compiler writes a Flutter app's program (App.framework) this way since 2026, and shortly before without the trie. macOS finds all names in both.
++// The file is written by hand here because Apple's linker never leaves the fixups out. Build for x86_64 (arm64 macOS would ask for a signature).
++#include <dlfcn.h>
++#include <mach-o/loader.h>
++#include <mach-o/nlist.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
++
++#define PAGE 0x4000
++static unsigned char file[3 * PAGE];
++
++static size_t trie(unsigned char *at) {
++    // root: no value, one edge "_name"; below it "Text" and "Data", each a leaf with flags 0 and an address in ULEB128
++    static const unsigned char head[] = { 0, 1, '_', 'n', 'a', 'm', 'e', 0, 9, 0, 2, 'T', 'e', 'x', 't', 0, 23, 'D', 'a', 't', 'a', 0, 28 };
++    static const unsigned char leaves[] = { 3, 0, 0x80, 0x20, 0, /* 0x1000 */ 3, 0, 0x80, 0x40, 0 /* 0x2000 */ };
++    memcpy(at, head, 23); memcpy(at + 23, leaves, 10); size_t n = 33;
++    while (n % 8) at[n++] = 0;
++    return n;
++}
++
++static int ask(int with_trie) {
++    memset(file, 0, sizeof file);
++    struct mach_header_64 *h = (void *)file; unsigned char *p = (void *)(h + 1);
++    *h = (struct mach_header_64){ MH_MAGIC_64, CPU_TYPE_X86_64, CPU_SUBTYPE_X86_64_ALL, MH_DYLIB, 0, 0, MH_NOUNDEFS | MH_DYLDLINK | MH_TWOLEVEL | MH_NO_REEXPORTED_DYLIBS, 0 };
++#define ADD(type, size) ({ type *c = (void *)p; p += (size); h->ncmds++; h->sizeofcmds += (size); c; })
++    struct segment_command_64 *text = ADD(struct segment_command_64, sizeof *text + sizeof(struct section_64)), *link;
++    text->cmd = LC_SEGMENT_64; text->cmdsize = sizeof *text + sizeof(struct section_64); strcpy(text->segname, "__TEXT"); text->vmsize = text->filesize = PAGE; text->maxprot = text->initprot = 5; text->nsects = 1;
++    struct section_64 *s = (void *)(text + 1); strcpy(s->sectname, "__text"); strcpy(s->segname, "__TEXT"); s->addr = s->offset = 0x1000; s->size = 0x2000; s->flags = S_REGULAR;
++    struct segment_command_64 *data = ADD(struct segment_command_64, sizeof *data); data->cmd = LC_SEGMENT_64; data->cmdsize = sizeof *data; strcpy(data->segname, "__DATA"); data->vmaddr = data->fileoff = PAGE; data->vmsize = PAGE; data->maxprot = data->initprot = 3;
++    link = ADD(struct segment_command_64, sizeof *link); link->cmd = LC_SEGMENT_64; link->cmdsize = sizeof *link; strcpy(link->segname, "__LINKEDIT"); link->vmaddr = 2 * PAGE; link->fileoff = PAGE; link->vmsize = PAGE; link->maxprot = link->initprot = 1;
++    struct dylib_command *id = ADD(struct dylib_command, 48); id->cmd = LC_ID_DYLIB; id->cmdsize = 48; id->dylib.name.offset = sizeof *id; strcpy((char *)(id + 1), "@rpath/names.dylib");
++    struct linkedit_data_command *t = with_trie ? ADD(struct linkedit_data_command, sizeof *t) : NULL; if (t) { t->cmd = LC_DYLD_EXPORTS_TRIE; t->cmdsize = sizeof *t; }
++    struct symtab_command *y = ADD(struct symtab_command, sizeof *y); y->cmd = LC_SYMTAB; y->cmdsize = sizeof *y;
++    struct dysymtab_command *d = ADD(struct dysymtab_command, sizeof *d); d->cmd = LC_DYSYMTAB; d->cmdsize = sizeof *d; d->nextdefsym = 2; d->iundefsym = 2;
++    struct uuid_command *u = ADD(struct uuid_command, sizeof *u); u->cmd = LC_UUID; u->cmdsize = sizeof *u; u->uuid[0] = 7;
++    struct build_version_command *b = ADD(struct build_version_command, sizeof *b); b->cmd = LC_BUILD_VERSION; b->cmdsize = sizeof *b; b->platform = PLATFORM_MACOS; b->minos = 11 << 16; b->sdk = 15 << 16;
++    struct dylib_command *l = ADD(struct dylib_command, 56); l->cmd = LC_LOAD_DYLIB; l->cmdsize = 56; l->dylib.name.offset = sizeof *l; l->dylib.compatibility_version = 1 << 16; l->dylib.current_version = 1 << 16; strcpy((char *)(l + 1), "/usr/lib/libSystem.B.dylib");
++    size_t at = PAGE; if (t) { t->dataoff = at; t->datasize = trie(file + at); at += t->datasize; }
++    struct nlist_64 *n = (void *)(file + at); y->symoff = at; y->nsyms = 2; at += 2 * sizeof *n; char *names = (char *)file + at; y->stroff = at; y->strsize = 32;
++    strcpy(names + 1, "_nameText"); strcpy(names + 11, "_nameData"); // by address, not by name
++    n[0].n_un.n_strx = 1; n[0].n_type = N_SECT | N_EXT; n[0].n_sect = 1; n[0].n_value = 0x1000; n[1].n_un.n_strx = 11; n[1].n_type = N_SECT | N_EXT; n[1].n_sect = 1; n[1].n_value = 0x2000; at += 32;
++    link->filesize = at - PAGE; memcpy(file + 0x1000, "the text", 9); memcpy(file + 0x2000, "the data", 9);
++    char path[] = "/tmp/names-only-XXXXXX"; int fd = mkstemp(path); if (fd < 0 || write(fd, file, at) != (ssize_t)at) { perror("write"); return 2; } close(fd);
++    void *handle = dlopen(path, RTLD_NOW | RTLD_LOCAL); int bad = 0;
++    if (!handle) { printf("FAIL %s a trie: dlopen: %s\n", with_trie ? "with" : "without", dlerror()); unlink(path); return 1; }
++    const char *asked[] = { "nameText", "nameData" }, *expected[] = { "the text", "the data" };
++    for (int i = 0; i < 2; i++) { const char *got = dlsym(handle, asked[i]); if (!got || strcmp(got, expected[i])) { printf("FAIL %s a trie: %s is %s, expected \"%s\"\n", with_trie ? "with" : "without", asked[i], got ? got : "not found", expected[i]); bad = 1; } }
++    if (dlsym(handle, "nameNone")) { printf("FAIL: a name that isn't there was found\n"); bad = 1; }
++    Dl_info info; const char *one = dlsym(handle, "nameData"); if (one && dladdr(one, &info) && (!info.dli_sname || strcmp(info.dli_sname, "nameData"))) { printf("FAIL: dladdr says %s\n", info.dli_sname ? info.dli_sname : "nothing"); bad = 1; }
++    unlink(path); return bad;
++}
++
++int main(void) {
++    int bad = ask(1); bad |= ask(0);
++    if (!bad) printf("ok\n");
++    return bad;
++}

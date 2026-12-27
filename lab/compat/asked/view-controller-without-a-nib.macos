@@ -1,0 +1,8 @@
+# macOS 27.3, arm64
+base init: NSView {{0, 0}, {500, 500}} loaded 1 nib (null) mask 12 tamic 1
+base nil nil: NSView {{0, 0}, {500, 500}} loaded 1 nib (null) mask 12 tamic 1
+own init: NSView {{0, 0}, {500, 500}} loaded 1 nib (null) mask 12 tamic 1
+own super: NSView {{0, 0}, {500, 500}} loaded 1 nib (null) mask 12 tamic 1
+base name: NSInternalInconsistencyException: -[NSNib _initWithNibNamed:bundle:options:] could not load the nib 'Nothing' in bundle NSBundle <TMP/T/tmp.OSltNWfoaG> (loaded).
+split: NSView {{0, 0}, {500, 500}} loaded 1 nib (null) mask 0 tamic 1
+tab: NSView {{0, 0}, {500, 500}} loaded 1 nib (null) mask 0 tamic 1

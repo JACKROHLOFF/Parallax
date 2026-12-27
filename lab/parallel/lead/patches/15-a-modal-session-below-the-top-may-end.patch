@@ -1,0 +1,69 @@
+-endModalSession: ends a session that isn't the last one begun; those above go on.
+It threw, and Qt lets no exception through its event loop: SuperCollider ended. Of 556 apps with messages on macOS 27.3.1 none has this exception. GUESS: that macOS ends only the one named; not compared with a Mac.
+Found by hand after the machine had named the place; no repair loop took part.
+
+diff --git a/src/external/cocotron/AppKit/NSApplication.m b/src/external/cocotron/AppKit/NSApplication.m
+index a37fe77..eb988c4 100644
+--- a/src/external/cocotron/AppKit/NSApplication.m
++++ b/src/external/cocotron/AppKit/NSApplication.m
+@@ -3048,19 +3048,22 @@ static BOOL isModalWindowOrItsSheet(NSWindow *window, NSWindow *modalWindow) {
+ }
+ 
+ - (void) endModalSession: (NSModalSession) session {
+-    if (session != [NS_EXTRA(NSApplication, self)->_modalStack lastObject])
+-        [NSException
+-                 raise: NSInvalidArgumentException
+-                format: @"-[%@ %s] modal session %@ is not the current one %@",
+-                        [self class], sel_getName(_cmd), session,
+-                        [NS_EXTRA(NSApplication, self)->_modalStack lastObject]];
++    NSMutableArray *stack = NS_EXTRA(NSApplication, self)->_modalStack;
++    NSUInteger index = session != nil ? [stack indexOfObjectIdenticalTo: session] : NSNotFound;
++
++    // One that isn't the last ends too, and those above it go on: Qt keeps a list of its own and ends sessions in that order, whatever else was begun in between.
++    // GUESS: that macOS lets it pass without an exception; none was ever recorded there. Test: tests/appkit-modal-session-order.m
++    if (index == NSNotFound)
++        [NSException raise: NSInvalidArgumentException
++                    format: @"-[%@ %s] modal session %@ is not one that runs", [self class], sel_getName(_cmd), session];
++    [[session retain] autorelease];
+ 
+     for (NSEvent *requeue in [session unprocessedEvents]) {
+         [self postEvent: requeue atStart: YES];
+     }
+ 
+     [[session modalWindow] _showMenuViewIfNeeded];
+-    [NS_EXTRA(NSApplication, self)->_modalStack removeLastObject];
++    [stack removeObjectAtIndex: index];
+ }
+ 
+ - (void) stopModalWithCode: (NSModalResponse) code {
+diff --git a/src/external/cocotron/tests/appkit-modal-session-order.m b/src/external/cocotron/tests/appkit-modal-session-order.m
+new file mode 100644
+index 0000000..c7e9deb
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-modal-session-order.m
+@@ -0,0 +1,25 @@
++// Copyright (C) 2026 Darling Developers
++//
++// Ending a modal session that isn't the last begun ends that one and leaves the other. Qt does it (seen in SuperCollider), and an exception there ends the application.
++// GUESS: that macOS lets it pass; not compared with a Mac.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSWindow *one = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 200, 100) styleMask: NSTitledWindowMask backing: NSBackingStoreBuffered defer: NO];
++        NSWindow *two = [[NSWindow alloc] initWithContentRect: NSMakeRect(120, 120, 200, 100) styleMask: NSTitledWindowMask backing: NSBackingStoreBuffered defer: NO];
++        NSModalSession first = [NSApp beginModalSessionForWindow: one], second = [NSApp beginModalSessionForWindow: two];
++        EXPECT([NSApp modalWindow] == two);
++        @try { [NSApp endModalSession: first]; } @catch (NSException *e) { EXPECT(!"an exception for the one below"); }
++        EXPECT([NSApp modalWindow] == two);
++        [NSApp endModalSession: second];
++        EXPECT([NSApp modalWindow] == nil);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

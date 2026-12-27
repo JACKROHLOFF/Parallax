@@ -1,0 +1,95 @@
+Number formats: a formatter that spells numbers out has no pattern, digits or symbols to work with, but it keeps those it is given and reads them back (macOS 27.3.1). Ours lost them, and -format raised. Needs 23.
+Gate, recorded calls only (light test): with 23: work +156, near +56, far +0; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+diff --git a/src/external/foundation/src/NSNumberFormatter.m b/src/external/foundation/src/NSNumberFormatter.m
+index 184a41bc7..ec5628c92 100644
+--- a/src/external/foundation/src/NSNumberFormatter.m
++++ b/src/external/foundation/src/NSNumberFormatter.m
+@@ -599,7 +599,8 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
+ - (NSArray *)_patternInUse
+ {
+     [self _regenerateFormatter];
+-    return _formatter != NULL ? patternSegments((NSString *)CFNumberFormatterGetFormat(_formatter)) : nil;
++    NSString *pattern = _formatter != NULL ? (NSString *)CFNumberFormatterGetFormat(_formatter) : nil;
++    return pattern != nil ? patternSegments(pattern) : nil; // spelling out has none
+ }
+ 
+ - (NSString *)positiveFormat
+@@ -638,11 +639,21 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
+ }
+ 
+ 
++// QUIRK: a formatter that spells numbers out has no pattern, digits or symbols to work with, but it keeps those that it is given and
++// reads them back. Not documented. Evidence: black-box observation on macOS 27.3.1 (compat/calls).
++// Test: tests/number-formatter-spell-out-keeps.m
++- (id)_propertyInUse:(CFStringRef)property
++{
++    int style = [[_attributes objectForKey:@"style"] intValue];
++    id given = style >= NSNumberFormatterSpellOutStyle && style <= kCFNumberFormatterOrdinalStyle ? [_attributes objectForKey:(id)property] : nil;
++    return given != nil ? given : [(id)CFNumberFormatterCopyProperty(_formatter, property) autorelease];
++}
++
+ #define GET_BOOL(prop) ({ \
+     if (_formatter == NULL) { \
+         [self _reset]; \
+     } \
+-    [[(NSNumber *)CFNumberFormatterCopyProperty(_formatter, (prop)) autorelease] boolValue]; \
++    [(NSNumber *)[self _propertyInUse:(prop)] boolValue]; \
+ });
+ 
+ #define SET_BOOL(prop, val) \
+@@ -655,7 +666,7 @@ if (_formatter != NULL) { \
+     if (_formatter == NULL) { \
+         [self _reset]; \
+     } \
+-    [[(NSNumber *)CFNumberFormatterCopyProperty(_formatter, (prop)) autorelease] unsignedIntegerValue]; \
++    [(NSNumber *)[self _propertyInUse:(prop)] unsignedIntegerValue]; \
+ })
+ 
+ #define SET_UNSIGNEDINTEGER(prop, val) \
+@@ -668,7 +679,7 @@ if (_formatter != NULL) { \
+     if (_formatter == NULL) { \
+         [self _reset]; \
+     } \
+-    [(id)CFNumberFormatterCopyProperty(_formatter, (prop)) autorelease]; \
++    (id)[self _propertyInUse:(prop)]; \
+ })
+ 
+ #define SET_ID(prop, val) \
+diff --git a/src/external/foundation/tests/number-formatter-spell-out-keeps.m b/src/external/foundation/tests/number-formatter-spell-out-keeps.m
+new file mode 100644
+index 000000000..9cc6e404a
+--- /dev/null
++++ b/src/external/foundation/tests/number-formatter-spell-out-keeps.m
+@@ -0,0 +1,30 @@
++// A formatter that spells numbers out has no pattern, and still keeps the symbols and digits it is given (macOS 27.3.1, compat/calls);
++// it spells as before, and uses them once it has another style.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++static int failures;
++static void expect(const char *what, id got, id want)
++{
++    if (got != want && ![got isEqual:want]) { printf("FAIL %s: got %s, want %s\n", what, [[got description] UTF8String], [[want description] UTF8String]); failures++; }
++}
++int main(void)
++{
++    @autoreleasepool {
++        NSNumberFormatter *f = [[[NSNumberFormatter alloc] init] autorelease];
++        [f setLocale:[NSLocale localeWithLocaleIdentifier:@"en_US"]];
++        [f setNumberStyle:NSNumberFormatterSpellOutStyle];
++        expect("no pattern", [f positiveFormat], nil);
++        [f setPercentSymbol:@"Hello"];
++        [f setGroupingSize:2];
++        [f setPositivePrefix:@"+"];
++        expect("a symbol", [f percentSymbol], @"Hello");
++        expect("a number", @([f groupingSize]), @2);
++        expect("a prefix", [f positivePrefix], @"+");
++        expect("still no pattern", [f positiveFormat], nil);
++        expect("spelled", [f stringFromNumber:@42], @"forty-two");
++        [f setNumberStyle:NSNumberFormatterDecimalStyle];
++        expect("in another style", [f stringFromNumber:@4200], @"+42,00");
++    }
++    if (!failures) printf("PASS\n");
++    return failures != 0;
++}

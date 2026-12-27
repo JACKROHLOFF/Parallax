@@ -1,0 +1,741 @@
+diff --git a/src/external/darlingserver/duct-tape/internal-include/darlingserver/duct-tape/thread.h b/src/external/darlingserver/duct-tape/internal-include/darlingserver/duct-tape/thread.h
+index f48c0d7..22a500c 100644
+--- a/src/external/darlingserver/duct-tape/internal-include/darlingserver/duct-tape/thread.h
++++ b/src/external/darlingserver/duct-tape/internal-include/darlingserver/duct-tape/thread.h
+@@ -89,6 +89,19 @@ struct dtape_thread {
+ 	dtape_thread_user_state_t default_state;
+ 	bool processing_signal;
+ 	bool bank_cpu_sample_valid;
++	// for cpu_usage of thread_info(): the CPU time at the last look, and what was answered then
++	uint64_t usage_sample_time;
++	uint64_t usage_sample_cpu;
++	integer_t usage;
++	// what thread_policy_set() was given; the calls that ask for it read it back
++	struct {
++		bool fixed_priority;
++		bool realtime;
++		integer_t importance;
++		integer_t latency_tier;
++		integer_t throughput_tier;
++		struct thread_time_constraint_policy time_constraint;
++	} policy;
+ 
+ 	// a mach_msg send to a kernel object that fails only because a server-to-client call it needed was interrupted
+ 	// is handed back to the sender to be restarted (see ipc_kobject_server()).
+diff --git a/src/external/darlingserver/duct-tape/src/host.c b/src/external/darlingserver/duct-tape/src/host.c
+index a67a094..629defb 100644
+--- a/src/external/darlingserver/duct-tape/src/host.c
++++ b/src/external/darlingserver/duct-tape/src/host.c
+@@ -410,25 +410,84 @@ kern_return_t host_virtual_physical_table_info(host_t host, hash_info_bucket_arr
+ 	return KERN_FAILURE;
+ };
+ 
+-// The page counts of vm_statistics(64) that Linux can tell us, in pages of the size guests see
+-// (mldr publishes the host's page size in the commpage, which vm_page_size comes from).
+-// Linux has no count of wired memory; its buffer memory (kernel block-device buffers) is the
+-// nearest thing and is reported as wired. Everything that is neither free nor buffers, page cache
+-// included, is reported as active. The inactive, speculative and compressor counts stay 0.
+-static void linux_vm_page_counts(natural_t* free_count, natural_t* active_count, natural_t* wire_count) {
+-	struct sysinfo si;
+-	if (sysinfo(&si) != 0) {
+-		return;
++// The value of a line "name value" or "name: value kB" of a text file of /proc that was read into memory.
++static uint64_t proc_text_value(const char* text, const char* name) {
++	size_t length = strlen(name);
++
++	for (const char* line = text; line != NULL && *line != '\0'; line = strchr(line, '\n'), line = line ? line + 1 : NULL) {
++		if (strncmp(line, name, length) != 0 || (line[length] != ' ' && line[length] != ':')) {
++			continue;
++		}
++		const char* digit = line + length + 1;
++		uint64_t value = 0;
++		while (*digit == ' ') {
++			++digit;
++		}
++		while (*digit >= '0' && *digit <= '9') {
++			value = value * 10 + (*digit++ - '0');
++		}
++		return value;
+ 	}
++	return 0;
++};
++
++static void read_proc_text(const char* path, char* text, size_t size) {
++	size_t length = 0;
++	int fd = open(path, LINUX_O_RDONLY | LINUX_O_CLOEXEC);
+ 
+-	uint64_t mem_unit = si.mem_unit ? si.mem_unit : 1;
++	while (fd >= 0 && length + 1 < size) {
++		long got = read(fd, text + length, size - 1 - length);
++		if (got <= 0) {
++			break;
++		}
++		length += got;
++	}
++	if (fd >= 0) {
++		close(fd);
++	}
++	text[length] = '\0';
++};
++
++// vm_statistics64 as far as Linux counts the same things, in pages of the size guests see (mldr publishes the host's page
++// size in the commpage, which vm_page_size comes from). What only waits to be given back, the page cache and the kernel's
++// reclaimable slabs, is "inactive" and "external" (file-backed); the kernel's own memory is "wired"; the rest is active.
++// So free + active + inactive + wired is all of the memory, as programs that draw it expect. There is no compressor.
++static void linux_vm_statistics(struct vm_statistics64* stat) {
++	char* text = malloc(16384);
+ 	uint64_t page_size = sysconf(_SC_PAGESIZE);
+-	uint64_t used = si.totalram - si.freeram;
+-	uint64_t buffers = si.bufferram < used ? si.bufferram : used;
++	uint64_t page_kb = page_size / 1024;
+ 
+-	*free_count = (natural_t)(si.freeram * mem_unit / page_size);
+-	*active_count = (natural_t)((used - buffers) * mem_unit / page_size);
+-	*wire_count = (natural_t)(buffers * mem_unit / page_size);
++	memset(stat, 0, sizeof(*stat));
++	if (text == NULL) {
++		return;
++	}
++	read_proc_text("/proc/meminfo", text, 16384);
++	uint64_t total = proc_text_value(text, "MemTotal");
++	uint64_t free_kb = proc_text_value(text, "MemFree");
++	uint64_t shared = proc_text_value(text, "Shmem");
++	uint64_t cached = proc_text_value(text, "Cached") + proc_text_value(text, "Buffers");
++	cached = (cached > shared ? cached - shared : 0) + proc_text_value(text, "SReclaimable");
++	uint64_t wired = proc_text_value(text, "SUnreclaim") + proc_text_value(text, "KernelStack") +
++		proc_text_value(text, "PageTables") + proc_text_value(text, "Mlocked");
++	uint64_t other = total > free_kb + cached + wired ? total - free_kb - cached - wired : 0;
++
++	stat->free_count = (natural_t)(free_kb / page_kb);
++	stat->active_count = (natural_t)(other / page_kb);
++	stat->inactive_count = (natural_t)(cached / page_kb);
++	stat->wire_count = (natural_t)(wired / page_kb);
++	stat->external_page_count = (natural_t)(cached / page_kb);
++	stat->internal_page_count = (natural_t)(other / page_kb);
++
++	// counters since the host started
++	read_proc_text("/proc/vmstat", text, 16384);
++	stat->faults = proc_text_value(text, "pgfault");
++	stat->pageins = proc_text_value(text, "pgpgin") / page_kb;
++	stat->pageouts = proc_text_value(text, "pgpgout") / page_kb;
++	stat->swapins = proc_text_value(text, "pswpin");
++	stat->swapouts = proc_text_value(text, "pswpout");
++	stat->zero_fill_count = proc_text_value(text, "pgalloc_normal") + proc_text_value(text, "pgalloc_dma32");
++	stat->reactivations = proc_text_value(text, "pgactivate");
++	free(text);
+ };
+ 
+ kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t info, mach_msg_type_number_t* count) {
+@@ -447,7 +506,18 @@ kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t inf
+ 			memset(stat32, 0, returned_count * sizeof(integer_t));
+ 			*count = returned_count;
+ 
+-			linux_vm_page_counts(&stat32->free_count, &stat32->active_count, &stat32->wire_count);
++			struct vm_statistics64 stat;
++			linux_vm_statistics(&stat);
++			stat32->free_count = stat.free_count;
++			stat32->active_count = stat.active_count;
++			stat32->inactive_count = stat.inactive_count;
++			stat32->wire_count = stat.wire_count;
++			// counters of 32 bits that wrap, as in XNU
++			stat32->zero_fill_count = (natural_t)stat.zero_fill_count;
++			stat32->reactivations = (natural_t)stat.reactivations;
++			stat32->pageins = (natural_t)stat.pageins;
++			stat32->pageouts = (natural_t)stat.pageouts;
++			stat32->faults = (natural_t)stat.faults;
+ 
+ 			return KERN_SUCCESS;
+ 		}
+@@ -508,14 +578,16 @@ kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t inf
+ kern_return_t vm_stats(void* info, unsigned int* count) {
+ 	vm_statistics64_t stat = (vm_statistics64_t)info;
+ 
+-	if (*count < HOST_VM_INFO64_COUNT)
++	// programs built with an older SDK give the length of an older revision, which is a shorter one
++	if (*count < offsetof(struct vm_statistics64, decompressions) / sizeof(integer_t))
+ 		return (KERN_FAILURE);
+ 
+-	memset(stat, 0, sizeof(*stat));
+-
+-	linux_vm_page_counts(&stat->free_count, &stat->active_count, &stat->wire_count);
+-
+-	*count = HOST_VM_INFO64_COUNT;
++	struct vm_statistics64 all;
++	linux_vm_statistics(&all);
++	if (*count > HOST_VM_INFO64_COUNT) {
++		*count = HOST_VM_INFO64_COUNT;
++	}
++	memcpy(stat, &all, *count * sizeof(integer_t));
+ 
+ 	return KERN_SUCCESS;
+ };
+diff --git a/src/external/darlingserver/duct-tape/src/task.c b/src/external/darlingserver/duct-tape/src/task.c
+index 6400a63..9f7be53 100644
+--- a/src/external/darlingserver/duct-tape/src/task.c
++++ b/src/external/darlingserver/duct-tape/src/task.c
+@@ -1026,6 +1026,7 @@ kern_return_t task_info(task_t xtask, task_flavor_t flavor, task_info_t task_inf
+ 				info->suspend_count = task->xnu_task.user_stop_count;
+ 				info->virtual_size = mem_info.virtual_size;
+ 				info->resident_size = mem_info.resident_size;
++				info->resident_size_max = MAX(mem_info.resident_size_peak, mem_info.resident_size);
+ 				info->user_time.seconds = utimeus / USEC_PER_SEC;
+ 				info->user_time.microseconds = utimeus % USEC_PER_SEC;
+ 				info->system_time.seconds = stimeus / USEC_PER_SEC;
+@@ -1036,6 +1037,24 @@ kern_return_t task_info(task_t xtask, task_flavor_t flavor, task_info_t task_inf
+ 			return KERN_SUCCESS;
+ 		};
+ 
++		case TASK_ABSOLUTETIME_INFO: {
++			task_absolutetime_info_t info = (task_absolutetime_info_t)task_info_out;
++			dtape_task_cpu_times_t cpu_times;
++
++			if (*task_info_count < TASK_ABSOLUTETIME_INFO_COUNT) {
++				return KERN_INVALID_ARGUMENT;
++			}
++			if (!dtape_hooks->task_get_cpu_times(task->context, &cpu_times)) {
++				return KERN_INVALID_ARGUMENT;
++			}
++			*task_info_count = TASK_ABSOLUTETIME_INFO_COUNT;
++			info->threads_user = dtape_current_task_ns_to_mach_units(cpu_times.live_user_ns);
++			info->threads_system = dtape_current_task_ns_to_mach_units(cpu_times.live_system_ns);
++			info->total_user = dtape_current_task_ns_to_mach_units(cpu_times.terminated_user_ns + cpu_times.live_user_ns);
++			info->total_system = dtape_current_task_ns_to_mach_units(cpu_times.terminated_system_ns + cpu_times.live_system_ns);
++			return KERN_SUCCESS;
++		};
++
+ 		case TASK_THREAD_TIMES_INFO: {
+ 			task_thread_times_info_data_t* info = (task_thread_times_info_data_t*)task_info_out;
+ 
+@@ -1222,6 +1241,7 @@ kern_return_t task_info(task_t xtask, task_flavor_t flavor, task_info_t task_inf
+ 			}
+ 
+ 			info->page_size = meminfo.page_size;
++			info->region_count = (integer_t)MIN(meminfo.region_count, INT32_MAX);
+ 			info->resident_size = meminfo.resident_size;
+ 			info->resident_size_peak = meminfo.resident_size_peak;
+ 			info->virtual_size = meminfo.virtual_size;
+@@ -1246,6 +1266,13 @@ kern_return_t task_info(task_t xtask, task_flavor_t flavor, task_info_t task_inf
+ 				if (orig_info_count >= TASK_VM_INFO_REV2_COUNT) {
+ 
+ 					*task_info_count = TASK_VM_INFO_REV2_COUNT;
++					// a 64-bit program has nothing below 4 GB (__PAGEZERO)
++					info->min_address = 0x100000000ull;
++#if defined(__aarch64__)
++					info->max_address = 0xfc0000000ull;
++#else
++					info->max_address = 0x7fffffe00000ull;
++#endif
+ 
+ 					if (orig_info_count >= TASK_VM_INFO_REV3_COUNT) {
+ 
+diff --git a/src/external/darlingserver/duct-tape/src/thread.c b/src/external/darlingserver/duct-tape/src/thread.c
+index 9e03313..1983f51 100644
+--- a/src/external/darlingserver/duct-tape/src/thread.c
++++ b/src/external/darlingserver/duct-tape/src/thread.c
+@@ -137,6 +137,7 @@ dtape_thread_t* dtape_thread_create(dtape_task_t* task, uint64_t nsid, void* con
+ 	thread->pending_receive_object = NULL;
+ 	thread->pending_receive_seqno = 0;
+ 	thread->bank_cpu_sample_valid = false;
++	thread->usage_sample_time = mach_absolute_time();
+ 	thread->sq_local_wait = false;
+ 	thread->sq_local_wait_result = false;
+ 	thread->name = NULL;
+@@ -2294,6 +2295,24 @@ kern_return_t thread_depress_abort_from_user(thread_t thread) {
+ 	return KERN_SUCCESS;
+ };
+ 
++// The share of one processor the thread has used lately, of TH_USAGE_SCALE. XNU ages it with every tick of the scheduler;
++// here it is the average since the last look, or since the thread began, over a quarter of a second at least.
++static integer_t dtape_thread_cpu_usage(dtape_thread_t* thread, uint64_t cpu_ns) {
++	uint64_t now = mach_absolute_time();
++
++	thread_lock(&thread->xnu_thread);
++	uint64_t passed = now - thread->usage_sample_time;
++	if (passed >= NSEC_PER_SEC / 4 || (thread->usage == 0 && passed > 0)) {
++		uint64_t used = cpu_ns > thread->usage_sample_cpu ? cpu_ns - thread->usage_sample_cpu : 0;
++		thread->usage = used >= passed ? TH_USAGE_SCALE : (integer_t)((double)used * TH_USAGE_SCALE / passed);
++		thread->usage_sample_time = now;
++		thread->usage_sample_cpu = cpu_ns;
++	}
++	integer_t usage = thread->usage;
++	thread_unlock(&thread->xnu_thread);
++	return usage;
++}
++
+ kern_return_t thread_info(thread_t xthread, thread_flavor_t flavor, thread_info_t thread_info_out, mach_msg_type_number_t* thread_info_count) {
+ 	dtape_thread_t* thread = dtape_thread_for_xnu_thread(xthread);
+ 
+@@ -2328,10 +2347,10 @@ kern_return_t thread_info(thread_t xthread, thread_flavor_t flavor, thread_info_
+ 
+ 			thread_lock(xthread);
+ 
+-			// cpu_usage and sleep_time are not tracked: they stay 0
++			// sleep_time is not tracked: it stays 0
+ 			info->cpu_usage = 0;
+ 			info->flags = 0;
+-			info->policy = 0;
++			info->policy = thread->policy.realtime || thread->policy.fixed_priority ? POLICY_RR : POLICY_TIMESHARE;
+ 			info->sleep_time = 0;
+ 			info->system_time.seconds = 0;
+ 			info->system_time.microseconds = 0;
+@@ -2353,6 +2372,7 @@ kern_return_t thread_info(thread_t xthread, thread_flavor_t flavor, thread_info_
+ 					info->user_time.microseconds = (user_ns % NSEC_PER_SEC) / NSEC_PER_USEC;
+ 					info->system_time.seconds = system_ns / NSEC_PER_SEC;
+ 					info->system_time.microseconds = (system_ns % NSEC_PER_SEC) / NSEC_PER_USEC;
++					info->cpu_usage = dtape_thread_cpu_usage(thread, user_ns + system_ns);
+ 				}
+ 			}
+ 
+@@ -2423,8 +2443,8 @@ kern_return_t thread_info(thread_t xthread, thread_flavor_t flavor, thread_info_
+ 
+ 			info->pth_user_time = user_ns;
+ 			info->pth_system_time = system_ns;
+-			info->pth_cpu_usage = 0;
+-			info->pth_policy = POLICY_TIMESHARE;
++			info->pth_cpu_usage = basic.cpu_usage;
++			info->pth_policy = basic.policy;
+ 			info->pth_run_state = basic.run_state;
+ 			info->pth_flags = 0;
+ 			info->pth_sleep_time = 0;
+@@ -2457,6 +2477,8 @@ kern_return_t thread_policy_get(thread_t thread, thread_policy_flavor_t flavor,
+ 		return KERN_INVALID_ARGUMENT;
+ 	}
+ 
++	dtape_thread_t* dthread = dtape_thread_for_xnu_thread(thread);
++
+ 	switch (flavor) {
+ 		case THREAD_EXTENDED_POLICY: {
+ 			// QUIRK: a count smaller than THREAD_EXTENDED_POLICY_COUNT is not an error for this flavor:
+@@ -2467,7 +2489,7 @@ kern_return_t thread_policy_get(thread_t thread, thread_policy_flavor_t flavor,
+ 			if (*count < THREAD_EXTENDED_POLICY_COUNT) {
+ 				return KERN_SUCCESS;
+ 			}
+-			((thread_extended_policy_t)policy_info)->timeshare = TRUE;
++			((thread_extended_policy_t)policy_info)->timeshare = *get_default || !(dthread->policy.fixed_priority || dthread->policy.realtime);
+ 			*count = THREAD_EXTENDED_POLICY_COUNT;
+ 			return KERN_SUCCESS;
+ 		}
+@@ -2493,6 +2515,10 @@ kern_return_t thread_policy_get(thread_t thread, thread_policy_flavor_t flavor,
+ 			info->constraint = (uint32_t)constraint;
+ 			info->preemptible = TRUE;
+ 			*count = THREAD_TIME_CONSTRAINT_POLICY_COUNT;
++			if (!*get_default && dthread->policy.realtime) {
++				*info = dthread->policy.time_constraint;
++				return KERN_SUCCESS;
++			}
+ 			*get_default = TRUE;
+ 			return KERN_SUCCESS;
+ 		}
+@@ -2501,7 +2527,7 @@ kern_return_t thread_policy_get(thread_t thread, thread_policy_flavor_t flavor,
+ 			if (*count < THREAD_PRECEDENCE_POLICY_COUNT) {
+ 				return KERN_INVALID_ARGUMENT;
+ 			}
+-			((thread_precedence_policy_t)policy_info)->importance = 0;
++			((thread_precedence_policy_t)policy_info)->importance = *get_default ? 0 : dthread->policy.importance;
+ 			*count = THREAD_PRECEDENCE_POLICY_COUNT;
+ 			return KERN_SUCCESS;
+ 
+@@ -2509,7 +2535,7 @@ kern_return_t thread_policy_get(thread_t thread, thread_policy_flavor_t flavor,
+ 			if (*count < THREAD_LATENCY_QOS_POLICY_COUNT) {
+ 				return KERN_INVALID_ARGUMENT;
+ 			}
+-			((thread_latency_qos_policy_t)policy_info)->thread_latency_qos_tier = LATENCY_QOS_TIER_UNSPECIFIED;
++			((thread_latency_qos_policy_t)policy_info)->thread_latency_qos_tier = *get_default ? LATENCY_QOS_TIER_UNSPECIFIED : dthread->policy.latency_tier;
+ 			*count = THREAD_LATENCY_QOS_POLICY_COUNT;
+ 			return KERN_SUCCESS;
+ 
+@@ -2517,7 +2543,7 @@ kern_return_t thread_policy_get(thread_t thread, thread_policy_flavor_t flavor,
+ 			if (*count < THREAD_THROUGHPUT_QOS_POLICY_COUNT) {
+ 				return KERN_INVALID_ARGUMENT;
+ 			}
+-			((thread_throughput_qos_policy_t)policy_info)->thread_throughput_qos_tier = THROUGHPUT_QOS_TIER_UNSPECIFIED;
++			((thread_throughput_qos_policy_t)policy_info)->thread_throughput_qos_tier = *get_default ? THROUGHPUT_QOS_TIER_UNSPECIFIED : dthread->policy.throughput_tier;
+ 			*count = THREAD_THROUGHPUT_QOS_POLICY_COUNT;
+ 			return KERN_SUCCESS;
+ 
+@@ -2584,9 +2610,68 @@ int dtape_thread_set_requested_qos(int32_t qos_tier, int32_t tier_importance) {
+ 	return KERN_SUCCESS;
+ }
+ 
++// The checks of XNU's thread_policy_set_internal(). The policies are kept and read back; Linux is told nothing: its
++// real-time classes need a privilege, and one thread that spins in them can stop a host.
+ kern_return_t thread_policy_set(thread_t thread, thread_policy_flavor_t flavor, thread_policy_t policy_info, mach_msg_type_number_t count) {
+-	dtape_stub_safe();
+-	return KERN_SUCCESS;
++	if (thread == THREAD_NULL || policy_info == NULL) {
++		return KERN_INVALID_ARGUMENT;
++	}
++
++	dtape_thread_t* dthread = dtape_thread_for_xnu_thread(thread);
++
++	switch (flavor) {
++		case THREAD_EXTENDED_POLICY:
++			// XNU takes a missing answer for "timeshare"
++			dthread->policy.fixed_priority = count >= THREAD_EXTENDED_POLICY_COUNT && !((thread_extended_policy_t)policy_info)->timeshare;
++			dthread->policy.realtime = false;
++			return KERN_SUCCESS;
++
++		case THREAD_TIME_CONSTRAINT_POLICY: {
++			thread_time_constraint_policy_t info = (thread_time_constraint_policy_t)policy_info;
++			if (count < THREAD_TIME_CONSTRAINT_POLICY_COUNT) {
++				return KERN_INVALID_ARGUMENT;
++			}
++			// min_rt_quantum and max_rt_quantum of osfmk/kern/sched_prim.c
++			if (info->constraint < info->computation ||
++					info->computation < dtape_current_task_ns_to_mach_units(50 * NSEC_PER_USEC) ||
++					info->computation > dtape_current_task_ns_to_mach_units(50 * NSEC_PER_MSEC)) {
++				return KERN_INVALID_ARGUMENT;
++			}
++			dthread->policy.time_constraint = *info;
++			dthread->policy.realtime = true;
++			return KERN_SUCCESS;
++		}
++
++		case THREAD_PRECEDENCE_POLICY:
++			if (count < THREAD_PRECEDENCE_POLICY_COUNT) {
++				return KERN_INVALID_ARGUMENT;
++			}
++			dthread->policy.importance = ((thread_precedence_policy_t)policy_info)->importance;
++			return KERN_SUCCESS;
++
++		case THREAD_LATENCY_QOS_POLICY:
++			if (count < THREAD_LATENCY_QOS_POLICY_COUNT) {
++				return KERN_INVALID_ARGUMENT;
++			}
++			dthread->policy.latency_tier = ((thread_latency_qos_policy_t)policy_info)->thread_latency_qos_tier;
++			return KERN_SUCCESS;
++
++		case THREAD_THROUGHPUT_QOS_POLICY:
++			if (count < THREAD_THROUGHPUT_QOS_POLICY_COUNT) {
++				return KERN_INVALID_ARGUMENT;
++			}
++			dthread->policy.throughput_tier = ((thread_throughput_qos_policy_t)policy_info)->thread_throughput_qos_tier;
++			return KERN_SUCCESS;
++
++		case THREAD_AFFINITY_POLICY:
++		case THREAD_BACKGROUND_POLICY:
++		case THREAD_QOS_POLICY:
++		case THREAD_QOS_POLICY_OVERRIDE:
++			return KERN_SUCCESS;
++
++		default:
++			return KERN_INVALID_ARGUMENT;
++	}
+ };
+ 
+ // Takes ownership of the new voucher reference.
+diff --git a/src/external/darlingserver/internal-include/darlingserver/process.hpp b/src/external/darlingserver/internal-include/darlingserver/process.hpp
+index ecc7bbe..8d3d060 100644
+--- a/src/external/darlingserver/internal-include/darlingserver/process.hpp
++++ b/src/external/darlingserver/internal-include/darlingserver/process.hpp
+@@ -223,6 +223,7 @@ namespace DarlingServer {
+ 		bool _readOrWriteMemory(bool isWrite, uintptr_t remoteAddress, void* localBuffer, size_t length, int* errorCode) const;
+ 
+ 		void _notifyListeningKqchannels(uint32_t event, int64_t data);
++		int _exitStatus(int wait_ms) const;
+ 
+ #if DSERVER_EXTENDED_DEBUG
+ 		void _registerName(uint32_t name, uintptr_t pointer);
+diff --git a/src/external/darlingserver/src/kqchan.cpp b/src/external/darlingserver/src/kqchan.cpp
+index 9968fd5..1524379 100644
+--- a/src/external/darlingserver/src/kqchan.cpp
++++ b/src/external/darlingserver/src/kqchan.cpp
+@@ -979,6 +979,15 @@ void DarlingServer::Kqchan::Process::_read() {
+ 			reply->data = event.data;
+ 			reply->fflags = event.events & savedFlags;
+ 
++			if (event.events & NOTE_EXIT) {
++				// filt_proc() of XNU: the status goes only to those who asked for it
++				if (savedFlags & NOTE_EXITSTATUS) {
++					reply->fflags |= NOTE_EXITSTATUS;
++				} else {
++					reply->data = 0;
++				}
++			}
++
+ 			if (reply->fflags == 0) {
+ 				// if this event contains no events that the user is interested in, drop it
+ 				kqchanProcLog.debug() << *this << ": event does not contain any events the user is interested in; dropping event" << kqchanProcLog.endLog;
+diff --git a/src/external/darlingserver/src/process.cpp b/src/external/darlingserver/src/process.cpp
+index 3ade17d..8b4adb8 100644
+--- a/src/external/darlingserver/src/process.cpp
++++ b/src/external/darlingserver/src/process.cpp
+@@ -40,6 +40,7 @@
+ 
+ #include <sys/mman.h>
+ #include <sys/ioctl.h>
++#include <poll.h>
+ #include <fcntl.h>
+ #include <linux/fs.h>
+ #include <atomic>
+@@ -1748,6 +1749,62 @@ uintptr_t DarlingServer::Process::getNextRegion(uintptr_t address) const {
+ 	return *next;
+ };
+ 
++// Linux signal numbers that differ on Darwin
++static int signalLinuxToDarwin(int signal) {
++	switch (signal) {
++		case 7: return 10; // SIGBUS
++		case 10: return 30; // SIGUSR1
++		case 12: return 31; // SIGUSR2
++		case 17: return 20; // SIGCHLD
++		case 18: return 19; // SIGCONT
++		case 19: return 17; // SIGSTOP
++		case 20: return 18; // SIGTSTP
++		case 23: return 16; // SIGURG
++		case 29: return 23; // SIGIO
++		case 31: return 12; // SIGSYS
++		default: return signal;
++	}
++}
++
++// What wait4() tells or told the parent of a process that has ended, as Darwin encodes it. We are not the parent. While the
++// parent has not asked, the process is a zombie and /proc has the answer; later only the pidfd has it (Linux 6.15).
++int DarlingServer::Process::_exitStatus(int wait_ms) const {
++	struct pollfd ended = { _pidfd->fd(), POLLIN, 0 };
++	if (poll(&ended, 1, wait_ms) <= 0) {
++		return 0;
++	}
++
++	int status = -1;
++	std::ifstream statFile("/proc/" + std::to_string(_pid) + "/stat");
++	std::string stat;
++	if (std::getline(statFile, stat)) {
++		// "pid (name) Z ..."; the exit code is the last of the 52 fields
++		auto afterName = stat.rfind(')');
++		auto last = stat.rfind(' ');
++		if (afterName != stat.npos && afterName + 2 < stat.size() && stat[afterName + 2] == 'Z' && last != stat.npos) {
++			status = std::atoi(stat.c_str() + last + 1);
++		}
++	}
++	if (status < 0) {
++		// struct pidfd_info and PIDFD_GET_INFO of <linux/pidfd.h>
++		struct {
++			uint64_t mask, cgroupid;
++			uint32_t pid, tgid, ppid, ruid, rgid, euid, egid, suid, sgid, fsuid, fsgid;
++			int32_t exit_code;
++		} info = {};
++		static_assert(sizeof(info) == 64);
++		constexpr uint64_t infoExit = 1 << 3;
++		info.mask = infoExit;
++		if (ioctl(_pidfd->fd(), _IOWR(0xFF, 11, decltype(info)), &info) == 0 && (info.mask & infoExit)) {
++			status = info.exit_code;
++		}
++	}
++	if (status < 0) {
++		return 0;
++	}
++	return (status & 0x7f) ? ((status & ~0x7f) | signalLinuxToDarwin(status & 0x7f)) : status;
++}
++
+ void DarlingServer::Process::notifyDead() {
+ 	decltype(_threads) threads;
+ 	dtape_spawn_port_actions_t* pendingExecPorts;
+@@ -1772,8 +1829,8 @@ void DarlingServer::Process::notifyDead() {
+ 	// a dead process holds no IOSurfaces
+ 	IOSurfaceRegistry::sharedInstance().forgetProcess(id());
+ 
+-	// TODO: get exit status
+-	_notifyListeningKqchannels(NOTE_EXIT, 0);
++	// Usually the pidfd told us. If it was the end of the last thread, the process ends within a moment.
++	_notifyListeningKqchannels(NOTE_EXIT, _exitStatus(threads.empty() ? 20 : 0));
+ 
+ 	// notify all our threads that we're dead
+ 	for (auto [id, maybeThread]: threads) {
+diff --git a/src/external/libkqueue/src/common/kevent.c b/src/external/libkqueue/src/common/kevent.c
+index 95b8f40..3105de1 100644
+--- a/src/external/libkqueue/src/common/kevent.c
++++ b/src/external/libkqueue/src/common/kevent.c
+@@ -218,7 +218,10 @@ kevent_copyin_one_qos(struct kqueue *kq, const struct kevent64_s *src, int32_t q
+      * also enables or disables it. In particular, libdispatch rearms timers
+      * with EV_ADD | EV_ENABLE; enabling the old registration alone leaves
+      * its previous deadline and user data in place. */
+-    if (src->flags & EV_ADD) {
++    if ((src->flags & EV_ADD) ||
++            /* a user event is set off, or its flags are changed, by a call
++             * that enables or disables it too (filt_usertouch() of XNU) */
++            (src->filter == EVFILT_USER && (src->flags & (EV_ENABLE | EV_DISABLE)))) {
+         kn->kev.udata = src->udata;
+         rv = filt->kn_modify(filt, kn, src);
+         dbg_printf("kn_modify returned %d", rv);
+diff --git a/src/external/libkqueue/src/linux/user.c b/src/external/libkqueue/src/linux/user.c
+index 182ff05..864f5c8 100644
+--- a/src/external/libkqueue/src/linux/user.c
++++ b/src/external/libkqueue/src/linux/user.c
+@@ -195,8 +195,12 @@ linux_evfilt_user_knote_modify(struct filter *filt UNUSED, struct knote *kn,
+             return (-1);
+     }
+ 
+-    if ((!(kn->kev.flags & EV_DISABLE)) && kev->fflags & NOTE_TRIGGER) {
++    if (kev->fflags & NOTE_TRIGGER) {
+         kn->kev.fflags |= NOTE_TRIGGER;
++        /* While it is disabled there is no eventfd; the trigger is kept and
++         * knote_enable() raises it, as filt_usertouch() of XNU keeps it. */
++        if (kn->kdata.kn_eventfd < 0)
++            return (0);
+         if (eventfd_raise(kn->kdata.kn_eventfd) < 0)
+             return (-1);
+     }
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/CMakeLists.txt b/src/external/xnu/darling/src/libsystem_kernel/emulation/CMakeLists.txt
+index 1bff73e..824595e 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/CMakeLists.txt
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/CMakeLists.txt
+@@ -235,6 +235,7 @@ set(xnu_syscall_bsd_sources
+ 	src/xnu_syscall/bsd/impl/misc/thread_selfid.c
+ 	src/xnu_syscall/bsd/impl/misc/thread_selfusage.c
+ 	src/xnu_syscall/bsd/impl/mman/madvise.c
++	src/xnu_syscall/bsd/impl/mman/minherit.c
+ 	src/xnu_syscall/bsd/impl/mman/mman.c
+ 	src/xnu_syscall/bsd/impl/mman/msync.c
+ 	src/xnu_syscall/bsd/impl/mount/unmount.c
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/mman/minherit.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/mman/minherit.h
+new file mode 100644
+index 0000000..35a6972
+--- /dev/null
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/mman/minherit.h
+@@ -0,0 +1,6 @@
++#ifndef LINUX_MINHERIT_H
++#define LINUX_MINHERIT_H
++
++long sys_minherit(void* addr, unsigned long len, int inherit);
++
++#endif // LINUX_MINHERIT_H
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/bsd_syscall_table.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/bsd_syscall_table.c
+index dde0402..8fc5817 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/bsd_syscall_table.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/bsd_syscall_table.c
+@@ -72,6 +72,7 @@
+ #include <darling/emulation/xnu_syscall/bsd/impl/misc/thread_selfid.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/misc/thread_selfusage.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/mman/madvise.h>
++#include <darling/emulation/xnu_syscall/bsd/impl/mman/minherit.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/mman/mman.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/mman/msync.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/mount/unmount.h>
+@@ -402,6 +403,7 @@ void* __bsd_syscall_table[BSD_SYSCALL_TABLE_SIZE] = {
+ 	[243] = sys_initgroups,
+ 	[244] = sys_posix_spawn,
+ 	[245] = sys_ffsctl,
++	[250] = sys_minherit,
+ 	[254] = sys_semctl,
+ 	[255] = sys_semget,
+ 	[256] = sys_semop,
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/fcntl/fcntl.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/fcntl/fcntl.c
+index e75f713..d62ed14 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/fcntl/fcntl.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/fcntl/fcntl.c
+@@ -420,6 +420,7 @@ static long sys_fcntl_common(int fd, int cmd, long arg, bool cancelable)
+ 				return -EINVAL;
+ 			break;
+ 		case F_GETPATH:
++		case 102: // F_GETPATH_NOFIRMLINK: there are no firm links here
+ 		{
+ 			ret = fdpath(fd, arg, MAXPATHLEN);
+ 			if (ret < 0)
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/proc_info.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/proc_info.c
+index d06bda9..76976bb 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/proc_info.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/proc_info.c
+@@ -1657,7 +1657,7 @@ static long _proc_pidinfo_taskinfo(int32_t pid, void* buffer, int32_t bufsize)
+ 	uint64_t rss = __simple_atoi(elem, NULL);
+ 
+ 	ti->pti_virtual_size = vsize;
+-	ti->pti_resident_size = rss;
++	ti->pti_resident_size = rss * 4096ULL; // Linux counts pages here
+ 	// in mach absolute time units, like proc_pid_rusage()
+ 	long ticks_per_sec = native_sysconf(LINUX_SC_CLK_TCK);
+ 	if (ticks_per_sec <= 0)
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/minherit.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/minherit.c
+new file mode 100644
+index 0000000..37b01e7
+--- /dev/null
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/mman/minherit.c
+@@ -0,0 +1,43 @@
++#include <darling/emulation/xnu_syscall/bsd/impl/mman/minherit.h>
++
++#include <sys/errno.h>
++
++#include <darling/emulation/common/base.h>
++#include <darling/emulation/conversion/errno.h>
++#include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
++
++// VM_INHERIT_* of <mach/vm_inherit.h>
++#define INHERIT_SHARE 0
++#define INHERIT_COPY 1
++#define INHERIT_NONE 2
++
++#define LINUX_MADV_DONTFORK 10
++#define LINUX_MADV_DOFORK 11
++
++// What a child gets of this memory at fork().
++long sys_minherit(void* addr, unsigned long len, int inherit)
++{
++	unsigned long start = (unsigned long) addr & ~4095UL;
++	unsigned long end = ((unsigned long) addr + len + 4095) & ~4095UL;
++	int advice;
++
++	if (end < start)
++		return -EINVAL;
++	switch (inherit)
++	{
++		case INHERIT_NONE:
++			advice = LINUX_MADV_DONTFORK;
++			break;
++		case INHERIT_COPY:
++			advice = LINUX_MADV_DOFORK;
++			break;
++		case INHERIT_SHARE: // Linux decides that when memory is mapped
++			return -ENOTSUP;
++		default:
++			return -EINVAL;
++	}
++	if (start == end)
++		return 0;
++	long ret = LINUX_SYSCALL(__NR_madvise, start, end - start, advice);
++	return ret < 0 ? errno_linux_to_bsd(ret) : 0;
++}
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/mach/impl/mach_traps.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/mach/impl/mach_traps.c
+index f4d880d..225fcaa 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/mach/impl/mach_traps.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/mach/impl/mach_traps.c
+@@ -13,6 +13,7 @@
+ #include <mach/vm_page_size.h>
+ 
+ #include <darling/emulation/common/base.h>
++#include <darling/emulation/linux_premigration/linux-syscalls/linux.h>
+ #include <darling/emulation/xnu_syscall/mach/impl/mach_traps.h>
+ #include <darling/emulation/xnu_syscall/bsd/impl/mman/mman.h>
+ #include <darling/emulation/linux_premigration/ext/mremap.h>
+@@ -367,8 +368,30 @@ kern_return_t clock_sleep_trap_impl(
+ 				int sleep_nsec,
+ 				mach_timespec_t	*wakeup_time)
+ {
+-	UNIMPLEMENTED_TRAP();
+-	return KERN_FAILURE;
++	// The time of SYSTEM_CLOCK, as clock_get_time() gives it. CALENDAR_CLOCK cannot be slept on, in XNU neither.
++	const uint64_t second = 1000000000ull;
++	uint64_t now = darling_monotonic_ns();
++
++	if ((sleep_type != TIME_ABSOLUTE && sleep_type != TIME_RELATIVE) || sleep_nsec < 0 || sleep_nsec >= (int) second ||
++			(sleep_type == TIME_RELATIVE && sleep_sec < 0))
++		return KERN_INVALID_VALUE;
++
++	uint64_t until = (uint64_t) (unsigned int) sleep_sec * second + (uint64_t) sleep_nsec;
++	if (sleep_type == TIME_RELATIVE)
++		until += now;
++
++	kern_return_t result = KERN_SUCCESS;
++	if (until > now) {
++		struct { long sec, nsec; } left = { (long) ((until - now) / second), (long) ((until - now) % second) };
++		if (LINUX_SYSCALL(__NR_nanosleep, &left, NULL) < 0)
++			result = KERN_ABORTED;
++	}
++	if (wakeup_time != NULL) {
++		now = darling_monotonic_ns();
++		wakeup_time->tv_sec = (unsigned int) (now / second);
++		wakeup_time->tv_nsec = (clock_res_t) (now % second);
++	}
++	return result;
+ }
+ 
+ kern_return_t _kernelrpc_mach_vm_allocate_trap_impl(

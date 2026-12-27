@@ -1,0 +1,22 @@
+[[NSMutableCharacterSet alloc] init] and [NSMutableCharacterSet new] gave a set that can't be changed: every later addCharactersIn... was dropped without a word, so whoever built a set this way (a common way)
+found no character in it.
+
+diff --git a/src/external/corefoundation/NSCharacterSet.m b/src/external/corefoundation/NSCharacterSet.m
+index 8582a76ae..4d79ab5f4 100644
+--- a/src/external/corefoundation/NSCharacterSet.m
++++ b/src/external/corefoundation/NSCharacterSet.m
+@@ -386,6 +386,14 @@ static CFCharacterSetRef CreateCharacterSetFromArchive(NSCoder *coder)
+ 
+ @implementation NSMutableCharacterSet
+ 
++// Not the one of NSCharacterSet, whose set can't be changed: whatever was added to it was lost without a word.
++// Test: tests/nscharacterset-mutable-init.m
++- (id)init
++{
++    [self release];
++    return (id)CFCharacterSetCreateMutable(kCFAllocatorDefault);
++}
++
+ + (NSMutableCharacterSet *)characterSetWithContentsOfFile:(NSString *)path
+ {
+     return [[[NSCharacterSet characterSetWithContentsOfFile:path] mutableCopyWithZone:nil] autorelease];

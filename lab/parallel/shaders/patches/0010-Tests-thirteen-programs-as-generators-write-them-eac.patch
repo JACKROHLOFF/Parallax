@@ -1,0 +1,570 @@
+From 0416bef7679c22e0f9c55dc442eb69dd14042d00 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:39:28 +0000
+Subject: [PATCH] Tests: thirteen programs as generators write them, each the
+ same module as its plain form, and five that have to compile
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/normalize.cpp                               |  4 ++++
+ .../address_of_a_part.generated.metal           | 12 ++++++++++++
+ tests/equivalence/address_of_a_part.plain.metal | 14 ++++++++++++++
+ .../assigned_argument.generated.metal           | 10 ++++++++++
+ tests/equivalence/assigned_argument.plain.metal | 10 ++++++++++
+ .../buffer_of_a_whole_array.generated.metal     |  8 ++++++++
+ .../buffer_of_a_whole_array.plain.metal         | 10 ++++++++++
+ .../const_cast_is_its_operand.generated.metal   |  8 ++++++++
+ .../const_cast_is_its_operand.plain.metal       |  8 ++++++++
+ .../copy_of_a_braced_list.generated.metal       | 17 +++++++++++++++++
+ .../copy_of_a_braced_list.plain.metal           | 17 +++++++++++++++++
+ ...pointer_to_a_place_is_a_name.generated.metal | 11 +++++++++++
+ .../pointer_to_a_place_is_a_name.plain.metal    |  9 +++++++++
+ .../pointer_to_a_whole_array.generated.metal    | 14 ++++++++++++++
+ .../pointer_to_a_whole_array.plain.metal        | 14 ++++++++++++++
+ .../reference_to_a_pointer.generated.metal      |  6 ++++++
+ .../reference_to_a_pointer.plain.metal          |  6 ++++++
+ .../reset_with_empty_braces.generated.metal     | 11 +++++++++++
+ .../reset_with_empty_braces.plain.metal         | 11 +++++++++++
+ .../specialization_for_vectors.generated.metal  |  8 ++++++++
+ .../specialization_for_vectors.plain.metal      | 10 ++++++++++
+ .../threadgroup_reference.generated.metal       | 13 +++++++++++++
+ .../threadgroup_reference.plain.metal           | 13 +++++++++++++
+ .../void_expression_statements.generated.metal  | 11 +++++++++++
+ .../void_expression_statements.plain.metal      | 13 +++++++++++++
+ tests/probes/expr/matrices_compared.metal       |  9 +++++++++
+ .../helpers/colour_texture_read_as_depth.metal  | 10 ++++++++++
+ .../helpers/scoped_enum_in_a_template.metal     | 14 ++++++++++++++
+ .../helpers/stage_input_without_members.metal   |  9 +++++++++
+ .../probes/lvalue/open_ended_array_member.metal |  6 ++++++
+ 30 files changed, 316 insertions(+)
+ create mode 100644 tests/equivalence/address_of_a_part.generated.metal
+ create mode 100644 tests/equivalence/address_of_a_part.plain.metal
+ create mode 100644 tests/equivalence/assigned_argument.generated.metal
+ create mode 100644 tests/equivalence/assigned_argument.plain.metal
+ create mode 100644 tests/equivalence/buffer_of_a_whole_array.generated.metal
+ create mode 100644 tests/equivalence/buffer_of_a_whole_array.plain.metal
+ create mode 100644 tests/equivalence/const_cast_is_its_operand.generated.metal
+ create mode 100644 tests/equivalence/const_cast_is_its_operand.plain.metal
+ create mode 100644 tests/equivalence/copy_of_a_braced_list.generated.metal
+ create mode 100644 tests/equivalence/copy_of_a_braced_list.plain.metal
+ create mode 100644 tests/equivalence/pointer_to_a_place_is_a_name.generated.metal
+ create mode 100644 tests/equivalence/pointer_to_a_place_is_a_name.plain.metal
+ create mode 100644 tests/equivalence/pointer_to_a_whole_array.generated.metal
+ create mode 100644 tests/equivalence/pointer_to_a_whole_array.plain.metal
+ create mode 100644 tests/equivalence/reference_to_a_pointer.generated.metal
+ create mode 100644 tests/equivalence/reference_to_a_pointer.plain.metal
+ create mode 100644 tests/equivalence/reset_with_empty_braces.generated.metal
+ create mode 100644 tests/equivalence/reset_with_empty_braces.plain.metal
+ create mode 100644 tests/equivalence/specialization_for_vectors.generated.metal
+ create mode 100644 tests/equivalence/specialization_for_vectors.plain.metal
+ create mode 100644 tests/equivalence/threadgroup_reference.generated.metal
+ create mode 100644 tests/equivalence/threadgroup_reference.plain.metal
+ create mode 100644 tests/equivalence/void_expression_statements.generated.metal
+ create mode 100644 tests/equivalence/void_expression_statements.plain.metal
+ create mode 100644 tests/probes/expr/matrices_compared.metal
+ create mode 100644 tests/probes/helpers/colour_texture_read_as_depth.metal
+ create mode 100644 tests/probes/helpers/scoped_enum_in_a_template.metal
+ create mode 100644 tests/probes/helpers/stage_input_without_members.metal
+ create mode 100644 tests/probes/lvalue/open_ended_array_member.metal
+
+diff --git a/src/normalize.cpp b/src/normalize.cpp
+index 77bcd50a..5a3d26d5 100644
+--- a/src/normalize.cpp
++++ b/src/normalize.cpp
+@@ -1170,6 +1170,10 @@ private:
+ 				std::vector<StatementPtr> indexes;
+ 				const Place found = *Place::of(place);
+ 				for (size_t n = 0; n < found.indexes.size(); ++n) {
++					const Expression& index = **found.indexes[n];
++					if (index.kind == ExpressionKind::Identifier && index.name.find(".index") != std::string::npos) {
++						continue; // kept already, for the pointer that this one starts from
++					}
+ 					auto own = std::make_unique<Statement>();
+ 					own->kind = StatementKind::DeclarationStatement;
+ 					own->line = statements[i]->line;
+diff --git a/tests/equivalence/address_of_a_part.generated.metal b/tests/equivalence/address_of_a_part.generated.metal
+new file mode 100644
+index 00000000..f637edc4
+--- /dev/null
++++ b/tests/equivalence/address_of_a_part.generated.metal
+@@ -0,0 +1,12 @@
++// A helper that is given the address of a part of a variable is the one that is given the variable and names the part.
++#include <metal_stdlib>
++using namespace metal;
++struct Cell { uint n; float w[3]; };
++struct Shared { uint before; Cell cells[4]; };
++void add(threadgroup float* const w, thread uint* const n) { *w += 1.0f; *n = *n + 1u; }
++void twice(threadgroup Cell* const c, thread uint* const n) { add(&c->w[1], n); add(&(*c).w[1], n); }
++kernel void k(device float* out [[buffer(0)]], threadgroup Shared* shared [[threadgroup(0)]], uint i [[thread_index_in_threadgroup]]) {
++	uint2 counts = 0u;
++	twice(&shared->cells[i & 3u], &counts.x);
++	out[i] = shared->cells[i & 3u].w[1] + float(counts.x);
++}
+diff --git a/tests/equivalence/address_of_a_part.plain.metal b/tests/equivalence/address_of_a_part.plain.metal
+new file mode 100644
+index 00000000..84587577
+--- /dev/null
++++ b/tests/equivalence/address_of_a_part.plain.metal
+@@ -0,0 +1,14 @@
++// A helper that is given the address of a part of a variable is the one that is given the variable and names the part.
++#include <metal_stdlib>
++using namespace metal;
++struct Cell { uint n; float w[3]; };
++struct Shared { uint before; Cell cells[4]; };
++void twice(threadgroup Shared* const s, uint at, thread uint2* const n);
++void add(threadgroup Shared* const s, uint at, thread uint2* const n);
++void twice(threadgroup Shared* const s, uint at, thread uint2* const n) { add(s, at, n); add(s, at, n); }
++void add(threadgroup Shared* const s, uint at, thread uint2* const n) { s->cells[at].w[1] += 1.0f; (*n).x = (*n).x + 1u; }
++kernel void k(device float* out [[buffer(0)]], threadgroup Shared* shared [[threadgroup(0)]], uint i [[thread_index_in_threadgroup]]) {
++	uint2 counts = 0u;
++	twice(shared, i & 3u, &counts);
++	out[i] = shared->cells[i & 3u].w[1] + float(counts.x);
++}
+diff --git a/tests/equivalence/assigned_argument.generated.metal b/tests/equivalence/assigned_argument.generated.metal
+new file mode 100644
+index 00000000..c4972703
+--- /dev/null
++++ b/tests/equivalence/assigned_argument.generated.metal
+@@ -0,0 +1,10 @@
++// "f((t = v.yx))" for a reference assigns t and then gives it. Skia passes swizzles so.
++#include <metal_stdlib>
++using namespace metal;
++half fill(half a, thread half2& b, thread half3& c) { b = a; c.y = a; return b.x + c.z; }
++fragment half4 f(float4 at [[position]]) {
++	half4 v = half4(at);
++	half2 t; half3 s; half r;
++	v.w = ((r = fill(v.x, (t = v.yx), (s = v.zyx))), (v.yx = t), (v.zyx = s), r);
++	return v;
++}
+diff --git a/tests/equivalence/assigned_argument.plain.metal b/tests/equivalence/assigned_argument.plain.metal
+new file mode 100644
+index 00000000..e0e93edf
+--- /dev/null
++++ b/tests/equivalence/assigned_argument.plain.metal
+@@ -0,0 +1,10 @@
++// "f((t = v.yx))" for a reference assigns t and then gives it. Skia passes swizzles so.
++#include <metal_stdlib>
++using namespace metal;
++half fill(half a, thread half2& b, thread half3& c) { b = a; c.y = a; return b.x + c.z; }
++fragment half4 f(float4 at [[position]]) {
++	half4 v = half4(at);
++	half2 t; half3 s; half r;
++	v.w = ((r = (t = v.yx, s = v.zyx, fill(v.x, t, s))), (v.yx = t), (v.zyx = s), r);
++	return v;
++}
+diff --git a/tests/equivalence/buffer_of_a_whole_array.generated.metal b/tests/equivalence/buffer_of_a_whole_array.generated.metal
+new file mode 100644
+index 00000000..7d59a99d
+--- /dev/null
++++ b/tests/equivalence/buffer_of_a_whole_array.generated.metal
+@@ -0,0 +1,8 @@
++// "device array<T, N>* p" of an entry point points to a struct whose only member is that array; so does a helper's.
++#include <metal_stdlib>
++using namespace metal;
++float4 at(const constant array<float4, 8>* const table, uint i) { return (*table)[i]; }
++kernel void k(const constant array<float4, 8>* table [[buffer(0)]], device array<float4, 2>* out [[buffer(1)]], uint i [[thread_position_in_grid]]) {
++	(*out)[0] = at(table, i);
++	(*out)[1] = (*table)[1];
++}
+diff --git a/tests/equivalence/buffer_of_a_whole_array.plain.metal b/tests/equivalence/buffer_of_a_whole_array.plain.metal
+new file mode 100644
+index 00000000..aefdada2
+--- /dev/null
++++ b/tests/equivalence/buffer_of_a_whole_array.plain.metal
+@@ -0,0 +1,10 @@
++// "device array<T, N>* p" of an entry point points to a struct whose only member is that array; so does a helper's.
++#include <metal_stdlib>
++using namespace metal;
++struct Table { array<float4, 8> elements; };
++struct Out { array<float4, 2> elements; };
++float4 at(const constant Table* const table, uint i) { return (*table).elements[i]; }
++kernel void k(const constant Table* table [[buffer(0)]], device Out* out [[buffer(1)]], uint i [[thread_position_in_grid]]) {
++	(*out).elements[0] = at(table, i);
++	(*out).elements[1] = (*table).elements[1];
++}
+diff --git a/tests/equivalence/const_cast_is_its_operand.generated.metal b/tests/equivalence/const_cast_is_its_operand.generated.metal
+new file mode 100644
+index 00000000..2b22afcb
+--- /dev/null
++++ b/tests/equivalence/const_cast_is_its_operand.generated.metal
+@@ -0,0 +1,8 @@
++// const_cast only takes const away, so it is its operand. Tint fences a texture through one.
++#include <metal_stdlib>
++using namespace metal;
++kernel void k(texture2d<float, access::read_write> image [[texture(0)]], device float4* out [[buffer(0)]], uint2 at [[thread_position_in_grid]]) {
++	image.write(float4(1.0f), at);
++	const_cast<texture2d<float, access::read_write> thread &>(image).fence();
++	out[0] = image.read(at) + *const_cast<device float4*>(out + 1);
++}
+diff --git a/tests/equivalence/const_cast_is_its_operand.plain.metal b/tests/equivalence/const_cast_is_its_operand.plain.metal
+new file mode 100644
+index 00000000..9d84c9d2
+--- /dev/null
++++ b/tests/equivalence/const_cast_is_its_operand.plain.metal
+@@ -0,0 +1,8 @@
++// const_cast only takes const away, so it is its operand. Tint fences a texture through one.
++#include <metal_stdlib>
++using namespace metal;
++kernel void k(texture2d<float, access::read_write> image [[texture(0)]], device float4* out [[buffer(0)]], uint2 at [[thread_position_in_grid]]) {
++	image.write(float4(1.0f), at);
++	image.fence();
++	out[0] = image.read(at) + *(out + 1);
++}
+diff --git a/tests/equivalence/copy_of_a_braced_list.generated.metal b/tests/equivalence/copy_of_a_braced_list.generated.metal
+new file mode 100644
+index 00000000..fc0f425f
+--- /dev/null
++++ b/tests/equivalence/copy_of_a_braced_list.generated.metal
+@@ -0,0 +1,17 @@
++// "S({a, b})" copies an S made from the list. SPIRV-Cross writes every array constant so, one around another.
++#include <metal_stdlib>
++using namespace metal;
++template <typename T, size_t N> struct Array {
++	T elements[N ? N : 1];
++	thread T& operator[](size_t i) thread { return elements[i]; }
++	constexpr const thread T& operator[](size_t i) const thread { return elements[i]; }
++	device T& operator[](size_t i) device { return elements[i]; }
++	constexpr const device T& operator[](size_t i) const device { return elements[i]; }
++	constexpr const constant T& operator[](size_t i) const constant { return elements[i]; }
++};
++constant Array<float, 3> table = Array<float, 3>({ 1.0, 2.0, 3.0 });
++constant Array<Array<int, 2>, 2> nested = Array<Array<int, 2>, 2>({ Array<int, 2>({ 1, 2 }), Array<int, 2>({ 3, 4 }) });
++kernel void k(device float* out [[buffer(0)]], uint i [[thread_position_in_grid]]) {
++	Array<float, 2> own = Array<float, 2>({ table[i % 3u], float(nested[i & 1u][1]) });
++	out[i] = own[i & 1u] + float3({ 1.0, 2.0, 3.0 }).y;
++}
+diff --git a/tests/equivalence/copy_of_a_braced_list.plain.metal b/tests/equivalence/copy_of_a_braced_list.plain.metal
+new file mode 100644
+index 00000000..1a310280
+--- /dev/null
++++ b/tests/equivalence/copy_of_a_braced_list.plain.metal
+@@ -0,0 +1,17 @@
++// "S({a, b})" copies an S made from the list. SPIRV-Cross writes every array constant so, one around another.
++#include <metal_stdlib>
++using namespace metal;
++template <typename T, size_t N> struct Array {
++	T elements[N ? N : 1];
++	thread T& operator[](size_t i) thread { return elements[i]; }
++	constexpr const thread T& operator[](size_t i) const thread { return elements[i]; }
++	device T& operator[](size_t i) device { return elements[i]; }
++	constexpr const device T& operator[](size_t i) const device { return elements[i]; }
++	constexpr const constant T& operator[](size_t i) const constant { return elements[i]; }
++};
++constant Array<float, 3> table = { { 1.0, 2.0, 3.0 } };
++constant Array<Array<int, 2>, 2> nested = { { { { 1, 2 } }, { { 3, 4 } } } };
++kernel void k(device float* out [[buffer(0)]], uint i [[thread_position_in_grid]]) {
++	Array<float, 2> own = { { table[i % 3u], float(nested[i & 1u][1]) } };
++	out[i] = own[i & 1u] + float3{ 1.0, 2.0, 3.0 }.y;
++}
+diff --git a/tests/equivalence/pointer_to_a_place_is_a_name.generated.metal b/tests/equivalence/pointer_to_a_place_is_a_name.generated.metal
+new file mode 100644
+index 00000000..0857731e
+--- /dev/null
++++ b/tests/equivalence/pointer_to_a_place_is_a_name.generated.metal
+@@ -0,0 +1,11 @@
++// A pointer that is made from a place and never changed is another name for it, with its index kept from where it was made.
++#include <metal_stdlib>
++using namespace metal;
++struct Light { float4x4 world; float4 colour; };
++kernel void k(const constant array<Light, 4>* lights [[buffer(0)]], device float4* out [[buffer(1)]], uint i [[thread_position_in_grid]]) {
++	const constant array<Light, 4>* const all = lights;
++	const constant float4x4* const m = (&(*all)[i & 3u].world);
++	const constant float4* const column = (&(*m)[2]);
++	i = 0u;
++	out[0] = (*column) + (*m)[1] + (*all)[0].colour;
++}
+diff --git a/tests/equivalence/pointer_to_a_place_is_a_name.plain.metal b/tests/equivalence/pointer_to_a_place_is_a_name.plain.metal
+new file mode 100644
+index 00000000..6b49f152
+--- /dev/null
++++ b/tests/equivalence/pointer_to_a_place_is_a_name.plain.metal
+@@ -0,0 +1,9 @@
++// A pointer that is made from a place and never changed is another name for it, with its index kept from where it was made.
++#include <metal_stdlib>
++using namespace metal;
++struct Light { float4x4 world; float4 colour; };
++kernel void k(const constant array<Light, 4>* lights [[buffer(0)]], device float4* out [[buffer(1)]], uint i [[thread_position_in_grid]]) {
++	auto at = i & 3u;
++	i = 0u;
++	out[0] = (*lights)[at].world[2] + (*lights)[at].world[1] + (*lights)[0].colour;
++}
+diff --git a/tests/equivalence/pointer_to_a_whole_array.generated.metal b/tests/equivalence/pointer_to_a_whole_array.generated.metal
+new file mode 100644
+index 00000000..6dc1be7a
+--- /dev/null
++++ b/tests/equivalence/pointer_to_a_whole_array.generated.metal
+@@ -0,0 +1,14 @@
++// A helper's pointer to a whole array is a reference to it, and an entry point's is a pointer to a struct around it.
++#include <metal_stdlib>
++using namespace metal;
++uint sum(threadgroup array<uint, 4>* const p, thread array<uint, 4>* const q) {
++	(*p)[1] = 7u;
++	(*q)[2] += (*p)[0];
++	return (*p)[3] + (*q)[2];
++}
++kernel void k(device uint* out [[buffer(0)]], uint i [[thread_index_in_threadgroup]]) {
++	threadgroup array<uint, 4> shared;
++	array<uint, 4> own = {1u, 2u, 3u, 4u};
++	shared[i] = i;
++	out[i] = sum(&shared, &own) + own[2];
++}
+diff --git a/tests/equivalence/pointer_to_a_whole_array.plain.metal b/tests/equivalence/pointer_to_a_whole_array.plain.metal
+new file mode 100644
+index 00000000..a0f144ee
+--- /dev/null
++++ b/tests/equivalence/pointer_to_a_whole_array.plain.metal
+@@ -0,0 +1,14 @@
++// A helper's pointer to a whole array is a reference to it, and an entry point's is a pointer to a struct around it.
++#include <metal_stdlib>
++using namespace metal;
++uint sum(threadgroup array<uint, 4>& p, thread array<uint, 4>& q) {
++	p[1] = 7u;
++	q[2] += p[0];
++	return p[3] + q[2];
++}
++kernel void k(device uint* out [[buffer(0)]], uint i [[thread_index_in_threadgroup]]) {
++	threadgroup array<uint, 4> shared;
++	array<uint, 4> own = {1u, 2u, 3u, 4u};
++	shared[i] = i;
++	out[i] = sum(shared, own) + own[2];
++}
+diff --git a/tests/equivalence/reference_to_a_pointer.generated.metal b/tests/equivalence/reference_to_a_pointer.generated.metal
+new file mode 100644
+index 00000000..14bdbed0
+--- /dev/null
++++ b/tests/equivalence/reference_to_a_pointer.generated.metal
+@@ -0,0 +1,6 @@
++// A reference to a pointer that the helper does not assign is the pointer; __restrict and a thread result change nothing.
++#include <metal_stdlib>
++using namespace metal;
++struct Block { float4 v; Block device* next; };
++thread float4 read(device float4* const thread & p, const device float4* thread& q, uint i) { return p[i] + q[i]; }
++kernel void k(device float4* __restrict a [[buffer(0)]], const device float4* b [[buffer(1)]], device float4& __restrict c [[buffer(2)]], uint i [[thread_position_in_grid]]) { c = read(a, b, i); }
+diff --git a/tests/equivalence/reference_to_a_pointer.plain.metal b/tests/equivalence/reference_to_a_pointer.plain.metal
+new file mode 100644
+index 00000000..788ebc6c
+--- /dev/null
++++ b/tests/equivalence/reference_to_a_pointer.plain.metal
+@@ -0,0 +1,6 @@
++// A reference to a pointer that the helper does not assign is the pointer; __restrict and a thread result change nothing.
++#include <metal_stdlib>
++using namespace metal;
++struct Block { float4 v; Block device* next; };
++float4 read(device float4* const p, const device float4* q, uint i) { return p[i] + q[i]; }
++kernel void k(device float4* a [[buffer(0)]], const device float4* b [[buffer(1)]], device float4& c [[buffer(2)]], uint i [[thread_position_in_grid]]) { c = read(a, b, i); }
+diff --git a/tests/equivalence/reset_with_empty_braces.generated.metal b/tests/equivalence/reset_with_empty_braces.generated.metal
+new file mode 100644
+index 00000000..5dbb0228
+--- /dev/null
++++ b/tests/equivalence/reset_with_empty_braces.generated.metal
+@@ -0,0 +1,11 @@
++// "x = {}" is the zero of any type. naga clears threadgroup memory so.
++#include <metal_stdlib>
++using namespace metal;
++struct Pair { uint a; float2 b; };
++kernel void k(device float4* out [[buffer(0)]], uint i [[thread_index_in_threadgroup]]) {
++	threadgroup uint n;
++	threadgroup Pair p;
++	float4 v = 1.0f;
++	n = {}; p = {}; v = {};
++	out[i] = v + float(n) + p.b.x;
++}
+diff --git a/tests/equivalence/reset_with_empty_braces.plain.metal b/tests/equivalence/reset_with_empty_braces.plain.metal
+new file mode 100644
+index 00000000..41f79aed
+--- /dev/null
++++ b/tests/equivalence/reset_with_empty_braces.plain.metal
+@@ -0,0 +1,11 @@
++// "x = {}" is the zero of any type. naga clears threadgroup memory so.
++#include <metal_stdlib>
++using namespace metal;
++struct Pair { uint a; float2 b; };
++kernel void k(device float4* out [[buffer(0)]], uint i [[thread_index_in_threadgroup]]) {
++	threadgroup uint n;
++	threadgroup Pair p;
++	float4 v = 1.0f;
++	n = uint{}; p = Pair{}; v = float4{};
++	out[i] = v + float(n) + p.b.x;
++}
+diff --git a/tests/equivalence/specialization_for_vectors.generated.metal b/tests/equivalence/specialization_for_vectors.generated.metal
+new file mode 100644
+index 00000000..3531c46e
+--- /dev/null
++++ b/tests/equivalence/specialization_for_vectors.generated.metal
+@@ -0,0 +1,8 @@
++// A specialization for vec<T, N> is one for each length.
++#include <metal_stdlib>
++using namespace metal;
++template <typename F> struct Half;
++template <> struct Half<float> { public: using H = half; };
++template <uint N> struct Half<vec<float, N>> { using H = vec<half, N>; };
++template <typename F, typename H = typename Half<F>::H> F quantize(F value) { return F(H(value)); }
++kernel void k(device float3* v [[buffer(0)]], device float* w [[buffer(1)]], uint i [[thread_position_in_grid]]) { v[i] = quantize(v[i]); w[i] = quantize(w[i]); }
+diff --git a/tests/equivalence/specialization_for_vectors.plain.metal b/tests/equivalence/specialization_for_vectors.plain.metal
+new file mode 100644
+index 00000000..f268d432
+--- /dev/null
++++ b/tests/equivalence/specialization_for_vectors.plain.metal
+@@ -0,0 +1,10 @@
++// A specialization for vec<T, N> is one for each length.
++#include <metal_stdlib>
++using namespace metal;
++template <typename F> struct Half;
++template <> struct Half<float> { using H = half; };
++template <> struct Half<vec<float, 2>> { using H = vec<half, 2>; };
++template <> struct Half<vec<float, 3>> { using H = vec<half, 3>; };
++template <> struct Half<vec<float, 4>> { using H = vec<half, 4>; };
++template <typename F, typename H = typename Half<F>::H> F quantize(F value) { return F(H(value)); }
++kernel void k(device float3* v [[buffer(0)]], device float* w [[buffer(1)]], uint i [[thread_position_in_grid]]) { v[i] = quantize(v[i]); w[i] = quantize(w[i]); }
+diff --git a/tests/equivalence/threadgroup_reference.generated.metal b/tests/equivalence/threadgroup_reference.generated.metal
+new file mode 100644
+index 00000000..18cac819
+--- /dev/null
++++ b/tests/equivalence/threadgroup_reference.generated.metal
+@@ -0,0 +1,13 @@
++// "threadgroup T& r" of a helper and of an entry point is the pointer "threadgroup T* r". naga writes both.
++#include <metal_stdlib>
++using namespace metal;
++struct Pair { uint a; uint b; };
++void set(threadgroup uint& x, threadgroup Pair& p, uint v) { x = v; p.b = x + 1u; }
++kernel void k(device uint* out [[buffer(0)]], threadgroup uint& total [[threadgroup(0)]], uint i [[thread_index_in_threadgroup]]) {
++	threadgroup Pair pair;
++	threadgroup uint last;
++	set(last, pair, i);
++	total = pair.b;
++	total += last;
++	out[i] = total;
++}
+diff --git a/tests/equivalence/threadgroup_reference.plain.metal b/tests/equivalence/threadgroup_reference.plain.metal
+new file mode 100644
+index 00000000..ec3a477c
+--- /dev/null
++++ b/tests/equivalence/threadgroup_reference.plain.metal
+@@ -0,0 +1,13 @@
++// "threadgroup T& r" of a helper and of an entry point is the pointer "threadgroup T* r". naga writes both.
++#include <metal_stdlib>
++using namespace metal;
++struct Pair { uint a; uint b; };
++void set(threadgroup uint* x, threadgroup Pair* p, uint v) { *x = v; p->b = *x + 1u; }
++kernel void k(device uint* out [[buffer(0)]], threadgroup uint* total [[threadgroup(0)]], uint i [[thread_index_in_threadgroup]]) {
++	threadgroup Pair pair;
++	threadgroup uint last;
++	set(&last, &pair, i);
++	*total = pair.b;
++	*total += last;
++	out[i] = *total;
++}
+diff --git a/tests/equivalence/void_expression_statements.generated.metal b/tests/equivalence/void_expression_statements.generated.metal
+new file mode 100644
+index 00000000..eaad1a1c
+--- /dev/null
++++ b/tests/equivalence/void_expression_statements.generated.metal
+@@ -0,0 +1,11 @@
++// A comma or a condition whose value nothing takes is a list of statements or an if, so it can hold a call without a value.
++#include <metal_stdlib>
++using namespace metal;
++fragment float4 f(float4 at [[position]], texture2d<uint, access::write> image [[texture(0)]]) {
++	bool gone = false;
++	if (int(at.x) == 3)
++		gone = true, discard_fragment();
++	!gone ? (gone = true, discard_fragment()) : (void)0;
++	(gone ? ((void)0) : image.write(uint4(1u), uint2(at.xy)));
++	return at;
++}
+diff --git a/tests/equivalence/void_expression_statements.plain.metal b/tests/equivalence/void_expression_statements.plain.metal
+new file mode 100644
+index 00000000..db41e7f0
+--- /dev/null
++++ b/tests/equivalence/void_expression_statements.plain.metal
+@@ -0,0 +1,13 @@
++// A comma or a condition whose value nothing takes is a list of statements or an if, so it can hold a call without a value.
++#include <metal_stdlib>
++using namespace metal;
++fragment float4 f(float4 at [[position]], texture2d<uint, access::write> image [[texture(0)]]) {
++	bool gone = false;
++	if (int(at.x) == 3) {
++		gone = true;
++		discard_fragment();
++	}
++	if (!gone) { gone = true; discard_fragment(); } else { (void)0; }
++	if (gone) { (void)0; } else { image.write(uint4(1u), uint2(at.xy)); }
++	return at;
++}
+diff --git a/tests/probes/expr/matrices_compared.metal b/tests/probes/expr/matrices_compared.metal
+new file mode 100644
+index 00000000..3a8e7e09
+--- /dev/null
++++ b/tests/probes/expr/matrices_compared.metal
+@@ -0,0 +1,9 @@
++// EXPECT: valid
++// Two matrices are equal when every column is.
++#include <metal_stdlib>
++using namespace metal;
++kernel void k(const device float3x2* m [[buffer(0)]], device uint* out [[buffer(1)]]) {
++	const float3x2 a = m[0], b = m[1];
++	out[0] = a == b;
++	out[1] = a != b;
++}
+diff --git a/tests/probes/helpers/colour_texture_read_as_depth.metal b/tests/probes/helpers/colour_texture_read_as_depth.metal
+new file mode 100644
+index 00000000..8a2ce391
+--- /dev/null
++++ b/tests/probes/helpers/colour_texture_read_as_depth.metal
+@@ -0,0 +1,10 @@
++// EXPECT: valid
++// SPIRV-Cross compares through a texture that the shader also reads as a colour.
++#include <metal_stdlib>
++using namespace metal;
++template <typename T> static inline depth2d<T> depthOf(texture2d<T> t) { return reinterpret_cast<thread const depth2d<T> &>(t); }
++template <typename T> static inline depth2d_array<T> depthOf(texture2d_array<T> t) { return reinterpret_cast<thread const depth2d_array<T> &>(t); }
++fragment float4 f(float4 at [[position]], texture2d<float> shadow [[texture(0)]], texture2d_array<float> cascades [[texture(1)]], sampler s [[sampler(0)]]) {
++	const float lit = depthOf(shadow).sample_compare(s, at.xy, at.z) + depthOf(cascades).sample_compare(s, at.xy, 1u, at.z);
++	return shadow.sample(s, at.xy) * lit;
++}
+diff --git a/tests/probes/helpers/scoped_enum_in_a_template.metal b/tests/probes/helpers/scoped_enum_in_a_template.metal
+new file mode 100644
+index 00000000..a1efe351
+--- /dev/null
++++ b/tests/probes/helpers/scoped_enum_in_a_template.metal
+@@ -0,0 +1,14 @@
++// EXPECT: valid
++// A function template names the enumerators of an enum class. SPIRV-Cross swizzles textures so.
++#include <metal_stdlib>
++using namespace metal;
++enum class Pick : uint { none = 0, zero, red };
++template <typename T> inline T pick(vec<T, 4> x, T c, Pick p) {
++	switch (p) {
++		case Pick::none: return c;
++		case Pick::zero: return 0;
++		case Pick::red: return x.r;
++	}
++	return 0;
++}
++kernel void k(device float4* v [[buffer(0)]], uint i [[thread_position_in_grid]]) { v[i].x = pick(v[i], 2.0f, Pick(i & 3u)); }
+diff --git a/tests/probes/helpers/stage_input_without_members.metal b/tests/probes/helpers/stage_input_without_members.metal
+new file mode 100644
+index 00000000..244ca6e7
+--- /dev/null
++++ b/tests/probes/helpers/stage_input_without_members.metal
+@@ -0,0 +1,9 @@
++// EXPECT: valid
++// A stage input without members, as Skia writes for every shader that takes none: the value has the hidden member that
++// stands for the struct, and is its zero.
++#include <metal_stdlib>
++using namespace metal;
++struct In {};
++struct Out { float4 position [[position]]; };
++vertex Out v(In in [[stage_in]], uint i [[vertex_id]]) { Out out; out.position = float4(i); return out; }
++fragment float4 f(In in [[stage_in]]) { In copy = in; return float4(1.0f); }
+diff --git a/tests/probes/lvalue/open_ended_array_member.metal b/tests/probes/lvalue/open_ended_array_member.metal
+new file mode 100644
+index 00000000..ad5d543e
+--- /dev/null
++++ b/tests/probes/lvalue/open_ended_array_member.metal
+@@ -0,0 +1,6 @@
++// EXPECT: valid
++// "uint data[1]" at the end of a buffer's struct stands for as many as the buffer holds, so a literal index past it is one.
++#include <metal_stdlib>
++using namespace metal;
++struct Block { uint count; uint data[1]; };
++kernel void k(device Block& block [[buffer(0)]]) { block.data[3] = block.data[1] + block.count; }

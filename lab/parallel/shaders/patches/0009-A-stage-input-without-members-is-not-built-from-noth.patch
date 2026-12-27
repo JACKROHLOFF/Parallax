@@ -1,0 +1,25 @@
+From 24a312328742e48d9d4d3e115ae0931bfc2f12db Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:35:59 +0000
+Subject: [PATCH] A stage input without members is not built from nothing
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/sema/stage_entry.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/sema/stage_entry.cpp b/src/sema/stage_entry.cpp
+index 5874bc03..0df0c23a 100644
+--- a/src/sema/stage_entry.cpp
++++ b/src/sema/stage_entry.cpp
+@@ -224,7 +224,9 @@ void Emitter::loadStageInputs() {
+ 		_types.pointer(spirv::StorageClass::Function, structType),
+ 		{ static_cast<uint32_t>(spirv::StorageClass::Function) });
+ 	_builder.emit(spirv::OpStore, { local,
+-		_builder.emitTyped(spirv::OpCompositeConstruct, structType, fields) });
++		// A struct without members is declared with a hidden one, which no field here fills.
++		fields.empty() ? _types.zero(structType)
++			: _builder.emitTyped(spirv::OpCompositeConstruct, structType, fields) });
+ 
+ 	bindLocal(_stageIn->name, local, structType, _stageIn->type);
+ }

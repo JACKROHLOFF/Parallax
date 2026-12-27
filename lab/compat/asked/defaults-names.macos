@@ -1,0 +1,23 @@
+Unable to block on application (GetProcessPID() returned 18446744073709551016)
+suite own id: nil
+suite NSGlobalDomain: nil
+suite : another
+suite Apple Global Domain: another
+suite NSRegistrationDomain: another
+suite NSArgumentDomain: another
+suite org.example.x: another
+suite nil: another; init is standard 0; user made
+mine after removing: {
+}, named 0
+registration after removing: a 1, domain has it 1, named 1
+registration replaced: a (null) b 1, domain has a 0
+argument replaced: c (null) e 1
+empty: {
+} named 1
+nil registered
+raises Attempt to insert non-property list object NSDate for key bad
+raises Attempt to insert non-property list object {
+    1 = 2;
+} for key bad
+nil key set
+raises Attempt to insert non-property list object <NSObject: 0x100f

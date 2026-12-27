@@ -1,0 +1,34 @@
+{
+  "title": "Pictures and streams of the screen without a portal",
+  "repositories": [
+    {
+      "repo": "darling",
+      "folders": ["src/libpipewire", "src/frameworks/ScreenCaptureKit", "src/tools", "src/CMakeLists.txt", "tests/src"],
+      "commits": [
+        {
+          "message": "Screen capture: a direct way on Wayland and X11, always built",
+          "from": [{"patch": "rest-darling", "files": ["src/libpipewire/*", "src/CMakeLists.txt@libpipewire|screen_capture|PipeWire|PIPEWIRE"]}]
+        },
+        {
+          "message": "ScreenCaptureKit: single pictures, streams and the starting values of macOS",
+          "from": [{"patch": "documented-facts-darling", "files": ["src/frameworks/ScreenCaptureKit/*"]}, {"patch": "rest-darling", "files": ["tests/src/screencapturekit_declined.m"]}]
+        },
+        {
+          "message": "Add screencapture",
+          "from": [{"patch": "rest-darling", "files": ["src/tools/screencapture.m", "src/tools/CMakeLists.txt"]}]
+        }
+      ]
+    },
+    {
+      "repo": "darling-cocotron",
+      "folders": ["CoreGraphics", "tests"],
+      "commits": [
+        {
+          "message": "CoreGraphics: pictures of displays and display streams come from the shared screen capture",
+          "from": [{"patch": "names-for-applications-cocotron", "files": ["CoreGraphics/CGDirectDisplay.m", "CoreGraphics/CGDisplayStream.m", "CoreGraphics/CMakeLists.txt@SCREEN_CAPTURE|screen_capture", "CoreGraphics/CGSWindow.m@copyScreenPicture|ScreenPicture|_CGDisplayCopyPicture", "tests/screencapture-every-way.m"]}]
+        }
+      ]
+    }
+  ],
+  "tests": ["screencapture-every-way", "screencapturekit_declined"]
+}

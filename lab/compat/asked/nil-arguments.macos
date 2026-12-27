@@ -1,0 +1,53 @@
+macOS Version 27.3.1 (Build 26C91)
+bezier appendBezierPath: nil: 1
+bezier appendBezierPathWithPoints 0: 0
+paragraph setParagraphStyle: nil: 0
+text view setString: nil: raises NSInvalidArgumentException: *** -[NSTextView replaceCharactersInRange:withString:]: nil NSString given.
+text field setStringValue: nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: aString != nil
+text view insertText: nil: raises NSInvalidArgumentException: *** -[NSBigMutableString replaceCharactersInRange:withString:]: nil argument
+text view replaceCharacters nil: raises NSInvalidArgumentException: *** -[NSTextView replaceCharactersInRange:withString:]: nil NSString given.
+compression optionsByAddingOptions: nil: <NSUserInterfaceCompressionOptions: 0x…> identifiers = "{(     NSUserInterfaceCompressionOptionHideText )}"
+compression optionsByRemovingOptions: nil: 1
+compression containsOptions: nil: 1
+compression intersectsOptions: nil: 0
+colour colorWithCIColor: nil: raises NSInvalidArgumentException: *** nil colorspace argument in initWithColorSpace:components:count:headroom:
+colour colorWithCGColor: NULL: raises NSInvalidArgumentException: *** NULL CGColor argument in colorWithCGColor:.
+colour colorWithPatternImage: nil: Pattern color: (null)
+colour colorNamed: nil: nil
+image imageNamed: nil: nil
+image addRepresentation: nil: 0
+view addSubview: nil: 0
+view setSubviews: nil: raises NSInternalInconsistencyException: <NSView: 0x…>: invalid parameter not satisfying: newSubviews != nil
+view addTrackingArea: nil: 0
+view addConstraint: nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: [constraint isKindOfClass:[NSLayoutConstraint class]]
+view addConstraints: nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: [constraints isKindOfClass:[NSArray class]]
+view addGestureRecognizer: nil: raises NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+stack addArrangedSubview: nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: view
+split insertArrangedSubview nil: raises NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+menu addItem: nil: 0
+menu removeItem: nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: item != nil
+menu item title nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: aString != nil
+menu item initWithTitle: nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: aString != nil
+menu addItemWithTitle: nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: aString != nil
+button setTitle: nil: 
+button setAttributedTitle: nil: 
+pop-up addItemWithTitle: nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: aString != nil
+pop-up addItemsWithTitles: nil: 0
+combo addItemWithObjectValue: nil: raises NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+pasteboard writeObjects: nil: 1
+pasteboard setString: nil: 1
+pasteboard declareTypes: nil: 1
+table addTableColumn: nil: raises NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+table removeTableColumn: nil: 0
+table selectRowIndexes: nil: 0
+table reloadDataForRowIndexes: nil: raises NSInternalInconsistencyException: Invalid parameter not satisfying: rowIndexes != nil
+tab view addTabViewItem: nil: raises NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+toolbar delegate nil, insert nil: raises NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+font fontWithName: nil: nil
+font fontWithDescriptor: nil: nil
+workspace openURL: nil: 0
+workspace iconForFile: nil: 1
+text storage replaceCharacters nil: raises NSInvalidArgumentException: *** -[NSBigMutableString replaceCharactersInRange:withString:]: nil argument
+text storage setAttributedString: nil: raises NSInvalidArgumentException: *** -[NSBigMutableString replaceCharactersInRange:withString:]: nil argument
+layout manager addTextContainer: nil: raises NSInvalidArgumentException: *** -[__NSArrayM insertObject:atIndex:]: object cannot be nil
+RTF of 3000000 characters: 3000000

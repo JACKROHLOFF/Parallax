@@ -1,0 +1,164 @@
+The current graphics context, appearance, print operation... stays alive while who asked for it uses it
+
+A program takes the current context, sets another one, and sets the first one back. Between the two nothing held on to it any more:
+QIDIStudio (wxWidgets) died of it. macOS's getters hand out objects that live as long as the caller's autorelease pool.
+
+Test: tests/appkit-current-things.m looks for every pair +currentX / +setCurrentX in the runtime and asks each one.
+
+diff --git a/src/external/cocotron/AppKit/NSAnimation/NSAnimationContext.m b/src/external/cocotron/AppKit/NSAnimation/NSAnimationContext.m
+index 5ab8009..9391107 100644
+--- a/src/external/cocotron/AppKit/NSAnimation/NSAnimationContext.m
++++ b/src/external/cocotron/AppKit/NSAnimation/NSAnimationContext.m
+@@ -108,7 +108,7 @@ static NSMutableArray *NSAnimationContextStack(void) {
+ + (NSAnimationContext *) currentContext {
+     NSMutableArray *stack = NSAnimationContextStack();
+     if ([stack count] > 0)
+-        return [stack lastObject];
++        return [[[stack lastObject] retain] autorelease]; // endGrouping takes it off the stack
+     NSMutableDictionary *threadDictionary = [[NSThread currentThread] threadDictionary];
+     NSAnimationContext *context = [threadDictionary objectForKey: @"NSAnimationContext"];
+     if (context == nil) {
+diff --git a/src/external/cocotron/AppKit/NSAppearance.m b/src/external/cocotron/AppKit/NSAppearance.m
+index 89658b2..73f10a9 100644
+--- a/src/external/cocotron/AppKit/NSAppearance.m
++++ b/src/external/cocotron/AppKit/NSAppearance.m
+@@ -211,7 +211,7 @@ static BOOL isDarkAppearanceName(NSAppearanceName name) {
+         appearance = [NSApp effectiveAppearance];
+     if (appearance == nil)
+         appearance = [self appearanceNamed: NSAppearanceNameAqua];
+-    return appearance;
++    return [[appearance retain] autorelease]; // the caller may put it back after setting another one
+ }
+ 
+ + (NSAppearance *) currentAppearance {
+diff --git a/src/external/cocotron/AppKit/NSGraphicsContext.m b/src/external/cocotron/AppKit/NSGraphicsContext.m
+index f2d6cf4..899c6e4 100644
+--- a/src/external/cocotron/AppKit/NSGraphicsContext.m
++++ b/src/external/cocotron/AppKit/NSGraphicsContext.m
+@@ -181,9 +181,8 @@ NSMutableArray *NSCurrentFocusStack() {
+ }
+ 
+ + (NSGraphicsContext *) currentContext {
+-    NSGraphicsContext *current = _currentContext();
+-
+-    return current;
++    // A caller keeps it over setCurrentContext:, to put it back when its own drawing is done. The thread's dictionary may be the only owner.
++    return [[_currentContext() retain] autorelease];
+ }
+ 
+ + (void) setCurrentContext: (NSGraphicsContext *) context {
+diff --git a/src/external/cocotron/AppKit/NSOpenGL/NSOpenGLContext.m b/src/external/cocotron/AppKit/NSOpenGL/NSOpenGLContext.m
+index b93d2ad..6a19cb3 100644
+--- a/src/external/cocotron/AppKit/NSOpenGL/NSOpenGLContext.m
++++ b/src/external/cocotron/AppKit/NSOpenGL/NSOpenGLContext.m
+@@ -123,7 +123,8 @@ static inline void _clearCurrentContext() {
+ }
+ 
+ + (NSOpenGLContext *) currentContext {
+-    return _currentContext();
++    // A caller keeps it while another one is current, to put it back.
++    return [[_currentContext() retain] autorelease];
+ }
+ 
+ + (void) clearCurrentContext {
+diff --git a/src/external/cocotron/AppKit/NSPrintOperation.m b/src/external/cocotron/AppKit/NSPrintOperation.m
+index 6a9d423..1a95d89 100644
+--- a/src/external/cocotron/AppKit/NSPrintOperation.m
++++ b/src/external/cocotron/AppKit/NSPrintOperation.m
+@@ -73,7 +73,8 @@ static NSString *const NSPrintOperationCurrentKey = @"NSPrintOperationCurrent";
+ 
+ // Each thread has its own current operation.
+ + (NSPrintOperation *) currentOperation {
+-    return [[[NSThread currentThread] threadDictionary] objectForKey: NSPrintOperationCurrentKey];
++    NSPrintOperation *operation = [[[NSThread currentThread] threadDictionary] objectForKey: NSPrintOperationCurrentKey];
++    return [[operation retain] autorelease]; // the caller may put it back after setting another one
+ }
+ 
+ + (void) setCurrentOperation: (NSPrintOperation *) operation {
+diff --git a/src/external/cocotron/tests/appkit-current-things.m b/src/external/cocotron/tests/appkit-current-things.m
+new file mode 100644
+index 0000000..261a9ea
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-current-things.m
+@@ -0,0 +1,81 @@
++// "Remember what is current, set my own, work, put the old one back": what +currentX hands out has to live on when +setCurrentX: takes its place, also when the framework held the only reference.
++// Every class with such a pair is looked for in the runtime, so a new one is tested without being named here; one that this program can't make an object for is told.
++#import <AppKit/AppKit.h>
++#import <objc/message.h>
++#import <objc/runtime.h>
++#include <stdio.h>
++#include <string.h>
++
++static int gone;
++@interface Mark : NSObject
++@end
++@implementation Mark
++- (void) dealloc { gone++; [super dealloc]; }
++@end
++
++static id made(Class c) {
++    if (c == [NSGraphicsContext class]) {
++        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++        CGContextRef bitmap = CGBitmapContextCreate(NULL, 8, 8, 8, 32, space, kCGImageAlphaPremultipliedLast);
++        id context = [[NSGraphicsContext graphicsContextWithCGContext: bitmap flipped: NO] retain];
++        CGContextRelease(bitmap);
++        CGColorSpaceRelease(space);
++        return context;
++    }
++    if (c == [NSAppearance class]) return [[NSAppearance alloc] initWithAppearanceNamed: NSAppearanceNameAqua bundle: nil];
++    if (c == [NSPrintOperation class]) {
++        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(0, 0, 10, 10)] autorelease];
++        return [[NSPrintOperation printOperationWithView: view] retain];
++    }
++    return nil;
++}
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        int failures = 0, pairs = 0;
++        unsigned count = 0;
++        Class *all = objc_copyClassList(&count);
++        for (unsigned i = 0; i < count; i++) {
++            unsigned n = 0;
++            Method *methods = class_copyMethodList(object_getClass((id) all[i]), &n);
++            for (unsigned k = 0; k < n; k++) {
++                const char *set = sel_getName(method_getName(methods[k]));
++                if (strncmp(set, "setCurrent", 10) != 0 || strlen(set) > 60 || strchr(set, ':') != set + strlen(set) - 1) continue;
++                char get[64];
++                snprintf(get, sizeof get, "c%s", set + 4);
++                get[strlen(get) - 1] = 0;
++                if (!class_getClassMethod(all[i], sel_registerName(get))) continue;
++                pairs++;
++                id first = made(all[i]), second = made(all[i]);
++                if (first == nil || second == nil) {
++                    printf("not tested: +[%s %s], no object to set\n", class_getName(all[i]), get);
++                    continue;
++                }
++                static char key;
++                Mark *mark = [Mark new];
++                gone = 0;
++                objc_setAssociatedObject(first, &key, mark, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++                [mark release];
++                @autoreleasepool {
++                    ((void (*)(id, SEL, id)) objc_msgSend)(all[i], method_getName(methods[k]), first);
++                }
++                [first release];
++                BOOL held = gone == 0, lived;
++                @autoreleasepool {
++                    id got = ((id (*)(id, SEL)) objc_msgSend)(all[i], sel_registerName(get));
++                    ((void (*)(id, SEL, id)) objc_msgSend)(all[i], method_getName(methods[k]), second);
++                    lived = !held || (got != nil && gone == 0);
++                }
++                printf("%s: what +[%s %s] gave lives on when another one is set%s\n", lived ? "PASS" : "FAIL", class_getName(all[i]), get, held ? "" : " (somebody else holds it)");
++                failures += !lived;
++                ((void (*)(id, SEL, id)) objc_msgSend)(all[i], method_getName(methods[k]), nil);
++                [second release];
++            }
++            free(methods);
++        }
++        free(all);
++        printf("%d pairs, %d failures\n", pairs, failures);
++        return failures || pairs == 0;
++    }
++}

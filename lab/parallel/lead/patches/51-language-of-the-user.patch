@@ -1,0 +1,137 @@
+Language and region are in the user's own global preferences
+
+macOS's setup assistant puts AppleLanguages and AppleLocale there, and programs ask for them there: Qt 5 with CFPreferencesCopyValue (its list of
+languages was empty; MakeraCAM takes the first one and ended), others with `defaults read -g AppleLocale`. The launcher derives both from the
+host's locale, for all users of the prefix; a new home starts with a copy. A home whose global preferences are no longer the template's
+is left alone.
+
+-[NSUserDefaults persistentDomainForName: NSGlobalDomain] is that domain, and no longer a file named NSGlobalDomain.
+
+diff --git a/src/external/darlingserver/src/darlingserver.cpp b/src/external/darlingserver/src/darlingserver.cpp
+index 8af141f..ed44cee 100644
+--- a/src/external/darlingserver/src/darlingserver.cpp
++++ b/src/external/darlingserver/src/darlingserver.cpp
+@@ -118,6 +118,48 @@ static bool readUserDirsConfig(const char* home, std::string& contents)
+ 	return true;
+ }
+ 
++// The contents of a small file below a folder, without following links. False if there is none.
++static bool readBelow(int folder, const char* path, std::string& contents)
++{
++	contents.clear();
++	int fd = openat(folder, path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
++	if (fd < 0)
++		return false;
++
++	char buffer[4096];
++	ssize_t got;
++	while (contents.size() < 1024 * 1024 && (got = read(fd, buffer, sizeof(buffer))) > 0)
++		contents.append(buffer, got);
++	close(fd);
++	return true;
++}
++
++// The language and the region are in every macOS user's own global preferences: the setup assistant puts them there. Programs ask for them there
++// and nowhere else (Qt 5 with CFPreferencesCopyValue, others with `defaults read -g AppleLocale`). The launcher derives them from the host's
++// locale for all users of the prefix; a home whose global preferences are still those of the user template (one key with its default value), or
++// that has none, starts with a copy.
++static void copyGlobalPreferences(const char* prefix, int templateFd, int homeFd)
++{
++	static const char name[] = "Library/Preferences/.GlobalPreferences.plist";
++	std::string all, fresh, own;
++	int prefixFd = open(prefix, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
++	if (prefixFd < 0)
++		return;
++	bool known = readBelow(prefixFd, name, all) && !all.empty();
++	close(prefixFd);
++	if (!known || (readBelow(homeFd, name, own) && !(templateFd >= 0 && readBelow(templateFd, name, fresh) && own == fresh)))
++		return;
++
++	static const char temporary[] = "Library/Preferences/.GlobalPreferences.plist.new";
++	int to = openat(homeFd, temporary, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
++	if (to < 0)
++		return;
++	bool whole = write(to, all.data(), all.size()) == static_cast<ssize_t>(all.size());
++	close(to);
++	if (!whole || renameat(homeFd, temporary, homeFd, name) != 0)
++		unlinkat(homeFd, temporary, 0);
++}
++
+ void setupUserHome(const char* prefix, uid_t originalUID)
+ {
+ 	char buf[4096], buf2[4096];
+@@ -205,6 +247,7 @@ void setupUserHome(const char* prefix, uid_t originalUID)
+ 		DarlingServer::PrefixSetup::fillTree(templateFd, homeFd);
+ 	}
+ 	if (homeFd >= 0) {
++		copyGlobalPreferences(prefix, templateFd, homeFd);
+ 		close(homeFd);
+ 	}
+ 	if (templateFd >= 0) {
+diff --git a/src/external/foundation/src/NSUserDefaults.m b/src/external/foundation/src/NSUserDefaults.m
+index 6fefb33..db82b73 100644
+--- a/src/external/foundation/src/NSUserDefaults.m
++++ b/src/external/foundation/src/NSUserDefaults.m
+@@ -794,7 +794,13 @@ static void defaultsDidChange(void *context)
+     return [domains autorelease];
+ }
+ 
++// The preferences of every application have a name of their own in Core Foundation.
++static NSString *storedDomain(NSString *name) {
++    return [name isEqualToString:NSGlobalDomain] ? (NSString *) kCFPreferencesAnyApplication : name;
++}
++
+ - (NSDictionary *) persistentDomainForName: (NSString *) domainName {
++    domainName = storedDomain(domainName);
+     CFPreferencesDomainRef domain = _CFPreferencesStandardDomain((CFStringRef) domainName,
+         kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+     if (domain == NULL) {
+@@ -806,6 +812,7 @@ static void defaultsDidChange(void *context)
+ 
+ #if __BLOCKS__
+ - (void) setPersistentDomain: (NSDictionary *) domain forName: (NSString *) domainName {
++    domainName = storedDomain(domainName);
+     // Observers of the keys aren't told that a whole domain was replaced (macOS 27.3.1).
+     Telling nobody = { nil };
+     Telling *before = setTelling(&nobody);
+@@ -831,6 +838,7 @@ static void defaultsDidChange(void *context)
+ }
+ #else
+ - (void) setPersistentDomain: (NSDictionary *) domain forName: (NSString *) domainName {
++    domainName = storedDomain(domainName);
+     // Observers of the keys aren't told that a whole domain was replaced (macOS 27.3.1).
+     Telling nobody = { nil };
+     Telling *before = setTelling(&nobody);
+diff --git a/src/external/foundation/tests/nsuserdefaults-global-domain.m b/src/external/foundation/tests/nsuserdefaults-global-domain.m
+new file mode 100644
+index 0000000..d1323ff
+--- /dev/null
++++ b/src/external/foundation/tests/nsuserdefaults-global-domain.m
+@@ -0,0 +1,27 @@
++// Copyright (C) 2026 Darling Developers
++//
++// The global domain has the user's language and region: every macOS user has them there, from the setup assistant. Qt 5 asks for them with
++// CFPreferencesCopyValue, others with -persistentDomainForName: or `defaults read -g AppleLocale`.
++// Build: clang -framework Foundation nsuserdefaults-global-domain.m (no ARC)
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++
++int main(void) {
++    @autoreleasepool {
++        int failures = 0;
++        NSArray *languages = [(id) CFPreferencesCopyValue(CFSTR("AppleLanguages"), kCFPreferencesAnyApplication, kCFPreferencesCurrentUser,
++                                                          kCFPreferencesAnyHost) autorelease];
++        NSString *locale = [(id) CFPreferencesCopyValue(CFSTR("AppleLocale"), kCFPreferencesAnyApplication, kCFPreferencesCurrentUser,
++                                                        kCFPreferencesAnyHost) autorelease];
++        NSDictionary *domain = [[NSUserDefaults standardUserDefaults] persistentDomainForName: NSGlobalDomain];
++        printf("languages %s, locale %s, the domain has %s\n", [[languages componentsJoinedByString: @" "] UTF8String], [locale UTF8String],
++               [[domain objectForKey: @"AppleLocale"] UTF8String]);
++        failures += [languages count] == 0;
++        failures += [locale length] == 0;
++        failures += ![[domain objectForKey: @"AppleLocale"] isEqual: locale];
++        failures += ![[domain objectForKey: @"AppleLanguages"] isEqual: languages];
++        if (failures == 0)
++            printf("PASS nsuserdefaults-global-domain\n");
++        return failures != 0;
++    }
++}

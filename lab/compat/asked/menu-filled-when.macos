@@ -1,0 +1,8 @@
+# macOS 27.3.1, arm64, as an app in front (/usr/bin/open)
+after launching                                              2 items, fill no
+with a window                                                4 items, fill no
+after -update of another menu                                22 items, fill yes
+after -update of the main menu                               22 items, fill yes
+after -update of the Window menu                             22 items, fill yes
+after a key equivalent that nothing has                      22 items, fill yes
+# the same started from a terminal, not in front: 2, 4, 4, 4, 4, 4 items, fill no

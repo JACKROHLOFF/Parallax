@@ -1,0 +1,211 @@
+# macOS 27.3, arm64, stamped as built with the SDK of macOS 15
+== Short / 1 buttons: window {260, 176} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 176}}
+    _NSAlertImageView {{98, 92}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 60}, {220, 16}} "Short" .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSTextField {{20, 172}, {4, 16}} "" .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {4, 16}}
+    NSStackView {{16, 16}, {228, 28}}
+      _NSAlertButton {{0, 0}, {228, 28}} "OK" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{105, 6}, {18.5, 16}}
+== Short / 1 buttons: window {260, 202} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 202}}
+    _NSAlertImageView {{98, 118}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 86}, {220, 16}} "Short" .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSTextField {{20, 60}, {220, 16}} "Some words more." .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSStackView {{16, 16}, {228, 28}}
+      _NSAlertButton {{0, 0}, {228, 28}} "OK" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{105, 6}, {18.5, 16}}
+== Do you want to save? / 2 buttons: window {260, 202} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 202}}
+    _NSAlertImageView {{98, 118}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 86}, {220, 16}} "Do you want to save?" .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSTextField {{20, 60}, {220, 16}} "Some words more." .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSStackView {{16, 16}, {228, 28}}
+      _NSAlertButton {{0, 0}, {110, 28}} "Cancel" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key escape
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{34, 6}, {42, 16}}
+      _NSAlertButton {{118, 0}, {110, 28}} "Save" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{40.5, 6}, {29.5, 16}}
+== Do you want to save? / 3 buttons: window {260, 270} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 270}}
+    _NSAlertImageView {{98, 186}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 154}, {220, 16}} "Do you want to save?" .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSTextField {{20, 128}, {220, 16}} "Some words more." .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSStackView {{16, 16}, {228, 96}}
+      _NSAlertButton {{0, 68}, {228, 28}} "Save" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{99.5, 6}, {29.5, 16}}
+      _NSAlertButton {{0, 34}, {228, 28}} "Don't Save" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key -
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{81, 6}, {66, 16}}
+      _NSAlertButton {{0, 0}, {228, 28}} "Cancel" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key escape
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{93, 6}, {42, 16}}
+== Four / 4 buttons: window {260, 278} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 278}}
+    _NSAlertImageView {{98, 194}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 162}, {220, 16}} "Four" .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSTextField {{20, 172}, {4, 16}} "" .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {4, 16}}
+    NSStackView {{16, 16}, {228, 130}}
+      _NSAlertButton {{0, 102}, {228, 28}} "One" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{101.5, 6}, {25, 16}}
+      _NSAlertButton {{0, 68}, {228, 28}} "Two" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key -
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{101.5, 6}, {25, 16}}
+      _NSAlertButton {{0, 34}, {228, 28}} "Three" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key -
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{96.5, 6}, {35.5, 16}}
+      _NSAlertButton {{0, 0}, {228, 28}} "Four" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key -
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{100.5, 6}, {27.5, 16}}
+== long / 2 buttons: window {260, 364} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 364}}
+    _NSAlertImageView {{20, 280}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 184}, {220, 80}} "This is a longer text that has to be broken into several lines, because it says in detail what happened, what it means and what can be done about it now." .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 80}}
+    NSTextField {{20, 94}, {220, 80}} "This is a longer text that has to be broken into several lines, because it says in detail what happened, what it means and what can be done about it now." .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 80}}
+    NSStackView {{16, 16}, {228, 62}}
+      _NSAlertButton {{0, 34}, {228, 28}} "Move to the Trash Immediately" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{21, 6}, {186, 16}}
+      _NSAlertButton {{0, 0}, {228, 28}} "Cancel and Keep Everything" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key -
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {228, 28}}
+          SwiftUI.CGDrawingView {{29, 6}, {170, 16}}
+== help / 2 buttons: window {260, 202} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 202}}
+    _NSAlertImageView {{20, 118}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 86}, {220, 16}} "help" .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSTextField {{20, 60}, {220, 16}} "Some words more." .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSButton {{220, 162}, {28, 28}} "" .SFNS-Regular 13.0 align 1 size 3 bezel 9 key -
+      _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {28, 28}}
+        SwiftUI._NSGraphicsView {{0, 0}, {28, 28}}
+        SwiftUI._NSGraphicsView {{0, 0}, {28, 28}}
+        SwiftUI._NSGraphicsView {{10.5, 8}, {7.5, 12.5}}
+    NSStackView {{16, 16}, {228, 28}}
+      _NSAlertButton {{0, 0}, {110, 28}} "Cancel" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key escape
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{34, 6}, {42, 16}}
+      _NSAlertButton {{118, 0}, {110, 28}} "OK" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{46, 6}, {18.5, 16}}
+== suppress / 2 buttons: window {260, 234} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 234}}
+    _NSAlertImageView {{20, 150}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 118}, {220, 16}} "suppress" .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSTextField {{20, 92}, {220, 16}} "Some words more." .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSButton {{22, 60}, {116, 16}} "Don’t ask again" .SFNS-Regular 13.0 align 4 size 0 bezel 2 key -
+      _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {116, 16}}
+        SwiftUI._NSGraphicsView {{0, 0}, {16, 16}}
+        SwiftUI.CGDrawingView {{22, 0}, {94, 16}}
+    NSStackView {{16, 16}, {228, 28}}
+      _NSAlertButton {{0, 0}, {110, 28}} "Cancel" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key escape
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{34, 6}, {42, 16}}
+      _NSAlertButton {{118, 0}, {110, 28}} "OK" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{46, 6}, {18.5, 16}}
+== accessory / 2 buttons: window {260, 242} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 242}}
+    _NSAlertImageView {{20, 158}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 126}, {220, 16}} "accessory" .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSTextField {{20, 100}, {220, 16}} "Some words more." .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSView {{30, 60}, {200, 24}}
+      NSTextField {{0, 0}, {200, 24}} "" .AppleSystemUIFont 13.0 align 0 size 0
+        _TtGC6AppKit18_NSCoreHostingViewVS_15AppKitTextField_ {{0, 0}, {200, 24}}
+          SwiftUI._NSGraphicsView {{0, 0}, {200, 24}}
+          SwiftUI._NSGraphicsView {{0, 0}, {200, 24}}
+        AppKit.NSSimpleLabel {{4, 4}, {192, 16}}
+    NSStackView {{16, 16}, {228, 28}}
+      _NSAlertButton {{0, 0}, {110, 28}} "Cancel" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key escape
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{34, 6}, {42, 16}}
+      _NSAlertButton {{118, 0}, {110, 28}} "OK" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{46, 6}, {18.5, 16}}
+== critical / 2 buttons: window {260, 202} style 0x1200108001 title 1
+  _NSAlertContentView {{0, 0}, {260, 202}}
+    _NSAlertImageView {{98, 118}, {64, 64}} "" (null) 0.0 align 0 size 0
+      _NSImageViewSimpleImageView {{0, 0}, {64, 64}}
+    NSTextField {{20, 86}, {220, 16}} "critical" .SFNS-Bold 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSTextField {{20, 60}, {220, 16}} "Some words more." .SFNS-Regular 13.0 align 4 size 0
+      _TtC6AppKitP33_72EBFCF981BE77E1C6F26FD717D0893922NSTextFieldSimpleLabel {{0, 0}, {220, 16}}
+    NSStackView {{16, 16}, {228, 28}}
+      _NSAlertButton {{0, 0}, {110, 28}} "Cancel" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key escape
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{34, 6}, {42, 16}}
+      _NSAlertButton {{118, 0}, {110, 28}} "Delete" .SFNS-Regular 13.0 align 1 size 3 bezel 1 key return
+        _TtGC6AppKit18_NSCoreHostingViewVS_12AppKitButton_ {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI._NSGraphicsView {{0, 0}, {110, 28}}
+          SwiftUI.CGDrawingView {{35.5, 6}, {39.5, 16}}

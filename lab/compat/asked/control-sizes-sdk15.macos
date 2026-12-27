@@ -1,0 +1,136 @@
+# macOS 27.3, arm64, stamped as built with the SDK of macOS 15
+button push mini: own 44 x 13, fitting 48 x 16, insets 1 2 2 2, baseline 4 from the top 9, hugging 250 750, after sizeToFit 48 x 16
+button flexible push mini: own 44 x 14, fitting 48 x 18, insets 2 2 2 2, baseline 3.5 from the top 10.5, hugging 250 250, after sizeToFit 48 x 18
+button toolbar mini: own 40 x 13, fitting 42 x 16, insets 1 1 2 1, baseline 4 from the top 9, hugging 250 750, after sizeToFit 42 x 16
+button help mini: own 13 x 13, fitting 16 x 17, insets 2 1 2 2, baseline 4 from the top 9, hugging 750 750, after sizeToFit 16 x 17
+button circular mini: own 13 x 13, fitting 19 x 19, insets 3 3 3 3, baseline 3 from the top 10, hugging 750 750, after sizeToFit 19 x 19
+button inline mini: own 47 x 18, fitting 47 x 18, insets 0 0 0 0, baseline 5 from the top 13, hugging 250 250, after sizeToFit 47 x 18
+button accessory bar mini: own 44 x 14, fitting 44 x 15, insets 0 0 1 0, baseline 4 from the top 10, hugging 250 750, after sizeToFit 44 x 15
+button accessory bar action mini: own 44 x 14, fitting 44 x 15, insets 0 0 1 0, baseline 4 from the top 10, hugging 250 750, after sizeToFit 44 x 15
+button small square mini: own 36 x 15, fitting 36 x 17, insets 1 0 1 0, baseline 4 from the top 11, hugging 250 250, after sizeToFit 36 x 17
+button disclosure mini: own 13 x 13, fitting 13 x 13, insets 0 0 0 0, baseline 3 from the top 10, hugging 750 750, after sizeToFit 13 x 13
+button push disclosure mini: own 13 x 13, fitting 19 x 16, insets 1 3 2 3, baseline 4 from the top 9, hugging 750 750, after sizeToFit 19 x 16
+checkbox mini: own 46 x 11, fitting 46 x 11, insets 0 0 0 0, baseline 2 from the top 9, hugging 250 250, after sizeToFit 46 x 11
+radio button mini: own 43 x 11, fitting 43 x 11, insets 0 0 0 0, baseline 2 from the top 9, hugging 250 250, after sizeToFit 43 x 11
+label mini: own 24 x 11, fitting 28 x 11, insets 0 2 0 2, baseline 2 from the top 10, hugging 251 750, after sizeToFit 28 x 11
+wrapping label mini: own 24 x 11, fitting 28 x 11, insets 0 2 0 2, baseline 2 from the top 10, hugging 250 750, after sizeToFit 28 x 11
+text field mini: own -1 x 15, fitting 0 x 15, insets 0 0 0 0, baseline 4 from the top 12, hugging 250 750, after sizeToFit 27 x 15
+empty text field mini: own -1 x 16, fitting 0 x 16, insets 0 0 0 0, baseline 4 from the top 12, hugging 250 750, after sizeToFit 8 x 16
+secure field mini: own -1 x 16, fitting 0 x 16, insets 0 0 0 0, baseline 4 from the top 12, hugging 250 750, after sizeToFit 8 x 16
+search field mini: own -1 x 17, fitting 0 x 17, insets 0 0 0 0, baseline 4 from the top 13, hugging 250 750, after sizeToFit 81.5 x 17
+pop-up button mini: own 40 x 13, fitting 45 x 16, insets 1 2 2 3, baseline 3 from the top 10, hugging 250 750, after sizeToFit 111 x 16
+combo box mini: own -1 x 13, fitting 4 x 15, insets 1 1 1 3, baseline 2 from the top 11, hugging 250 750, after sizeToFit 48 x 15
+segmented mini: own 53 x 15, fitting 55 x 16, insets 0 1 1 1, baseline 4 from the top 11, hugging 250 750, after sizeToFit 55 x 16
+slider mini: own -1 x 13, fitting 4 x 17, insets 2 2 2 2, baseline 3 from the top 10, hugging 250 750, after sizeToFit 100 x 17
+slider with ticks mini: own -1 x 13, fitting 4 x 17, insets 2 2 2 2, baseline 3 from the top 10, hugging 250 750, after sizeToFit 100 x 17
+circular slider mini: own 24 x 24, fitting 28 x 30, insets 3 2 3 2, baseline 0 from the top 0, hugging 750 750, after sizeToFit 28 x 30
+stepper mini: own 9 x 13, fitting 13 x 18, insets 2 2 3 2, baseline 3.5 from the top 9.5, hugging 750 750, after sizeToFit 13 x 18
+switch mini: own 38 x 22, fitting 42 x 25, insets 1 2 2 2, baseline 8 from the top 14, hugging 750 750, after sizeToFit 42 x 25
+bar mini: own -1 x 12, fitting 0 x 12, insets 0 0 0 0, baseline 3 from the top 9, hugging 250 750, after sizeToFit 100 x 12
+spinner mini: own 10 x 10, fitting 10 x 10, insets 0 0 0 0, baseline 2 from the top 8, hugging 750 750, after sizeToFit 10 x 10
+level indicator mini: own -1 x 16, fitting 0 x 18, insets 0 0 2 0, baseline 0 from the top 16, hugging 250 750, after sizeToFit 100 x 18
+date picker mini: own 130.5 x 18, fitting 133 x 18, insets 0 0 0 2, baseline 5.5 from the top 12.5, hugging 250 750, after sizeToFit 132.5 x 18
+colour well mini: own 38 x 17, fitting 44 x 21, insets 2 3 2 3, baseline 6 from the top 11, hugging 250 250, after sizeToFit 44 x 21
+token field mini: own -1 x 15, fitting 0 x 15, insets 0 0 0 0, baseline 4 from the top 11, hugging 250 750, after sizeToFit 11 x 15
+button push small: own 51 x 16, fitting 63 x 27, insets 4 6 7 6, baseline 4 from the top 12, hugging 250 750, after sizeToFit 63 x 27
+button flexible push small: own 51 x 16, fitting 57 x 23, insets 3 3 4 3, baseline 4 from the top 12, hugging 250 250, after sizeToFit 57 x 23
+button toolbar small: own 47 x 16, fitting 49 x 19, insets 1 1 2 1, baseline 5 from the top 11, hugging 250 750, after sizeToFit 49 x 19
+button help small: own 16 x 16, fitting 18 x 19, insets 1 1 2 1, baseline 4 from the top 12, hugging 750 750, after sizeToFit 18 x 19
+button circular small: own 16 x 16, fitting 22 x 22, insets 3 3 3 3, baseline 4 from the top 12, hugging 750 750, after sizeToFit 22 x 22
+button inline small: own 47 x 18, fitting 47 x 18, insets 0 0 0 0, baseline 5 from the top 13, hugging 250 250, after sizeToFit 47 x 18
+button accessory bar small: own 49 x 16, fitting 49 x 17, insets 0 0 1 0, baseline 4 from the top 12, hugging 250 750, after sizeToFit 49 x 17
+button accessory bar action small: own 49 x 16, fitting 49 x 17, insets 0 0 1 0, baseline 4 from the top 12, hugging 250 750, after sizeToFit 49 x 17
+button small square small: own 41 x 18, fitting 41 x 20, insets 1 0 1 0, baseline 5 from the top 13, hugging 250 250, after sizeToFit 41 x 20
+button disclosure small: own 13 x 13, fitting 13 x 13, insets 0 0 0 0, baseline 2.5 from the top 10.5, hugging 750 750, after sizeToFit 13 x 13
+button push disclosure small: own 16 x 16, fitting 24 x 21, insets 2 4 3 4, baseline 4 from the top 12, hugging 750 750, after sizeToFit 24 x 21
+checkbox small: own 54 x 14, fitting 55 x 16, insets 1 1 1 0, baseline 3 from the top 11, hugging 250 250, after sizeToFit 55 x 16
+radio button small: own 50 x 14, fitting 51 x 15, insets 0.5 1 0.5 0, baseline 3 from the top 11, hugging 250 250, after sizeToFit 51 x 15
+label small: own 28.5 x 14, fitting 33 x 14, insets 0 2 0 2, baseline 3 from the top 11, hugging 251 750, after sizeToFit 32.5 x 14
+wrapping label small: own 28.5 x 14, fitting 33 x 14, insets 0 2 0 2, baseline 3 from the top 11, hugging 250 750, after sizeToFit 32.5 x 14
+text field small: own -1 x 19, fitting 0 x 19, insets 0 0 0 0, baseline 5 from the top 14, hugging 250 750, after sizeToFit 30 x 19
+empty text field small: own -1 x 19, fitting 0 x 19, insets 0 0 0 0, baseline 5 from the top 14, hugging 250 750, after sizeToFit 8 x 19
+secure field small: own -1 x 19, fitting 0 x 19, insets 0 0 0 0, baseline 5 from the top 14, hugging 250 750, after sizeToFit 8 x 19
+search field small: own -1 x 19, fitting 0 x 19, insets 0 0 0 0, baseline 5 from the top 14, hugging 250 750, after sizeToFit 89.5 x 19
+pop-up button small: own 47 x 16, fitting 55 x 22, insets 2 4 4 4, baseline 4 from the top 12, hugging 250 750, after sizeToFit 121 x 22
+combo box small: own -1 x 16, fitting 3 x 19, insets 1 1 2 2, baseline 4 from the top 12, hugging 250 750, after sizeToFit 54 x 19
+segmented small: own 65 x 18, fitting 69 x 21, insets 1 2 2 2, baseline 5 from the top 13, hugging 250 750, after sizeToFit 69 x 21
+slider small: own -1 x 16, fitting 4 x 20, insets 2 2 2 2, baseline 4 from the top 12, hugging 250 750, after sizeToFit 100 x 20
+slider with ticks small: own -1 x 16, fitting 4 x 20, insets 2 2 2 2, baseline 4 from the top 12, hugging 250 750, after sizeToFit 100 x 20
+circular slider small: own 18 x 18, fitting 18 x 20, insets 1 0 1 0, baseline 0 from the top 0, hugging 750 750, after sizeToFit 18 x 20
+stepper small: own 11 x 16, fitting 15 x 22, insets 2 2 4 2, baseline 4 from the top 12, hugging 750 750, after sizeToFit 15 x 22
+switch small: own 38 x 22, fitting 42 x 25, insets 1 2 2 2, baseline 7 from the top 15, hugging 750 750, after sizeToFit 42 x 25
+bar small: own -1 x 12, fitting 0 x 12, insets 0 0 0 0, baseline 2 from the top 10, hugging 250 750, after sizeToFit 100 x 12
+spinner small: own 16 x 16, fitting 16 x 16, insets 0 0 0 0, baseline 4 from the top 12, hugging 750 750, after sizeToFit 16 x 16
+level indicator small: own -1 x 16, fitting 0 x 18, insets 0 0 2 0, baseline 0 from the top 16, hugging 250 750, after sizeToFit 100 x 18
+date picker small: own 155 x 20, fitting 157 x 22, insets 2 0 0 2, baseline 6 from the top 14, hugging 250 750, after sizeToFit 157 x 22
+colour well small: own 38 x 20, fitting 44 x 24, insets 2 3 2 3, baseline 7 from the top 13, hugging 250 250, after sizeToFit 44 x 24
+token field small: own -1 x 19, fitting 0 x 19, insets 0 0 0 0, baseline 5 from the top 14, hugging 250 750, after sizeToFit 12 x 19
+button push regular: own 61 x 20, fitting 75 x 32, insets 5 7 7 7, baseline 6 from the top 14, hugging 250 750, after sizeToFit 75 x 32
+button flexible push regular: own 61 x 20, fitting 67 x 27, insets 3 3 4 3, baseline 5 from the top 15, hugging 250 250, after sizeToFit 67 x 27
+button toolbar regular: own 55 x 20, fitting 57 x 23, insets 1 1 2 1, baseline 6 from the top 14, hugging 250 750, after sizeToFit 57 x 23
+button help regular: own 20 x 20, fitting 25 x 25, insets 1 3 4 2, baseline 6 from the top 14, hugging 750 750, after sizeToFit 25 x 25
+button circular regular: own 20 x 20, fitting 26 x 26, insets 3 3 3 3, baseline 5 from the top 15, hugging 750 750, after sizeToFit 26 x 26
+button inline regular: own 47 x 18, fitting 47 x 18, insets 0 0 0 0, baseline 5 from the top 13, hugging 250 250, after sizeToFit 47 x 18
+button accessory bar regular: own 55 x 18, fitting 55 x 19, insets 0 0 1 0, baseline 5 from the top 13, hugging 250 750, after sizeToFit 55 x 19
+button accessory bar action regular: own 55 x 18, fitting 55 x 19, insets 0 0 1 0, baseline 5 from the top 13, hugging 250 750, after sizeToFit 55 x 19
+button small square regular: own 47 x 20, fitting 47 x 22, insets 1 0 1 0, baseline 5 from the top 15, hugging 250 250, after sizeToFit 47 x 22
+button disclosure regular: own 13 x 13, fitting 13 x 13, insets 0 0 0 0, baseline 1.5 from the top 11.5, hugging 750 750, after sizeToFit 13 x 13
+button push disclosure regular: own 20 x 20, fitting 28 x 26, insets 3 4 3 4, baseline 6 from the top 14, hugging 750 750, after sizeToFit 28 x 26
+checkbox regular: own 63 x 16, fitting 65 x 18, insets 1 2 1 0, baseline 3 from the top 13, hugging 250 250, after sizeToFit 65 x 18
+radio button regular: own 59 x 16, fitting 61 x 18, insets 1 2 1 0, baseline 3 from the top 13, hugging 250 250, after sizeToFit 61 x 18
+label regular: own 33 x 16, fitting 37 x 16, insets 0 2 0 2, baseline 3 from the top 13, hugging 251 750, after sizeToFit 37 x 16
+wrapping label regular: own 33 x 16, fitting 37 x 16, insets 0 2 0 2, baseline 3 from the top 13, hugging 250 750, after sizeToFit 37 x 16
+text field regular: own -1 x 21, fitting 0 x 21, insets 0 0 0 0, baseline 6 from the top 15, hugging 250 750, after sizeToFit 34 x 21
+empty text field regular: own -1 x 21, fitting 0 x 21, insets 0 0 0 0, baseline 6 from the top 15, hugging 250 750, after sizeToFit 8 x 21
+secure field regular: own -1 x 21, fitting 0 x 21, insets 0 0 0 0, baseline 6 from the top 15, hugging 250 750, after sizeToFit 8 x 21
+search field regular: own -1 x 22, fitting 0 x 22, insets 0 0 0 0, baseline 6 from the top 16, hugging 250 750, after sizeToFit 99.5 x 22
+pop-up button regular: own 59 x 20, fitting 66 x 25, insets 1 3 4 4, baseline 6 from the top 14, hugging 250 750, after sizeToFit 130 x 25
+combo box regular: own -1 x 20, fitting 4 x 23, insets 1 1 2 3, baseline 5 from the top 15, hugging 250 750, after sizeToFit 67 x 23
+segmented regular: own 75 x 22, fitting 79 x 24, insets 1 2 1 2, baseline 7 from the top 15, hugging 250 750, after sizeToFit 79 x 24
+slider regular: own -1 x 20, fitting 4 x 28, insets 2 2 6 2, baseline 6 from the top 14, hugging 250 750, after sizeToFit 100 x 28
+slider with ticks regular: own -1 x 20, fitting 4 x 28, insets 2 2 6 2, baseline 6 from the top 14, hugging 250 750, after sizeToFit 100 x 28
+circular slider regular: own 24 x 24, fitting 28 x 30, insets 3 2 3 2, baseline 0 from the top 0, hugging 750 750, after sizeToFit 28 x 30
+stepper regular: own 13 x 20, fitting 19 x 28, insets 4 3 4 3, baseline 5.5 from the top 14.5, hugging 750 750, after sizeToFit 19 x 28
+switch regular: own 38 x 22, fitting 42 x 25, insets 1 2 2 2, baseline 6.5 from the top 15.5, hugging 750 750, after sizeToFit 42 x 25
+bar regular: own -1 x 18, fitting 0 x 20, insets 1 0 1 0, baseline 4.5 from the top 13.5, hugging 250 750, after sizeToFit 100 x 18
+spinner regular: own 32 x 32, fitting 32 x 32, insets 0 0 0 0, baseline 11.5 from the top 20.5, hugging 750 750, after sizeToFit 32 x 32
+level indicator regular: own -1 x 16, fitting 0 x 18, insets 0 0 2 0, baseline 0 from the top 16, hugging 250 750, after sizeToFit 100 x 18
+date picker regular: own 179 x 24, fitting 182 x 28, insets 4 0 0 3, baseline 7 from the top 17, hugging 250 750, after sizeToFit 182 x 28
+colour well regular: own 38 x 24, fitting 44 x 28, insets 2 3 2 3, baseline 8 from the top 16, hugging 250 250, after sizeToFit 44 x 28
+token field regular: own -1 x 21, fitting 0 x 21, insets 0 0 0 0, baseline 6 from the top 15, hugging 250 750, after sizeToFit 12 x 21
+button push large: own 61 x 28, fitting 73 x 40, insets 6 6 6 6, baseline 10 from the top 18, hugging 250 750, after sizeToFit 73 x 40
+button flexible push large: own 61 x 28, fitting 67 x 35, insets 3 3 4 3, baseline 9 from the top 19, hugging 250 250, after sizeToFit 67 x 35
+button toolbar large: own 55 x 20, fitting 57 x 23, insets 1 1 2 1, baseline 6 from the top 14, hugging 250 750, after sizeToFit 57 x 23
+button help large: own 26 x 26, fitting 35 x 35, insets 1 4 8 5, baseline 9 from the top 17, hugging 750 750, after sizeToFit 35 x 35
+button circular large: own 28 x 28, fitting 34 x 34, insets 3 3 3 3, baseline 9 from the top 19, hugging 750 750, after sizeToFit 34 x 34
+button inline large: own 47 x 18, fitting 47 x 18, insets 0 0 0 0, baseline 5 from the top 13, hugging 250 250, after sizeToFit 47 x 18
+button accessory bar large: own 55 x 28, fitting 55 x 29, insets 0 0 1 0, baseline 10 from the top 18, hugging 250 750, after sizeToFit 55 x 29
+button accessory bar action large: own 55 x 18, fitting 55 x 19, insets 0 0 1 0, baseline 5 from the top 13, hugging 250 750, after sizeToFit 55 x 19
+button small square large: own 47 x 20, fitting 47 x 22, insets 1 0 1 0, baseline 5 from the top 15, hugging 250 250, after sizeToFit 47 x 22
+button disclosure large: own 13 x 13, fitting 13 x 13, insets 0 0 0 0, baseline 1.5 from the top 11.5, hugging 750 750, after sizeToFit 13 x 13
+button push disclosure large: own 24 x 24, fitting 30 x 30, insets 3 3 3 3, baseline 8 from the top 16, hugging 750 750, after sizeToFit 30 x 30
+checkbox large: own 65 x 16, fitting 68 x 22, insets 3 3 3 0, baseline 3 from the top 13, hugging 250 250, after sizeToFit 68 x 22
+radio button large: own 61 x 16, fitting 64 x 22, insets 3 3 3 0, baseline 3 from the top 13, hugging 250 250, after sizeToFit 64 x 22
+label large: own 33 x 16, fitting 37 x 16, insets 0 2 0 2, baseline 3 from the top 13, hugging 251 750, after sizeToFit 37 x 16
+wrapping label large: own 33 x 16, fitting 37 x 16, insets 0 2 0 2, baseline 3 from the top 13, hugging 250 750, after sizeToFit 37 x 16
+text field large: own -1 x 21, fitting 0 x 21, insets 0 0 0 0, baseline 6 from the top 15, hugging 250 750, after sizeToFit 34 x 21
+empty text field large: own -1 x 21, fitting 0 x 21, insets 0 0 0 0, baseline 6 from the top 15, hugging 250 750, after sizeToFit 8 x 21
+secure field large: own -1 x 21, fitting 0 x 21, insets 0 0 0 0, baseline 6 from the top 15, hugging 250 750, after sizeToFit 8 x 21
+search field large: own -1 x 30, fitting 0 x 30, insets 0 0 0 0, baseline 10 from the top 20, hugging 250 750, after sizeToFit 99.5 x 30
+pop-up button large: own 67 x 28, fitting 77 x 40, insets 6 5 6 5, baseline 10 from the top 18, hugging 250 750, after sizeToFit 141 x 40
+combo box large: own -1 x 20, fitting 4 x 23, insets 1 1 2 3, baseline 5 from the top 15, hugging 250 750, after sizeToFit 67 x 23
+segmented large: own 81 x 30, fitting 91 x 40, insets 5 5 5 5, baseline 11 from the top 19, hugging 250 750, after sizeToFit 91 x 40
+slider large: own -1 x 20, fitting 4 x 28, insets 2 2 6 2, baseline 6 from the top 14, hugging 250 750, after sizeToFit 100 x 28
+slider with ticks large: own -1 x 20, fitting 4 x 28, insets 2 2 6 2, baseline 6 from the top 14, hugging 250 750, after sizeToFit 100 x 28
+circular slider large: own 24 x 24, fitting 28 x 30, insets 3 2 3 2, baseline 0 from the top 0, hugging 750 750, after sizeToFit 28 x 30
+stepper large: own 13 x 20, fitting 19 x 28, insets 4 3 4 3, baseline 5.5 from the top 14.5, hugging 750 750, after sizeToFit 19 x 28
+switch large: own 38 x 22, fitting 42 x 25, insets 1 2 2 2, baseline 6.5 from the top 15.5, hugging 750 750, after sizeToFit 42 x 25
+bar large: own -1 x 18, fitting 0 x 20, insets 1 0 1 0, baseline 4.5 from the top 13.5, hugging 250 750, after sizeToFit 100 x 18
+spinner large: own 32 x 32, fitting 32 x 32, insets 0 0 0 0, baseline 11.5 from the top 20.5, hugging 750 750, after sizeToFit 32 x 32
+level indicator large: own -1 x 16, fitting 0 x 18, insets 0 0 2 0, baseline 0 from the top 16, hugging 250 750, after sizeToFit 100 x 18
+date picker large: own 179 x 24, fitting 182 x 28, insets 4 0 0 3, baseline 9 from the top 15, hugging 250 750, after sizeToFit 182 x 28
+colour well large: own 38 x 32, fitting 44 x 36, insets 2 3 2 3, baseline 12 from the top 20, hugging 250 250, after sizeToFit 44 x 36
+token field large: own -1 x 21, fitting 0 x 21, insets 0 0 0 0, baseline 6 from the top 15, hugging 250 750, after sizeToFit 12 x 21
+separator -: own -1 x 1, fitting 0 x 5, insets 2 0 2 0, baseline 0 from the top 0, hugging 250 750, after sizeToFit 0 x 0
+box -: own 38 x 14, fitting 38 x 22, insets 0 0 0 0, baseline 0 from the top 0, hugging 250 250, after sizeToFit 50.9668 x 22
+scroller width 15, small 11

@@ -1,0 +1,2623 @@
+diff --git a/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreData.framework/Versions/A/Headers/NSFetchedResultsController.h b/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreData.framework/Versions/A/Headers/NSFetchedResultsController.h
+new file mode 120000
+index 0000000000000000000000000000000000000000..d7026b19c6a751ff3d5a0209746aab28d5893ac9
+--- /dev/null
++++ b/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/System/Library/Frameworks/CoreData.framework/Versions/A/Headers/NSFetchedResultsController.h
+@@ -0,0 +1 @@
++../../../../../../../../../../../../../src/external/cocotron/CoreData/include/CoreData/NSFetchedResultsController.h
+\ No newline at end of file
+diff --git a/src/external/cocotron/AppKit/NSAssetCatalog.m b/src/external/cocotron/AppKit/NSAssetCatalog.m
+index 45b9830bbdeab00557ec46b4624e7df7b14378c6..d1f5bc392041367b889fff6f933439139ea93450 100644
+--- a/src/external/cocotron/AppKit/NSAssetCatalog.m
++++ b/src/external/cocotron/AppKit/NSAssetCatalog.m
+@@ -96,6 +96,7 @@ enum {
+     PixelFormatARGB = 0x41524742,
+     PixelFormatGA8 = 0x47413820,
+     PixelFormatRGBAHalf = 0x52474257,
++    PixelFormatRGB5 = 0x52474235,
+     PixelFormatPDF = 0x50444620,
+     PixelFormatSVG = 0x53564720,
+     PixelFormatJPEG = 0x4a504547,
+@@ -550,7 +551,7 @@ static BOOL renditionData(Span rendition, Span *out) {
+ }
+ 
+ static size_t bytesPerPixel(uint32_t pixelFormat) {
+-    return pixelFormat == PixelFormatARGB ? 4 : pixelFormat == PixelFormatGA8 ? 2 : pixelFormat == PixelFormatRGBAHalf ? 8 : 0;
++    return pixelFormat == PixelFormatARGB ? 4 : pixelFormat == PixelFormatGA8 || pixelFormat == PixelFormatRGB5 ? 2 : pixelFormat == PixelFormatRGBAHalf ? 8 : 0;
+ }
+ 
+ // Run-length encoded rows into rows of width * pixelSize bytes.
+@@ -802,7 +803,8 @@ static NSData *decodeBitmapPixels(Span rendition, size_t *strideOut) {
+                 [pixels appendBytes: part.bytes length: part.length];
+             else if (compression == CompressionLZFSE ? !appendLZFSE(pixels, part, room)
+                      : compression == CompressionGZip ? !appendGZip(pixels, part, room)
+-                     : rows > room / (width * pixelSize) || !appendDeepmap2(pixels, part, pixelSize, width, rows))
++                     : le32(rendition.bytes + 24) == PixelFormatRGB5 || rows > room / (width * pixelSize) ||
++                           !appendDeepmap2(pixels, part, pixelSize, width, rows))
+                 return nil;
+         }
+     }
+@@ -843,6 +845,12 @@ static NSBitmapImageRep *bitmapFromPixels(NSData *pixels, size_t stride, uint32_
+             } else if (pixelFormat == PixelFormatRGBAHalf) {
+                 for (int i = 0; i < 4; i++)
+                     target[i] = byteFromHalf(source + 2 * i);
++            } else if (pixelFormat == PixelFormatRGB5) {
++                uint16_t color = le16(source);
++                target[0] = ((color >> 10) & 31) * 255 / 31;
++                target[1] = ((color >> 5) & 31) * 255 / 31;
++                target[2] = (color & 31) * 255 / 31;
++                target[3] = 255;
+             } else {
+                 target[0] = target[1] = target[2] = source[0];
+                 target[3] = source[1];
+diff --git a/src/external/cocotron/AppKit/NSEvent.subproj/NSEvent.m b/src/external/cocotron/AppKit/NSEvent.subproj/NSEvent.m
+index 30250060e4244792dc898cbeab5f385cdf14f6fa..f464f52720a6afdfcfc9d0fc448ff96f6101db1b 100644
+--- a/src/external/cocotron/AppKit/NSEvent.subproj/NSEvent.m
++++ b/src/external/cocotron/AppKit/NSEvent.subproj/NSEvent.m
+@@ -121,9 +121,19 @@ NSEvent *NSEventApplyLocalMonitors(NSEvent *event) {
+     [super dealloc];
+ }
+ 
+-// An event does not change once it is made, so a copy is the event itself (NSCopying's documentation).
++// A copy is a new event of the same class with the same values (macOS gives a different object too). Events are not
++// immutable here: AppKit sets the tracking area of a mouse event as it dispatches it, for one, which must not change
++// a copy that was made before. Subclasses retain their object values again.
+ - (id) copyWithZone: (NSZone *) zone {
+-    return [self retain];
++    NSEvent *copy = NSCopyObject(self, 0, zone);
++    if (NS_EXTRA_ALLOCATED(NSEvent, self)) {
++        NS_EXTRA_COPY(NSEvent, copy, self);
++        if (NS_EXTRA(NSEvent, copy)->_cgEvent != NULL)
++            CFRetain(NS_EXTRA(NSEvent, copy)->_cgEvent);
++        if (NS_EXTRA(NSEvent, copy)->_eventRef != NULL)
++            RetainEvent((EventRef) NS_EXTRA(NSEvent, copy)->_eventRef);
++    }
++    return copy;
+ }
+ 
+ // The CGEvent the event was made from or taken from the queue as; any other event gives a new
+diff --git a/src/external/cocotron/CoreData/NSAttributeDescription.m b/src/external/cocotron/CoreData/NSAttributeDescription.m
+index 5b44fd204d3558740ae69e548317fc5a3ea02782..2c6011953cc7fcacb5739946690b69220d4b7475 100644
+--- a/src/external/cocotron/CoreData/NSAttributeDescription.m
++++ b/src/external/cocotron/CoreData/NSAttributeDescription.m
+@@ -95,17 +95,6 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     return _defaultValue;
+ }
+ 
+-- (NSString *) valueTransformerName {
+-    return _valueTransformerName;
+-}
+-
+-- (void) setValueTransformerName: (NSString *) value {
+-    [self _checkMutable];
+-    value = [value copy];
+-    [_valueTransformerName release];
+-    _valueTransformerName = value;
+-}
+-
+ - (void) setAttributeType: (NSAttributeType) value {
+     [self _checkMutable];
+ 
+diff --git a/src/external/cocotron/CoreData/include/CoreData/NSAttributeDescription.h b/src/external/cocotron/CoreData/include/CoreData/NSAttributeDescription.h
+index 300fc80a1b6e2a32d1594f7a03d68c1a375a9ab6..535a5a27880c33145f2feb86009982acd14c3d5f 100644
+--- a/src/external/cocotron/CoreData/include/CoreData/NSAttributeDescription.h
++++ b/src/external/cocotron/CoreData/include/CoreData/NSAttributeDescription.h
+@@ -47,8 +47,6 @@ typedef NS_ENUM(NSUInteger, NSAttributeType) {
+ - (NSAttributeType) attributeType;
+ - (id) defaultValue;
+ 
+-- (NSString *) valueTransformerName;
+-- (void) setValueTransformerName: (NSString *) value;
+ 
+ - (void) setAttributeType: (NSAttributeType) value;
+ - (void) setDefaultValue: (id) value;
+diff --git a/src/external/cocotron/CoreData/include/CoreData/NSManagedObjectModel.h b/src/external/cocotron/CoreData/include/CoreData/NSManagedObjectModel.h
+index aebfb121caf81f0152d516faa402e9129843ae81..7d663063dfddb6c50c97f9784d66516cdbe5bd09 100644
+--- a/src/external/cocotron/CoreData/include/CoreData/NSManagedObjectModel.h
++++ b/src/external/cocotron/CoreData/include/CoreData/NSManagedObjectModel.h
+@@ -57,6 +57,5 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ 
+ - (NSDictionary *) entityVersionHashesByName;
+ - (BOOL) isConfiguration: (NSString *) configuration compatibleWithStoreMetadata: (NSDictionary *) metadata;
+-+ (NSManagedObjectModel *) mergedModelFromBundles: (NSArray *) bundles forStoreMetadata: (NSDictionary *) metadata;
+ 
+ @end
+diff --git a/src/external/cocotron/CoreData/include/CoreData/NSPropertyDescription.h b/src/external/cocotron/CoreData/include/CoreData/NSPropertyDescription.h
+index be71fe453093ff78129ee0bdf2f8e51e4996b901..f69713ac55c218da13a458f52697853d6a166425 100644
+--- a/src/external/cocotron/CoreData/include/CoreData/NSPropertyDescription.h
++++ b/src/external/cocotron/CoreData/include/CoreData/NSPropertyDescription.h
+@@ -43,6 +43,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ - (NSString *) renamingIdentifier;
+ - (void) setRenamingIdentifier: (NSString *) value;
+ 
++- (NSData *) versionHash;
+ - (void) setName: (NSString *) value;
+ - (void) setOptional: (BOOL) value;
+ - (void) setTransient: (BOOL) value;
+diff --git a/src/external/cocotron/CoreGraphics/CGEventTap.m b/src/external/cocotron/CoreGraphics/CGEventTap.m
+index 1ff914716ab2eb942cb7563e2313c2535cbb15fb..387204f5a51f0efd7d17768aa487d0197b31fe96 100644
+--- a/src/external/cocotron/CoreGraphics/CGEventTap.m
++++ b/src/external/cocotron/CoreGraphics/CGEventTap.m
+@@ -1062,8 +1062,7 @@ CGError CGGetEventTapList(uint32_t maxNumberOfTaps, CGEventTapInformation *tapLi
+ 
+ // The answer to all four is no: posted events and taps stay inside this process (see the top of
+ // this file), so a program cannot post to other programs or tap their input. There is no right the
+-// user could give, hence no dialog either. (AXIsProcessTrusted() is another question: reading and
+-// using the elements of other programs' windows does work across processes.) The answer is
++// user could give, hence no dialog either. AXIsProcessTrusted() answers no as well. The answer is
+ // narrower than what listening can do: on X11 CGEventSourceKeyState() sees the whole keyboard.
+ bool CGPreflightPostEventAccess(void)
+ {
+diff --git a/src/external/cocotron/CoreGraphics/CMakeLists.txt b/src/external/cocotron/CoreGraphics/CMakeLists.txt
+index 7254059393f1654cbcb16cc2a3840c837398f7f4..8047f7767b5b8f420439c0bb4a88116354331924 100644
+--- a/src/external/cocotron/CoreGraphics/CMakeLists.txt
++++ b/src/external/cocotron/CoreGraphics/CMakeLists.txt
+@@ -110,6 +110,7 @@ set(CoreGraphics_sources
+ 	CGDirectPalette.m
+ 	CGDisplayConfiguration.m
+ 	CGSAppSPI.m
++	CGDisplayGamma.c
+ 	CGDisplayStream.m
+ 	src/CGEvent.c
+ 	src/CPS.c
+diff --git a/src/external/cocotron/CoreGraphics/include/CoreGraphics/CGDirectDisplay.h b/src/external/cocotron/CoreGraphics/include/CoreGraphics/CGDirectDisplay.h
+index bfcc0dddbf7585abef52325cd4865dff4fee778a..ff0cdb3dc8096806c041a6c86a5a53309c5f6e7f 100644
+--- a/src/external/cocotron/CoreGraphics/include/CoreGraphics/CGDirectDisplay.h
++++ b/src/external/cocotron/CoreGraphics/include/CoreGraphics/CGDirectDisplay.h
+@@ -161,12 +161,44 @@ COREGRAPHICS_EXPORT CFStringRef
+ CGDisplayModeCopyPixelEncoding(CGDisplayModeRef mode);
+ COREGRAPHICS_EXPORT uint32_t CGDisplayGammaTableCapacity(CGDirectDisplayID display);
+ 
+-// The tables between a colour's value and what the screen shows of it
+ typedef float CGGammaValue;
+-COREGRAPHICS_EXPORT CGError CGSetDisplayTransferByFormula(CGDirectDisplayID display, CGGammaValue redMin, CGGammaValue redMax, CGGammaValue redGamma, CGGammaValue greenMin, CGGammaValue greenMax, CGGammaValue greenGamma, CGGammaValue blueMin, CGGammaValue blueMax, CGGammaValue blueGamma);
+-COREGRAPHICS_EXPORT CGError CGGetDisplayTransferByFormula(CGDirectDisplayID display, CGGammaValue *redMin, CGGammaValue *redMax, CGGammaValue *redGamma, CGGammaValue *greenMin, CGGammaValue *greenMax, CGGammaValue *greenGamma, CGGammaValue *blueMin, CGGammaValue *blueMax, CGGammaValue *blueGamma);
+-COREGRAPHICS_EXPORT CGError CGSetDisplayTransferByTable(CGDirectDisplayID display, uint32_t tableSize, const CGGammaValue *redTable, const CGGammaValue *greenTable, const CGGammaValue *blueTable);
+-COREGRAPHICS_EXPORT CGError CGGetDisplayTransferByTable(CGDirectDisplayID display, uint32_t capacity, CGGammaValue *redTable, CGGammaValue *greenTable, CGGammaValue *blueTable, uint32_t *sampleCount);
++
++COREGRAPHICS_EXPORT CGError CGSetDisplayTransferByFormula(CGDirectDisplayID display,
++                                                          CGGammaValue redMin,
++                                                          CGGammaValue redMax,
++                                                          CGGammaValue redGamma,
++                                                          CGGammaValue greenMin,
++                                                          CGGammaValue greenMax,
++                                                          CGGammaValue greenGamma,
++                                                          CGGammaValue blueMin,
++                                                          CGGammaValue blueMax,
++                                                          CGGammaValue blueGamma);
++COREGRAPHICS_EXPORT CGError CGGetDisplayTransferByFormula(CGDirectDisplayID display,
++                                                          CGGammaValue *redMin,
++                                                          CGGammaValue *redMax,
++                                                          CGGammaValue *redGamma,
++                                                          CGGammaValue *greenMin,
++                                                          CGGammaValue *greenMax,
++                                                          CGGammaValue *greenGamma,
++                                                          CGGammaValue *blueMin,
++                                                          CGGammaValue *blueMax,
++                                                          CGGammaValue *blueGamma);
++COREGRAPHICS_EXPORT CGError CGSetDisplayTransferByTable(CGDirectDisplayID display,
++                                                        uint32_t tableSize,
++                                                        const CGGammaValue *redTable,
++                                                        const CGGammaValue *greenTable,
++                                                        const CGGammaValue *blueTable);
++COREGRAPHICS_EXPORT CGError CGSetDisplayTransferByByteTable(CGDirectDisplayID display,
++                                                            uint32_t tableSize,
++                                                            const CGByteValue *redTable,
++                                                            const CGByteValue *greenTable,
++                                                            const CGByteValue *blueTable);
++COREGRAPHICS_EXPORT CGError CGGetDisplayTransferByTable(CGDirectDisplayID display,
++                                                        uint32_t capacity,
++                                                        CGGammaValue *redTable,
++                                                        CGGammaValue *greenTable,
++                                                        CGGammaValue *blueTable,
++                                                        uint32_t *sampleCount);
+ COREGRAPHICS_EXPORT void CGDisplayRestoreColorSyncSettings(void);
+ 
+ #endif /* CGDIRECTDISPLAY_H */
+diff --git a/src/external/cocotron/QuartzCore/CAAnimationInternal.h b/src/external/cocotron/QuartzCore/CAAnimationInternal.h
+index 266a1d127b8619bc098f118a0652cd2348cc26a3..8a8593f90800aab78473dc2ea836a7cbbef42e0c 100644
+--- a/src/external/cocotron/QuartzCore/CAAnimationInternal.h
++++ b/src/external/cocotron/QuartzCore/CAAnimationInternal.h
+@@ -17,6 +17,8 @@
+     // Where it was when the layer that shows it was made.
+     double _shownTime;
+     BOOL _shown;
++    // The layer as it was before a transition began, if one is kept.
++    CALayer *_before;
+ }
+ - (instancetype) initWithAnimation: (CAAnimation *) animation key: (NSString *) key;
+ - (void) attachHolds: (NSArray *) holds;
+diff --git a/src/external/cocotron/QuartzCore/CALayerRender.m b/src/external/cocotron/QuartzCore/CALayerRender.m
+deleted file mode 100644
+index 3d3f8af4b3b4393ea9279ce90ebdc183c3ff71b2..0000000000000000000000000000000000000000
+--- a/src/external/cocotron/QuartzCore/CALayerRender.m
++++ /dev/null
+@@ -1,215 +0,0 @@
+-/*
+- This file is part of Darling.
+-
+- Copyright (C) 2026 Darling Developers
+-
+- Darling is free software: you can redistribute it and/or modify
+- it under the terms of the GNU General Public License as published by
+- the Free Software Foundation, either version 3 of the License, or
+- (at your option) any later version.
+-
+- Darling is distributed in the hope that it will be useful,
+- but WITHOUT ANY WARRANTY; without even the implied warranty of
+- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- GNU General Public License for more details.
+-
+- You should have received a copy of the GNU General Public License
+- along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+-*/
+-/*
+- * -[CALayer renderInContext:]: the layer tree drawn with Core Graphics, in the
+- * receiver's own coordinates.  Animations, filters, masks and 3D transforms
+- * are left out.
+- */
+-#import <QuartzCore/CALayer.h>
+-#import <math.h>
+-
+-// A path around rect with the masked corners rounded.
+-static void addRoundedRect(CGContextRef context, CGRect rect, CGFloat radius,
+-                           CACornerMask corners) {
+-    radius = fmin(radius, fmin(rect.size.width, rect.size.height) / 2);
+-    if (radius <= 0) {
+-        CGContextAddRect(context, rect);
+-        return;
+-    }
+-    CGFloat minX = CGRectGetMinX(rect), maxX = CGRectGetMaxX(rect);
+-    CGFloat minY = CGRectGetMinY(rect), maxY = CGRectGetMaxY(rect);
+-    CGFloat r00 = (corners & kCALayerMinXMinYCorner) ? radius : 0;
+-    CGFloat r10 = (corners & kCALayerMaxXMinYCorner) ? radius : 0;
+-    CGFloat r01 = (corners & kCALayerMinXMaxYCorner) ? radius : 0;
+-    CGFloat r11 = (corners & kCALayerMaxXMaxYCorner) ? radius : 0;
+-    CGContextMoveToPoint(context, minX + r00, minY);
+-    CGContextAddArcToPoint(context, maxX, minY, maxX, maxY, r10);
+-    CGContextAddArcToPoint(context, maxX, maxY, minX, maxY, r11);
+-    CGContextAddArcToPoint(context, minX, maxY, minX, minY, r01);
+-    CGContextAddArcToPoint(context, minX, minY, maxX, minY, r00);
+-    CGContextClosePath(context);
+-}
+-
+-// Where contents of size go in bounds, after contentsGravity.  "Top" is the
+-// smaller y in flipped geometry.
+-static CGRect contentsRectForGravity(NSString *gravity, CGRect bounds,
+-                                     CGSize size, BOOL flipped) {
+-    if (size.width <= 0 || size.height <= 0 ||
+-        [gravity isEqualToString: kCAGravityResize])
+-        return bounds;
+-    if ([gravity isEqualToString: kCAGravityResizeAspect] ||
+-        [gravity isEqualToString: kCAGravityResizeAspectFill]) {
+-        CGFloat horizontal = bounds.size.width / size.width;
+-        CGFloat vertical = bounds.size.height / size.height;
+-        CGFloat scale = [gravity isEqualToString: kCAGravityResizeAspect]
+-                                ? fmin(horizontal, vertical)
+-                                : fmax(horizontal, vertical);
+-        size.width *= scale;
+-        size.height *= scale;
+-    }
+-    CGRect result = CGRectMake(CGRectGetMidX(bounds) - size.width / 2,
+-                               CGRectGetMidY(bounds) - size.height / 2,
+-                               size.width, size.height);
+-    if ([gravity isEqualToString: kCAGravityLeft] ||
+-        [gravity isEqualToString: kCAGravityTopLeft] ||
+-        [gravity isEqualToString: kCAGravityBottomLeft])
+-        result.origin.x = bounds.origin.x;
+-    if ([gravity isEqualToString: kCAGravityRight] ||
+-        [gravity isEqualToString: kCAGravityTopRight] ||
+-        [gravity isEqualToString: kCAGravityBottomRight])
+-        result.origin.x = CGRectGetMaxX(bounds) - size.width;
+-    BOOL top = [gravity isEqualToString: kCAGravityTop] ||
+-               [gravity isEqualToString: kCAGravityTopLeft] ||
+-               [gravity isEqualToString: kCAGravityTopRight];
+-    BOOL bottom = [gravity isEqualToString: kCAGravityBottom] ||
+-                  [gravity isEqualToString: kCAGravityBottomLeft] ||
+-                  [gravity isEqualToString: kCAGravityBottomRight];
+-    if (top || bottom)
+-        result.origin.y = (top == flipped) ? bounds.origin.y
+-                                           : CGRectGetMaxY(bounds) - size.height;
+-    return result;
+-}
+-
+-@implementation CALayer (CALayerRender)
+-
+-// Images are upright on the output whatever way the context's y axis points.
+-- (void) _renderContentsInContext: (CGContextRef) context {
+-    id contents = [self contents];
+-    if (contents == nil ||
+-        CFGetTypeID((CFTypeRef) contents) != CGImageGetTypeID())
+-        return;
+-    CGImageRef image = (CGImageRef) contents;
+-    CGRect unit = [self contentsRect];
+-    if (!CGRectEqualToRect(unit, CGRectMake(0, 0, 1, 1))) {
+-        CGRect crop = CGRectMake(
+-                unit.origin.x * CGImageGetWidth(image),
+-                unit.origin.y * CGImageGetHeight(image),
+-                unit.size.width * CGImageGetWidth(image),
+-                unit.size.height * CGImageGetHeight(image));
+-        image = CGImageCreateWithImageInRect(image, CGRectIntegral(crop));
+-        if (image == NULL)
+-            return;
+-    } else {
+-        CGImageRetain(image);
+-    }
+-    CGFloat scale = [self contentsScale] > 0 ? [self contentsScale] : 1;
+-    CGRect rect = contentsRectForGravity(
+-            [self contentsGravity], [self bounds],
+-            CGSizeMake(CGImageGetWidth(image) / scale,
+-                       CGImageGetHeight(image) / scale),
+-            [self contentsAreFlipped]);
+-    CGAffineTransform ctm = CGContextGetCTM(context);
+-    CGContextSaveGState(context);
+-    if (ctm.a * ctm.d - ctm.b * ctm.c < 0) {
+-        CGContextTranslateCTM(context, 0, CGRectGetMinY(rect) + CGRectGetMaxY(rect));
+-        CGContextScaleCTM(context, 1, -1);
+-    }
+-    CGContextDrawImage(context, rect, image);
+-    CGContextRestoreGState(context);
+-    CGImageRelease(image);
+-}
+-
+-- (void) renderInContext: (CGContextRef) context {
+-    if (context == NULL || [self isHidden] || [self opacity] <= 0)
+-        return;
+-    [self layoutIfNeeded];
+-    [self displayIfNeeded];
+-
+-    CGRect bounds = [self bounds];
+-    CGFloat radius = [self cornerRadius];
+-    CACornerMask corners = [self maskedCorners];
+-
+-    CGContextSaveGState(context);
+-    BOOL grouped = [self opacity] < 1;
+-    if (grouped) {
+-        CGContextSetAlpha(context, [self opacity]);
+-        CGContextBeginTransparencyLayer(context, NULL);
+-    }
+-
+-    CGColorRef background = [self backgroundColor];
+-    if (background != NULL) {
+-        CGContextSaveGState(context);
+-        if ([self shadowOpacity] > 0 && [self shadowColor] != NULL) {
+-            CGColorRef shadow = CGColorCreateCopyWithAlpha(
+-                    [self shadowColor],
+-                    CGColorGetAlpha([self shadowColor]) * [self shadowOpacity]);
+-            CGContextSetShadowWithColor(context, [self shadowOffset],
+-                                        [self shadowRadius], shadow);
+-            CGColorRelease(shadow);
+-        }
+-        CGContextSetFillColorWithColor(context, background);
+-        CGContextBeginPath(context);
+-        addRoundedRect(context, bounds, radius, corners);
+-        CGContextFillPath(context);
+-        CGContextRestoreGState(context);
+-    }
+-
+-    CGContextSaveGState(context);
+-    if ([self masksToBounds]) {
+-        CGContextBeginPath(context);
+-        addRoundedRect(context, bounds, radius, corners);
+-        CGContextClip(context);
+-    }
+-    [self _renderContentsInContext: context];
+-
+-    // The sublayerTransform applies about the anchor point.
+-    CGPoint anchor = CGPointMake(
+-            bounds.origin.x + bounds.size.width * [self anchorPoint].x,
+-            bounds.origin.y + bounds.size.height * [self anchorPoint].y);
+-    CGAffineTransform sublayers =
+-            CATransform3DGetAffineTransform([self sublayerTransform]);
+-    for (CALayer *child in [self sublayers]) {
+-        CGRect childBounds = [child bounds];
+-        CGContextSaveGState(context);
+-        CGContextTranslateCTM(context, anchor.x, anchor.y);
+-        CGContextConcatCTM(context, sublayers);
+-        CGContextTranslateCTM(context, -anchor.x, -anchor.y);
+-        CGContextTranslateCTM(context, [child position].x, [child position].y);
+-        CGContextConcatCTM(context, [child affineTransform]);
+-        CGContextTranslateCTM(context,
+-                              -childBounds.size.width * [child anchorPoint].x,
+-                              -childBounds.size.height * [child anchorPoint].y);
+-        if ([child isGeometryFlipped]) {
+-            CGContextTranslateCTM(context, 0, childBounds.size.height);
+-            CGContextScaleCTM(context, 1, -1);
+-        }
+-        CGContextTranslateCTM(context, -childBounds.origin.x,
+-                              -childBounds.origin.y);
+-        [child renderInContext: context];
+-        CGContextRestoreGState(context);
+-    }
+-    CGContextRestoreGState(context);
+-
+-    // The border is drawn above the sublayers.
+-    CGFloat border = [self borderWidth];
+-    if (border > 0 && [self borderColor] != NULL) {
+-        CGContextSetStrokeColorWithColor(context, [self borderColor]);
+-        CGContextSetLineWidth(context, border);
+-        CGContextBeginPath(context);
+-        addRoundedRect(context, CGRectInset(bounds, border / 2, border / 2),
+-                       radius - border / 2, corners);
+-        CGContextStrokePath(context);
+-    }
+-
+-    if (grouped)
+-        CGContextEndTransparencyLayer(context);
+-    CGContextRestoreGState(context);
+-}
+-
+-@end
+diff --git a/src/external/cocotron/QuartzCore/CARenderer.m b/src/external/cocotron/QuartzCore/CARenderer.m
+index bf50a6a655fc03b6bf0bb11352ecd0f9310d6c3c..b260fb63f069e761634d84fc4d03f7f39063d50f 100644
+--- a/src/external/cocotron/QuartzCore/CARenderer.m
++++ b/src/external/cocotron/QuartzCore/CARenderer.m
+@@ -20,7 +20,6 @@
+ extern NSString *const kCALayerContentsSwizzleAAAA;
+ 
+ #import <objc/runtime.h>
+-#include <float.h>
+ #include <limits.h>
+ #include <math.h>
+ #include <stdint.h>
+@@ -82,10 +81,6 @@ NS_EXTRA_SYNTHESIZE_RETAIN(CARenderer, layer, _rootLayer, CALayer *, layer, setL
+     NS_EXTRA(CARenderer, self)->_clearsToTransparent = value;
+ }
+ 
+-- (void) _setCompositesOnly: (BOOL) value {
+-    NS_EXTRA(CARenderer, self)->_compositesOnly = value;
+-}
+-
+ - (void) _setBackdropImage: (CGImageRef) image {
+     if (image != NULL)
+         CGImageRetain(image);
+@@ -240,284 +235,6 @@ static BOOL isAnimated(CALayer *layer) {
+     return root != nil && isAnimated(root) ? NS_EXTRA(CARenderer, self)->_frameTime : INFINITY;
+ }
+ 
+-// The RGBA components of a grey or RGB colour.
+-static BOOL rgbaComponents(CGColorRef color, CGFloat *rgba)
+-{
+-    if (color == NULL)
+-        return NO;
+-
+-    size_t count = CGColorGetNumberOfComponents(color);
+-    const CGFloat *c = CGColorGetComponents(color);
+-    CGColorSpaceModel model = CGColorSpaceGetModel(CGColorGetColorSpace(color));
+-
+-    if (model == kCGColorSpaceModelRGB && count >= 3) {
+-        rgba[0] = c[0]; rgba[1] = c[1]; rgba[2] = c[2];
+-        rgba[3] = count > 3 ? c[3] : 1;
+-    } else if (model == kCGColorSpaceModelMonochrome && count >= 2) {
+-        rgba[0] = rgba[1] = rgba[2] = c[0];
+-        rgba[3] = c[1];
+-    } else {
+-        return NO;
+-    }
+-    return YES;
+-}
+-
+-// Colours between from and to, in the device RGB space. A missing end is the
+-// other one, fully transparent. The result is autoreleased or one of the ends.
+-static CGColorRef blendColors(CGColorRef from, CGColorRef to, CGFloat fraction)
+-{
+-    CGFloat a[4], b[4], r[4];
+-    BOOL haveFrom = rgbaComponents(from, a);
+-    BOOL haveTo = rgbaComponents(to, b);
+-
+-    if (!haveFrom && !haveTo)
+-        return to;
+-    if (!haveFrom) {
+-        memcpy(a, b, sizeof(a));
+-        a[3] = 0;
+-    }
+-    if (!haveTo) {
+-        memcpy(b, a, sizeof(b));
+-        b[3] = 0;
+-    }
+-    for (int i = 0; i < 4; i++)
+-        r[i] = a[i] + (b[i] - a[i]) * fraction;
+-
+-    CGColorRef color = CGColorCreateGenericRGB(r[0], r[1], r[2], r[3]);
+-    return (CGColorRef) [(id) color autorelease];
+-}
+-
+-static CGColorRef blendSpanColors(const CARendererSpan *span)
+-{
+-    CGFloat c[4][4], r[4];
+-
+-    if (!span->cubic ||
+-        !rgbaComponents((CGColorRef) span->before, c[0]) ||
+-        !rgbaComponents((CGColorRef) span->from, c[1]) ||
+-        !rgbaComponents((CGColorRef) span->to, c[2]) ||
+-        !rgbaComponents((CGColorRef) span->after, c[3]))
+-        return blendColors((CGColorRef) span->from, (CGColorRef) span->to,
+-                           span->fraction);
+-
+-    for (int i = 0; i < 4; i++)
+-        r[i] = MIN(MAX(spanValue(span, c[0][i], c[1][i], c[2][i], c[3][i]), 0.0), 1.0);
+-
+-    CGColorRef color = CGColorCreateGenericRGB(r[0], r[1], r[2], r[3]);
+-    return (CGColorRef) [(id) color autorelease];
+-}
+-
+-static CGColorRef interpolateColorInLayerKey(CALayer *layer, NSString *key,
+-                                             BOOL hasAnimations,
+-                                             CGColorRef defaultValue,
+-                                             CFTimeInterval currentTime)
+-{
+-    if (!hasAnimations)
+-        return defaultValue;
+-
+-    CARendererAnimation entry;
+-
+-    if (!animationForProperty(layer, key, currentTime, &entry))
+-        return defaultValue;
+-
+-    CAAnimation *animation = entry.animation;
+-
+-    if ([animation isKindOfClass: [CABasicAnimation class]]) {
+-        CABasicAnimation *basic = (CABasicAnimation *) animation;
+-        CGColorRef to = (CGColorRef) [basic toValue];
+-
+-        return blendColors((CGColorRef) [basic fromValue],
+-                           to != NULL ? to : defaultValue,
+-                           mediaTimingScale(&entry));
+-    }
+-    if ([animation isKindOfClass: [CAKeyframeAnimation class]]) {
+-        CARendererSpan span;
+-
+-        if (keyframeSpan(&entry, NULL, &span))
+-            return blendSpanColors(&span);
+-    }
+-    return defaultValue;
+-}
+-
+-// Transforms between from and to. Affine transforms of the plane are taken apart
+-// into translation, rotation, scale and shear, so that a rotation turns instead
+-// of collapsing the layer half way; others are blended element by element.
+-static CATransform3D blendTransforms(CATransform3D from, CATransform3D to,
+-                                     CGFloat fraction)
+-{
+-    if (CATransform3DIsAffine(from) && CATransform3DIsAffine(to)) {
+-        CGAffineTransform ends[2] = {CATransform3DGetAffineTransform(from),
+-                                     CATransform3DGetAffineTransform(to)};
+-        CGFloat sx[2], sy[2], angle[2], shear[2];
+-        BOOL regular = YES;
+-
+-        for (int i = 0; i < 2; i++) {
+-            CGAffineTransform t = ends[i];
+-            CGFloat determinant = t.a * t.d - t.b * t.c;
+-
+-            sx[i] = hypot(t.a, t.b);
+-            if (sx[i] < 1e-9 || fabs(determinant) < 1e-9) {
+-                regular = NO;
+-                break;
+-            }
+-            angle[i] = atan2(t.b, t.a);
+-            sy[i] = determinant / sx[i];
+-            shear[i] = (t.a * t.c + t.b * t.d) / determinant;
+-        }
+-        if (regular) {
+-            CGFloat turn = remainder(angle[1] - angle[0], 2 * M_PI);
+-            CGFloat x = sx[0] + (sx[1] - sx[0]) * fraction;
+-            CGFloat y = sy[0] + (sy[1] - sy[0]) * fraction;
+-            CGFloat r = angle[0] + turn * fraction;
+-            CGFloat m = shear[0] + (shear[1] - shear[0]) * fraction;
+-            CGAffineTransform t;
+-
+-            t.a = x * cos(r);
+-            t.b = x * sin(r);
+-            t.c = y * (m * cos(r) - sin(r));
+-            t.d = y * (m * sin(r) + cos(r));
+-            t.tx = ends[0].tx + (ends[1].tx - ends[0].tx) * fraction;
+-            t.ty = ends[0].ty + (ends[1].ty - ends[0].ty) * fraction;
+-            return CATransform3DMakeAffineTransform(t);
+-        }
+-    }
+-
+-    CATransform3D result;
+-    const CGFloat *a = &from.m11, *b = &to.m11;
+-    CGFloat *r = &result.m11;
+-
+-    for (int i = 0; i < 16; i++)
+-        r[i] = a[i] + (b[i] - a[i]) * fraction;
+-    return result;
+-}
+-
+-// The transform with the animations of "transform" and then of its key paths
+-// (transform.rotation.z, transform.scale.x and so on) applied.
+-static CATransform3D interpolateTransformInLayerKey(CALayer *layer, NSString *key,
+-                                                    BOOL hasAnimations,
+-                                                    CATransform3D defaultValue,
+-                                                    CFTimeInterval currentTime)
+-{
+-    if (!hasAnimations)
+-        return defaultValue;
+-
+-    CATransform3D result = defaultValue;
+-    CARendererAnimation entry;
+-    CAAnimation *animation =
+-            animationForProperty(layer, key, currentTime, &entry) ? entry.animation : nil;
+-
+-    if ([animation isKindOfClass: [CABasicAnimation class]]) {
+-        CABasicAnimation *basic = (CABasicAnimation *) animation;
+-        id from = [basic fromValue], to = [basic toValue];
+-
+-        result = blendTransforms(
+-                from != nil ? [from CATransform3DValue] : defaultValue,
+-                to != nil ? [to CATransform3DValue] : defaultValue,
+-                mediaTimingScale(&entry));
+-    } else if ([animation isKindOfClass: [CAKeyframeAnimation class]]) {
+-        CARendererSpan span;
+-
+-        // GUESS: the cubic modes go straight from one transform to the next.
+-        if (keyframeSpan(&entry, NULL, &span))
+-            result = blendTransforms([span.from CATransform3DValue],
+-                                     [span.to CATransform3DValue], span.fraction);
+-    }
+-
+-    NSString *prefix = [key stringByAppendingString: @"."];
+-    CARendererAnimation list[kMaxRendererAnimations];
+-    NSUInteger count = rendererAnimations(layer, currentTime, list);
+-
+-    for (NSUInteger i = 0; i < count; i++) {
+-        CAAnimation *part = list[i].animation;
+-        if (![part isKindOfClass: [CAPropertyAnimation class]])
+-            continue;
+-        NSString *path = [(CAPropertyAnimation *) part keyPath];
+-        if (![path hasPrefix: prefix])
+-            continue;
+-
+-        NSString *component = [path substringFromIndex: [prefix length]];
+-        CGFloat model = 0;
+-        if (!CALayerTransformComponent(component, &result, &model, NO))
+-            continue;
+-
+-        CGFloat value = model;
+-        if ([part isKindOfClass: [CABasicAnimation class]]) {
+-            id from = [(CABasicAnimation *) part fromValue];
+-            id to = [(CABasicAnimation *) part toValue];
+-            CGFloat a = from != nil ? [from doubleValue] : model;
+-            CGFloat b = to != nil ? [to doubleValue] : model;
+-
+-            value = a + (b - a) * mediaTimingScale(&list[i]);
+-        } else if ([part isKindOfClass: [CAKeyframeAnimation class]]) {
+-            CARendererSpan span;
+-
+-            if (keyframeSpan(&list[i], floatDistance, &span))
+-                value = spanFloat(&span);
+-        }
+-        CALayerTransformComponent(component, &result, &value, YES);
+-    }
+-    return result;
+-}
+-
+-void _CALayerApplyAnimations(CALayer *model, CALayer *presentation,
+-                             CFTimeInterval time)
+-{
+-    if (![model _hasAnyAnimations])
+-        return;
+-
+-    [presentation setAnchorPoint: interpolatePointInLayerKey(
+-            model, @"anchorPoint", YES, model.anchorPoint, time)];
+-    [presentation setPosition: interpolatePointInLayerKey(
+-            model, @"position", YES, model.position, time)];
+-    [presentation setBounds: interpolateRectInLayerKey(
+-            model, @"bounds", YES, model.bounds, time)];
+-    [presentation setTransform: interpolateTransformInLayerKey(
+-            model, @"transform", YES, model.transform, time)];
+-    [presentation setOpacity: interpolateFloatInLayerKey(
+-            model, @"opacity", YES, model.opacity, time)];
+-    [presentation setZPosition: interpolateFloatInLayerKey(
+-            model, @"zPosition", YES, model.zPosition, time)];
+-    [presentation setCornerRadius: interpolateFloatInLayerKey(
+-            model, @"cornerRadius", YES, model.cornerRadius, time)];
+-    [presentation setBorderWidth: interpolateFloatInLayerKey(
+-            model, @"borderWidth", YES, model.borderWidth, time)];
+-    [presentation setBackgroundColor: interpolateColorInLayerKey(
+-            model, @"backgroundColor", YES, model.backgroundColor, time)];
+-    [presentation setBorderColor: interpolateColorInLayerKey(
+-            model, @"borderColor", YES, model.borderColor, time)];
+-}
+-
+-typedef struct {
+-    CALayer *snapshot;
+-    NSString *type;
+-    NSString *subtype;
+-    CGFloat progress;
+-} CARendererTransition;
+-
+-// The transition running on a layer at its local time, if it has a snapshot of
+-// the state it started from.
+-static BOOL currentTransition(CALayer *layer, CFTimeInterval time,
+-                              CARendererTransition *result)
+-{
+-    if (![layer _hasAnyAnimations])
+-        return NO;
+-
+-    CATransition *animation = nil;
+-    CALayer *snapshot = [layer _transitionSnapshot: &animation];
+-
+-    if (snapshot == nil)
+-        return NO;
+-
+-    CARendererAnimation entry = {animation, nil, [animation beginTime], time,
+-                                 [animation duration]};
+-    CGFloat start = [animation startProgress], end = [animation endProgress];
+-
+-    result->snapshot = snapshot;
+-    result->type = [animation type];
+-    result->subtype = [animation subtype];
+-    result->progress = start + (end - start) * mediaTimingScale(&entry);
+-    return YES;
+-}
+-
+ static GLint interpolationFromName(NSString *name) {
+     if (name == kCAFilterLinear)
+         return GL_LINEAR;
+@@ -1153,22 +870,6 @@ CGRect CAContentsRectForGravity(NSString *gravity, CGRect rect, CGSize size) {
+         drawContents = CASetPremultipliedColor(multiplyColor, opacity);
+     else
+         glColor4f(opacity, opacity, opacity, opacity);
+-    // A contentsSwizzle of "AAAA" reads every channel from the contents'
+-    // alpha, so the premultiplied colour above is scaled by coverage alone:
+-    // the contents are a mask filled with contentsMultiplyColor.
+-    if ([@"AAAA" isEqualToString: [layer contentsSwizzle]]) {
+-        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_RGB, GL_MODULATE);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_RGB, GL_PRIMARY_COLOR);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND0_RGB, GL_SRC_COLOR);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE1_RGB, GL_TEXTURE);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_RGB, GL_SRC_ALPHA);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_COMBINE_ALPHA, GL_MODULATE);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE0_ALPHA, GL_PRIMARY_COLOR);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND0_ALPHA, GL_SRC_ALPHA);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_SOURCE1_ALPHA, GL_TEXTURE);
+-        glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_ALPHA, GL_SRC_ALPHA);
+-    }
+     if (drawContents) {
+         ensureModelviewLoaded(frame, matrix);
+         if (shape == NULL || CABoxShapeIsPlain(shape) || ![self _useImageProgramWithShape: shape frame: frame])
+@@ -1182,7 +883,6 @@ CGRect CAContentsRectForGravity(NSString *gravity, CGRect rect, CGSize size) {
+         if (onlyAlpha)
+             glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, (const GLint[]) {GL_RED, GL_GREEN, GL_BLUE, GL_ALPHA});
+     }
+-    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+ 
+     glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+     glDisable(GL_TEXTURE_2D);
+diff --git a/src/external/foundation/include/Foundation/NSValueTransformer.h b/src/external/foundation/include/Foundation/NSValueTransformer.h
+index 21fe7d4aee664ec670550839f877df3f81577aae..91448cdee145816325923db88a2fd9bcfc792139 100644
+--- a/src/external/foundation/include/Foundation/NSValueTransformer.h
++++ b/src/external/foundation/include/Foundation/NSValueTransformer.h
+@@ -21,6 +21,10 @@ FOUNDATION_EXPORT NSString * const NSSecureUnarchiveFromDataTransformerName;
+ 
+ @end
+ 
++// Reads and writes keyed archives with secure coding. The top-level object has to be a kind of one of
++// +allowedTopLevelClasses; override that method to allow other NSSecureCoding classes.
++// Both directions raise an exception for a value they refuse. Decoding also applies the list to nested objects
++// that are archived with a class name. Plain strings and numbers are read whatever the list says, also at the top.
+ @interface NSSecureUnarchiveFromDataTransformer : NSValueTransformer
+ 
+ + (NSArray *)allowedTopLevelClasses;
+diff --git a/src/external/foundation/src/NSNumberFormatter.m b/src/external/foundation/src/NSNumberFormatter.m
+index 36f5747246a5e9d61f18ea8e73eaa96cba235845..cfd8ed0646af51bcf5647b5c88e0f89775314deb 100644
+--- a/src/external/foundation/src/NSNumberFormatter.m
++++ b/src/external/foundation/src/NSNumberFormatter.m
+@@ -526,8 +526,8 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
+ // Always three parts; without one of its own the middle one is what the formatter makes of 0 (asked of macOS 27.3.1, compat/calls).
+ - (NSString *)format
+ {
+-    NSString *zero = [_attributes objectForKey:@"zeroFormat"];
+-    if (zero == nil)
++    NSString *zero = [self zeroSymbol];
++    if (zero != nil)
+     {
+         zero = [self stringFromNumber:[NSNumber numberWithInt:0]];
+     }
+@@ -546,9 +546,8 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
+         [NSException raise:NSInvalidArgumentException format:@"-[NSNumberFormatter setFormat:]: more than three patterns in \"%@\"", format];
+     }
+     [self _setAttribute:@"positiveFormat" toPattern:[segments objectAtIndex:0]];
+-    [self _setAttribute:@"zeroFormat" toPattern:count == 3 ? [segments objectAtIndex:1] : nil];
+-    // from one part alone the negative numbers get the minus sign before it
+-    [self _setAttribute:@"negativeFormat" toPattern:count > 1 ? [segments objectAtIndex:count - 1] : [@"-" stringByAppendingString:[segments objectAtIndex:0]]];
++    [self setZeroSymbol:count == 3 ? [segments objectAtIndex:1] : nil];
++    [self _setAttribute:@"negativeFormat" toPattern:count > 1 ? [segments objectAtIndex:count - 1] : nil];
+ }
+ 
+ - (NSString *)negativeFormat
+diff --git a/src/external/foundation/src/NSValueTransformer.m b/src/external/foundation/src/NSValueTransformer.m
+index 5e1589b8a6f3871c3309648c1a2ac6594436a924..9e7061732e76d29da098bf635ee5b31a90b5dfae 100644
+--- a/src/external/foundation/src/NSValueTransformer.m
++++ b/src/external/foundation/src/NSValueTransformer.m
+@@ -17,6 +17,7 @@
+ #import <Foundation/NSKeyedArchiver.h>
+ #import <Foundation/NSNull.h>
+ #import <Foundation/NSSet.h>
++#import <Foundation/NSString.h>
+ #import <Foundation/NSURL.h>
+ #import <Foundation/NSUUID.h>
+ #import <Foundation/NSValue.h>
+@@ -74,7 +75,7 @@ static OSSpinLock registryLock = OS_SPINLOCK_INIT;
+         [transformerRegistry setObject:[_NSIsNotNilTransformer new] forKey:NSIsNotNilTransformerName];
+         [transformerRegistry setObject:[_NSUnarchiveFromDataTransformer new] forKey:NSUnarchiveFromDataTransformerName];
+         [transformerRegistry setObject:[_NSKeyedUnarchiveFromDataTransformer new] forKey:NSKeyedUnarchiveFromDataTransformerName];
+-        [transformerRegistry setObject:[[NSSecureUnarchiveFromDataTransformer new] autorelease] forKey:NSSecureUnarchiveFromDataTransformerName];
++        [transformerRegistry setObject:[NSSecureUnarchiveFromDataTransformer new] forKey:NSSecureUnarchiveFromDataTransformerName];
+     CF_ONCE_END(once);
+     return transformerRegistry;
+ }
+@@ -320,44 +321,83 @@ static OSSpinLock registryLock = OS_SPINLOCK_INIT;
+ 
+ @end
+ 
+-// Test: tests/nssecureunarchivefromdatatransformer.m
+ @implementation NSSecureUnarchiveFromDataTransformer
+ 
+-// GUESS: the classes that a property list is made of and the small ones that programs keep beside them; a subclass names its own.
+ + (NSArray *)allowedTopLevelClasses
+ {
+-    return [NSArray arrayWithObjects:[NSArray class], [NSDictionary class], [NSSet class], [NSString class], [NSNumber class],
+-                                     [NSDate class], [NSData class], [NSURL class], [NSUUID class], [NSNull class], nil];
+-}
+-
+-+ (BOOL)allowsReverseTransformation
+-{
+-    return YES;
++    Class cls = [self transformedValueClass];
++    if (cls != Nil)
++    {
++        return [NSArray arrayWithObject:cls];
++    }
++    return [NSArray arrayWithObjects:[NSArray class], [NSDictionary class], [NSSet class], [NSString class],
++        [NSNumber class], [NSDate class], [NSData class], [NSURL class], [NSUUID class], [NSNull class], nil];
+ }
+ 
+-+ (Class)transformedValueClass
+++ (BOOL)_allowsTopLevelObject:(id)object
+ {
+-    return [NSObject class];
++    for (Class cls in [self allowedTopLevelClasses])
++    {
++        if ([object isKindOfClass:cls])
++        {
++            return YES;
++        }
++    }
++    return NO;
+ }
+ 
++// QUIRK: both directions raise for a value they refuse, which the documentation does not say. An archived plain
++// string or number is returned even if the list lacks its class, which contradicts the documentation.
++// Observed on macOS 26.7.3 with a public-API program (black box):
++// https://github.com/cristim/darling/actions/runs/51264169904.
++// Test: tests/nssecureunarchivefromdatatransformer.m.
++// GUESS: an archive of nil raises too, and archived plain data is returned like a string.
+ - (id)transformedValue:(id)value
+ {
+-    if (![value isKindOfClass:[NSData class]])
++    if (value == nil)
+     {
+         return nil;
+     }
++    if (![value isKindOfClass:[NSData class]])
++    {
++        [NSException raise:NSInvalidArgumentException format:@"Cannot unarchive type from non-NSData object."];
++    }
++
+     NSError *error = nil;
+-    id result = [NSKeyedUnarchiver unarchivedObjectOfClasses:[NSSet setWithArray:[[self class] allowedTopLevelClasses]] fromData:value error:&error];
+-    if (result == nil && error != nil)
++    NSSet *classes = [NSSet setWithArray:[[self class] allowedTopLevelClasses]];
++    id object = [NSKeyedUnarchiver unarchivedObjectOfClasses:classes fromData:value error:&error];
++    if (object == nil)
+     {
+-        NSLog(@"%@ can't read the data: %@", [self class], error);
++        NSLog(@"%@: refused an archive: %@", [self class], error);
++        [NSException raise:NSInvalidUnarchiveOperationException
++                    format:DARLING_USTR("The data couldn\u2019t be read because it isn\u2019t in the correct format.")];
+     }
+-    return result;
++    return object;
+ }
+ 
++// Nested objects are not compared with the list, as on macOS, so -transformedValue: can refuse the result.
+ - (id)reverseTransformedValue:(id)value
+ {
+-    return value == nil ? nil : [NSKeyedArchiver archivedDataWithRootObject:value requiringSecureCoding:YES error:NULL];
++    if (value == nil)
++    {
++        return nil;
++    }
++    if (![[self class] _allowsTopLevelObject:value])
++    {
++        [NSException raise:NSInvalidArgumentException
++                    format:@"Object of class %@ is not among allowed top level class list %@", [value class],
++                           [[self class] allowedTopLevelClasses]];
++    }
++
++    NSError *error = nil;
++    NSData *data = [NSKeyedArchiver archivedDataWithRootObject:value requiringSecureCoding:YES error:&error];
++    if (data == nil)
++    {
++        NSLog(@"%@: cannot archive: %@", [self class], error);
++        [NSException raise:NSInvalidArchiveOperationException
++                    format:DARLING_USTR("The data couldn\u2019t be written because it isn\u2019t in the correct format.")];
++    }
++    return data;
+ }
+ 
+ @end
+diff --git a/src/external/metal/deps/indium/include/iridium/iridium.hpp b/src/external/metal/deps/indium/include/iridium/iridium.hpp
+index f9f8f9cc7c4fd9dae1c4ac29a2ea85b55554abf0..b232ad262e01286332838f348c9a887a30d6888e 100644
+--- a/src/external/metal/deps/indium/include/iridium/iridium.hpp
++++ b/src/external/metal/deps/indium/include/iridium/iridium.hpp
+@@ -199,6 +199,20 @@ namespace Iridium {
+ 		 * SpecId of that count, a 32-bit unsigned integer that the render pipeline sets.
+ 		 */
+ 		std::optional<uint32_t> numSamplesSpecializationID;
++
++		/**
++		 * The visible functions the function calls directly that its library does not have: a pipeline of the
++		 * function has to link functions of these names (translateLinked). The translation of the library alone
++		 * makes such a call do nothing.
++		 */
++		std::vector<std::string> externalFunctions;
++
++		/**
++		 * The function calls through function addresses (a function table). The translation of the library alone
++		 * calls the visible functions of the library through them; a pipeline that links functions translates the
++		 * function with them (translateLinked).
++		 */
++		bool callsThroughAddresses = false;
+ 	};
+ 
+ 	struct OutputInfo {
+@@ -215,6 +229,15 @@ namespace Iridium {
+ 	 */
+ 	std::string translatorId();
+ 
++	/**
++	 * The value a function table entry holds for the visible function `name` of a library. The translation of
++	 * a call through a function table (Metal's visible_function_table, or any call through a function address)
++	 * compares the address it calls with this value for each visible function of the library whose type is the
++	 * call's, so it is what a table entry has to be set to for the function (MTLFunctionHandle). Never 0, which
++	 * names no function.
++	 */
++	uint64_t visibleFunctionAddress(const std::string& name);
++
+ 	/**
+ 	 * Functions are translated each on their own: one that cannot be is left out and named in `outputInfo.refused`.
+ 	 *
+diff --git a/src/external/metal/deps/indium/src/indium/device.cpp b/src/external/metal/deps/indium/src/indium/device.cpp
+index e12092212dca29c45ea79e19b880d5ea32d803f0..d78f1a0492af1e37ef070bbed4bf0444b1efee17 100644
+--- a/src/external/metal/deps/indium/src/indium/device.cpp
++++ b/src/external/metal/deps/indium/src/indium/device.cpp
+@@ -1486,7 +1486,24 @@ std::shared_ptr<Indium::Library> Indium::PrivateDevice::newLibrary(const void* d
+ 		return nullptr;
+ 	}
+ 
+-	return std::make_shared<PrivateLibrary>(shared_from_this(), reinterpret_cast<const char*>(entry->spirv.data()), entry->spirv.size(), functionInfosFromIridium(entry->outputInfo), entry->outputInfo.refused);
++	auto functionInfos = functionInfosFromIridium(entry->outputInfo);
++	// a library of visible functions only has no entry point, and Vulkan has no module without one, so it comes with
++	// no module (its functions are linked into the entry functions of their library that call them)
++	bool hasEntryPoint = std::any_of(functionInfos.begin(), functionInfos.end(), [](const auto& function) {
++		return function.second.functionType != FunctionType::Visible;
++	});
++	// a pipeline may translate a function again with the functions it links, from this library's bytes
++	bool linking = std::any_of(functionInfos.begin(), functionInfos.end(), [](const auto& function) {
++		return function.second.functionType == FunctionType::Visible || function.second.callsThroughAddresses || !function.second.externalFunctions.empty();
++	});
++	auto library = hasEntryPoint
++		? std::make_shared<PrivateLibrary>(shared_from_this(), reinterpret_cast<const char*>(entry->spirv.data()), entry->spirv.size(), std::move(functionInfos), entry->outputInfo.refused)
++		: std::make_shared<PrivateLibrary>(shared_from_this(), nullptr, 0, std::move(functionInfos), entry->outputInfo.refused);
++	if (linking) {
++		auto bytes = static_cast<const uint8_t*>(data);
++		library->setAir(std::make_shared<const std::vector<uint8_t>>(bytes, bytes + length));
++	}
++	return library;
+ };
+ 
+ std::shared_ptr<Indium::Library> Indium::PrivateDevice::newLibrary(const void* spirv, size_t length, const LibraryReflection& reflection, std::string* errorMessage) {
+diff --git a/src/external/metal/deps/indium/src/indium/translation-record.cpp b/src/external/metal/deps/indium/src/indium/translation-record.cpp
+index 392ded6990bf82fb146f7e9c07fa0c6cc9ac1d1c..c3a080f1cc6a1b1a860bda9f14fb070a46cf094c 100644
+--- a/src/external/metal/deps/indium/src/indium/translation-record.cpp
++++ b/src/external/metal/deps/indium/src/indium/translation-record.cpp
+@@ -284,7 +284,7 @@ void write(Writer& out, const Iridium::FunctionInfo::StageInterfaceField& value)
+ }
+ 
+ void write(Writer& out, const Iridium::FunctionInfo& value) {
+-	const auto& [type, functionConstants, bindings, embeddedSamplers, arguments, stageInterface, maxTotalThreadsPerThreadgroup, stageInRegionSpecializationIDs, gridSizeSpecializationIDs, numSamplesSpecializationID] = value;
++	const auto& [type, functionConstants, bindings, embeddedSamplers, arguments, stageInterface, maxTotalThreadsPerThreadgroup, stageInRegionSpecializationIDs, gridSizeSpecializationIDs, numSamplesSpecializationID, externalFunctions, callsThroughAddresses] = value;
+ 	out.enumerator(type);
+ 	out.u32(static_cast<uint32_t>(functionConstants.size()));
+ 	for (const auto& item: functionConstants) {
+@@ -323,6 +323,11 @@ void write(Writer& out, const Iridium::FunctionInfo& value) {
+ 	if (numSamplesSpecializationID) {
+ 		out.u32(*numSamplesSpecializationID);
+ 	}
++	out.u32(static_cast<uint32_t>(externalFunctions.size()));
++	for (const auto& name: externalFunctions) {
++		out.string(name);
++	}
++	out.boolean(callsThroughAddresses);
+ }
+ 
+ void write(Writer& out, const Iridium::OutputInfo& value) {
+@@ -451,6 +456,11 @@ void read(Reader& in, Iridium::FunctionInfo& value) {
+ 	if (in.boolean()) {
+ 		value.numSamplesSpecializationID = in.u32();
+ 	}
++	value.externalFunctions.resize(in.count(4));
++	for (auto& name: value.externalFunctions) {
++		name = in.string();
++	}
++	value.callsThroughAddresses = in.boolean();
+ }
+ 
+ void read(Reader& in, Iridium::OutputInfo& value) {
+diff --git a/src/external/metal/deps/indium/src/iridium/air.cpp b/src/external/metal/deps/indium/src/iridium/air.cpp
+index 341f46e54986fd8198754cbca73cae8dbab15414..aec82eaef05ea0785ee30240976116129d145ecb 100644
+--- a/src/external/metal/deps/indium/src/iridium/air.cpp
++++ b/src/external/metal/deps/indium/src/iridium/air.cpp
+@@ -1495,14 +1495,21 @@ Iridium::AIR::Function::Function(Type type, const std::string& name, const void*
+ 
+ 	// SPIR-V requires structured control flow, while AIR may contain any reducible CFG and keeps local
+ 	// aggregates in memory. Promote locals to SSA values and give every selection and loop its own merge
+-	// block before translating. LLVM has no AIR target, so present the module as the SPIR-V it is being
+-	// lowered to while the passes run, and restore its triple afterwards.
+-	// structurizecfg only knows branches: a switch, which simplifycfg also makes of a chain of comparisons, has to
+-	// become branches first, or every condition that comes from it is left undefined.
++	// block before translating. The structurizer only handles two-way branches (it replaces a switch
++	// terminator with a branch on an undefined condition), and simplifycfg may turn compare chains into
++	// switches, so switches are lowered to branches between the two. LLVM has no AIR target, so present the
++	// module as the SPIR-V it is being lowered to while the passes run, and restore its triple afterwards.
++	// Blocks that end in unreachable are given returns once the helpers are expanded (see returnFromUnreachableBlocks).
+ 	std::string triple = DynamicLLVM::LLVMGetTarget(moduleRef);
+ 	DynamicLLVM::LLVMSetTarget(moduleRef, "spirv64-unknown-unknown");
+ 	auto passOptions = DynamicLLVM::LLVMCreatePassBuilderOptions();
+-	auto passError = DynamicLLVM::LLVMRunPasses(moduleRef, "always-inline,function(sroa,mem2reg,loop-unroll,sroa,mem2reg,simplifycfg,lower-switch,structurizecfg)", nullptr, passOptions);
++	auto passError = DynamicLLVM::LLVMRunPasses(moduleRef, "always-inline", nullptr, passOptions);
++	if (!passError) {
++		if (auto entry = DynamicLLVM::LLVMGetNamedFunction(moduleRef, _name.c_str())) {
++			returnFromUnreachableBlocks(moduleRef, entry);
++		}
++		passError = DynamicLLVM::LLVMRunPasses(moduleRef, "function(sroa,mem2reg,loop-unroll,sroa,mem2reg,simplifycfg,lower-switch,structurizecfg)", nullptr, passOptions);
++	}
+ 	DynamicLLVM::LLVMDisposePassBuilderOptions(passOptions);
+ 	DynamicLLVM::LLVMSetTarget(moduleRef, triple.c_str());
+ 
+@@ -4796,24 +4803,6 @@ static Iridium::SPIRV::ResultID convertTexel(Iridium::SPIRV::Builder& builder, I
+ 	return convertedType == toType ? converted : builder.encodeBitcast(toType, converted);
+ }
+ 
+-static bool typeHoldsPointer(LLVMTypeRef type) {
+-	switch (DynamicLLVM::LLVMGetTypeKind(type)) {
+-		case LLVMPointerTypeKind:
+-			return true;
+-		case LLVMArrayTypeKind:
+-			return typeHoldsPointer(DynamicLLVM::LLVMGetElementType(type));
+-		case LLVMStructTypeKind:
+-			for (unsigned i = 0; i < DynamicLLVM::LLVMCountStructElementTypes(type); ++i) {
+-				if (typeHoldsPointer(DynamicLLVM::LLVMStructGetTypeAtIndex(type, i))) {
+-					return true;
+-				}
+-			}
+-			return false;
+-		default:
+-			return false;
+-	}
+-}
+-
+ // The value that the extractvalue `inst` takes out of a structure, when an insertvalue before it put exactly that part in.
+ static LLVMValueRef insertedPart(LLVMValueRef inst) {
+ 	auto indices = [](LLVMValueRef value) {
+@@ -5126,8 +5115,7 @@ static bool translateAirTexture(Iridium::SPIRV::Builder& builder, LLVMValueRef i
+ 	bool arraySize = queryName("air.get_array_size_");
+ 	bool numSamples = queryName("air.get_num_samples_");
+ 	bool numLevels = queryName("air.get_num_mip_levels_");
+-	// MSL's is_null_texture(). A texture that the app did not bind is a null descriptor (VK_EXT_robustness2), whose size
+-	// Vulkan gives as zero, while no Metal texture is without a width.
++	// is_null_texture(): whether a texture is bound to the argument
+ 	bool isNull = queryName("air.is_null_");
+ 	bool query = width || height || depthQuery || arraySize || numSamples || numLevels || isNull;
+ 	// gather() of a color texture, gather() of a depth texture and gather_compare()
+@@ -5938,6 +5926,9 @@ static constexpr uint32_t firstStageInRegionSpecializationID = firstFunctionCons
+ static constexpr uint32_t firstGridSizeSpecializationID = firstStageInRegionSpecializationID + 6;
+ // The sample count of the render target (see FunctionInfo::numSamplesSpecializationID) follows the grid size.
+ static constexpr uint32_t numSamplesSpecializationID = firstGridSizeSpecializationID + 3;
++// The second to fourth components of a vector function constant with Metal index N have the SpecIds from
++// firstConstantComponentSpecializationID + 3 * N on; they follow the sample count.
++static constexpr uint32_t firstConstantComponentSpecializationID = numSamplesSpecializationID + 1;
+ 
+ // Whether the function calls the threadgroup barrier, whose threads must all arrive and so cannot leave early.
+ static bool hasWorkgroupBarrier(LLVMValueRef function) {
+@@ -8847,7 +8838,19 @@ void Iridium::AIR::Function::analyze(SPIRV::Builder& builder, OutputInfo& output
+ 	builder.endFunction();
+ };
+ 
+-Iridium::AIR::Library::Library(const void* data, size_t size, std::unordered_map<std::string, std::string>* refused) {
++namespace {
++
++struct FunctionListEntry {
++	Iridium::AIR::Function::Type type;
++	std::string name;
++	const void* bitcode;
++	size_t bitcodeSize;
++};
++
++// The functions a Metal library lists, with their bitcode.
++std::vector<FunctionListEntry> readFunctionList(const void* data, size_t size) {
++	using namespace Iridium;
++	using Iridium::AIR::Function;
+ 	ByteReader reader(data, size);
+ 
+ 	// the header has a minimum length of 88 bytes
+@@ -8935,16 +8938,86 @@ Iridium::AIR::Library::Library(const void* data, size_t size, std::unordered_map
+ 			}
+ 		}
+ 
+-		if (refused && refused->count(funcName) != 0) {
++		entries.push_back(FunctionListEntry { funcType, funcName, bitcode, bitcodeSize });
++	}
++
++	return entries;
++}
++
++bool isEntryFunction(Iridium::AIR::Function::Type type) {
++	using Type = Iridium::AIR::Function::Type;
++	return type == Type::Vertex || type == Type::Fragment || type == Type::Kernel;
++}
++
++}
++
++// Only vertex, fragment and kernel functions are entry points. The others (visible functions, among them) are linked
++// into the entry functions that call them, so they are known before any entry function is made.
++Iridium::AIR::Library::Library(const void* data, size_t size, std::unordered_map<std::string, std::string>* refused) {
++	auto entries = readFunctionList(data, size);
++	for (auto& entry: entries) {
++		if (isEntryFunction(entry.type)) {
++			continue;
++		}
++		if (!entry.bitcode || entry.bitcodeSize == 0) {
++			throw std::runtime_error("Function " + entry.name + " has no bitcode");
++		}
++		_link.linkable.try_emplace(entry.name, LinkableFunction { static_cast<uint8_t>(entry.type), entry.bitcode, entry.bitcodeSize });
++		if (entry.type == Function::Type::Visible) {
++			_outputInfo.functionInfos[entry.name].type = FunctionType::Visible;
++		}
++	}
++	for (auto& entry: entries) {
++		if (!isEntryFunction(entry.type)) {
+ 			continue;
+ 		}
+ 		try {
+-			_functions.try_emplace(funcName, funcType, funcName, bitcode, bitcodeSize);
++			_functions.try_emplace(entry.name, entry.type, entry.name, entry.bitcode, entry.bitcodeSize, &_link);
+ 		} catch (const std::exception& e) {
+ 			if (!refused) {
+ 				throw;
+ 			}
+-			refused->emplace(funcName, e.what());
++			refused->emplace(entry.name, e.what());
++		}
++	}
++};
++
++Iridium::AIR::Library::Library(const void* data, size_t size, const std::string& entryName, const std::vector<LinkedFunction>& linked) {
++	auto entries = readFunctionList(data, size);
++	for (auto& entry: entries) {
++		if (!isEntryFunction(entry.type) && entry.bitcode && entry.bitcodeSize) {
++			_link.linkable.try_emplace(entry.name, LinkableFunction { static_cast<uint8_t>(entry.type), entry.bitcode, entry.bitcodeSize });
++		}
++	}
++	// a linked function takes the place of a function of the library of the same name
++	std::unordered_map<const void*, std::vector<FunctionListEntry>> libraries;
++	for (auto& function: linked) {
++		auto [it, inserted] = libraries.try_emplace(function.libraryData);
++		if (inserted) {
++			it->second = readFunctionList(function.libraryData, function.librarySize);
++		}
++		auto found = std::find_if(it->second.begin(), it->second.end(), [&](const FunctionListEntry& entry) {
++			return entry.name == function.name;
++		});
++		if (found == it->second.end() || found->type != Function::Type::Visible || !found->bitcode || !found->bitcodeSize) {
++			throw std::runtime_error("The linked function " + function.name + " is not a visible function of its library");
++		}
++		_link.linkable[function.name] = LinkableFunction { static_cast<uint8_t>(found->type), found->bitcode, found->bitcodeSize };
++		_candidates.insert(function.name);
++	}
++	// what a linked function calls directly may be in its own library
++	for (auto& [data, entries]: libraries) {
++		for (auto& entry: entries) {
++			if (!isEntryFunction(entry.type) && entry.bitcode && entry.bitcodeSize) {
++				_link.linkable.try_emplace(entry.name, LinkableFunction { static_cast<uint8_t>(entry.type), entry.bitcode, entry.bitcodeSize });
++			}
++		}
++	}
++	_link.candidates = &_candidates;
++	for (auto& entry: entries) {
++		if (entry.name == entryName && isEntryFunction(entry.type)) {
++			_functions.try_emplace(entry.name, entry.type, entry.name, entry.bitcode, entry.bitcodeSize, &_link);
++			return;
+ 		}
+ 	}
+ 	throw std::runtime_error("The library has no entry function " + entryName);
+diff --git a/src/external/metal/deps/indium/test/CMakeLists.txt b/src/external/metal/deps/indium/test/CMakeLists.txt
+index 56fbe6cd38724142525811fcb912bd1be96f926e..c415ed701e45e71cf6e281bf460a171c9904bfac 100644
+--- a/src/external/metal/deps/indium/test/CMakeLists.txt
++++ b/src/external/metal/deps/indium/test/CMakeLists.txt
+@@ -201,6 +201,8 @@ add_iridium_check(indium-test-air-calls air-calls/air-calls.cpp)
+ add_test(NAME air-calls COMMAND indium-test-air-calls)
+ add_iridium_check(indium-test-sample-options sample-options/sample-options.cpp)
+ add_test(NAME sample-options COMMAND indium-test-sample-options "${SPIRV_VAL}")
++add_iridium_check(indium-test-air-aggregate-members air-aggregate-members/air-aggregate-members.cpp)
++add_test(NAME air-aggregate-members COMMAND indium-test-air-aggregate-members)
+ add_iridium_check(indium-test-vertex-input-reflection vertex-input-reflection/vertex-input-reflection.cpp)
+ add_test(NAME vertex-input-reflection COMMAND indium-test-vertex-input-reflection)
+ add_iridium_check(indium-test-dominator-sets dominator-sets/dominator-sets.cpp)
+diff --git a/src/external/metal/deps/mslc/src/parser/declarations.cpp b/src/external/metal/deps/mslc/src/parser/declarations.cpp
+index ccd21363f311d9c98865db2fe24df6021132527a..d376edd081ab2c3ec163c72d27baf9e5192a7659 100644
+--- a/src/external/metal/deps/mslc/src/parser/declarations.cpp
++++ b/src/external/metal/deps/mslc/src/parser/declarations.cpp
+@@ -741,10 +741,6 @@ void Parser::parseTypedef() {
+ 		if (target.isPointer) {
+ 			throw CompileError("a typedef of a pointer type is not supported");
+ 		}
+-		if (target.arrayLength && !target.isStdArray && !target.isArrayAlias) {
+-			throw CompileError("the typedef of an array puts its length before the name; write the length after it, as in "
+-				"typedef float Row[2]");
+-		}
+ 		if (target.addressSpace != AddressSpace::None) {
+ 			throw CompileError("a typedef of a type with an address space is not supported");
+ 		}
+@@ -785,7 +781,6 @@ void Parser::parseTypedef() {
+ 		target.aligned = aligned;
+ 	}
+ 
+-	parseTypedefArray(target, name, isEnum || definedStruct);
+ 	if (at(TokenKind::Comma)) {
+ 		throw CompileError("a typedef that declares several names is not supported; split \"" + name
+ 			+ "\" and the names after it into separate typedefs");
+diff --git a/src/external/metal/deps/mslc/src/parser/stmt_decl.cpp b/src/external/metal/deps/mslc/src/parser/stmt_decl.cpp
+index 8d420f5398102d093ce5804b0d492811f986612a..f3d49de88090a0b0ee070ec134894282b4a4b831 100644
+--- a/src/external/metal/deps/mslc/src/parser/stmt_decl.cpp
++++ b/src/external/metal/deps/mslc/src/parser/stmt_decl.cpp
+@@ -363,16 +363,8 @@ StatementPtr Parser::parseStatement() {
+ 		&& lookahead().text != "enum") {
+ 		advance();
+ 		Type target = parseAliasTarget();
+-		if (target.arrayLength && !target.isStdArray && !target.isArrayAlias) {
+-			throw CompileError("the typedef of an array puts its length before the name; write the length after it, as in "
+-				"typedef float Row[2]");
+-		}
+-		if (kind() != TokenKind::Identifier) {
+-			throw CompileError("expected the name of a typedef, found " + std::string(tokenKindName(kind())));
+-		}
+-		const std::string spelled(advance().text);
++		const std::string spelled = parseTypedefDeclarator(target);
+ 		skipStandardAttributes(AttributeTarget::Declaration);
+-		parseTypedefArray(target, spelled, false);
+ 		expect(TokenKind::Semicolon, "after a typedef");
+ 		declareAlias(spelled, target);
+ 		statement->kind = StatementKind::ExpressionStatement;
+diff --git a/src/external/metal/deps/mslc/src/parser/types.cpp b/src/external/metal/deps/mslc/src/parser/types.cpp
+index 67c1b9efe9649d4f7d954e321141681e513cd5df..1faec5c4273c24cbd7d07b400d8edcde6935ca42 100644
+--- a/src/external/metal/deps/mslc/src/parser/types.cpp
++++ b/src/external/metal/deps/mslc/src/parser/types.cpp
+@@ -101,32 +101,6 @@ bool Parser::parseArrayDimensions(Type& type, std::vector<ExpressionPtr>* waitin
+ 	return deduced;
+ }
+ 
+-// The lengths after the name of a typedef, "typedef float Row[4];".
+-void Parser::parseTypedefArray(Type& target, const std::string& name, bool declares) {
+-	if (!at(TokenKind::LBracket)) {
+-		return;
+-	}
+-	if (declares || target.isPointer || target.isStdArray || target.resource != ResourceKind::None) {
+-		throw CompileError("a typedef of an array of structs or enums it defines, pointers, array<T, N> or resources is not supported (\""
+-			+ name + "\")");
+-	}
+-	if (parseArrayDimensions(target)) {
+-		throw CompileError("the typedef \"" + name + "\" of an array needs a length");
+-	}
+-}
+-
+-std::optional<uint32_t> Parser::tryParseArrayLength() {
+-	if (!at(TokenKind::LBracket) || lookahead().kind == TokenKind::LBracket) {
+-		return std::nullopt;
+-	}
+-
+-	advance();
+-
+-	const auto length = static_cast<uint32_t>(parseConstantIndex("an array length"));
+-	expect(TokenKind::RBracket, "to close an array length");
+-	return length;
+-}
+-
+ // A type of that name, which a source older than Metal 3.2 may declare, wins over the qualifier.
+ bool Parser::atCoherentQualifier(size_t position) const {
+ 	return !_typeNamedCoherent && coherentQualifierAt(_tokens, position);
+diff --git a/src/frameworks/ApplicationServices/HIServices/include/HIServices/HIShape.h b/src/frameworks/ApplicationServices/HIServices/include/HIServices/HIShape.h
+index fb257f084c0dd18444b1b9de2a7f652bd919f6c0..b73e9f0881fd223acdff061c0a964de5ce87ca7a 100644
+--- a/src/frameworks/ApplicationServices/HIServices/include/HIServices/HIShape.h
++++ b/src/frameworks/ApplicationServices/HIServices/include/HIServices/HIShape.h
+@@ -32,49 +32,54 @@ extern "C" {
+ typedef const struct __HIShape *HIShapeRef;
+ typedef struct __HIShape *HIMutableShapeRef;
+ 
+-// The order in which HIShapeEnumerate goes through the rectangles, and what it says with each call
++enum {
++	kHIShapeEnumerateInit = 1,
++	kHIShapeEnumerateRect = 2,
++	kHIShapeEnumerateTerminate = 3,
++};
++
+ enum {
+ 	kHIShapeParseFromTop = 0,
+-	kHIShapeParseFromBottom = 1 << 0,
++	kHIShapeParseFromBottom = (1 << 0),
+ 	kHIShapeParseFromLeft = 0,
+-	kHIShapeParseFromRight = 1 << 1,
++	kHIShapeParseFromRight = (1 << 1),
+ 	kHIShapeParseFromTopLeft = kHIShapeParseFromTop | kHIShapeParseFromLeft,
+-	kHIShapeParseFromBottomRight = kHIShapeParseFromBottom | kHIShapeParseFromRight
+-};
+-enum {
+-	kHIShapeEnumerateInit = 1,
+-	kHIShapeEnumerateRect = 2,
+-	kHIShapeEnumerateTerminate = 3
++	kHIShapeParseFromBottomRight = kHIShapeParseFromBottom | kHIShapeParseFromRight,
+ };
++
+ typedef OSStatus (*HIShapeEnumerateProcPtr)(int inMessage, HIShapeRef inShape, const CGRect *inRect, void *inRefcon);
+ 
+ CFTypeID HIShapeGetTypeID(void);
+ 
+ HIShapeRef HIShapeCreateEmpty(void);
+-HIMutableShapeRef HIShapeCreateMutable(void);
+ HIShapeRef HIShapeCreateWithRect(const CGRect *inRect);
+-HIMutableShapeRef HIShapeCreateMutableWithRect(const CGRect *inRect);
+ HIShapeRef HIShapeCreateCopy(HIShapeRef inShape);
+-HIMutableShapeRef HIShapeCreateMutableCopy(HIShapeRef inOrig);
+ HIShapeRef HIShapeCreateIntersection(HIShapeRef inShape1, HIShapeRef inShape2);
+ HIShapeRef HIShapeCreateDifference(HIShapeRef inShape1, HIShapeRef inShape2);
+ HIShapeRef HIShapeCreateUnion(HIShapeRef inShape1, HIShapeRef inShape2);
+ HIShapeRef HIShapeCreateXor(HIShapeRef inShape1, HIShapeRef inShape2);
++
+ Boolean HIShapeIsEmpty(HIShapeRef inShape);
+ Boolean HIShapeIsRectangular(HIShapeRef inShape);
+ Boolean HIShapeContainsPoint(HIShapeRef inShape, const CGPoint *inPoint);
+ Boolean HIShapeIntersectsRect(HIShapeRef inShape, const CGRect *inRect);
+-OSStatus HIShapeEnumerate(HIShapeRef inShape, OptionBits inOptions, HIShapeEnumerateProcPtr inProc, void *inRefcon);
++CGRect *HIShapeGetBounds(HIShapeRef inShape, CGRect *outRect);
++OSStatus HIShapeGetAsQDRgn(HIShapeRef inShape, RgnHandle outRgn);
+ OSStatus HIShapeReplacePathInCGContext(HIShapeRef inShape, CGContextRef inContext);
++OSStatus HIShapeEnumerate(HIShapeRef inShape, OptionBits inOptions, HIShapeEnumerateProcPtr inProc, void *inRefcon);
++
++HIMutableShapeRef HIShapeCreateMutable(void);
++HIMutableShapeRef HIShapeCreateMutableCopy(HIShapeRef inOrig);
++HIMutableShapeRef HIShapeCreateMutableWithRect(const CGRect *inRect);
+ OSStatus HIShapeSetEmpty(HIMutableShapeRef inShape);
+ OSStatus HIShapeSetWithShape(HIMutableShapeRef inDestShape, HIShapeRef inSrcShape);
+ OSStatus HIShapeIntersect(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult);
+ OSStatus HIShapeDifference(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult);
+ OSStatus HIShapeUnion(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult);
+ OSStatus HIShapeXor(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult);
+-OSStatus HIShapeUnionWithRect(HIMutableShapeRef inShape, const CGRect *inRect);
+ OSStatus HIShapeOffset(HIMutableShapeRef inShape, CGFloat inDX, CGFloat inDY);
+ OSStatus HIShapeInset(HIMutableShapeRef inShape, CGFloat inDX, CGFloat inDY);
++OSStatus HIShapeUnionWithRect(HIMutableShapeRef inShape, const CGRect *inRect);
+ 
+ #ifdef __cplusplus
+ }
+diff --git a/src/frameworks/ApplicationServices/HIServices/src/HIServices.c b/src/frameworks/ApplicationServices/HIServices/src/HIServices.c
+index e296a954e71521c64bcdde101ce1c4d2a3203f6e..2a4b25c4e6050e970d46d3c8490a9bbc222c8a0a 100644
+--- a/src/frameworks/ApplicationServices/HIServices/src/HIServices.c
++++ b/src/frameworks/ApplicationServices/HIServices/src/HIServices.c
+@@ -1387,12 +1387,6 @@ void* HIShapeCreateWithQDRgn(void)
+     return NULL;
+ }
+ 
+-void* HIShapeGetAsQDRgn(void)
+-{
+-    if (verbose) puts("STUB: HIShapeGetAsQDRgn called");
+-    return NULL;
+-}
+-
+ void* ICAddMapEntry(void)
+ {
+     if (verbose) puts("STUB: ICAddMapEntry called");
+diff --git a/src/frameworks/ApplicationServices/HIServices/src/HIShape.c b/src/frameworks/ApplicationServices/HIServices/src/HIShape.c
+index 366a04aef1d99b22b662e84243c91f3489aa0b2c..6b9d7c32720a9f6881b4a61bab2113407f95abc2 100644
+--- a/src/frameworks/ApplicationServices/HIServices/src/HIShape.c
++++ b/src/frameworks/ApplicationServices/HIServices/src/HIShape.c
+@@ -16,57 +16,83 @@
+  You should have received a copy of the GNU General Public License
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+-// HIShape: a region made of rectangles, kept in bands. The rectangles of a band have the same top and bottom, stand apart from left to right,
+-// and bands follow each other downwards; neighbouring bands with the same rectangles are one. So a region has one form only, and two are equal
+-// when their rectangles are.
+-//
+-// Source: Apple's HIShape reference (Carbon). Test: tests/src/hiservices_shape.c
++
++// HIShape holds an area of the plane as a set of rectangles, in coordinates
++// whose y axis points down. The rectangles are kept in bands: rows of equal
++// top and height, ordered from the top, with the rectangles of a row ordered
++// from the left, apart from each other, and no two neighbouring rows with the
++// same horizontal spans (they are one row then). An area has one such form,
++// so two shapes are equal when their rectangles are.
+ 
+ #include <HIServices/HIShape.h>
+ #include <CoreFoundation/CFRuntime.h>
+ #include <pthread.h>
+-#include <stddef.h>
+ #include <stdlib.h>
+ #include <string.h>
+-
+-#ifndef paramErr
+-#define paramErr -50
+-#endif
++#include <math.h>
+ 
+ struct __HIShape {
+ 	CFRuntimeBase base;
+-	Boolean isMutable;
+ 	CFIndex count;
+-	CGRect *rects; // malloc
++	CGRect *rects;
++};
++
++// A growable list of rectangles, for building a shape.
++struct rect_list {
++	CFIndex count, capacity;
++	CGRect *rects;
+ };
+ 
+-static void finalizeShape(CFTypeRef cf)
++static Boolean list_add(struct rect_list *list, CGRect r)
++{
++	if (list->count == list->capacity)
++	{
++		CFIndex capacity = list->capacity ? list->capacity * 2 : 8;
++		CGRect *rects = realloc(list->rects, capacity * sizeof(CGRect));
++		if (rects == NULL)
++			return false;
++		list->rects = rects;
++		list->capacity = capacity;
++	}
++	list->rects[list->count++] = r;
++	return true;
++}
++
++static void shapeFinalize(CFTypeRef cf)
+ {
+-	free(((struct __HIShape *) cf)->rects);
++	struct __HIShape *shape = (struct __HIShape *) cf;
++	free(shape->rects);
++	shape->rects = NULL;
++	shape->count = 0;
+ }
+ 
+-static Boolean equalShapes(CFTypeRef a, CFTypeRef b)
++static Boolean shapeEqual(CFTypeRef a, CFTypeRef b)
+ {
+-	HIShapeRef x = a, y = b;
+-	if (x->count != y->count)
++	const struct __HIShape *sa = a, *sb = b;
++	if (sa->count != sb->count)
+ 		return false;
+-	for (CFIndex i = 0; i < x->count; i++)
+-		if (!CGRectEqualToRect(x->rects[i], y->rects[i]))
++	for (CFIndex i = 0; i < sa->count; i++)
++		if (!CGRectEqualToRect(sa->rects[i], sb->rects[i]))
+ 			return false;
+ 	return true;
+ }
+ 
+-static CFHashCode hashShape(CFTypeRef cf)
++static CFHashCode shapeHash(CFTypeRef cf)
+ {
+-	HIShapeRef shape = cf;
+-	return shape->count == 0 ? 0 : (CFHashCode) (shape->count * 31 + (CFIndex) shape->rects[0].origin.x + (CFIndex) shape->rects[0].size.width);
++	const struct __HIShape *shape = cf;
++	return (CFHashCode) shape->count;
+ }
+ 
+ static const CFRuntimeClass hiShapeClass = {
+-	.className = "HIShape",
+-	.finalize = finalizeShape,
+-	.equal = equalShapes,
+-	.hash = hashShape,
++	0,
++	"HIShape",
++	NULL, // init
++	NULL, // copy
++	shapeFinalize,
++	shapeEqual,
++	shapeHash,
++	NULL, // copyFormattingDesc
++	NULL, // copyDebugDesc
+ };
+ 
+ static CFTypeID hiShapeTypeID;
+@@ -83,353 +109,553 @@ CFTypeID HIShapeGetTypeID(void)
+ 	return hiShapeTypeID;
+ }
+ 
+-static HIMutableShapeRef newShape(Boolean isMutable)
++static struct __HIShape *createShape(void)
+ {
+-	HIMutableShapeRef shape = (HIMutableShapeRef) _CFRuntimeCreateInstance(kCFAllocatorDefault, HIShapeGetTypeID(),
++	struct __HIShape *shape = (struct __HIShape *) _CFRuntimeCreateInstance(kCFAllocatorDefault, HIShapeGetTypeID(),
+ 		sizeof(struct __HIShape) - sizeof(CFRuntimeBase), NULL);
+-	if (shape != NULL) {
+-		shape->isMutable = isMutable;
++	if (shape != NULL)
++	{
+ 		shape->count = 0;
+ 		shape->rects = NULL;
+ 	}
+ 	return shape;
+ }
+ 
+-static void setRects(HIMutableShapeRef shape, const CGRect *rects, CFIndex count)
++// Gives the shape the rectangles of the list, which it takes over.
++static void shapeTakeList(struct __HIShape *shape, struct rect_list *list)
+ {
+-	CGRect *copy = count > 0 ? malloc((size_t) count * sizeof(CGRect)) : NULL;
+-	if (copy != NULL)
+-		memcpy(copy, rects, (size_t) count * sizeof(CGRect));
+ 	free(shape->rects);
+-	shape->rects = copy;
+-	shape->count = copy != NULL ? count : 0;
++	shape->rects = list->rects;
++	shape->count = list->count;
++	list->rects = NULL;
++	list->count = list->capacity = 0;
+ }
+ 
+-static void setRect(HIMutableShapeRef shape, const CGRect *rect)
++static Boolean shapeSetRects(struct __HIShape *shape, const CGRect *rects, CFIndex count)
+ {
+-	CGRect r = CGRectIsNull(*rect) ? CGRectZero : CGRectStandardize(*rect);
+-	setRects(shape, &r, CGRectIsEmpty(r) ? 0 : 1);
++	CGRect *copy = NULL;
++	if (count > 0)
++	{
++		copy = malloc(count * sizeof(CGRect));
++		if (copy == NULL)
++			return false;
++		memcpy(copy, rects, count * sizeof(CGRect));
++	}
++	free(shape->rects);
++	shape->rects = copy;
++	shape->count = count;
++	return true;
+ }
+ 
+-// ---- two regions together
+-
+-enum { kUnion, kIntersection, kDifference, kXor };
+-
+-struct growing {
+-	CGRect *rects;
+-	CFIndex count, room;
+-	CFIndex band, above; // where the band being made begins, and the one above it
+-};
+-
+-static void add(struct growing *g, CGFloat left, CGFloat top, CGFloat right, CGFloat bottom)
++// A rectangle with positive width and height, or false for one that covers
++// nothing.
++static Boolean usableRect(const CGRect *in, CGRect *out)
+ {
+-	if (g->count == g->room) {
+-		CFIndex room = g->room * 2 + 16;
+-		CGRect *more = realloc(g->rects, (size_t) room * sizeof(CGRect));
+-		if (more == NULL)
++	if (in == NULL || CGRectIsNull(*in) || CGRectIsInfinite(*in))
++		return false;
++	CGRect r = CGRectStandardize(*in);
++	if (!(r.size.width > 0) || !(r.size.height > 0))
++		return false;
++	*out = r;
++	return true;
++}
++
++// The rectangles of a shape that make up the band containing the rows from
++// top to bottom (which lie within one band of it), as a range of indices.
++static void bandSpans(HIShapeRef shape, CGFloat top, CGFloat bottom, CFIndex *first, CFIndex *end)
++{
++	*first = *end = 0;
++	for (CFIndex i = 0; i < shape->count; i++)
++	{
++		const CGRect *r = &shape->rects[i];
++		if (CGRectGetMinY(*r) <= top && CGRectGetMaxY(*r) >= bottom)
++		{
++			CFIndex j = i;
++			while (j < shape->count && shape->rects[j].origin.y == r->origin.y)
++				j++;
++			*first = i;
++			*end = j;
++			return;
++		}
++		if (CGRectGetMinY(*r) >= bottom)
+ 			return;
+-		g->rects = more;
+-		g->room = room;
+-	}
+-	g->rects[g->count++] = CGRectMake(left, top, right - left, bottom - top);
+-}
+-
+-// The band is done; one with the same rectangles right above it grows down instead.
+-static void endBand(struct growing *g)
+-{
+-	CFIndex n = g->count - g->band;
+-	Boolean same = n > 0 && g->band - g->above == n && CGRectGetMaxY(g->rects[g->above]) == CGRectGetMinY(g->rects[g->band]);
+-	for (CFIndex i = 0; same && i < n; i++)
+-		same = g->rects[g->above + i].origin.x == g->rects[g->band + i].origin.x && g->rects[g->above + i].size.width == g->rects[g->band + i].size.width;
+-	if (same) {
+-		CGFloat bottom = CGRectGetMaxY(g->rects[g->band]);
+-		for (CFIndex i = 0; i < n; i++)
+-			g->rects[g->above + i].size.height = bottom - g->rects[g->above + i].origin.y;
+-		g->count = g->band;
+-	} else {
+-		g->above = g->band;
+ 	}
+-	g->band = g->count;
+ }
+ 
+-static int compareNumbers(const void *a, const void *b)
++static int compareFloats(const void *a, const void *b)
+ {
+ 	CGFloat x = *(const CGFloat *) a, y = *(const CGFloat *) b;
+-	return (x > y) - (x < y);
++	return x < y ? -1 : x > y ? 1 : 0;
+ }
+ 
+-static Boolean covers(const CGRect *rects, CFIndex count, CGFloat x, CGFloat y)
++// Sorts the values and drops repeated ones; returns how many are left.
++static CFIndex sortUnique(CGFloat *values, CFIndex count)
++{
++	if (count == 0)
++		return 0;
++	qsort(values, count, sizeof(CGFloat), compareFloats);
++	CFIndex n = 1;
++	for (CFIndex i = 1; i < count; i++)
++		if (values[i] != values[n - 1])
++			values[n++] = values[i];
++	return n;
++}
++
++enum shape_op { opUnion, opIntersect, opDifference, opXor };
++
++static Boolean opKeeps(enum shape_op op, Boolean inA, Boolean inB)
++{
++	switch (op)
++	{
++		case opUnion: return inA || inB;
++		case opIntersect: return inA && inB;
++		case opDifference: return inA && !inB;
++		case opXor: return inA != inB;
++	}
++	return false;
++}
++
++static Boolean spansCover(const CGRect *spans, CFIndex count, CGFloat x0, CGFloat x1)
+ {
+ 	for (CFIndex i = 0; i < count; i++)
+-		if (x >= CGRectGetMinX(rects[i]) && x < CGRectGetMaxX(rects[i]) && y >= CGRectGetMinY(rects[i]) && y < CGRectGetMaxY(rects[i]))
++		if (CGRectGetMinX(spans[i]) <= x0 && CGRectGetMaxX(spans[i]) >= x1)
+ 			return true;
+ 	return false;
+ }
+ 
+-static void combine(const CGRect *a, CFIndex na, const CGRect *b, CFIndex nb, int how, HIMutableShapeRef result)
++// Combines two shapes into a list of banded rectangles.
++static Boolean combine(HIShapeRef a, HIShapeRef b, enum shape_op op, struct rect_list *out)
+ {
+-	CFIndex most = 2 * (na + nb);
+-	CGFloat *ys = malloc((size_t) (most + 1) * sizeof(CGFloat)), *xs = malloc((size_t) (most + 1) * sizeof(CGFloat));
+-	struct growing g = {0};
+-	if (ys != NULL && xs != NULL) {
+-		CFIndex rows = 0;
+-		for (CFIndex i = 0; i < na + nb; i++) {
+-			CGRect r = i < na ? a[i] : b[i - na];
+-			ys[rows++] = CGRectGetMinY(r);
+-			ys[rows++] = CGRectGetMaxY(r);
++	CFIndex na = a ? a->count : 0, nb = b ? b->count : 0;
++	out->count = 0;
++	if (na + nb == 0)
++		return true;
++
++	CGFloat *ys = malloc(2 * (na + nb) * sizeof(CGFloat));
++	CGFloat *xs = malloc(2 * (na + nb) * sizeof(CGFloat));
++	if (ys == NULL || xs == NULL)
++	{
++		free(ys);
++		free(xs);
++		return false;
++	}
++	CFIndex ny = 0;
++	for (CFIndex i = 0; i < na; i++)
++	{
++		ys[ny++] = CGRectGetMinY(a->rects[i]);
++		ys[ny++] = CGRectGetMaxY(a->rects[i]);
++	}
++	for (CFIndex i = 0; i < nb; i++)
++	{
++		ys[ny++] = CGRectGetMinY(b->rects[i]);
++		ys[ny++] = CGRectGetMaxY(b->rects[i]);
++	}
++	ny = sortUnique(ys, ny);
++
++	Boolean ok = true;
++	CFIndex previousBand = -1, previousCount = 0;
++	for (CFIndex yi = 0; ok && yi + 1 < ny; yi++)
++	{
++		CGFloat top = ys[yi], bottom = ys[yi + 1];
++		CFIndex fa = 0, ea = 0, fb = 0, eb = 0;
++		if (a != NULL)
++			bandSpans(a, top, bottom, &fa, &ea);
++		if (b != NULL)
++			bandSpans(b, top, bottom, &fb, &eb);
++
++		CFIndex nx = 0;
++		for (CFIndex i = fa; i < ea; i++)
++		{
++			xs[nx++] = CGRectGetMinX(a->rects[i]);
++			xs[nx++] = CGRectGetMaxX(a->rects[i]);
++		}
++		for (CFIndex i = fb; i < eb; i++)
++		{
++			xs[nx++] = CGRectGetMinX(b->rects[i]);
++			xs[nx++] = CGRectGetMaxX(b->rects[i]);
+ 		}
+-		qsort(ys, (size_t) rows, sizeof(CGFloat), compareNumbers);
+-		for (CFIndex row = 0; row + 1 < rows; row++) {
+-			CGFloat top = ys[row], bottom = ys[row + 1], left = 0;
+-			if (!(bottom > top))
++		nx = sortUnique(xs, nx);
++
++		CFIndex bandStart = out->count;
++		for (CFIndex xi = 0; xi + 1 < nx; xi++)
++		{
++			CGFloat x0 = xs[xi], x1 = xs[xi + 1];
++			Boolean inA = a != NULL && spansCover(a->rects + fa, ea - fa, x0, x1);
++			Boolean inB = b != NULL && spansCover(b->rects + fb, eb - fb, x0, x1);
++			if (!opKeeps(op, inA, inB))
+ 				continue;
+-			// The edges of the rectangles that reach over this row; between two of them nothing changes.
+-			CFIndex columns = 0;
+-			for (CFIndex i = 0; i < na + nb; i++) {
+-				CGRect r = i < na ? a[i] : b[i - na];
+-				if (CGRectGetMinY(r) <= top && CGRectGetMaxY(r) >= bottom) {
+-					xs[columns++] = CGRectGetMinX(r);
+-					xs[columns++] = CGRectGetMaxX(r);
+-				}
++			if (out->count > bandStart && CGRectGetMaxX(out->rects[out->count - 1]) == x0)
++				out->rects[out->count - 1].size.width = x1 - out->rects[out->count - 1].origin.x;
++			else if (!list_add(out, CGRectMake(x0, top, x1 - x0, bottom - top)))
++				ok = false;
++		}
++		CFIndex bandCount = out->count - bandStart;
++		if (!ok || bandCount == 0)
++			continue;
++
++		// A row with the spans of the row just above it joins that row.
++		if (previousBand >= 0 && previousCount == bandCount &&
++			CGRectGetMaxY(out->rects[previousBand]) == top)
++		{
++			Boolean same = true;
++			for (CFIndex i = 0; i < bandCount && same; i++)
++			{
++				const CGRect *p = &out->rects[previousBand + i], *c = &out->rects[bandStart + i];
++				same = p->origin.x == c->origin.x && p->size.width == c->size.width;
+ 			}
+-			qsort(xs, (size_t) columns, sizeof(CGFloat), compareNumbers);
+-			Boolean open = false;
+-			for (CFIndex column = 0; column < columns; column++) {
+-				Boolean inA = covers(a, na, xs[column], top), inB = covers(b, nb, xs[column], top), in;
+-				if (column + 1 < columns && xs[column + 1] == xs[column])
+-					continue;
+-				in = how == kUnion ? inA || inB : how == kIntersection ? inA && inB : how == kDifference ? inA && !inB : inA != inB;
+-				if (in && !open)
+-					left = xs[column];
+-				else if (!in && open)
+-					add(&g, left, top, xs[column], bottom);
+-				open = in;
++			if (same)
++			{
++				for (CFIndex i = 0; i < bandCount; i++)
++					out->rects[previousBand + i].size.height = bottom - out->rects[previousBand + i].origin.y;
++				out->count = bandStart;
++				continue;
+ 			}
+-			endBand(&g);
+ 		}
++		previousBand = bandStart;
++		previousCount = bandCount;
+ 	}
+-	setRects(result, g.rects, g.count);
+-	free(g.rects);
+ 	free(ys);
+ 	free(xs);
++	return ok;
+ }
+ 
+-static HIShapeRef createCombined(HIShapeRef a, HIShapeRef b, int how)
++static HIMutableShapeRef createCombined(HIShapeRef a, HIShapeRef b, enum shape_op op)
+ {
+ 	if (a == NULL || b == NULL)
+ 		return NULL;
+-	HIMutableShapeRef shape = newShape(false);
++	struct rect_list list = { 0 };
++	if (!combine(a, b, op, &list))
++	{
++		free(list.rects);
++		return NULL;
++	}
++	struct __HIShape *shape = createShape();
+ 	if (shape != NULL)
+-		combine(a->rects, a->count, b->rects, b->count, how, shape);
++		shapeTakeList(shape, &list);
++	free(list.rects);
+ 	return shape;
+ }
+ 
+-static OSStatus combineInto(HIShapeRef a, HIShapeRef b, HIMutableShapeRef result, int how)
++static OSStatus combineInto(HIShapeRef a, HIShapeRef b, enum shape_op op, HIMutableShapeRef result)
+ {
+-	if (a == NULL || b == NULL || result == NULL || !result->isMutable)
++	if (a == NULL || b == NULL || result == NULL)
+ 		return paramErr;
+-	combine(a->rects, a->count, b->rects, b->count, how, result);
++	struct rect_list list = { 0 };
++	if (!combine(a, b, op, &list))
++	{
++		free(list.rects);
++		return memFullErr;
++	}
++	// a or b may be the result itself; it changes only now.
++	shapeTakeList(result, &list);
++	free(list.rects);
+ 	return noErr;
+ }
+ 
+-// ---- making
+-
+-HIShapeRef HIShapeCreateEmpty(void) { return newShape(false); }
+-HIMutableShapeRef HIShapeCreateMutable(void) { return newShape(true); }
++HIShapeRef HIShapeCreateEmpty(void)
++{
++	return createShape();
++}
+ 
+ HIShapeRef HIShapeCreateWithRect(const CGRect *inRect)
+ {
+-	HIMutableShapeRef shape = inRect != NULL ? newShape(false) : NULL;
+-	if (shape != NULL)
+-		setRect(shape, inRect);
++	if (inRect == NULL)
++		return NULL;
++	struct __HIShape *shape = createShape();
++	CGRect r;
++	if (shape != NULL && usableRect(inRect, &r) && !shapeSetRects(shape, &r, 1))
++	{
++		CFRelease(shape);
++		return NULL;
++	}
+ 	return shape;
+ }
+ 
+-HIMutableShapeRef HIShapeCreateMutableWithRect(const CGRect *inRect)
++HIShapeRef HIShapeCreateCopy(HIShapeRef inShape)
+ {
+-	HIMutableShapeRef shape = inRect != NULL ? newShape(true) : NULL;
+-	if (shape != NULL)
+-		setRect(shape, inRect);
+-	return shape;
++	return HIShapeCreateMutableCopy(inShape);
+ }
+ 
+-static HIMutableShapeRef copyShape(HIShapeRef from, Boolean isMutable)
++HIMutableShapeRef HIShapeCreateMutable(void)
+ {
+-	HIMutableShapeRef shape = from != NULL ? newShape(isMutable) : NULL;
+-	if (shape != NULL)
+-		setRects(shape, from->rects, from->count);
++	return createShape();
++}
++
++HIMutableShapeRef HIShapeCreateMutableCopy(HIShapeRef inOrig)
++{
++	if (inOrig == NULL)
++		return NULL;
++	struct __HIShape *shape = createShape();
++	if (shape != NULL && !shapeSetRects(shape, inOrig->rects, inOrig->count))
++	{
++		CFRelease(shape);
++		return NULL;
++	}
+ 	return shape;
+ }
+ 
+-HIShapeRef HIShapeCreateCopy(HIShapeRef inShape) { return copyShape(inShape, false); }
+-HIMutableShapeRef HIShapeCreateMutableCopy(HIShapeRef inOrig) { return copyShape(inOrig, true); }
+-HIShapeRef HIShapeCreateIntersection(HIShapeRef inShape1, HIShapeRef inShape2) { return createCombined(inShape1, inShape2, kIntersection); }
+-HIShapeRef HIShapeCreateDifference(HIShapeRef inShape1, HIShapeRef inShape2) { return createCombined(inShape1, inShape2, kDifference); }
+-HIShapeRef HIShapeCreateUnion(HIShapeRef inShape1, HIShapeRef inShape2) { return createCombined(inShape1, inShape2, kUnion); }
+-HIShapeRef HIShapeCreateXor(HIShapeRef inShape1, HIShapeRef inShape2) { return createCombined(inShape1, inShape2, kXor); }
++HIMutableShapeRef HIShapeCreateMutableWithRect(const CGRect *inRect)
++{
++	return (HIMutableShapeRef) HIShapeCreateWithRect(inRect);
++}
+ 
+-// ---- asking
++HIShapeRef HIShapeCreateIntersection(HIShapeRef inShape1, HIShapeRef inShape2)
++{
++	return createCombined(inShape1, inShape2, opIntersect);
++}
+ 
+-Boolean HIShapeIsEmpty(HIShapeRef inShape)
++HIShapeRef HIShapeCreateDifference(HIShapeRef inShape1, HIShapeRef inShape2)
+ {
+-	return inShape == NULL || inShape->count == 0;
++	return createCombined(inShape1, inShape2, opDifference);
+ }
+ 
+-Boolean HIShapeIsRectangular(HIShapeRef inShape)
++HIShapeRef HIShapeCreateUnion(HIShapeRef inShape1, HIShapeRef inShape2)
+ {
+-	return inShape != NULL && inShape->count <= 1;
++	return createCombined(inShape1, inShape2, opUnion);
+ }
+ 
+-CGRect *HIShapeGetBounds(HIShapeRef inShape, CGRect *outRect)
++HIShapeRef HIShapeCreateXor(HIShapeRef inShape1, HIShapeRef inShape2)
+ {
+-	if (outRect == NULL)
+-		return NULL;
+-	*outRect = CGRectZero;
+-	for (CFIndex i = 0; inShape != NULL && i < inShape->count; i++)
+-		*outRect = i == 0 ? inShape->rects[0] : CGRectUnion(*outRect, inShape->rects[i]);
+-	return outRect;
++	return createCombined(inShape1, inShape2, opXor);
+ }
+ 
+-Boolean HIShapeContainsPoint(HIShapeRef inShape, const CGPoint *inPoint)
++OSStatus HIShapeIntersect(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult)
+ {
+-	return inShape != NULL && inPoint != NULL && covers(inShape->rects, inShape->count, inPoint->x, inPoint->y);
++	return combineInto(inShape1, inShape2, opIntersect, outResult);
+ }
+ 
+-Boolean HIShapeIntersectsRect(HIShapeRef inShape, const CGRect *inRect)
++OSStatus HIShapeDifference(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult)
+ {
+-	if (inShape == NULL || inRect == NULL || CGRectIsEmpty(*inRect))
+-		return false;
+-	for (CFIndex i = 0; i < inShape->count; i++) {
+-		CGRect common = CGRectIntersection(inShape->rects[i], *inRect);
+-		if (!CGRectIsNull(common) && !CGRectIsEmpty(common))
+-			return true;
+-	}
+-	return false;
++	return combineInto(inShape1, inShape2, opDifference, outResult);
+ }
+ 
+-OSStatus HIShapeEnumerate(HIShapeRef inShape, OptionBits inOptions, HIShapeEnumerateProcPtr inProc, void *inRefcon)
++OSStatus HIShapeUnion(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult)
+ {
+-	if (inShape == NULL || inProc == NULL)
+-		return paramErr;
+-	OSStatus status = inProc(kHIShapeEnumerateInit, inShape, NULL, inRefcon);
+-	Boolean upwards = (inOptions & kHIShapeParseFromBottom) != 0, leftwards = (inOptions & kHIShapeParseFromRight) != 0;
+-	for (CFIndex done = 0; status == noErr && done < inShape->count;) {
+-		// The band that comes next, and its rectangles in the order asked for
+-		CFIndex first = upwards ? inShape->count - 1 - done : done, last = first;
+-		CGFloat top = inShape->rects[first].origin.y;
+-		if (upwards)
+-			while (first > 0 && inShape->rects[first - 1].origin.y == top)
+-				first--;
+-		else
+-			while (last + 1 < inShape->count && inShape->rects[last + 1].origin.y == top)
+-				last++;
+-		for (CFIndex i = 0; status == noErr && i <= last - first; i++)
+-			status = inProc(kHIShapeEnumerateRect, inShape, &inShape->rects[leftwards ? last - i : first + i], inRefcon);
+-		done += last - first + 1;
+-	}
+-	OSStatus end = inProc(kHIShapeEnumerateTerminate, inShape, NULL, inRefcon);
+-	return status != noErr ? status : end;
++	return combineInto(inShape1, inShape2, opUnion, outResult);
+ }
+ 
+-OSStatus HIShapeReplacePathInCGContext(HIShapeRef inShape, CGContextRef inContext)
++OSStatus HIShapeXor(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult)
+ {
+-	if (inShape == NULL || inContext == NULL)
+-		return paramErr;
+-	CGContextBeginPath(inContext);
+-	if (inShape->count > 0)
+-		CGContextAddRects(inContext, inShape->rects, (size_t) inShape->count);
+-	return noErr;
++	return combineInto(inShape1, inShape2, opXor, outResult);
+ }
+ 
+-// ---- changing
++OSStatus HIShapeUnionWithRect(HIMutableShapeRef inShape, const CGRect *inRect)
++{
++	if (inShape == NULL || inRect == NULL)
++		return paramErr;
++	CGRect r;
++	if (!usableRect(inRect, &r))
++		return noErr;
++	struct __HIShape rectShape = { .count = 1, .rects = &r };
++	return combineInto(inShape, &rectShape, opUnion, inShape);
++}
+ 
+ OSStatus HIShapeSetEmpty(HIMutableShapeRef inShape)
+ {
+-	if (inShape == NULL || !inShape->isMutable)
++	if (inShape == NULL)
+ 		return paramErr;
+-	setRects(inShape, NULL, 0);
++	shapeSetRects(inShape, NULL, 0);
+ 	return noErr;
+ }
+ 
+ OSStatus HIShapeSetWithShape(HIMutableShapeRef inDestShape, HIShapeRef inSrcShape)
+ {
+-	if (inDestShape == NULL || !inDestShape->isMutable || inSrcShape == NULL)
++	if (inDestShape == NULL || inSrcShape == NULL)
+ 		return paramErr;
+-	if (inDestShape != inSrcShape)
+-		setRects(inDestShape, inSrcShape->rects, inSrcShape->count);
+-	return noErr;
++	if (inDestShape == inSrcShape)
++		return noErr;
++	return shapeSetRects(inDestShape, inSrcShape->rects, inSrcShape->count) ? noErr : memFullErr;
+ }
+ 
+-OSStatus HIShapeIntersect(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult)
++OSStatus HIShapeOffset(HIMutableShapeRef inShape, CGFloat inDX, CGFloat inDY)
+ {
+-	return combineInto(inShape1, inShape2, outResult, kIntersection);
++	if (inShape == NULL)
++		return paramErr;
++	for (CFIndex i = 0; i < inShape->count; i++)
++	{
++		inShape->rects[i].origin.x += inDX;
++		inShape->rects[i].origin.y += inDY;
++	}
++	return noErr;
+ }
+ 
+-OSStatus HIShapeDifference(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult)
++// Grows (amount > 0) the shape along one axis: the union of its rectangles,
++// each made longer by amount at both ends.
++static OSStatus growAxis(HIMutableShapeRef shape, CGFloat amount, Boolean horizontal)
+ {
+-	return combineInto(inShape1, inShape2, outResult, kDifference);
++	struct __HIShape *grown = createShape();
++	if (grown == NULL)
++		return memFullErr;
++	OSStatus err = noErr;
++	for (CFIndex i = 0; i < shape->count && err == noErr; i++)
++	{
++		CGRect r = horizontal ? CGRectInset(shape->rects[i], -amount, 0) : CGRectInset(shape->rects[i], 0, -amount);
++		err = HIShapeUnionWithRect(grown, &r);
++	}
++	if (err == noErr)
++		err = HIShapeSetWithShape(shape, grown);
++	CFRelease(grown);
++	return err;
+ }
+ 
+-OSStatus HIShapeUnion(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult)
++// Shrinks the shape along one axis by amount (> 0) at every edge: what is
++// left of it once everything outside it has grown by amount.
++static OSStatus shrinkAxis(HIMutableShapeRef shape, CGFloat amount, Boolean horizontal)
+ {
+-	return combineInto(inShape1, inShape2, outResult, kUnion);
++	CGRect bounds;
++	HIShapeGetBounds(shape, &bounds);
++	CGRect frameRect = CGRectInset(bounds, -2 * amount - 1, -2 * amount - 1);
++	struct __HIShape *outside = (struct __HIShape *) HIShapeCreateMutableWithRect(&frameRect);
++	if (outside == NULL)
++		return memFullErr;
++	OSStatus err = HIShapeDifference(outside, shape, outside);
++	if (err == noErr)
++		err = growAxis(outside, amount, horizontal);
++	if (err == noErr)
++		err = HIShapeDifference(shape, outside, shape);
++	CFRelease(outside);
++	return err;
+ }
+ 
+-OSStatus HIShapeXor(HIShapeRef inShape1, HIShapeRef inShape2, HIMutableShapeRef outResult)
++static OSStatus insetAxis(HIMutableShapeRef shape, CGFloat amount, Boolean horizontal)
+ {
+-	return combineInto(inShape1, inShape2, outResult, kXor);
++	if (amount == 0 || shape->count == 0)
++		return noErr;
++	return amount > 0 ? shrinkAxis(shape, amount, horizontal) : growAxis(shape, -amount, horizontal);
+ }
+ 
+-OSStatus HIShapeUnionWithRect(HIMutableShapeRef inShape, const CGRect *inRect)
++OSStatus HIShapeInset(HIMutableShapeRef inShape, CGFloat inDX, CGFloat inDY)
+ {
+-	if (inShape == NULL || !inShape->isMutable || inRect == NULL)
++	if (inShape == NULL)
+ 		return paramErr;
+-	CGRect r = CGRectIsNull(*inRect) ? CGRectZero : CGRectStandardize(*inRect);
+-	if (!CGRectIsEmpty(r))
+-		combine(inShape->rects, inShape->count, &r, 1, kUnion, inShape);
+-	return noErr;
++	OSStatus err = insetAxis(inShape, inDX, true);
++	if (err == noErr)
++		err = insetAxis(inShape, inDY, false);
++	return err;
+ }
+ 
+-OSStatus HIShapeOffset(HIMutableShapeRef inShape, CGFloat inDX, CGFloat inDY)
++Boolean HIShapeIsEmpty(HIShapeRef inShape)
+ {
+-	if (inShape == NULL || !inShape->isMutable)
+-		return paramErr;
+-	for (CFIndex i = 0; i < inShape->count; i++) {
+-		inShape->rects[i].origin.x += inDX;
+-		inShape->rects[i].origin.y += inDY;
++	return inShape == NULL || inShape->count == 0;
++}
++
++Boolean HIShapeIsRectangular(HIShapeRef inShape)
++{
++	return inShape != NULL && inShape->count <= 1;
++}
++
++CGRect *HIShapeGetBounds(HIShapeRef inShape, CGRect *outRect)
++{
++	if (outRect == NULL)
++		return NULL;
++	if (inShape == NULL || inShape->count == 0)
++	{
++		*outRect = CGRectZero;
++		return outRect;
+ 	}
+-	return noErr;
++	CGRect bounds = inShape->rects[0];
++	for (CFIndex i = 1; i < inShape->count; i++)
++		bounds = CGRectUnion(bounds, inShape->rects[i]);
++	*outRect = bounds;
++	return outRect;
++}
++
++Boolean HIShapeContainsPoint(HIShapeRef inShape, const CGPoint *inPoint)
++{
++	if (inShape == NULL || inPoint == NULL)
++		return false;
++	for (CFIndex i = 0; i < inShape->count; i++)
++		if (CGRectContainsPoint(inShape->rects[i], *inPoint))
++			return true;
++	return false;
+ }
+ 
+-// Every rectangle grown by so much, together one region
+-static void grow(HIMutableShapeRef shape, CGFloat dx, CGFloat dy)
++Boolean HIShapeIntersectsRect(HIShapeRef inShape, const CGRect *inRect)
+ {
+-	HIMutableShapeRef grown = newShape(true);
+-	for (CFIndex i = 0; i < shape->count; i++) {
+-		CGRect r = CGRectInset(shape->rects[i], -dx, -dy);
+-		HIShapeUnionWithRect(grown, &r);
++	CGRect r;
++	if (inShape == NULL || !usableRect(inRect, &r))
++		return false;
++	for (CFIndex i = 0; i < inShape->count; i++)
++		if (CGRectIntersectsRect(inShape->rects[i], r))
++			return true;
++	return false;
++}
++
++OSStatus HIShapeEnumerate(HIShapeRef inShape, OptionBits inOptions, HIShapeEnumerateProcPtr inProc, void *inRefcon)
++{
++	if (inShape == NULL || inProc == NULL)
++		return paramErr;
++	// The documentation gives the callback a rectangle only for
++	// kHIShapeEnumerateRect; the other two messages get the bounds, so that a
++	// callback that looks at the rectangle finds a valid one.
++	CGRect bounds;
++	HIShapeGetBounds(inShape, &bounds);
++	OSStatus err = inProc(kHIShapeEnumerateInit, inShape, &bounds, inRefcon);
++	if (err != noErr)
++		return err;
++
++	Boolean fromBottom = (inOptions & kHIShapeParseFromBottom) != 0;
++	Boolean fromRight = (inOptions & kHIShapeParseFromRight) != 0;
++	CFIndex count = inShape->count;
++	CFIndex b = 0;
++	// Walk the bands in the order asked for, then the rectangles of each.
++	CFIndex *bandStarts = malloc((count + 1) * sizeof(CFIndex));
++	if (bandStarts == NULL)
++		err = memFullErr;
++	CFIndex bands = 0;
++	for (CFIndex i = 0; err == noErr && i < count; i++)
++		if (i == 0 || inShape->rects[i].origin.y != inShape->rects[i - 1].origin.y)
++			bandStarts[bands++] = i;
++	if (err == noErr)
++		bandStarts[bands] = count;
++	for (b = 0; err == noErr && b < bands; b++)
++	{
++		CFIndex band = fromBottom ? bands - 1 - b : b;
++		CFIndex first = bandStarts[band], end = bandStarts[band + 1];
++		for (CFIndex k = 0; err == noErr && k < end - first; k++)
++		{
++			CGRect r = inShape->rects[fromRight ? end - 1 - k : first + k];
++			err = inProc(kHIShapeEnumerateRect, inShape, &r, inRefcon);
++		}
+ 	}
+-	setRects(shape, grown->rects, grown->count);
+-	CFRelease(grown);
++	free(bandStarts);
++	OSStatus terminated = inProc(kHIShapeEnumerateTerminate, inShape, &bounds, inRefcon);
++	return err != noErr ? err : terminated;
+ }
+ 
+-OSStatus HIShapeInset(HIMutableShapeRef inShape, CGFloat inDX, CGFloat inDY)
++OSStatus HIShapeReplacePathInCGContext(HIShapeRef inShape, CGContextRef inContext)
++{
++	if (inShape == NULL || inContext == NULL)
++		return paramErr;
++	CGContextBeginPath(inContext);
++	for (CFIndex i = 0; i < inShape->count; i++)
++		CGContextAddRect(inContext, inShape->rects[i]);
++	return noErr;
++}
++
++// QuickDraw coordinates are whole numbers: each rectangle becomes the
++// smallest QuickDraw rectangle around it.
++OSStatus HIShapeGetAsQDRgn(HIShapeRef inShape, RgnHandle outRgn)
+ {
+-	if (inShape == NULL || !inShape->isMutable)
++	if (inShape == NULL || outRgn == NULL)
+ 		return paramErr;
+-	if (inDX < 0 || inDY < 0)
+-		grow(inShape, inDX < 0 ? -inDX : 0, inDY < 0 ? -inDY : 0);
+-	if ((inDX > 0 || inDY > 0) && inShape->count > 0) {
+-		// To shrink a region is to grow what is around it
+-		CGFloat dx = inDX > 0 ? inDX : 0, dy = inDY > 0 ? inDY : 0;
+-		CGRect bounds;
+-		HIShapeGetBounds(inShape, &bounds);
+-		bounds = CGRectInset(bounds, -dx - 1, -dy - 1);
+-		HIMutableShapeRef around = HIShapeCreateMutableWithRect(&bounds);
+-		HIShapeDifference(around, inShape, around);
+-		grow(around, dx, dy);
+-		HIShapeDifference(inShape, around, inShape);
+-		CFRelease(around);
++	SetEmptyRgn(outRgn);
++	if (inShape->count == 0)
++		return noErr;
++	RgnHandle piece = NewRgn();
++	if (piece == NULL)
++		return memFullErr;
++	for (CFIndex i = 0; i < inShape->count; i++)
++	{
++		const CGRect *r = &inShape->rects[i];
++		Rect qr;
++		qr.left = (short) floor(CGRectGetMinX(*r));
++		qr.top = (short) floor(CGRectGetMinY(*r));
++		qr.right = (short) ceil(CGRectGetMaxX(*r));
++		qr.bottom = (short) ceil(CGRectGetMaxY(*r));
++		RectRgn(piece, &qr);
++		UnionRgn(outRgn, piece, outRgn);
+ 	}
++	DisposeRgn(piece);
+ 	return noErr;
+ }
+diff --git a/src/frameworks/Quartz/QuickLookUI/src/QLPreviewMenuItem.m b/src/frameworks/Quartz/QuickLookUI/src/QLPreviewMenuItem.m
+index d45589c43232a3745572878cea9d22bd61c340f4..d08bfc8301811897dad35032652c6bf49c8fcdf4 100644
+--- a/src/frameworks/Quartz/QuickLookUI/src/QLPreviewMenuItem.m
++++ b/src/frameworks/Quartz/QuickLookUI/src/QLPreviewMenuItem.m
+@@ -1,104 +1,45 @@
+ /*
+- This file is part of Darling.
++This file is part of Darling.
+ 
+- Copyright (C) 2026 Darling Developers
++Copyright (C) 2026 Darling Developers
+ 
+- Darling is free software: you can redistribute it and/or modify
+- it under the terms of the GNU General Public License as published by
+- the Free Software Foundation, either version 3 of the License, or
+- (at your option) any later version.
++Darling is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
+ 
+- Darling is distributed in the hope that it will be useful,
+- but WITHOUT ANY WARRANTY; without even the implied warranty of
+- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+- GNU General Public License for more details.
++Darling is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
+ 
+- You should have received a copy of the GNU General Public License
+- along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++You should have received a copy of the GNU General Public License
++along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#import <QuickLookUI/QLPreviewMenuItem.h>
+-#import <QuickLookUI/QLPreviewView.h>
++#import <AppKit/NSMenuItem.h>
+ 
+-@implementation QLPreviewMenuItem {
+-	NSPopover *_popover;
+-}
+-
+-@synthesize delegate = _previewDelegate;
+-@synthesize previewStyle = _previewStyle;
+-
+-- (void)dealloc
++// The menu item that shows a Quick Look preview of what a view offers (immediate actions). Not in the public
++// headers; WebKit's views look the class up and talk to it. Observed on macOS 10.14.4: an NSMenuItem subclass of
++// QuickLookUI with a delegate, a preview style (0 when made) and -close. This one never shows a preview, so there is
++// nothing to close. Test: tests/quicklookui-preview-menu-item.m
++@interface QLPreviewMenuItem : NSMenuItem
+ {
+-	[_popover setDelegate:nil];
+-	[_popover close];
+-	[_popover release];
+-	[super dealloc];
++	id _delegate;
++	NSInteger _previewStyle;
+ }
++@property (assign) id delegate;
++@property NSInteger previewStyle;
++- (void)close;
++@end
+ 
+-// Shows the preview where the pointer is. GUESS: a popover for both styles, with the size the delegate allows.
+-- (void)showPreview
+-{
+-	NSPoint point = [NSEvent mouseLocation];
+-	id<QLPreviewMenuItemDelegate> delegate = _previewDelegate;
+-	if (_popover != nil || ![delegate respondsToSelector:@selector(menuItem:previewItemAtPoint:)] || ![delegate respondsToSelector:@selector(menuItem:viewAtScreenPoint:)])
+-		return;
+-	id<QLPreviewItem> item = [delegate menuItem:self previewItemAtPoint:point];
+-	NSView *view = [delegate menuItem:self viewAtScreenPoint:point];
+-	if (item == nil || [view window] == nil)
+-		return;
+-	NSSize size = NSMakeSize(480, 360);
+-	if ([delegate respondsToSelector:@selector(menuItem:maxSizeForPoint:)]) {
+-		NSSize most = [delegate menuItem:self maxSizeForPoint:point];
+-		if (most.width > 0 && most.height > 0)
+-			size = NSMakeSize(MIN(size.width, most.width), MIN(size.height, most.height));
+-	}
+-	NSRect frame = NSMakeRect(point.x, point.y, 1, 1);
+-	if ([delegate respondsToSelector:@selector(menuItem:itemFrameForPoint:)])
+-		frame = [delegate menuItem:self itemFrameForPoint:point];
+-	NSRectEdge edge = [delegate respondsToSelector:@selector(menuItem:preferredEdgeForPoint:)] ? [delegate menuItem:self preferredEdgeForPoint:point] : NSMaxYEdge;
++@implementation QLPreviewMenuItem
+ 
+-	QLPreviewView *preview = [[[QLPreviewView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)] autorelease];
+-	[preview setPreviewItem:item];
+-	NSViewController *controller = [[[NSViewController alloc] init] autorelease];
+-	[controller setView:preview];
+-	_popover = [NSPopover new];
+-	[_popover setContentViewController:controller];
+-	[_popover setContentSize:size];
+-	[_popover setBehavior:NSPopoverBehaviorTransient];
+-	[_popover setDelegate:self];
+-	NSRect inWindow = [[view window] convertRectFromScreen:frame];
+-	[_popover showRelativeToRect:[view convertRect:inWindow fromView:nil] ofView:view preferredEdge:edge];
+-}
++@synthesize delegate = _delegate;
++@synthesize previewStyle = _previewStyle;
+ 
+ - (void)close
+ {
+-	[_popover close];
+-}
+-
+-- (void)popoverDidClose:(NSNotification *)notification
+-{
+-	[_popover autorelease];
+-	_popover = nil;
+-	if ([_previewDelegate respondsToSelector:@selector(menuItemDidClose:)])
+-		[_previewDelegate menuItemDidClose:self];
+-}
+-
+-// What a deep click tells the thing that it shows.
+-- (void)recognizerWillBeginAnimation:(id)recognizer
+-{
+-}
+-
+-- (void)recognizerDidUpdateAnimation:(id)recognizer
+-{
+-}
+-
+-- (void)recognizerDidCancelAnimation:(id)recognizer
+-{
+-}
+-
+-- (void)recognizerDidCompleteAnimation:(id)recognizer
+-{
+-	[self showPreview];
+ }
+ 
+ @end
+diff --git a/src/startup/mldr/mldr.c b/src/startup/mldr/mldr.c
+index 37ad4d5eb637319cab329c02d6f139b06e1addaf..a542b38c2791408c3a8b63873ef5cf06e959dc35 100644
+--- a/src/startup/mldr/mldr.c
++++ b/src/startup/mldr/mldr.c
+@@ -853,6 +853,49 @@ static void maybe_exec_with_guest_pages(uint32_t cputype, char** argv)
+ #endif
+ }
+ 
++// Every thread of a Darling process holds a socket to darlingserver, which the socket
++// bitmap numbers counting down from the Linux soft limit. A Darwin thread holds no
++// descriptor and RLIMIT_NOFILE doesn't count the kernel's own resources, but with the
++// usual soft limit of 1024 the sockets took numbers the guest could otherwise use, and
++// a process could not have more than about a thousand threads (macOS allows thousands,
++// see kern.num_taskthreads). So the limit the guest sees stays the one the process was
++// started with (libsystem_kernel keeps and enforces it, see its nofile_limit.c), and the
++// Linux soft limit is raised to the top of the bitmap's range where the hard limit allows.
++static void reserve_descriptor_space(void) {
++	struct rlimit limit;
++
++	if (getrlimit(RLIMIT_NOFILE, &limit) != 0) {
++		return;
++	}
++
++	if (!have_inherited_nofile) {
++		// the first Darling process of its tree: the guest gets the limit it was started with
++		inherited_nofile[0] = limit.rlim_cur > UINT_MAX ? UINT_MAX : (unsigned int) limit.rlim_cur;
++		inherited_nofile[1] = limit.rlim_max > UINT_MAX ? UINT_MAX : (unsigned int) limit.rlim_max;
++		have_inherited_nofile = true;
++	}
++
++	rlim_t wanted = limit.rlim_max < SOCKET_BITMAP_MAX_LIMIT ? limit.rlim_max : SOCKET_BITMAP_MAX_LIMIT;
++	if (limit.rlim_cur < wanted) {
++		limit.rlim_cur = wanted;
++		// if it fails, the sockets count down from the old limit as before
++		setrlimit(RLIMIT_NOFILE, &limit);
++	}
++}
++
++// Before mldr executes itself or another loader for the same program, so that the new
++// run doesn't take the Linux limit raised by reserve_descriptor_space() for the guest's.
++static int pass_nofile_on_reexec(void) {
++	char value[32];
++
++	if (!have_inherited_nofile) {
++		return 0;
++	}
++
++	snprintf(value, sizeof(value), "%u,%u", inherited_nofile[0], inherited_nofile[1]);
++	return setenv("__mldr_nofile", value, 1);
++}
++
+ // Given that there's no proper way of passing special parameters to the binary loader
+ // via execve(), we must do this via env variables
+ static void process_special_env(struct load_results* lr) {
+diff --git a/src/frameworks/CoreImage/src/CIEngine.m b/src/frameworks/CoreImage/src/CIEngine.m
+--- a/src/frameworks/CoreImage/src/CIEngine.m
++++ b/src/frameworks/CoreImage/src/CIEngine.m
+@@ -61,6 +61,7 @@
+     [render release];
+     [base release];
+     [solid release];
++    [clamped release];
+     [properties release];
+     [url release];
+     CGColorSpaceRelease(space);
+@@ -180,6 +181,24 @@
+     return whole;
+ }
+ 
++CIPixels *CICopySource(CIPass *pass, CIImage *image, CIArea area) {
++    CIRecipe *recipe = image ? image->_recipe : nil;
++    if (recipe == nil || CIAreaIsEmpty(area))
++        return CICopyPixels(pass, image, area);
++    if (recipe->clamped != nil) {
++        // Its own pixels, and of an area beside them those at the nearest edge.
++        CIArea own = CIAreaOfRect(recipe->clamped.extent);
++        if (!CIAreaIsEmpty(own)) {
++            long x = MIN(MAX(area.x, own.x), own.x + own.w - 1), y = MIN(MAX(area.y, own.y), own.y + own.h - 1);
++            long r = MIN(MAX(area.x + area.w, x + 1), own.x + own.w), t = MIN(MAX(area.y + area.h, y + 1), own.y + own.h);
++            CIPixels *pixels = CICopyPixels(pass, recipe->clamped, (CIArea) {x, y, r - x, t - y});
++            pixels->goesOn = YES;
++            return pixels;
++        }
++    }
++    return CICopyPixels(pass, image, CGRectIsInfinite(recipe->extent) ? area : CIAreaMeet(area, CIAreaOfRect(recipe->extent)));
++}
++
+ CIImage *CIImageMake(CGRect extent, NSArray *inputs, CIRender render) {
+     CIImage *image = [[[CIImage alloc] init] autorelease];
+     if (CGRectIsNull(extent) || CGRectIsEmpty(extent))
+@@ -386,7 +405,7 @@
+     CIArea edge = CIAreaOfRect(part.extent);
+     if (CIAreaIsEmpty(edge) || edge.w >= FAR || edge.h >= FAR)
+         return part;
+-    return CIImageMake(CGRectInfinite, @[part], ^CIPixels *(CIPass *pass, CIArea area) {
++    CIImage *image = CIImageMake(CGRectInfinite, @[part], ^CIPixels *(CIPass *pass, CIArea area) {
+         long x0 = MIN(MAX(area.x, edge.x), edge.x + edge.w - 1), x1 = MIN(MAX(area.x + area.w - 1, edge.x), edge.x + edge.w - 1);
+         long y0 = MIN(MAX(area.y, edge.y), edge.y + edge.h - 1), y1 = MIN(MAX(area.y + area.h - 1, edge.y), edge.y + edge.h - 1);
+         CIPixels *from = CICopyPixels(pass, part, (CIArea) {x0, y0, x1 - x0 + 1, y1 - y0 + 1});
+@@ -401,6 +420,8 @@
+         [from release];
+         return to;
+     });
++    image->_recipe->clamped = [part retain];
++    return image;
+ }
+ 
+ CIImage *CIImageOver(CIImage *front, CIImage *back) {
+diff --git a/src/external/swift/overlays/Foundation/URLSession+WebSocket.swift b/src/external/swift/overlays/Foundation/URLSession+WebSocket.swift
+deleted file mode 100644
+index d3a279c..0000000
+--- a/src/external/swift/overlays/Foundation/URLSession+WebSocket.swift
++++ /dev/null
+@@ -1,52 +0,0 @@
+-//===----------------------------------------------------------------------===//
+-//
+-// This source file is part of the Swift.org open source project
+-//
+-// Copyright (c) 2014 - 2019 Apple Inc. and the Swift project authors
+-// Licensed under Apache License v2.0 with Runtime Library Exception
+-//
+-// See https://swift.org/LICENSE.txt for license information
+-// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+-//
+-//===----------------------------------------------------------------------===//
+-//
+-// From swiftlang/swift release/5.2, stdlib/public/Darwin/Foundation/URLSession.swift; wanted by the apps of a survey (December 2026).
+-
+-@_exported import Foundation // Clang module
+-
+-@available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
+-extension URLSessionWebSocketTask {
+-    public enum Message {
+-        case data(Data)
+-        case string(String)
+-    }
+-
+-    public func send(_ message: Message, completionHandler: @escaping (Error?) -> Void) {
+-        switch message {
+-        case .data(let data):
+-            __send(__NSURLSessionWebSocketMessage(data: data), completionHandler: completionHandler)
+-        case .string(let string):
+-            __send(__NSURLSessionWebSocketMessage(string: string), completionHandler: completionHandler)
+-        }
+-    }
+-
+-    public func receive(completionHandler: @escaping (Result<Message, Error>) -> Void) {
+-        __receiveMessage { message, error in
+-            switch (message, error) {
+-            case (.some(let message), nil):
+-                switch message.type {
+-                case .data:
+-                    completionHandler(.success(.data(message.data!)))
+-                case .string:
+-                    completionHandler(.success(.string(message.string!)))
+-                @unknown default:
+-                    break
+-                }
+-            case (nil, .some(let error)):
+-                completionHandler(.failure(error))
+-            case (_, _):
+-                fatalError("Only one of message or error should be nil")
+-            }
+-        }
+-    }
+-}

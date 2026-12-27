@@ -1,0 +1,90 @@
+# macOS 27.3, arm64
+NSTabView	selectedIdentifier	B	C
+NSTabView	selectedIndex	B	A
+NSTabView	selectedLabel	C	B
+NSTabView	font	font Helvetica 9	font Helvetica 30
+NSBox	title	x	y
+NSButton	value	1	0
+NSButton	title	x	y
+NSButton	alternateTitle	x	y
+NSButton	image	image 11	image 22
+NSButton	alternateImage	image 11	image 22
+NSButton	transparent	1	0
+NSButton	enabled	0	1
+NSButton	hidden	1	0
+NSButton	toolTip	x	y
+NSButton	font	font Helvetica 9	font Helvetica 30
+NSButton	fontSize	font Helvetica 9	font Helvetica 30
+NSButton	fontBold	2	0
+NSTextField	value	x	y
+NSTextField	displayPatternValue1	x	y
+NSTextField	editable	0	1
+NSTextField	textColor	red 1	red 0
+NSTextField	alignment	1	2
+NSTextField	font	font Helvetica 9	font Helvetica 30
+NSTokenField	value	(     a,     b )	(     c )
+NSKVONotifying_NSSearchField	value	x	y
+NSComboBox	value	x	y
+NSComboBox	contentValues	2	1
+NSComboBox	content	2	1
+NSSlider	maxValue	50	40
+NSSlider	minValue	5	3
+NSSlider	value	20	30
+NSStepper	maxValue	50	40
+NSStepper	minValue	5	3
+NSStepper	value	20	30
+NSLevelIndicator	maxValue	50	40
+NSLevelIndicator	minValue	5	3
+NSLevelIndicator	value	20	30
+NSProgressIndicator	maxValue	50	40
+NSProgressIndicator	minValue	5	3
+NSProgressIndicator	value	20	30
+NSLevelIndicator	warningValue	5	3
+NSLevelIndicator	criticalValue	5	3
+NSProgressIndicator	isIndeterminate	0	1
+NSProgressIndicator	animate	no way to see it	no way to see it
+NSImageView	value	image 11	image 22
+NSImageView	data	none	none
+NSColorWell	value	red 1	red 0
+NSDatePicker	value	date 1e+06	date 2e+06
+NSDatePicker	minDate	date 1e+06	date 2e+06
+NSDatePicker	maxDate	date 3e+08	date 4e+08
+NSPopUpButton	selectedIndex	b	c
+NSPopUpButton	selectedTag	a	b
+NSPopUpButton	selectedValue	c	a
+NSPopUpButton	selectedObject	b	c
+NSPopUpButton	contentValues	x,y	z
+NSPopUpButton	content	x,y	z
+NSKVONotifying_NSSegmentedControl	selectedIndex	1	2
+NSKVONotifying_NSSegmentedControl	selectedLabel	0	1
+NSKVONotifying_NSSegmentedControl	selectedTag	2	0
+NSTextView	value	raises NSUnknownKeyException
+NSTextView	attributedString	y	y
+NSTextView	data	y	y
+NSTextView	editable	0	1
+NSTextView	hidden	1	0
+NSWindow	title	x	y
+NSWindow	documentEdited	1	0
+NSWindow	representedFilename	/tmp	/usr
+NSWindow	miniwindowTitle	x	y
+NSWindow	displayPatternTitle1	x	y
+NSWindow	visible	1	0
+NSMenuItem	title	x	y
+NSMenuItem	value	1	0
+NSMenuItem	enabled	0	1
+NSMenuItem	hidden	1	0
+NSMenuItem	image	image 11	image 22
+NSTableColumn	headerTitle	x	y
+NSTableColumn	width	77	88
+NSTableColumn	minWidth	7	8
+NSTableColumn	maxWidth	700	800
+NSTableColumn	editable	1	1
+NSTableColumn	hidden	1	0
+NSTableView	rowHeight	33	44
+NSCollectionView	content	raises NSInternalInconsistencyException
+NSPathControl	value	/usr	/tmp
+NSKVONotifying_NSSwitch	value	1	0
+NSScroller	value	0	0
+NSMatrix	selectedIndex	1	2
+NSMatrix	selectedTag	0	1
+NSMatrix	selectedValue	2	0

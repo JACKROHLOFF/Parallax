@@ -1,0 +1,13 @@
+# macOS 27.3.1, arm64, in front
+key 1
+an ordinary button: 0.00 0.00 0.00 0.08
+a default button: 0.00 0.48 1.00 1.00
+a default button with a layer: 0.00 0.48 1.00 1.00
+an ordinary button again: 0.00 0.00 0.00 0.08
+on, push on push off: 0.00 0.47 0.98 1.00
+FAIL: off, push on push off: 0.00 0.48 1.00 1.00
+on, on-off: 0.00 0.47 0.98 1.00
+FAIL: off, on-off: 0.00 0.48 1.00 1.00
+FAIL: on, in a window that is not key: 0.00 0.47 0.98 1.00
+FAIL: a default button in a window that is not key: 0.00 0.48 1.00 1.00
+FAILED

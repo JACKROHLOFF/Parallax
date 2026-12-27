@@ -1,0 +1,55 @@
+pulls down 0
+empty: selected -1 '' states
+first by its menu: selected 0 'x' states x=1
+second by its menu: selected 0 'x' states x=1 y=0
+before it by its menu: selected 1 'x' states z=0 x=1 y=0
+b chosen: selected 1 'b' states a=0 b=1 c=0
+n before: selected 2 'b' states n=0 a=0 b=1 c=0
+m at its place: selected 3 'b' states n=0 a=0 m=0 b=1 c=0
+l behind: selected 3 'b' states n=0 a=0 m=0 b=1 c=0 l=0
+first gone: selected 2 'b' states a=0 m=0 b=1 c=0 l=0
+m or a gone by the menu: selected 1 'b' states m=0 b=1 c=0 l=0
+the chosen one gone: selected 0 'a' states a=1 c=0
+the chosen last one gone: selected 0 'a' states a=1 b=0
+the chosen first one gone: selected 0 'b' states b=1 c=0
+the chosen one gone by the menu: selected 0 'a' states a=1 c=0
+the chosen last one gone by the menu: selected 0 'a' states a=1 b=0
+all gone by the menu: selected -1 '' states
+one new: selected 0 'new' states new=1
+taken out and put behind: selected 0 'a' states a=1 c=0 b=1
+  item: selected 2
+own action: selected 2 'c' states a=0 b=0 c=1
+  hit: selected 1
+b performed: selected 1 'b' states a=0 b=1 c=0
+  hit: selected 1
+b once more: selected 1 'b' states a=0 b=1 c=0
+edge 2
+another menu: selected 1 'q' states p=0 q=1
+pulls down 1
+empty: selected -1 '' states
+first by its menu: selected -1 'x' states x=0
+second by its menu: selected -1 'x' states x=0 y=0
+before it by its menu: selected -1 'z' states z=0 x=0 y=0
+b chosen: selected 1 'a' states a=0 b=0 c=0
+n before: selected 1 'n' states n=0 a=0 b=0 c=0
+m at its place: selected 1 'n' states n=0 a=0 m=0 b=0 c=0
+l behind: selected 1 'n' states n=0 a=0 m=0 b=0 c=0 l=0
+first gone: selected 0 'a' states a=0 m=0 b=0 c=0 l=0
+m or a gone by the menu: selected -1 'm' states m=0 b=0 c=0 l=0
+the chosen one gone: selected -1 '' states a=0 c=0
+the chosen last one gone: selected -1 '' states a=0 b=0
+the chosen first one gone: selected -1 'b' states b=0 c=0
+the chosen one gone by the menu: selected -1 '' states a=0 c=0
+the chosen last one gone by the menu: selected -1 '' states a=0 b=0
+all gone by the menu: selected -1 '' states
+one new: selected -1 'new' states new=0
+taken out and put behind: selected -1 'a' states a=0 c=0 b=0
+  item: selected 2
+own action: selected 2 'a' states a=0 b=0 c=0
+  hit: selected 1
+b performed: selected 1 'a' states a=0 b=0 c=0
+  hit: selected 1
+b once more: selected 1 'a' states a=0 b=0 c=0
+edge 2
+another menu: selected 1 'p' states p=0 q=1
+ended 0

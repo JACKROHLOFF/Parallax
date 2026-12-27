@@ -1,0 +1,609 @@
+WIP, NOT COMPILED, NOT TESTED. Applies on top of patches 01 to 06. Do not merge before it builds and its answers have been compared.
+
+What a view makes of rectangles and sizes that point backwards or are empty, of alignment options and priorities that say too little, and of two views that have nothing in common.
+Read from macOS 27.3.1's recorded answers of NSView. It also makes the enclosing rectangle of a turned view right in convertRect:, uses the display's density in centerScanRect: and
+backingAlignedRect:options:, and adds constraintsAffectingLayoutForOrientation: and a few stored properties.
+Watch: needsDisplay now answers NO outside a window, setBounds: keeps the size when it is given none, and backingAlignedRect:options: raises for options that leave an edge open (NSWindow and NSScreen share the check).
+Test: tests/appkit-view-geometry-corners.m (new, never run).
+
+diff --git a/src/external/cocotron/AppKit/NSView.m b/src/external/cocotron/AppKit/NSView.m
+index a911d7fd4..dc4e876b9 100644
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -129,6 +129,10 @@ const NSViewFullScreenModeOptionKey NSFullScreenModeWindowLevel =
+ @end
+ 
+ static CGFloat backingScaleFactor(NSView *view);
++static NSRect scaleRect(NSRect rect, CGFloat scale) {
++    return NSMakeRect(rect.origin.x * scale, rect.origin.y * scale,
++                      rect.size.width * scale, rect.size.height * scale);
++}
+ static void inheritScale(CALayer *layer, BOOL isBacking, NSWindow *window);
+ 
+ @interface NSView (NSView_forward)
+@@ -2217,6 +2221,11 @@ static NSSize convertSizeAcrossViews(NSView *source, NSView *target, NSSize size
+ 
+     if (target != nil && [target isFlipped])
+         result.height = -result.height;
++    // QUIRK: a size has no direction. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++    if (source != target) {
++        result.width = fabs(result.width);
++        result.height = fabs(result.height);
++    }
+     return result;
+ }
+ 
+@@ -2232,57 +2241,62 @@ static NSSize convertSizeAcrossViews(NSView *source, NSView *target, NSSize size
+     return convertSizeAcrossViews(self, toView, size);
+ }
+ 
+-- (NSRect) convertRect: (NSRect) rect fromView: (NSView *) viewOrNil {
+-    NSView *fromView =
+-            (viewOrNil != nil) ? viewOrNil : [[self window] _backgroundView];
+-    CGAffineTransform toWindow =
+-            (fromView != nil) ? [fromView transformToWindow] : CGAffineTransformIdentity;
+-    CGAffineTransform fromWindow = [self transformFromWindow];
+-    NSPoint point1 = rect.origin;
+-    NSPoint point2 = NSMakePoint(NSMaxX(rect), NSMaxY(rect));
++// The rectangle that encloses a rectangle taken from one view's coordinates to another's; its size is never negative.
++static NSRect convertRectAcross(NSRect rect, CGAffineTransform toWindow, CGAffineTransform fromWindow) {
++    CGFloat minX = INFINITY, minY = INFINITY, maxX = -INFINITY, maxY = -INFINITY;
++
++    // Without a turn two opposite corners are enough, as they were.
++    BOOL turned = toWindow.b != 0 || toWindow.c != 0 || fromWindow.b != 0 || fromWindow.c != 0;
++    for (int i = 0; i < (turned ? 4 : 2); i++) {
++        CGPoint corner = CGPointMake(i == 0 || i == 2 ? rect.origin.x : rect.origin.x + rect.size.width,
++                                     i == 0 || i == 3 ? rect.origin.y : rect.origin.y + rect.size.height);
+ 
+-    point1 = CGPointApplyAffineTransform(
+-            CGPointApplyAffineTransform(point1, toWindow), fromWindow);
+-    point2 = CGPointApplyAffineTransform(
+-            CGPointApplyAffineTransform(point2, toWindow), fromWindow);
+-    if (point2.y < point1.y) {
+-        CGFloat temp = point2.y;
+-        point2.y = point1.y;
+-        point1.y = temp;
++        corner = CGPointApplyAffineTransform(CGPointApplyAffineTransform(corner, toWindow), fromWindow);
++        minX = MIN(minX, corner.x);
++        minY = MIN(minY, corner.y);
++        maxX = MAX(maxX, corner.x);
++        maxY = MAX(maxY, corner.y);
+     }
++    return NSMakeRect(minX, minY, maxX - minX, maxY - minY);
++}
+ 
+-    return NSMakeRect(point1.x, point1.y, point2.x - point1.x,
+-                      point2.y - point1.y);
++// QUIRK: a rectangle is not converted between two views that have nothing in common, though a point is. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++static BOOL haveNothingInCommon(NSView *one, NSView *other) {
++    if (one == nil || other == nil || one == other || [one window] != nil || [other window] != nil)
++        return NO;
++    while ([one superview] != nil)
++        one = [one superview];
++    while ([other superview] != nil)
++        other = [other superview];
++    return one != other;
+ }
+ 
+-- (NSRect) convertRect: (NSRect) rect toView: (NSView *) viewOrNil {
+-    NSView *toView =
+-            (viewOrNil != nil) ? viewOrNil : [[self window] _backgroundView];
+-    CGAffineTransform toWindow = [self transformToWindow];
+-    CGAffineTransform fromWindow =
+-            (toView != nil) ? [toView transformFromWindow] : CGAffineTransformIdentity;
+-    NSPoint point1 = rect.origin;
+-    NSPoint point2 = NSMakePoint(NSMaxX(rect), NSMaxY(rect));
++- (NSRect) convertRect: (NSRect) rect fromView: (NSView *) viewOrNil {
++    NSView *fromView = viewOrNil != nil ? viewOrNil : [[self window] _backgroundView];
+ 
+-    point1 = CGPointApplyAffineTransform(
+-            CGPointApplyAffineTransform(point1, toWindow), fromWindow);
+-    point2 = CGPointApplyAffineTransform(
+-            CGPointApplyAffineTransform(point2, toWindow), fromWindow);
+-    if (point2.y < point1.y) {
+-        CGFloat temp = point2.y;
+-        point2.y = point1.y;
+-        point1.y = temp;
+-    }
++    if (haveNothingInCommon(self, viewOrNil))
++        return rect;
++    return convertRectAcross(rect, fromView != nil ? [fromView transformToWindow] : CGAffineTransformIdentity,
++                             [self transformFromWindow]);
++}
++
++- (NSRect) convertRect: (NSRect) rect toView: (NSView *) viewOrNil {
++    NSView *toView = viewOrNil != nil ? viewOrNil : [[self window] _backgroundView];
+ 
+-    return NSMakeRect(point1.x, point1.y, point2.x - point1.x,
+-                      point2.y - point1.y);
++    if (haveNothingInCommon(self, viewOrNil))
++        return rect;
++    return convertRectAcross(rect, [self transformToWindow],
++                             toView != nil ? [toView transformFromWindow] : CGAffineTransformIdentity);
+ }
+ 
+ - (NSRect) centerScanRect: (NSRect) rect {
+-    CGFloat minx = floor(NSMinX(rect) + 0.5);
+-    CGFloat miny = floor(NSMinY(rect) + 0.5);
+-    CGFloat maxx = floor(NSMaxX(rect) + 0.5);
+-    CGFloat maxy = floor(NSMaxY(rect) + 0.5);
++    CGFloat scale = backingScaleFactor(self); // whole pixels, which are half points on a display of twice the density
++
++    rect = NSStandardizeRect(rect);
++    CGFloat minx = floor(NSMinX(rect) * scale + 0.5) / scale;
++    CGFloat miny = floor(NSMinY(rect) * scale + 0.5) / scale;
++    CGFloat maxx = floor(NSMaxX(rect) * scale + 0.5) / scale;
++    CGFloat maxy = floor(NSMaxY(rect) * scale + 0.5) / scale;
+ 
+     return NSMakeRect(minx, miny, maxx - minx, maxy - miny);
+ }
+@@ -2318,9 +2332,24 @@ static void alignAxis(CGFloat *origin, CGFloat *length, NSAlignmentOptions optio
+     *length = max - min;
+ }
+ 
++// QUIRK: options that leave an edge of the rectangle open raise. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++static void checkAlignment(NSAlignmentOptions options) {
++    static const NSAlignmentOptions ways[2][3] = {{NSAlignMinXInward, NSAlignMaxXInward, NSAlignWidthInward},
++                                                  {NSAlignMinYInward, NSAlignMaxYInward, NSAlignHeightInward}};
++    for (int axis = 0; axis < 2; axis++) {
++        int told = 0;
++        for (int i = 0; i < 3; i++)
++            told += (options & (ways[axis][i] * (1 | (1 << 8) | (1 << 16)))) != 0;
++        if (told < 2)
++            [NSException raise: NSInvalidArgumentException
++                        format: @"alignment options %#llx do not settle both edges", (unsigned long long) options];
++    }
++}
++
+ // Aligns each edge of a rect, given in a space whose unit is one backing
+ // pixel, as the alignment options ask. Shared with NSWindow.
+ NSRect _NSAlignRectToPixelGrid(NSRect rect, NSAlignmentOptions options) {
++    checkAlignment(options);
+     alignAxis(&rect.origin.x, &rect.size.width, options, NSAlignMinXInward,
+               NSAlignMaxXInward, NSAlignWidthInward);
+     alignAxis(&rect.origin.y, &rect.size.height, options, NSAlignMinYInward,
+@@ -2328,18 +2357,20 @@ NSRect _NSAlignRectToPixelGrid(NSRect rect, NSAlignmentOptions options) {
+     return rect;
+ }
+ 
+-// Cocotron's backing store has one pixel per point in window coordinates. Without a window
+-// there is no backing store, so align in view coordinates.
++// Without a window there is no backing store, so align in view coordinates.
+ - (NSRect) backingAlignedRect: (NSRect) rect options: (NSAlignmentOptions) options {
+     BOOL inWindow = ([self window] != nil);
+-    NSRect base = inWindow ? [self convertRect: rect toView: nil] : rect;
++    CGFloat scale = backingScaleFactor(self);
++    NSRect base = scaleRect(inWindow ? [self convertRect: rect toView: nil] : rect, scale);
+     // A flipped view's min-Y edge is the max-Y edge in window coordinates.
+     BOOL swapY = inWindow && [self isFlipped];
++    checkAlignment(options);
+     alignAxis(&base.origin.x, &base.size.width, options, NSAlignMinXInward,
+               NSAlignMaxXInward, NSAlignWidthInward);
+     alignAxis(&base.origin.y, &base.size.height, options,
+               swapY ? NSAlignMaxYInward : NSAlignMinYInward,
+               swapY ? NSAlignMinYInward : NSAlignMaxYInward, NSAlignHeightInward);
++    base = scaleRect(base, 1 / scale);
+     return inWindow ? [self convertRect: base fromView: nil] : base;
+ }
+ 
+@@ -2589,6 +2620,8 @@ static void postFrameChange(NSView *self) {
+     // Test: appkit_view_window_macos_defaults.m (setFrame: QUIRK).
+     NSRect oldFrame = _frame;
+ 
++    if (frame.size.width < 0 || frame.size.height < 0)
++        frame = NSStandardizeRect(frame); // as macOS 27.3.1 does
+     NS_EXTRA(NSView, self)->_frameChangeDepth++;
+     [self setFrameOrigin: frame.origin];
+     [self setFrameSize: frame.size];
+@@ -2601,7 +2634,8 @@ static void postFrameChange(NSView *self) {
+ - (void) setFrameSize: (NSSize) size {
+     NSRect frame = _frame;
+ 
+-    frame.size = size;
++    // QUIRK: no view is smaller than nothing. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++    frame.size = NSMakeSize(size.width < 0 ? 0 : size.width, size.height < 0 ? 0 : size.height);
+     if (applyFrame(self, frame))
+         postFrameChange(self);
+ }
+@@ -2651,6 +2685,13 @@ static void postFrameChange(NSView *self) {
+ - (void) setBounds: (NSRect) bounds {
+     CGFloat turn = NS_EXTRA(NSView, self)->_boundsRotation;
+ 
++    // QUIRK: bounds of a negative size are turned the right way around, and a size of nothing leaves the one there is. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++    bounds = NSStandardizeRect(bounds);
++    if (bounds.size.width == 0 || bounds.size.height == 0) {
++        NSSize size = [self bounds].size;
++
++        bounds.size = NSMakeSize(bounds.size.width == 0 ? size.width : bounds.size.width, bounds.size.height == 0 ? size.height : bounds.size.height);
++    }
+     if (turn != 0) {
+         // The new bounds are in turned coordinates: the kept ones get their size in proportion, and move so that what encloses them starts there.
+         NSRect enclosing = [self bounds], kept = _bounds;
+@@ -2695,7 +2736,7 @@ static void postFrameChange(NSView *self) {
+ - (void) setBoundsSize: (NSSize) size {
+     NSRect bounds = [self bounds];
+ 
+-    bounds.size = size;
++    bounds.size = NSMakeSize(MAX(size.width, 0), MAX(size.height, 0));
+ 
+     [self setBounds: bounds];
+ }
+@@ -2960,6 +3001,8 @@ static int setWindowDepth;
+ 
+ - (void) setSubviews: (NSArray *) array {
+     // This method marks as needing display per doc.s
++    if (array == nil)
++        [NSException raise: NSInternalInconsistencyException format: @"no list of subviews for %@", self];
+ 
+     NSArray *wanted = [[array copy] autorelease];
+ 
+@@ -3019,6 +3062,8 @@ static int setWindowDepth;
+ }
+ 
+ - (void) setFocusRingType: (NSFocusRingType) value {
++    if (value > NSFocusRingTypeExterior)
++        return; // no such type
+     NS_EXTRA(NSView, self)->_focusRingType = value;
+     [self setNeedsDisplay: YES];
+ }
+@@ -3066,6 +3111,11 @@ static int setWindowDepth;
+ 
+ - (void) setAcceptsTouchEvents: (BOOL) accepts {
+     NS_EXTRA(NSView, self)->_acceptsTouchEvents = accepts;
++    // The older name of allowing the touches of a trackpad.
++    if (accepts)
++        NS_EXTRA(NSView, self)->_allowedTouchTypes |= NSTouchTypeMaskIndirect;
++    else
++        NS_EXTRA(NSView, self)->_allowedTouchTypes &= ~NSTouchTypeMaskIndirect;
+ }
+ 
+ - (BOOL) wantsRestingTouches {
+@@ -3836,20 +3886,33 @@ static CGFloat alignmentOriginInset(NSView *view, NSEdgeInsets insets) {
+     return [[view superview] isFlipped] ? insets.top : insets.bottom;
+ }
+ 
++// QUIRK: an alignment rectangle that would be smaller than nothing has no size, and lies in the middle of where it would be. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++static NSRect notSmallerThanNothing(NSRect rect) {
++    if (rect.size.width < 0) {
++        rect.origin.x += rect.size.width / 2;
++        rect.size.width = 0;
++    }
++    if (rect.size.height < 0) {
++        rect.origin.y += rect.size.height / 2;
++        rect.size.height = 0;
++    }
++    return rect;
++}
++
+ - (NSRect) frameForAlignmentRect: (NSRect) alignmentRect {
+     NSEdgeInsets insets = [self alignmentRectInsets];
+     CGFloat originInset = alignmentOriginInset(self, insets);
+-    return NSMakeRect(alignmentRect.origin.x - insets.left, alignmentRect.origin.y - originInset,
+-                      alignmentRect.size.width + insets.left + insets.right,
+-                      alignmentRect.size.height + insets.top + insets.bottom);
++    return notSmallerThanNothing(NSMakeRect(alignmentRect.origin.x - insets.left, alignmentRect.origin.y - originInset,
++                                            alignmentRect.size.width + insets.left + insets.right,
++                                            alignmentRect.size.height + insets.top + insets.bottom));
+ }
+ 
+ - (NSRect) alignmentRectForFrame: (NSRect) frame {
+     NSEdgeInsets insets = [self alignmentRectInsets];
+     CGFloat originInset = alignmentOriginInset(self, insets);
+-    return NSMakeRect(frame.origin.x + insets.left, frame.origin.y + originInset,
+-                      frame.size.width - insets.left - insets.right,
+-                      frame.size.height - insets.top - insets.bottom);
++    return notSmallerThanNothing(NSMakeRect(frame.origin.x + insets.left, frame.origin.y + originInset,
++                                            frame.size.width - insets.left - insets.right,
++                                            frame.size.height - insets.top - insets.bottom));
+ }
+ 
+ - (BOOL) canDrawSubviewsIntoLayer {
+@@ -3866,6 +3929,7 @@ static CGFloat alignmentOriginInset(NSView *view, NSEdgeInsets insets) {
+ 
+ - (void) setAllowedTouchTypes: (NSTouchTypeMask) value {
+     NS_EXTRA(NSView, self)->_allowedTouchTypes = value;
++    NS_EXTRA(NSView, self)->_acceptsTouchEvents = (value & NSTouchTypeMaskIndirect) != 0;
+ }
+ 
+ - (CALayer *) makeBackingLayer {
+@@ -4307,8 +4371,9 @@ static void addLayerFrames(NSView *view, NSView *root, LayerFrames *list) {
+     [self _updateLayerShadowFromView];
+ }
+ 
++// A view that is in no window needs no display (macOS 27.3.1).
+ - (BOOL) needsDisplay {
+-    return NS_EXTRA(NSView, self)->_needsDisplay;
++    return NS_EXTRA(NSView, self)->_needsDisplay && [self window] != nil;
+ }
+ 
+ /*
+@@ -4786,6 +4851,10 @@ static NSView *viewBeingPrinted = nil;
+ - (BOOL) needsToDrawRect: (NSRect) rect {
+     BOOL needsToDrawRect = NO;
+ 
++    // QUIRK: outside of drawing the answer is yes, so a program that asks early leaves nothing out. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++    if ([self window] == nil && NS_EXTRA(NSView, self)->_rectsBeingRedrawn == NULL)
++        return YES;
++
+     if (NSIntersectsRect(rect, NS_EXTRA(NSView, self)->_visibleRect)) {
+         const NSRect *rects;
+         NSInteger count;
+@@ -5465,6 +5534,9 @@ static void displaySubview(NSView *child, NSRect rect) {
+     CGFloat scale = [self _printScaleOfOperation: operation];
+     CGAffineTransform transform = CGAffineTransformIdentity;
+ 
++    if (operation == nil)
++        [NSException raise: NSInternalInconsistencyException format: @"a page begins only while printing"]; // as macOS 27.3.1 does
++
+     [NSCurrentFocusStack() addObject: self];
+ 
+     // A page of a PrintCore job is begun by the operation, in the session that owns the context; a second begin
+@@ -5557,11 +5629,11 @@ static NSAttributedString *pageMark(NSString *string) {
+ }
+ 
+ - (CGFloat) widthAdjustLimit {
+-    return 0.5;
++    return 0.2; // macOS 27.3.1
+ }
+ 
+ - (CGFloat) heightAdjustLimit {
+-    return 0.5;
++    return 0.2; // macOS 27.3.1
+ }
+ 
+ - (void) adjustPageWidthNew: (CGFloat *) adjusted
+@@ -5590,7 +5662,9 @@ static NSAttributedString *pageMark(NSString *string) {
+ - (NSPoint) locationOfPrintRect: (NSRect) rect {
+     NSPrintOperation *operation = [NSPrintOperation currentOperation];
+ 
+-    if (operation == nil || ![operation _usesPrintCore])
++    if (operation == nil)
++        return NSMakePoint(0, -fabs(rect.size.height)); // a page of no size, hung from its upper left corner; macOS 27.3.1
++    if (![operation _usesPrintCore])
+         return NSZeroPoint;
+ 
+     NSPrintInfo *printInfo = [operation printInfo];
+@@ -5882,34 +5956,32 @@ static NSAttributedString *pageMark(NSString *string) {
+     return NO;
+ }
+ 
++// The base coordinates are those of the window on every Mac that AppKit still runs on: without a window, of the outermost view's
++// surroundings (macOS 27.3.1).
+ - (NSPoint) convertPointFromBase: (NSPoint) aPoint; {
+-    return aPoint;
++    return [self convertPoint: aPoint fromView: nil];
+ }
+ 
+ - (NSPoint) convertPointToBase: (NSPoint) aPoint; {
+-    return aPoint;
++    return [self convertPoint: aPoint toView: nil];
+ }
+ 
+ - (NSSize) convertSizeFromBase: (NSSize) aSize {
+-    return aSize;
++    return [self convertSize: aSize fromView: nil];
+ }
+ 
+ - (NSSize) convertSizeToBase: (NSSize) aSize {
+-    return aSize;
++    return [self convertSize: aSize toView: nil];
+ }
+ 
+ - (NSRect) convertRectFromBase: (NSRect) aRect {
+-    return aRect;
++    return [self convertRect: aRect fromView: nil];
+ }
+ 
+ - (NSRect) convertRectToBase: (NSRect) aRect {
+-    return aRect;
++    return [self convertRect: aRect toView: nil];
+ }
+ 
+-static NSRect scaleRect(NSRect rect, CGFloat scale) {
+-    return NSMakeRect(rect.origin.x * scale, rect.origin.y * scale,
+-                      rect.size.width * scale, rect.size.height * scale);
+-}
+ 
+ static CGFloat backingScaleFactor(NSView *view) {
+     NSWindow *window = [view window];
+@@ -6023,7 +6095,14 @@ static CGFloat backingScaleFactor(NSView *view) {
+     return [self _defaultContentHuggingPriorityForOrientation: orientation];
+ }
+ 
++// QUIRK: a priority of 0 or less raises. Not documented. Evidence: black-box observation on macOS 27.3.1 (tier 2), the calls of compat/calls. Test: tests/appkit-view-geometry-corners.m
++static void checkPriority(NSLayoutPriority priority) {
++    if (priority <= 0)
++        [NSException raise: NSInvalidArgumentException format: @"a layout priority of %g is not above 0", priority];
++}
++
+ - (void) setContentHuggingPriority: (NSLayoutPriority) contentHuggingPriority forOrientation: (NSLayoutConstraintOrientation) orientation {
++    checkPriority(contentHuggingPriority);
+     // Compare with the effective priority: a view without its own value
+     // reports its class default, which may differ from what is stored.
+     NSLayoutPriority previous = [self contentHuggingPriorityForOrientation: orientation];
+@@ -6052,6 +6131,7 @@ static CGFloat backingScaleFactor(NSView *view) {
+ }
+ 
+ - (void) setContentCompressionResistancePriority: (NSLayoutPriority) contentCompressionResistancePriority forOrientation: (NSLayoutConstraintOrientation) orientation {
++    checkPriority(contentCompressionResistancePriority);
+     NSLayoutPriority *slot = orientation == NSLayoutConstraintOrientationHorizontal
+                                      ? &NS_EXTRA(NSView, self)->_horizontalContentCompressionResistancePriority
+                                      : &NS_EXTRA(NSView, self)->_verticalContentCompressionResistancePriority;
+@@ -6150,7 +6230,16 @@ static CGFloat backingScaleFactor(NSView *view) {
+     [self _noteItemsOfConstraint: constraint];
+ }
+ 
++static void checkConstraints(NSArray *constraints) {
++    if (constraints == nil)
++        [NSException raise: NSInternalInconsistencyException format: @"no list of constraints"];
++    for (id constraint in constraints)
++        if (![constraint isKindOfClass: [NSLayoutConstraint class]])
++            [NSException raise: NSInternalInconsistencyException format: @"%@ is no layout constraint", constraint];
++}
++
+ - (void) addConstraints: (NSArray *) constraints {
++    checkConstraints(constraints);
+     for (NSLayoutConstraint *constraint in constraints)
+         [self addConstraint: constraint];
+ }
+@@ -6172,6 +6261,7 @@ static CGFloat backingScaleFactor(NSView *view) {
+ }
+ 
+ - (void) removeConstraints: (NSArray *) constraints {
++    checkConstraints(constraints);
+     for (NSLayoutConstraint *constraint in constraints)
+         [self removeConstraint: constraint];
+ }
+@@ -6377,6 +6467,73 @@ static NSMutableArray *installedViewLayoutGuides(NSView *view, BOOL create) {
+     [self _updateSafeAreaLayoutGuide];
+ }
+ 
++// The constraints that decide this view's place and size along an axis: those of it and of the views around it that name it.
++- (NSArray *) constraintsAffectingLayoutForOrientation: (NSLayoutConstraintOrientation) orientation {
++    NSMutableArray *found = [NSMutableArray array];
++
++    for (NSView *view = self; view != nil; view = [view superview])
++        for (NSLayoutConstraint *constraint in NS_EXTRA(NSView, view)->_constraints) {
++            NSLayoutAttribute attribute = [constraint firstItem] == self ? [constraint firstAttribute]
++                                          : [constraint secondItem] == self ? [constraint secondAttribute] : NSLayoutAttributeNotAnAttribute;
++            BOOL vertical = attribute == NSLayoutAttributeTop || attribute == NSLayoutAttributeBottom ||
++                            attribute == NSLayoutAttributeHeight || attribute == NSLayoutAttributeCenterY ||
++                            attribute == NSLayoutAttributeLastBaseline || attribute == NSLayoutAttributeFirstBaseline;
++
++            if (attribute != NSLayoutAttributeNotAnAttribute && vertical == (orientation == NSLayoutConstraintOrientationVertical))
++                [found addObject: constraint];
++        }
++    return found;
++}
++
++// For debugging; the solver keeps the first solution it finds and doesn't look for another. GUESS: never ambiguous.
++- (BOOL) hasAmbiguousLayout {
++    return NO;
++}
++
++- (void) exerciseAmbiguityInLayout {
++}
++
++static char horizontalContentSizeKey, verticalContentSizeKey, dynamicRangeKey, pressureKey;
++
++// Documented: whether the intrinsic size takes part in the layout. They are kept, and followed by nothing yet.
++- (BOOL) isHorizontalContentSizeConstraintActive {
++    NSNumber *value = objc_getAssociatedObject(self, &horizontalContentSizeKey);
++    return value == nil || [value boolValue];
++}
++
++- (void) setHorizontalContentSizeConstraintActive: (BOOL) active {
++    objc_setAssociatedObject(self, &horizontalContentSizeKey, active ? nil : [NSNumber numberWithBool: NO], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++- (BOOL) isVerticalContentSizeConstraintActive {
++    NSNumber *value = objc_getAssociatedObject(self, &verticalContentSizeKey);
++    return value == nil || [value boolValue];
++}
++
++- (void) setVerticalContentSizeConstraintActive: (BOOL) active {
++    objc_setAssociatedObject(self, &verticalContentSizeKey, active ? nil : [NSNumber numberWithBool: NO], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++- (BOOL) wantsExtendedDynamicRangeOpenGLSurface {
++    return objc_getAssociatedObject(self, &dynamicRangeKey) != nil;
++}
++
++- (void) setWantsExtendedDynamicRangeOpenGLSurface: (BOOL) wants {
++    objc_setAssociatedObject(self, &dynamicRangeKey, wants ? [NSNumber numberWithBool: YES] : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++- (NSPressureConfiguration *) pressureConfiguration {
++    return objc_getAssociatedObject(self, &pressureKey);
++}
++
++- (void) setPressureConfiguration: (NSPressureConfiguration *) configuration {
++    objc_setAssociatedObject(self, &pressureKey, configuration, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++- (NSCandidateListTouchBarItem *) candidateListTouchBarItem {
++    return nil; // there is no Touch Bar
++}
++
+ static char safeAreaLayoutGuideKey, safeAreaConstraintsKey;
+ 
+ // Documented (macOS 11): a guide that covers the part of the view that nothing hides. Four constraints hold it there; their
+@@ -6520,7 +6677,8 @@ static CGFloat inheritedSafeAreaInset(CGFloat parentInset, CGFloat distanceInsid
+ }
+ 
+ - (NSRect) preparedContentRect {
+-    return NS_EXTRA(NSView, self)->_hasPreparedContentRect ? NS_EXTRA(NSView, self)->_preparedContentRect : [self visibleRect];
++    return NS_EXTRA(NSView, self)->_hasPreparedContentRect ? NS_EXTRA(NSView, self)->_preparedContentRect
++                                                                 : [self window] != nil ? [self visibleRect] : NSZeroRect; // nothing is prepared outside a window
+ }
+ 
+ - (void) setPreparedContentRect: (NSRect) rect {
+diff --git a/src/external/cocotron/tests/appkit-view-geometry-corners.m b/src/external/cocotron/tests/appkit-view-geometry-corners.m
+new file mode 100644
+index 000000000..9d7158b6c
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-view-geometry-corners.m
+@@ -0,0 +1,63 @@
++// What a view makes of rectangles and sizes that point backwards or are empty, of alignment options and priorities that say too
++// little, and of two views that have nothing in common. Taken from macOS 27.3.1 (Darling's compat/calls); the turned view is geometry.
++// Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
++// Build: clang -framework AppKit appkit-view-geometry-corners.m
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++#define RAISES(wanted, ...) do { NSString *got = nil; @try { __VA_ARGS__; } @catch (NSException *e) { got = [e name]; } if (![got isEqual: wanted]) { fprintf(stderr, "FAIL line %d: %s raises %s\n", __LINE__, #__VA_ARGS__, [[got description] UTF8String]); failures++; } } while (0)
++#define IS(rect, x, y, w, h) CHECK(NSEqualRects(rect, NSMakeRect(x, y, w, h)))
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(10, 20, 200, 100)] autorelease];
++        NSView *stranger = [[[NSView alloc] initWithFrame: NSMakeRect(1, 2, 30, 40)] autorelease];
++
++        IS([view convertRect: NSMakeRect(0, 0, 50, 20) fromView: stranger], 0, 0, 50, 20);
++        IS([view convertRect: NSMakeRect(10, 10, -5, 5) toView: nil], 15, 30, 5, 5);
++        IS([view alignmentRectForFrame: NSMakeRect(10, 10, -5, 5)], 7.5, 10, 0, 5);
++        CHECK(NSEqualSizes([view convertSize: NSMakeSize(-1, 5) toView: nil], NSMakeSize(1, 5)));
++        CHECK(NSEqualPoints([view convertPointToBase: NSMakePoint(15, 25)], NSMakePoint(25, 45)));
++        CHECK(![view needsDisplay] && [view needsToDrawRect: NSMakeRect(0, 0, 50, 20)]);
++
++        RAISES(NSInvalidArgumentException, [view backingAlignedRect: NSMakeRect(0, 0, 50, 20) options: 0]);
++        IS([view backingAlignedRect: NSMakeRect(0.2, 0.2, 50, 20) options: NSAlignAllEdgesOutward], 0, 0, 51, 21);
++        RAISES(NSInvalidArgumentException, [view setContentHuggingPriority: 0 forOrientation: NSLayoutConstraintOrientationHorizontal]);
++
++        [view setBounds: NSZeroRect];
++        IS([view bounds], 0, 0, 200, 100);
++        [view setFrame: NSMakeRect(10, 10, -5, 5)];
++        IS([view frame], 5, 10, 5, 5);
++        [view setFrameSize: NSMakeSize(-1, 5)];
++        IS([view frame], 5, 10, 0, 5);
++
++        CHECK([view allowedTouchTypes] == NSTouchTypeMaskDirect);
++        [view setAcceptsTouchEvents: YES];
++        CHECK([view allowedTouchTypes] == (NSTouchTypeMaskDirect | NSTouchTypeMaskIndirect));
++
++        // a rectangle from a view that is turned: the one that encloses it
++        NSView *outer = [[[NSView alloc] initWithFrame: NSMakeRect(0, 0, 300, 300)] autorelease];
++        NSView *turned = [[[NSView alloc] initWithFrame: NSMakeRect(100, 100, 40, 20)] autorelease];
++        [outer addSubview: turned];
++        [turned setFrameRotation: 45];
++        NSRect around = [outer convertRect: [turned bounds] fromView: turned];
++        CHECK(fabs(around.size.width - 60 * M_SQRT1_2) < 0.01 && fabs(around.size.height - 60 * M_SQRT1_2) < 0.01);
++        CHECK(fabs(around.origin.x - (100 - 20 * M_SQRT1_2)) < 0.01 && fabs(around.origin.y - 100) < 0.01);
++
++        // the constraints that name a view, wherever they are kept
++        NSView *inner = [[[NSView alloc] init] autorelease];
++        [outer addSubview: inner];
++        [inner setTranslatesAutoresizingMaskIntoConstraints: NO];
++        [NSLayoutConstraint activateConstraints: [NSArray arrayWithObjects: [[inner widthAnchor] constraintEqualToConstant: 10],
++                                                  [[inner leftAnchor] constraintEqualToAnchor: [outer leftAnchor]],
++                                                  [[inner topAnchor] constraintEqualToAnchor: [outer topAnchor]], nil]];
++        CHECK([[inner constraintsAffectingLayoutForOrientation: NSLayoutConstraintOrientationHorizontal] count] == 2);
++        CHECK([[inner constraintsAffectingLayoutForOrientation: NSLayoutConstraintOrientationVertical] count] == 1);
++    }
++    if (failures == 0) printf("PASS\n");
++    return failures != 0;
++}

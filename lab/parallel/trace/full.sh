@@ -1,0 +1,5 @@
+#!/bin/bash
+# full.sh: the whole run with traces: all recorded calls of macOS twice (the first time only to know which answers change from run to run), all of Darling's own test programs, then the store that impact.py works with. About 8 minutes on 4 processors. TREE and WORK as in bare/env.sh.
+set -euo pipefail; bare=$(cd "$(dirname "$0")/../bare" && pwd -P); . "$bare/env.sh"; trace=$(cd "$(dirname "$0")" && pwd -P); export PYTHONPATH=$bare:$trace; mkdir -p "$WORK/trace"; find "$WORK/trace" -type f -delete
+python3 "$bare/cc.py"; mkdir -p "$WORK/calls"; python3 "$trace/../eval/lib.py" --recording appkit "$WORK/calls/appkit.macos.tsv" || rm -f "$WORK/calls/appkit.macos.tsv"; for g in foundation appkit; do [[ -s $WORK/calls/$g.o ]] || "$bare/calls.sh" $g NSNull > /dev/null; python3 "$trace/asking.py" $g; cp "$WORK/calls/$g.tsv" "$WORK/calls/$g.first.tsv"; BARE_TRACE=$WORK/trace/${g:0:1} python3 "$trace/asking.py" $g | tail -1; done
+BARE_TRACE=$WORK/trace/t python3 "$bare/tests.py"; python3 "$trace/cover.py" save; find "$WORK/trace" -type f -delete

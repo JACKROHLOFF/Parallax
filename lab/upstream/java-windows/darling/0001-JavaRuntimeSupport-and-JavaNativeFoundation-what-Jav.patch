@@ -1,0 +1,2389 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:41:29 +0000
+Subject: [PATCH] JavaRuntimeSupport and JavaNativeFoundation: what Java's
+ windows need
+
+---
+ .../JavaRuntimeSupport/CMakeLists.txt         |   8 +
+ .../include/JavaRuntimeSupport/JRSAppKitAWT.h |   7 +-
+ .../include/JavaRuntimeSupport/JRSDrag.h      |   7 +-
+ .../include/JavaRuntimeSupport/JRSFont.h      |  54 +
+ .../JRSInputMethodController.h                |  10 +-
+ .../include/JavaRuntimeSupport/JRSUI.h        | 235 +++++
+ .../JavaRuntimeSupport/JavaRuntimeSupport.h   |  69 +-
+ .../JavaRuntimeSupport/src/JRSAppKitAWT.m     |  25 +-
+ .../JavaRuntimeSupport/src/JRSDrag.m          |  35 +-
+ .../JavaRuntimeSupport/src/JRSFont.m          | 123 +++
+ .../src/JRSInputMethodController.m            |  67 +-
+ src/frameworks/JavaRuntimeSupport/src/JRSUI.m | 975 ++++++++++++++++++
+ .../src/JavaRuntimeSupport.m                  | 329 +-----
+ tests/src/jrs_font.c                          |  57 +
+ tests/src/jrsui_controls.c                    | 119 +++
+ 15 files changed, 1739 insertions(+), 381 deletions(-)
+ create mode 100644 src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSFont.h
+ create mode 100644 src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSUI.h
+ create mode 100644 src/frameworks/JavaRuntimeSupport/src/JRSFont.m
+ create mode 100644 src/frameworks/JavaRuntimeSupport/src/JRSUI.m
+ create mode 100644 tests/src/jrs_font.c
+ create mode 100644 tests/src/jrsui_controls.c
+
+diff --git a/src/frameworks/JavaRuntimeSupport/CMakeLists.txt b/src/frameworks/JavaRuntimeSupport/CMakeLists.txt
+index e526db087..89e0c9672 100644
+--- a/src/frameworks/JavaRuntimeSupport/CMakeLists.txt
++++ b/src/frameworks/JavaRuntimeSupport/CMakeLists.txt
+@@ -20,6 +20,8 @@ add_framework(JavaRuntimeSupport
+ 
+ 	SOURCES
+ 		src/JavaRuntimeSupport.m
++		src/JRSFont.m
++		src/JRSUI.m
+ 		src/JRSDrag.m
+ 		src/JRSAppKitAWT.m
+ 		src/JRSMenu.m
+@@ -35,6 +37,12 @@ add_framework(JavaRuntimeSupport
+ 		system
+ 		objc
+ 		Foundation
++		CoreFoundation
++		CoreGraphics
++		CoreText
++		Carbon
++		HIToolbox
++		HIServices
+ )
+ 
+ # Newer JDKs load this framework from the top-level Frameworks directory.
+diff --git a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSAppKitAWT.h b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSAppKitAWT.h
+index 4ecc17c87..ad430d137 100644
+--- a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSAppKitAWT.h
++++ b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSAppKitAWT.h
+@@ -2,6 +2,7 @@
+  This file is part of Darling.
+ 
+  Copyright (C) 2021 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +18,10 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Foundation/Foundation.h>
+ 
++// Java's window part as an application. Java 7 and later start the application themselves when registerAWTAppWithOptions: isn't there
++// (NSApplicationAWT.m), so it isn't.
+ @interface JRSAppKitAWT : NSObject
+-
+++ (id) markAppIsDaemon;
+ @end
+diff --git a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSDrag.h b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSDrag.h
+index 82cb91789..c86be5722 100644
+--- a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSDrag.h
++++ b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSDrag.h
+@@ -2,6 +2,7 @@
+  This file is part of Darling.
+ 
+  Copyright (C) 2021 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +18,10 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Foundation/Foundation.h>
+ 
++// The drag that is over one of the program's windows now
+ @interface JRSDrag : NSObject
+-
+++ (NSUInteger) currentAllowableActions; // NSDragOperation
+++ (NSUInteger) currentModifiers;        // NSEventModifierFlags
+ @end
+diff --git a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSFont.h b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSFont.h
+new file mode 100644
+index 000000000..47cafba7d
+--- /dev/null
++++ b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSFont.h
+@@ -0,0 +1,54 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _JRSFont_H_
++#define _JRSFont_H_
++
++#include <CoreFoundation/CoreFoundation.h>
++#include <CoreGraphics/CoreGraphics.h>
++#include <CoreText/CoreText.h>
++#include <stdbool.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// How Java wants its text drawn, made from its two hints. Java passes the value on without looking into it.
++typedef int JRSFontRenderingStyle;
++
++JRSFontRenderingStyle JRSFontGetRenderingStyleForHints(int fractionalMetricsHint, int antialiasingHint);
++JRSFontRenderingStyle JRSFontGetRenderingStyleForContext(CGContextRef context);
++void JRSFontSetRenderingStyleOnContext(CGContextRef context, JRSFontRenderingStyle style);
++JRSFontRenderingStyle JRSFontAlignStyleForFractionalMeasurement(JRSFontRenderingStyle style);
++JRSFontRenderingStyle JRSFontAlignStyleForIntegerMeasurement(JRSFontRenderingStyle style);
++bool JRSFontStyleUsesFractionalMetrics(JRSFontRenderingStyle style);
++bool JRSFontStyleIsAntialiased(JRSFontRenderingStyle style);
++
++// The box of each glyph and its advance, with the font's size of 1 point or whatever it has, carried by the transform to pixels.
++void JRSFontGetBoundingBoxesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,
++        const CGGlyph glyphs[], size_t count, CGRect boxes[]);
++void JRSFontGetAdvancesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,
++        const CGGlyph glyphs[], size_t count, CGSize advances[]);
++CTFontRef JRSFontCreateFallbackFontForCharacters(CTFontRef font, const UniChar *characters, size_t count);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+diff --git a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSInputMethodController.h b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSInputMethodController.h
+index 6a39e779b..fa6a67cee 100644
+--- a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSInputMethodController.h
++++ b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSInputMethodController.h
+@@ -2,6 +2,7 @@
+  This file is part of Darling.
+ 
+  Copyright (C) 2021 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -17,8 +18,13 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
+-#include <Foundation/Foundation.h>
++#import <Foundation/Foundation.h>
+ 
++// The keyboard layouts and input methods, by the languages they are for
+ @interface JRSInputMethodController : NSObject
+-
+++ (JRSInputMethodController *) controller;
++- (NSString *) currentInputMethodName;
++- (NSString *) currentInputMethodLocale;
++- (NSArray *) availableInputMethodLocales;
++- (void) setCurrentInputMethodForLocale: (NSString *) locale;
+ @end
+diff --git a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSUI.h b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSUI.h
+new file mode 100644
+index 000000000..8e2a81174
+--- /dev/null
++++ b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JRSUI.h
+@@ -0,0 +1,235 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _JRSUI_H_
++#define _JRSUI_H_
++
++#include <CoreFoundation/CoreFoundation.h>
++#include <CoreGraphics/CoreGraphics.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++// The numbers are those that OpenJDK checks its own against when it starts (apple/laf/JRSUIConstants.java, JRSUIConstantSync.m).
++enum {
++    kJRSUI_Widget_background = 1,
++    kJRSUI_Widget_buttonBevel = 2,
++    kJRSUI_Widget_buttonBevelInset = 3,
++    kJRSUI_Widget_buttonBevelRound = 4,
++    kJRSUI_Widget_buttonCheckBox = 5,
++    kJRSUI_Widget_buttonComboBox = 6,
++    kJRSUI_Widget_buttonComboBoxInset = 7,
++    kJRSUI_Widget_buttonDisclosure = 8,
++    kJRSUI_Widget_buttonListHeader = 9,
++    kJRSUI_Widget_buttonLittleArrows = 10,
++    kJRSUI_Widget_buttonPopDown = 11,
++    kJRSUI_Widget_buttonPopDownInset = 12,
++    kJRSUI_Widget_buttonPopDownSquare = 13,
++    kJRSUI_Widget_buttonPopUp = 14,
++    kJRSUI_Widget_buttonPopUpInset = 15,
++    kJRSUI_Widget_buttonPopUpSquare = 16,
++    kJRSUI_Widget_buttonPush = 17,
++    kJRSUI_Widget_buttonPushScope = 18,
++    kJRSUI_Widget_buttonPushScope2 = 19,
++    kJRSUI_Widget_buttonPushTextured = 20,
++    kJRSUI_Widget_buttonPushInset = 21,
++    kJRSUI_Widget_buttonPushInset2 = 22,
++    kJRSUI_Widget_buttonRadio = 23,
++    kJRSUI_Widget_buttonRound = 24,
++    kJRSUI_Widget_buttonRoundHelp = 25,
++    kJRSUI_Widget_buttonRoundInset = 26,
++    kJRSUI_Widget_buttonRoundInset2 = 27,
++    kJRSUI_Widget_buttonSearchFieldCancel = 28,
++    kJRSUI_Widget_buttonSearchFieldFind = 29,
++    kJRSUI_Widget_buttonSegmented = 30,
++    kJRSUI_Widget_buttonSegmentedInset = 31,
++    kJRSUI_Widget_buttonSegmentedInset2 = 32,
++    kJRSUI_Widget_buttonSegmentedSCurve = 33,
++    kJRSUI_Widget_buttonSegmentedTextured = 34,
++    kJRSUI_Widget_buttonSegmentedToolbar = 35,
++    kJRSUI_Widget_dial = 36,
++    kJRSUI_Widget_disclosureTriangle = 37,
++    kJRSUI_Widget_dividerGrabber = 38,
++    kJRSUI_Widget_dividerSeparatorBar = 39,
++    kJRSUI_Widget_dividerSplitter = 40,
++    kJRSUI_Widget_focus = 41,
++    kJRSUI_Widget_frameGroupBox = 42,
++    kJRSUI_Widget_frameGroupBoxSecondary = 43,
++    kJRSUI_Widget_frameListBox = 44,
++    kJRSUI_Widget_framePlacard = 45,
++    kJRSUI_Widget_frameTextField = 46,
++    kJRSUI_Widget_frameTextFieldRound = 47,
++    kJRSUI_Widget_frameWell = 48,
++    kJRSUI_Widget_growBox = 49,
++    kJRSUI_Widget_growBoxTextured = 50,
++    kJRSUI_Widget_gradient = 51,
++    kJRSUI_Widget_menu = 52,
++    kJRSUI_Widget_menuItem = 53,
++    kJRSUI_Widget_menuBar = 54,
++    kJRSUI_Widget_menuTitle = 55,
++    kJRSUI_Widget_progressBar = 56,
++    kJRSUI_Widget_progressIndeterminateBar = 57,
++    kJRSUI_Widget_progressRelevance = 58,
++    kJRSUI_Widget_progressSpinner = 59,
++    kJRSUI_Widget_scrollBar = 60,
++    kJRSUI_Widget_scrollColumnSizer = 61,
++    kJRSUI_Widget_slider = 62,
++    kJRSUI_Widget_sliderThumb = 63,
++    kJRSUI_Widget_synchronization = 64,
++    kJRSUI_Widget_tab = 65,
++    kJRSUI_Widget_titleBarCloseBox = 66,
++    kJRSUI_Widget_titleBarCollapseBox = 67,
++    kJRSUI_Widget_titleBarZoomBox = 68,
++    kJRSUI_Widget_titleBarToolbarButton = 69,
++    kJRSUI_Widget_toolbarItemWell = 70,
++    kJRSUI_Widget_windowFrame = 71,
++};
++enum {
++    kJRSUI_Size_mini = 1,
++    kJRSUI_Size_small = 2,
++    kJRSUI_Size_regular = 3,
++    kJRSUI_Size_large = 4,
++};
++enum {
++    kJRSUI_State_active = 1,
++    kJRSUI_State_inactive = 2,
++    kJRSUI_State_disabled = 3,
++    kJRSUI_State_pressed = 4,
++    kJRSUI_State_pulsed = 5,
++    kJRSUI_State_rollover = 6,
++    kJRSUI_State_drag = 7,
++};
++enum {
++    kJRSUI_Direction_none = 1,
++    kJRSUI_Direction_up = 2,
++    kJRSUI_Direction_down = 3,
++    kJRSUI_Direction_left = 4,
++    kJRSUI_Direction_right = 5,
++    kJRSUI_Direction_north = 6,
++    kJRSUI_Direction_south = 7,
++    kJRSUI_Direction_east = 8,
++    kJRSUI_Direction_west = 9,
++};
++enum {
++    kJRSUI_Orientation_horizontal = 1,
++    kJRSUI_Orientation_vertical = 2,
++};
++enum {
++    kJRSUI_AlignmentVertical_top = 1,
++    kJRSUI_AlignmentVertical_center = 2,
++    kJRSUI_AlignmentVertical_bottom = 3,
++};
++enum {
++    kJRSUI_AlignmentHorizontal_left = 1,
++    kJRSUI_AlignmentHorizontal_center = 2,
++    kJRSUI_AlignmentHorizontal_right = 3,
++};
++enum {
++    kJRSUI_SegmentPosition_first = 1,
++    kJRSUI_SegmentPosition_middle = 2,
++    kJRSUI_SegmentPosition_last = 3,
++    kJRSUI_SegmentPosition_only = 4,
++};
++enum {
++    kJRSUI_ScrollBarPart_none = 1,
++    kJRSUI_ScrollBarPart_thumb = 2,
++    kJRSUI_ScrollBarPart_arrowMin = 3,
++    kJRSUI_ScrollBarPart_arrowMax = 4,
++    kJRSUI_ScrollBarPart_arrowMaxInside = 5,
++    kJRSUI_ScrollBarPart_arrowMinInside = 6,
++    kJRSUI_ScrollBarPart_trackMin = 7,
++    kJRSUI_ScrollBarPart_trackMax = 8,
++};
++enum {
++    kJRSUI_Variant_menuGlyph = 1,
++    kJRSUI_Variant_menuPopup = 2,
++    kJRSUI_Variant_menuPulldown = 3,
++    kJRSUI_Variant_menuHierarchical = 4,
++    kJRSUI_Variant_gradientListBackgroundEven = 5,
++    kJRSUI_Variant_gradientListBackgroundOdd = 6,
++    kJRSUI_Variant_gradientSideBar = 7,
++    kJRSUI_Variant_gradientSideBarSelection = 8,
++    kJRSUI_Variant_gradientSideBarFocusedSelection = 9,
++};
++enum {
++    kJRSUI_WindowType_document = 1,
++    kJRSUI_WindowType_utility = 2,
++    kJRSUI_WindowType_titlelessUtility = 3,
++};
++enum {
++    kJRSUI_Hit_unknown = -1,
++    kJRSUI_Hit_none = 0,
++    kJRSUI_Hit_hit = 1,
++    kJRSUI_Hit_thumb = 2,
++    kJRSUI_Hit_trackMin = 3,
++    kJRSUI_Hit_trackMax = 4,
++    kJRSUI_Hit_arrowMin = 5,
++    kJRSUI_Hit_arrowMax = 6,
++    kJRSUI_Hit_arrowMaxInside = 7,
++    kJRSUI_Hit_arrowMinInside = 8,
++};
++enum {
++    kJRSUI_Key_value = 20,
++    kJRSUI_Key_animationFrame = 23,
++    kJRSUI_Key_thumbProportion = 24,
++    kJRSUI_Key_thumbStart = 25,
++    kJRSUI_Key_windowTitleBarHeight = 28,
++    kJRSUI_Key_segmentLeadingSeparator = 29,
++};
++
++typedef struct JRSUIRenderer *JRSUIRendererRef;
++typedef struct JRSUIControl *JRSUIControlRef;
++
++JRSUIRendererRef JRSUIRendererCreate(void);
++void JRSUIRendererRelease(JRSUIRendererRef renderer);
++
++JRSUIControlRef JRSUIControlCreate(Boolean isFlipped);
++void JRSUIControlRelease(JRSUIControlRef control);
++void JRSUIControlDraw(JRSUIRendererRef renderer, JRSUIControlRef control, CGContextRef context, CGRect bounds);
++
++CFTypeRef JRSUIGetKey(int constant);
++void JRSUIControlSetValueByKey(JRSUIControlRef control, CFTypeRef key, CFTypeRef value);
++
++void JRSUIControlSetWidget(JRSUIControlRef control, int widget);
++void JRSUIControlSetState(JRSUIControlRef control, int state);
++void JRSUIControlSetSize(JRSUIControlRef control, int size);
++void JRSUIControlSetDirection(JRSUIControlRef control, int direction);
++void JRSUIControlSetOrientation(JRSUIControlRef control, int orientation);
++void JRSUIControlSetAlignmentVertical(JRSUIControlRef control, int alignment);
++void JRSUIControlSetAlignmentHorizontal(JRSUIControlRef control, int alignment);
++void JRSUIControlSetSegmentPosition(JRSUIControlRef control, int position);
++void JRSUIControlSetScrollBarPart(JRSUIControlRef control, int part);
++void JRSUIControlSetVariant(JRSUIControlRef control, int variant);
++void JRSUIControlSetWindowType(JRSUIControlRef control, int windowType);
++void JRSUIControlSetShowArrows(JRSUIControlRef control, Boolean show);
++void JRSUIControlSetAnimating(JRSUIControlRef control, Boolean animating);
++void JRSUIControlSetPresentationState(JRSUIControlRef control, int state);
++void JRSUIControlSetUserInterfaceLayoutDirection(JRSUIControlRef control, int direction);
++
++int JRSUIControlGetHitPart(JRSUIRendererRef renderer, JRSUIControlRef control, CGRect bounds, CGPoint point);
++CGRect JRSUIControlGetScrollBarPartBounds(JRSUIControlRef control, CGRect bounds, int part);
++CGFloat JRSUIControlGetScrollBarOffsetFor(JRSUIControlRef control, CGRect bounds, int offset, int visibleAmount, int extent);
++Boolean JRSUIControlShouldScrollToClick(void);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+diff --git a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JavaRuntimeSupport.h b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JavaRuntimeSupport.h
+index 32dd65cd0..38c7cace2 100644
+--- a/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JavaRuntimeSupport.h
++++ b/src/frameworks/JavaRuntimeSupport/include/JavaRuntimeSupport/JavaRuntimeSupport.h
+@@ -33,57 +33,24 @@
+ #import <JavaRuntimeSupport/JRSSymbolicator.h>
+ #import <JavaRuntimeSupport/JRSSymbolicatorImpl.h>
+ #import <JavaRuntimeSupport/JRSSecurity.h>
++#import <JavaRuntimeSupport/JRSFont.h>
++#import <JavaRuntimeSupport/JRSUI.h>
++
++// The name and version of the system, and its language, as Java's properties want them. The caller releases what it gets.
++CFStringRef JRSCopyOSName(void);
++CFStringRef JRSCopyOSVersion(void);
++CFStringRef JRSCopyOSJavaSupportVersion(void);
++CFStringRef JRSCopyPrimaryLanguage(void);
++CFStringRef JRSCopyCanonicalLanguageForPrimaryLanguage(CFStringRef language);
++void JRSSetDefaultLocalization(CFStringRef language);
++void JRSAccessibilityUnregisterUniqueIdForUIElement(CFTypeRef element);
++
++// Strings for C: the caller frees them.
++char *CopyCFStringToFilesystemRepresentation(CFStringRef string);
++char *CopyCFStringToUTF8(CFStringRef string);
++
++int GetHitPart(JRSUIRendererRef renderer, JRSUIControlRef control, CGRect bounds, CGPoint point);
++int GetScrollBarHitPart(JRSUIRendererRef renderer, JRSUIControlRef control, CGRect bounds, CGPoint point);
+ 
+-void* CopyCFStringToFilesystemRepresentation(void);
+-void* CopyCFStringToUTF8(void);
+-void* GetHitPart(void);
+-void* GetScrollBarHitPart(void);
+-void* JRSAccessibilityUnregisterUniqueIdForUIElement(void);
+-void* JRSCopyCanonicalLanguageForPrimaryLanguage(void);
+-void* JRSCopyOSJavaSupportVersion(void);
+-void* JRSCopyOSName(void);
+-void* JRSCopyOSVersion(void);
+-void* JRSCopyPrimaryLanguage(void);
+-void* JRSFontAlignStyleForFractionalMeasurement(void);
+-void* JRSFontAlignStyleForIntegerMeasurement(void);
+-void* JRSFontCreateFallbackFontForCharacters(void);
+-void* JRSFontGetAdvancesForGlyphsAndStyle(void);
+-void* JRSFontGetBoundingBoxesForGlyphsAndStyle(void);
+-void* JRSFontGetRenderingStyleForContext(void);
+-void* JRSFontGetRenderingStyleForHints(void);
+-void* JRSFontSetRenderingStyleOnContext(void);
+-void* JRSFontStyleIsAntialiased(void);
+-void* JRSFontStyleUsesFractionalMetrics(void);
+-void* JRSSetDefaultLocalization(void);
+-void* JRSUIControlCreate(void);
+-void* JRSUIControlDraw(void);
+-void* JRSUIControlGetHitPart(void);
+-void* JRSUIControlGetScrollBarOffsetFor(void);
+-void* JRSUIControlGetScrollBarPartBounds(void);
+-void* JRSUIControlRelease(void);
+-void* JRSUIControlSetAlignmentHorizontal(void);
+-void* JRSUIControlSetAlignmentVertical(void);
+-void* JRSUIControlSetAnimating(void);
+-void* JRSUIControlSetDirection(void);
+-void* JRSUIControlSetOrientation(void);
+-void* JRSUIControlSetPresentationState(void);
+-void* JRSUIControlSetScrollBarPart(void);
+-void* JRSUIControlSetSegmentPosition(void);
+-void* JRSUIControlSetShowArrows(void);
+-void* JRSUIControlSetSize(void);
+-void* JRSUIControlSetState(void);
+-void* JRSUIControlSetUserInterfaceLayoutDirection(void);
+-void* JRSUIControlSetValueByKey(void);
+-void* JRSUIControlSetVariant(void);
+-void* JRSUIControlSetWidget(void);
+-void* JRSUIControlSetWindowType(void);
+-void* JRSUIControlShouldScrollToClick(void);
+-void* JRSUIGetKey(void);
+-void* JRSUIRendererCreate(void);
+-void* JRSUIRendererRelease(void);
+-void* do_transfer_port_send_right(void);
+-void* port_send_right_transfer_server(void);
+-void* port_send_right_transfer_server_routine(void);
+-void* transfer_port_send_right(void);
+ 
+ #endif
+diff --git a/src/frameworks/JavaRuntimeSupport/src/JRSAppKitAWT.m b/src/frameworks/JavaRuntimeSupport/src/JRSAppKitAWT.m
+index d447d128b..a1edd8c77 100644
+--- a/src/frameworks/JavaRuntimeSupport/src/JRSAppKitAWT.m
++++ b/src/frameworks/JavaRuntimeSupport/src/JRSAppKitAWT.m
+@@ -2,6 +2,7 @@
+  This file is part of Darling.
+ 
+  Copyright (C) 2021 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -18,28 +19,16 @@
+ */
+ 
+ #import <JavaRuntimeSupport/JRSAppKitAWT.h>
+-#import <darling-stub-forwarding.h>
++#include <Carbon/Carbon.h>
+ 
+ @implementation JRSAppKitAWT
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
+-}
+-
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
+-}
+-
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
+-}
++// For a Java program that uses the window part without ever showing itself. Java looks whether it gets anything back.
+++ (id) markAppIsDaemon {
++    ProcessSerialNumber me = {0, kCurrentProcess};
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
++    TransformProcessType(&me, kProcessTransformToBackgroundApplication);
++    return self;
+ }
+ 
+ @end
+diff --git a/src/frameworks/JavaRuntimeSupport/src/JRSDrag.m b/src/frameworks/JavaRuntimeSupport/src/JRSDrag.m
+index 1df7860c3..f45201d1e 100644
+--- a/src/frameworks/JavaRuntimeSupport/src/JRSDrag.m
++++ b/src/frameworks/JavaRuntimeSupport/src/JRSDrag.m
+@@ -2,6 +2,7 @@
+  This file is part of Darling.
+ 
+  Copyright (C) 2021 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -18,28 +19,28 @@
+ */
+ 
+ #import <JavaRuntimeSupport/JRSDrag.h>
+-#import <darling-stub-forwarding.h>
++#include <Carbon/Carbon.h>
+ 
+ @implementation JRSDrag
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++// Java takes what the drag itself says (NSDraggingInfo) when this is NSDragOperationNone, see calculateCurrentSourceActions: in CDropTarget.m
+++ (NSUInteger) currentAllowableActions {
++    return 0;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
+-}
+-
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
+-}
+-
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
+++ (NSUInteger) currentModifiers {
++    UInt32 keys = GetCurrentKeyModifiers();
++    NSUInteger flags = 0;
++
++    if (keys & shiftKey)
++        flags |= 1 << 17;
++    if (keys & controlKey)
++        flags |= 1 << 18;
++    if (keys & optionKey)
++        flags |= 1 << 19;
++    if (keys & cmdKey)
++        flags |= 1 << 20;
++    return flags;
+ }
+ 
+ @end
+diff --git a/src/frameworks/JavaRuntimeSupport/src/JRSFont.m b/src/frameworks/JavaRuntimeSupport/src/JRSFont.m
+new file mode 100644
+index 000000000..1359f6d94
+--- /dev/null
++++ b/src/frameworks/JavaRuntimeSupport/src/JRSFont.m
+@@ -0,0 +1,123 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// Text for Java's own drawing (Java 2D strikes each glyph into a small picture of its own and asks here how large it will be). What the functions take and
++// give back is known from the open code that calls them: OpenJDK, src/java.desktop/macosx/native/libawt_lwawt/font (CGGlyphImages.m, AWTStrike.m).
++// Test: tests/src/jrs_font.c
++
++#include <JavaRuntimeSupport/JRSFont.h>
++
++// Java's hints as it documents them in java.awt.RenderingHints, numbered in OpenJDK's sun.awt.SunHints
++enum { FractionalOn = 2 };
++enum { AntialiasOff = 1, AntialiasOn = 2, AntialiasFirstLCD = 4, AntialiasLastLCD = 7 };
++
++enum { StyleAntialiased = 1 << 0, StyleFractional = 1 << 1, StyleSmoothed = 1 << 2 };
++
++JRSFontRenderingStyle JRSFontGetRenderingStyleForHints(int fractionalMetricsHint, int antialiasingHint)
++{
++    JRSFontRenderingStyle style = 0;
++
++    if (antialiasingHint != AntialiasOff)
++        style |= StyleAntialiased; // also without a wish: text on the Mac is always smooth
++    if (antialiasingHint >= AntialiasFirstLCD && antialiasingHint <= AntialiasLastLCD)
++        style |= StyleSmoothed;
++    if (fractionalMetricsHint == FractionalOn)
++        style |= StyleFractional;
++    return style;
++}
++
++JRSFontRenderingStyle JRSFontGetRenderingStyleForContext(CGContextRef context)
++{
++    // A context doesn't tell what it was set to; this is what one starts with.
++    return StyleAntialiased | StyleFractional | StyleSmoothed;
++}
++
++void JRSFontSetRenderingStyleOnContext(CGContextRef context, JRSFontRenderingStyle style)
++{
++    if (context == NULL)
++        return;
++    CGContextSetShouldAntialias(context, (style & StyleAntialiased) != 0);
++    CGContextSetShouldSmoothFonts(context, (style & StyleSmoothed) != 0);
++    CGContextSetShouldSubpixelPositionFonts(context, (style & StyleFractional) != 0);
++    CGContextSetShouldSubpixelQuantizeFonts(context, (style & StyleFractional) != 0);
++}
++
++JRSFontRenderingStyle JRSFontAlignStyleForFractionalMeasurement(JRSFontRenderingStyle style)
++{
++    return style | StyleFractional;
++}
++
++JRSFontRenderingStyle JRSFontAlignStyleForIntegerMeasurement(JRSFontRenderingStyle style)
++{
++    return style & ~StyleFractional;
++}
++
++bool JRSFontStyleUsesFractionalMetrics(JRSFontRenderingStyle style)
++{
++    return (style & StyleFractional) != 0;
++}
++
++bool JRSFontStyleIsAntialiased(JRSFontRenderingStyle style)
++{
++    return (style & StyleAntialiased) != 0;
++}
++
++void JRSFontGetBoundingBoxesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,
++        const CGGlyph glyphs[], size_t count, CGRect boxes[])
++{
++    if (font == NULL || glyphs == NULL || boxes == NULL || count == 0)
++        return;
++    CTFontGetBoundingRectsForGlyphs(font, kCTFontOrientationDefault, glyphs, boxes, count);
++    for (size_t i = 0; i < count; i++) {
++        if (CGRectIsNull(boxes[i]) || CGRectIsEmpty(boxes[i])) {
++            boxes[i] = CGRectZero; // a space
++            continue;
++        }
++        if (transform != NULL)
++            boxes[i] = CGRectApplyAffineTransform(boxes[i], *transform);
++        if (!(style & StyleFractional))
++            boxes[i] = CGRectIntegral(boxes[i]);
++    }
++}
++
++void JRSFontGetAdvancesForGlyphsAndStyle(CTFontRef font, const CGAffineTransform *transform, JRSFontRenderingStyle style,
++        const CGGlyph glyphs[], size_t count, CGSize advances[])
++{
++    if (font == NULL || glyphs == NULL || advances == NULL || count == 0)
++        return;
++    CTFontGetAdvancesForGlyphs(font, kCTFontOrientationDefault, glyphs, advances, count);
++    for (size_t i = 0; i < count; i++) {
++        if (transform != NULL)
++            advances[i] = CGSizeApplyAffineTransform(advances[i], *transform);
++        if (!(style & StyleFractional))
++            advances[i] = CGSizeMake(round(advances[i].width), round(advances[i].height));
++    }
++}
++
++CTFontRef JRSFontCreateFallbackFontForCharacters(CTFontRef font, const UniChar *characters, size_t count)
++{
++    if (font == NULL || characters == NULL || count == 0)
++        return NULL;
++    CFStringRef string = CFStringCreateWithCharacters(kCFAllocatorDefault, characters, count);
++    if (string == NULL)
++        return NULL;
++    CTFontRef fallback = CTFontCreateForString(font, string, CFRangeMake(0, count));
++    CFRelease(string);
++    return fallback;
++}
+diff --git a/src/frameworks/JavaRuntimeSupport/src/JRSInputMethodController.m b/src/frameworks/JavaRuntimeSupport/src/JRSInputMethodController.m
+index 6143bc6e3..7ab2a8d1d 100644
+--- a/src/frameworks/JavaRuntimeSupport/src/JRSInputMethodController.m
++++ b/src/frameworks/JavaRuntimeSupport/src/JRSInputMethodController.m
+@@ -2,6 +2,7 @@
+  This file is part of Darling.
+ 
+  Copyright (C) 2021 Lubos Dolezel
++ Copyright (C) 2026 Darling Developers
+ 
+  Darling is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+@@ -18,28 +19,68 @@
+ */
+ 
+ #import <JavaRuntimeSupport/JRSInputMethodController.h>
+-#import <darling-stub-forwarding.h>
++#include <Carbon/Carbon.h>
+ 
+ @implementation JRSInputMethodController
+ 
+-- (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
+++ (JRSInputMethodController *) controller {
++    static JRSInputMethodController *shared;
++
++    @synchronized(self) {
++        if (shared == nil)
++            shared = [[JRSInputMethodController alloc] init];
++    }
++    return shared;
++}
++
++static NSString *languageOf(TISInputSourceRef source) {
++    NSArray *languages = (NSArray *) TISGetInputSourceProperty(source, kTISPropertyInputSourceLanguages);
++
++    return [languages count] > 0 ? [languages objectAtIndex: 0] : nil;
+ }
+ 
+-- (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
++- (NSString *) currentInputMethodName {
++    TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
++
++    if (source == NULL)
++        return nil;
++    NSString *name = [[(NSString *) TISGetInputSourceProperty(source, kTISPropertyLocalizedName) retain] autorelease];
++    CFRelease(source);
++    return name;
+ }
+ 
+-+ (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
+-{
+-    return [super methodSignatureForSelector: aSelector] ?: DarlingStubMethodSignature(aSelector);
++- (NSString *) currentInputMethodLocale {
++    TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
++
++    if (source == NULL)
++        return nil;
++    NSString *language = [[languageOf(source) retain] autorelease];
++    CFRelease(source);
++    return language;
+ }
+ 
+-+ (void)forwardInvocation:(NSInvocation *)anInvocation
+-{
+-    DarlingStubForwardInvocation(self, anInvocation);
++- (NSArray *) availableInputMethodLocales {
++    NSArray *sources = [(NSArray *) TISCreateInputSourceList(NULL, false) autorelease];
++    NSMutableArray *locales = [NSMutableArray array];
++
++    for (id source in sources) {
++        NSString *language = languageOf((TISInputSourceRef) source);
++
++        if (language != nil && ![locales containsObject: language])
++            [locales addObject: language];
++    }
++    return locales;
++}
++
++- (void) setCurrentInputMethodForLocale: (NSString *) locale {
++    if (locale == nil)
++        return;
++    TISInputSourceRef source = TISCopyInputSourceForLanguage((CFStringRef) locale);
++
++    if (source != NULL) {
++        TISSelectInputSource(source);
++        CFRelease(source);
++    }
+ }
+ 
+ @end
+diff --git a/src/frameworks/JavaRuntimeSupport/src/JRSUI.m b/src/frameworks/JavaRuntimeSupport/src/JRSUI.m
+new file mode 100644
+index 000000000..0e4fcd708
+--- /dev/null
++++ b/src/frameworks/JavaRuntimeSupport/src/JRSUI.m
+@@ -0,0 +1,975 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// The controls of Java programs in the Mac's look ("Aqua"). Java describes a control with a few numbers and asks here for a picture of it and for the
++// places of a scroll bar's parts. Our theme drawing (HITheme) does the painting, so that Java's buttons look like everybody's.
++// What the functions take and mean is known from the open code that calls them: OpenJDK, src/java.desktop/macosx, native/libosxui/JRSUIController.m and
++// classes/apple/laf and com/apple/laf. How exactly the Mac places a control in the space Java gives it isn't written there: such lines say GUESS.
++// Test: tests/src/jrsui_controls.c
++
++#include <JavaRuntimeSupport/JRSUI.h>
++#include <Carbon/Carbon.h>
++#include <Foundation/Foundation.h>
++#include <math.h>
++#include <pthread.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++struct JRSUIRenderer { int unused; };
++
++enum { KeyCount = 64 };
++
++struct JRSUIControl {
++    Boolean flipped;
++    int widget, state, size, direction, orientation, vertical, horizontal, position, part, variant, windowType, presentation, layoutDirection;
++    Boolean arrows, animating;
++    // what was set by key; the flags that Java names only by the numbers it was built with are among them
++    double values[KeyCount];
++};
++
++// --- Keys
++
++// Java compares only the five numbers in JRSUI.h with its own; the others it uses as Apple's header had them when it was built. Which is which shows in the
++// order in which it asks for them at its start, which its source tells (JRSUIConstantSync.m, init_and_check_constant_coherency). OpenJDK 21 for the Mac
++// (Temurin 21.0.13.1, Intel), run in Darling with JRSUIGetKey() printing them, asks for 1 to 18, 29, 26, 27, 19 to 22.
++enum {
++    KeyFocused = 12,
++    KeyIndicatorOnly = 13,
++    KeyNoIndicator = 14,
++    KeyNothingToScroll = 15,
++    KeyArrowsOnly = 16,
++    KeyFrameOnly = 17,
++};
++
++static CFStringRef keys[KeyCount];
++
++static void makeKeys(void)
++{
++    for (int i = 0; i < KeyCount; i++)
++        keys[i] = CFStringCreateWithFormat(kCFAllocatorDefault, NULL, CFSTR("JRSUIKey%d"), i);
++}
++
++CFTypeRef JRSUIGetKey(int constant)
++{
++    static pthread_once_t once = PTHREAD_ONCE_INIT;
++
++    pthread_once(&once, makeKeys);
++    return constant > 0 && constant < KeyCount ? keys[constant] : NULL;
++}
++
++void JRSUIControlSetValueByKey(JRSUIControlRef control, CFTypeRef key, CFTypeRef value)
++{
++    double number = 0;
++
++    if (control == NULL || key == NULL)
++        return;
++    if (value != NULL && CFGetTypeID(value) == CFBooleanGetTypeID())
++        number = CFBooleanGetValue(value) ? 1 : 0;
++    else if (value != NULL && CFGetTypeID(value) == CFNumberGetTypeID())
++        CFNumberGetValue(value, kCFNumberDoubleType, &number);
++    for (int i = 0; i < KeyCount; i++) {
++        if (keys[i] == key) {
++            control->values[i] = number;
++            return;
++        }
++    }
++}
++
++static Boolean flag(JRSUIControlRef control, int key)
++{
++    return control->values[key] != 0;
++}
++
++// --- Life and simple properties
++
++JRSUIRendererRef JRSUIRendererCreate(void)
++{
++    return calloc(1, sizeof(struct JRSUIRenderer));
++}
++
++void JRSUIRendererRelease(JRSUIRendererRef renderer)
++{
++    free(renderer);
++}
++
++JRSUIControlRef JRSUIControlCreate(Boolean isFlipped)
++{
++    JRSUIControlRef control = calloc(1, sizeof(struct JRSUIControl));
++
++    if (control != NULL) {
++        control->flipped = isFlipped;
++        control->state = kJRSUI_State_active;
++        control->size = kJRSUI_Size_regular;
++        control->vertical = kJRSUI_AlignmentVertical_center;
++        control->horizontal = kJRSUI_AlignmentHorizontal_center;
++        control->orientation = kJRSUI_Orientation_horizontal;
++        control->position = kJRSUI_SegmentPosition_only;
++    }
++    return control;
++}
++
++void JRSUIControlRelease(JRSUIControlRef control)
++{
++    free(control);
++}
++
++#define SETTER(name, type, field) \
++    void JRSUIControlSet##name(JRSUIControlRef control, type value) \
++    { \
++        if (control != NULL) \
++            control->field = value; \
++    }
++SETTER(Widget, int, widget)
++SETTER(State, int, state)
++SETTER(Size, int, size)
++SETTER(Direction, int, direction)
++SETTER(Orientation, int, orientation)
++SETTER(AlignmentVertical, int, vertical)
++SETTER(AlignmentHorizontal, int, horizontal)
++SETTER(SegmentPosition, int, position)
++SETTER(ScrollBarPart, int, part)
++SETTER(Variant, int, variant)
++SETTER(WindowType, int, windowType)
++SETTER(ShowArrows, Boolean, arrows)
++SETTER(Animating, Boolean, animating)
++SETTER(PresentationState, int, presentation)
++SETTER(UserInterfaceLayoutDirection, int, layoutDirection)
++
++// --- Painting
++
++static ThemeDrawState themeState(JRSUIControlRef control)
++{
++    switch (control->state) {
++    case kJRSUI_State_inactive: return kThemeStateInactive;
++    case kJRSUI_State_disabled: return kThemeStateUnavailable;
++    case kJRSUI_State_pressed: return kThemeStatePressed;
++    default: return kThemeStateActive;
++    }
++}
++
++static Boolean isDim(JRSUIControlRef control)
++{
++    return control->state == kJRSUI_State_disabled || control->state == kJRSUI_State_inactive;
++}
++
++// 0 regular, 1 small, 2 mini
++static int sizeIndex(JRSUIControlRef control)
++{
++    return control->size == kJRSUI_Size_mini ? 2 : (control->size == kJRSUI_Size_small ? 1 : 0);
++}
++
++static HIThemeOrientation themeOrientation(JRSUIControlRef control)
++{
++    return control->flipped ? kHIThemeOrientationNormal : kHIThemeOrientationInverted;
++}
++
++static CGFloat aligned(int alignment, CGFloat start, CGFloat room, CGFloat length)
++{
++    if (alignment == 1)
++        return start;
++    return alignment == 3 ? start + room - length : start + floor((room - length) / 2);
++}
++
++// A place of that size in the space Java gives, on whole pixels, by the control's alignment. A length of 0 takes all there is.
++static CGRect placed(JRSUIControlRef control, CGRect bounds, CGFloat width, CGFloat height)
++{
++    CGRect rect = bounds;
++    // top and bottom as seen: in a context that isn't flipped the top is the larger y
++    int vertical = control->flipped || control->vertical == 2 ? control->vertical : 4 - control->vertical;
++
++    if (width > 0 && width < bounds.size.width) {
++        rect.origin.x = aligned(control->horizontal, bounds.origin.x, bounds.size.width, width);
++        rect.size.width = width;
++    }
++    if (height > 0 && height < bounds.size.height) {
++        rect.origin.y = aligned(vertical, bounds.origin.y, bounds.size.height, height);
++        rect.size.height = height;
++    }
++    return rect;
++}
++
++// The theme paints a button a little around the rectangle it is given (shadows). Java gives the whole space, so the rectangle becomes smaller by that.
++static void paintButton(JRSUIControlRef control, CGContextRef context, CGRect bounds, ThemeButtonKind kind, CGFloat width, CGFloat height)
++{
++    HIThemeButtonDrawInfo info = {0};
++    CGRect rect = placed(control, bounds, width, height), whole;
++    double value = control->values[kJRSUI_Key_value];
++
++    info.version = 0;
++    info.state = themeState(control);
++    info.kind = kind;
++    info.value = value >= 2 ? kThemeButtonMixed : (value >= 1 ? kThemeButtonOn : kThemeButtonOff);
++    if (control->state == kJRSUI_State_pulsed)
++        info.adornment |= kThemeAdornmentDefault;
++    if (flag(control, KeyFocused))
++        info.adornment |= kThemeAdornmentFocus;
++
++    if (HIThemeGetButtonBackgroundBounds(&rect, &info, &whole) == noErr) {
++        CGFloat left = CGRectGetMinX(bounds) - CGRectGetMinX(whole), right = CGRectGetMaxX(whole) - CGRectGetMaxX(bounds);
++
++        if (left > 0) {
++            rect.origin.x += left;
++            rect.size.width -= left;
++        }
++        if (right > 0)
++            rect.size.width -= right;
++    }
++    if (rect.size.width > 0 && rect.size.height > 0)
++        HIThemeDrawButton(&rect, &info, context, themeOrientation(control), NULL);
++}
++
++static void setGray(CGContextRef context, CGFloat white, CGFloat alpha)
++{
++    CGContextSetRGBFillColor(context, white, white, white, alpha);
++    CGContextSetRGBStrokeColor(context, white, white, white, alpha);
++}
++
++static void setAccent(CGContextRef context, CGFloat alpha)
++{
++    CGContextSetRGBFillColor(context, 0.0, 0.478, 1.0, alpha);
++    CGContextSetRGBStrokeColor(context, 0.0, 0.478, 1.0, alpha);
++}
++
++static void addRounded(CGContextRef context, CGRect rect, CGFloat radius)
++{
++    CGPathRef path;
++
++    radius = MIN(radius, MIN(rect.size.width, rect.size.height) / 2);
++    path = CGPathCreateWithRoundedRect(rect, radius, radius, NULL);
++    CGContextAddPath(context, path);
++    CGPathRelease(path);
++}
++
++static void fillRounded(CGContextRef context, CGRect rect, CGFloat radius)
++{
++    if (rect.size.width <= 0 || rect.size.height <= 0)
++        return;
++    CGContextBeginPath(context);
++    addRounded(context, rect, radius);
++    CGContextFillPath(context);
++}
++
++static void strokeRounded(CGContextRef context, CGRect rect, CGFloat radius)
++{
++    if (rect.size.width <= 1 || rect.size.height <= 1)
++        return;
++    CGContextBeginPath(context);
++    addRounded(context, CGRectInset(rect, 0.5, 0.5), radius - 0.5);
++    CGContextSetLineWidth(context, 1);
++    CGContextStrokePath(context);
++}
++
++// One chevron: a point down or, with a negative height, up as seen
++static void chevron(JRSUIControlRef control, CGContextRef context, CGFloat x, CGFloat y, CGFloat halfWidth, CGFloat height)
++{
++    CGFloat down = control->flipped ? height : -height;
++
++    CGContextBeginPath(context);
++    CGContextMoveToPoint(context, x - halfWidth, y - down / 2);
++    CGContextAddLineToPoint(context, x, y + down / 2);
++    CGContextAddLineToPoint(context, x + halfWidth, y - down / 2);
++    CGContextSetLineWidth(context, 1.5);
++    CGContextSetLineCap(context, kCGLineCapRound);
++    CGContextSetLineJoin(context, kCGLineJoinRound);
++    CGContextStrokePath(context);
++}
++
++static void paintPopUp(JRSUIControlRef control, CGContextRef context, CGRect bounds, Boolean pullDown)
++{
++    static const ThemeButtonKind popUps[] = {kThemePopupButtonNormal, kThemePopupButtonSmall, kThemePopupButtonMini};
++    static const ThemeButtonKind faces[] = {kThemePushButtonNormal, kThemePushButtonSmall, kThemePushButtonMini};
++    static const CGFloat heights[] = {20, 17, 15};
++    int size = sizeIndex(control);
++
++    if (flag(control, KeyArrowsOnly)) {
++        CGFloat x = CGRectGetMaxX(bounds) - 10, y = CGRectGetMidY(bounds), up = control->flipped ? -1 : 1;
++
++        setGray(context, 0, isDim(control) ? 0.3 : 0.75);
++        chevron(control, context, x, y + 3 * up, 2.5, -2.5);
++        chevron(control, context, x, y - 3 * up, 2.5, 2.5);
++        return;
++    }
++    if (!pullDown) {
++        paintButton(control, context, bounds, popUps[size], 0, heights[size]);
++        return;
++    }
++    paintButton(control, context, bounds, faces[size], 0, heights[size]);
++    CGRect rect = placed(control, bounds, 0, heights[size]);
++    if (control->state == kJRSUI_State_pulsed || control->state == kJRSUI_State_pressed)
++        setGray(context, 1, 1);
++    else
++        setGray(context, 0, isDim(control) ? 0.3 : 0.75);
++    chevron(control, context, CGRectGetMaxX(rect) - 13, CGRectGetMidY(rect), 3, 3);
++}
++
++// The rounded buttons that lie flat on what is behind them
++static void paintCapsule(JRSUIControlRef control, CGContextRef context, CGRect bounds, Boolean onlyWhenUsed)
++{
++    static const CGFloat heights[] = {18, 16, 14};
++    CGRect rect = placed(control, bounds, 0, heights[sizeIndex(control)]);
++    Boolean on = control->values[kJRSUI_Key_value] != 0, pressed = control->state == kJRSUI_State_pressed;
++
++    if (onlyWhenUsed && !on && !pressed && control->state != kJRSUI_State_rollover)
++        return;
++    setGray(context, 0, pressed || on ? 0.35 : 0.08);
++    fillRounded(context, rect, rect.size.height / 2);
++    if (!onlyWhenUsed) {
++        setGray(context, 0, isDim(control) ? 0.15 : 0.35);
++        strokeRounded(context, rect, rect.size.height / 2);
++    }
++}
++
++static void paintSegment(JRSUIControlRef control, CGContextRef context, CGRect bounds, Boolean tab)
++{
++    static const CGFloat heights[] = {21, 18, 15};
++    HIThemeSegmentDrawInfo info = {0};
++    CGRect rect = placed(control, bounds, 0, tab ? 0 : heights[sizeIndex(control)]);
++    static const HIThemeSegmentPosition positions[] = {kHIThemeSegmentPositionFirst, kHIThemeSegmentPositionMiddle, kHIThemeSegmentPositionLast, kHIThemeSegmentPositionOnly};
++
++    info.version = 1;
++    info.state = themeState(control);
++    info.value = control->values[kJRSUI_Key_value] != 0 ? kThemeButtonOn : kThemeButtonOff;
++    info.size = sizeIndex(control) == 0 ? kHIThemeSegmentSizeNormal : (sizeIndex(control) == 1 ? kHIThemeSegmentSizeSmall : kHIThemeSegmentSizeMini);
++    info.kind = kHIThemeSegmentKindNormal;
++    info.position = positions[control->position >= 1 && control->position <= 4 ? control->position - 1 : 3];
++
++    // Tabs at the side of their pane are drawn turned, first to last from the top
++    if (tab && (control->direction == kJRSUI_Direction_west || control->direction == kJRSUI_Direction_east)) {
++        CGContextSaveGState(context);
++        CGContextTranslateCTM(context, CGRectGetMidX(rect), CGRectGetMidY(rect));
++        CGContextRotateCTM(context, control->flipped ? M_PI_2 : -M_PI_2);
++        rect = CGRectMake(-rect.size.height / 2, -rect.size.width / 2, rect.size.height, rect.size.width);
++        HIThemeDrawSegment(&rect, &info, context, themeOrientation(control));
++        CGContextRestoreGState(context);
++        return;
++    }
++    HIThemeDrawSegment(&rect, &info, context, themeOrientation(control));
++}
++
++static void paintFrame(JRSUIControlRef control, CGContextRef context, CGRect bounds, HIThemeFrameKind kind)
++{
++    HIThemeFrameDrawInfo info = {0};
++    // the theme's frame lies around the rectangle it is given
++    CGRect rect = CGRectInset(bounds, 1, 1);
++
++    info.kind = kind;
++    info.state = isDim(control) ? kThemeStateInactive : kThemeStateActive;
++    info.isFocused = flag(control, KeyFocused);
++    if (!flag(control, KeyFrameOnly) && kind != kHIThemeFrameListBox) {
++        CGContextSetRGBFillColor(context, 1, 1, 1, 1);
++        if (kind == kHIThemeFrameTextFieldSquare)
++            CGContextFillRect(context, rect);
++        else
++            fillRounded(context, rect, rect.size.height / 2);
++    }
++    HIThemeDrawFrame(&rect, &info, context, themeOrientation(control));
++}
++
++static void paintProgress(JRSUIControlRef control, CGContextRef context, CGRect bounds, Boolean unknown)
++{
++    Boolean upright = control->orientation == kJRSUI_Orientation_vertical;
++    CGFloat thickness = 6, length = upright ? bounds.size.height : bounds.size.width;
++    CGRect track = placed(control, bounds, upright ? thickness : 0, upright ? 0 : thickness), done = track;
++    double value = control->values[kJRSUI_Key_value], frame = control->values[kJRSUI_Key_animationFrame];
++
++    setGray(context, 0, 0.1);
++    fillRounded(context, track, thickness / 2);
++    setGray(context, 0, 0.08);
++    strokeRounded(context, track, thickness / 2);
++    if (unknown) {
++        // a piece that wanders to and fro
++        CGFloat part = length / 4, at;
++        double time = control->animating && frame == 0 ? CFAbsoluteTimeGetCurrent() * 0.8 : frame / 40;
++
++        time = fmod(time, 2);
++        at = (time < 1 ? time : 2 - time) * (length - part);
++        if (upright) {
++            done.origin.y += at;
++            done.size.height = part;
++        } else {
++            done.origin.x += at;
++            done.size.width = part;
++        }
++    } else {
++        CGFloat reached = length * MAX(0, MIN(1, value));
++
++        if (upright) {
++            // from the bottom, as seen
++            if (control->flipped)
++                done.origin.y += length - reached;
++            done.size.height = reached;
++        } else
++            done.size.width = reached;
++    }
++    if (isDim(control))
++        setGray(context, 0.6, 1);
++    else
++        setAccent(context, 1);
++    CGContextSaveGState(context);
++    CGContextBeginPath(context);
++    addRounded(context, track, thickness / 2);
++    CGContextClip(context);
++    fillRounded(context, done, thickness / 2);
++    CGContextRestoreGState(context);
++}
++
++static void paintSpinner(JRSUIControlRef control, CGContextRef context, CGRect bounds)
++{
++    CGFloat side = MIN(bounds.size.width, bounds.size.height), radius = side / 2;
++    double frame = control->values[kJRSUI_Key_animationFrame];
++    int first = frame != 0 ? (int) frame % 12 : (int) (CFAbsoluteTimeGetCurrent() * 12) % 12;
++
++    CGContextSaveGState(context);
++    CGContextTranslateCTM(context, CGRectGetMidX(bounds), CGRectGetMidY(bounds));
++    CGContextSetLineCap(context, kCGLineCapRound);
++    CGContextSetLineWidth(context, side / 10);
++    for (int i = 0; i < 12; i++) {
++        CGFloat angle = (control->flipped ? 1 : -1) * 2 * M_PI * i / 12;
++
++        CGContextSetRGBStrokeColor(context, 0, 0, 0, 0.15 + 0.5 * ((i - first + 24) % 12) / 11);
++        CGContextBeginPath(context);
++        CGContextMoveToPoint(context, sin(angle) * radius * 0.5, -cos(angle) * radius * 0.5);
++        CGContextAddLineToPoint(context, sin(angle) * radius * 0.9, -cos(angle) * radius * 0.9);
++        CGContextStrokePath(context);
++    }
++    CGContextRestoreGState(context);
++}
++
++static void paintSlider(JRSUIControlRef control, CGContextRef context, CGRect bounds, Boolean thumb)
++{
++    static const CGFloat thumbs[] = {15, 13, 11};
++    Boolean upright = control->orientation == kJRSUI_Orientation_vertical;
++
++    if (!thumb) {
++        CGRect track = placed(control, bounds, upright ? 4 : 0, upright ? 0 : 4);
++
++        setGray(context, 0, isDim(control) ? 0.1 : 0.2);
++        fillRounded(context, track, 2);
++        return;
++    }
++    CGFloat side = MIN(thumbs[sizeIndex(control)], MIN(bounds.size.width, bounds.size.height));
++    CGRect round = CGRectMake(CGRectGetMidX(bounds) - side / 2, CGRectGetMidY(bounds) - side / 2, side, side);
++
++    if (flag(control, KeyFocused)) {
++        setAccent(context, 0.45);
++        fillRounded(context, CGRectInset(round, -3, -3), side);
++    }
++    setGray(context, control->state == kJRSUI_State_pressed ? 0.9 : 1, 1);
++    fillRounded(context, round, side / 2);
++    setGray(context, 0, isDim(control) ? 0.2 : 0.35);
++    strokeRounded(context, round, side / 2);
++}
++
++static void paintTriangle(JRSUIControlRef control, CGContextRef context, CGRect bounds)
++{
++    // Java says how far the triangle has turned by the direction it points to: down when open
++    CGFloat angle = control->direction == kJRSUI_Direction_down ? M_PI_2 : (control->direction == kJRSUI_Direction_left ? M_PI : 0);
++
++    CGContextSaveGState(context);
++    CGContextTranslateCTM(context, CGRectGetMidX(bounds), CGRectGetMidY(bounds));
++    CGContextRotateCTM(context, control->flipped ? angle : -angle);
++    if (flag(control, KeyFocused) || control->values[kJRSUI_Key_value] != 0)
++        setGray(context, 1, 1); // on a selected row
++    else
++        setGray(context, 0, control->state == kJRSUI_State_pressed ? 0.8 : (isDim(control) ? 0.25 : 0.5));
++    CGContextBeginPath(context);
++    CGContextMoveToPoint(context, -1.75, -3.5);
++    CGContextAddLineToPoint(context, 1.75, 0);
++    CGContextAddLineToPoint(context, -1.75, 3.5);
++    CGContextSetLineWidth(context, 1.75);
++    CGContextSetLineCap(context, kCGLineCapRound);
++    CGContextSetLineJoin(context, kCGLineJoinRound);
++    CGContextStrokePath(context);
++    CGContextRestoreGState(context);
++}
++
++static void paintWindowButton(JRSUIControlRef control, CGContextRef context, CGRect bounds)
++{
++    static const CGFloat colours[][3] = {{1.0, 0.373, 0.341}, {0.996, 0.737, 0.180}, {0.157, 0.784, 0.251}};
++    int which = control->widget - kJRSUI_Widget_titleBarCloseBox;
++    CGFloat side = control->windowType == kJRSUI_WindowType_document || control->windowType == 0 ? 12 : 10;
++    CGRect round = placed(control, bounds, side, side);
++
++    if (which > 2 || isDim(control))
++        setGray(context, 0.82, 1);
++    else
++        CGContextSetRGBFillColor(context, colours[which][0], colours[which][1], colours[which][2], 1);
++    fillRounded(context, round, side / 2);
++    setGray(context, 0, 0.15);
++    strokeRounded(context, round, side / 2);
++    if (which == 0 && control->values[kJRSUI_Key_value] != 0) {
++        // the document has changes that aren't saved
++        setGray(context, 0, 0.5);
++        fillRounded(context, CGRectInset(round, 4, 4), side / 2);
++    }
++}
++
++// --- Scroll bars
++
++typedef struct {
++    Boolean upright;
++    CGFloat start, length;           // of the track, along the bar
++    CGFloat thumbStart, thumbLength; // along the bar, counted from its beginning as seen
++} ScrollLayout;
++
++static ScrollLayout scrollLayout(JRSUIControlRef control, CGRect bounds, double proportion)
++{
++    ScrollLayout layout;
++    double start = control->values[kJRSUI_Key_thumbStart], shortest;
++
++    layout.upright = control->orientation == kJRSUI_Orientation_vertical;
++    layout.start = 2;
++    layout.length = MAX(0, (layout.upright ? bounds.size.height : bounds.size.width) - 4);
++    proportion = MAX(0, MIN(1, proportion));
++    shortest = MIN(layout.length, control->size == kJRSUI_Size_small ? 16 : 20);
++    layout.thumbLength = MAX(shortest, layout.length * proportion);
++    // Java gives where the thumb begins as a part of the whole; a thumb kept at its least length still ends at the end
++    start = proportion < 1 ? MAX(0, MIN(1, start / (1 - proportion))) : 0;
++    layout.thumbStart = layout.start + (layout.length - layout.thumbLength) * start;
++    return layout;
++}
++
++static CGRect alongBar(JRSUIControlRef control, CGRect bounds, const ScrollLayout *layout, CGFloat from, CGFloat length)
++{
++    if (!layout->upright)
++        return CGRectMake(bounds.origin.x + from, bounds.origin.y, length, bounds.size.height);
++    if (control->flipped)
++        return CGRectMake(bounds.origin.x, bounds.origin.y + from, bounds.size.width, length);
++    return CGRectMake(bounds.origin.x, CGRectGetMaxY(bounds) - from - length, bounds.size.width, length);
++}
++
++static void paintScrollBar(JRSUIControlRef control, CGContextRef context, CGRect bounds)
++{
++    ScrollLayout layout = scrollLayout(control, bounds, control->values[kJRSUI_Key_thumbProportion]);
++    CGRect thumb;
++
++    if (!flag(control, KeyIndicatorOnly)) {
++        setGray(context, 0.98, 1);
++        CGContextFillRect(context, bounds);
++        setGray(context, 0.91, 1);
++        if (layout.upright)
++            CGContextFillRect(context, CGRectMake(bounds.origin.x, bounds.origin.y, 1, bounds.size.height));
++        else
++            CGContextFillRect(context, CGRectMake(bounds.origin.x, control->flipped ? bounds.origin.y : CGRectGetMaxY(bounds) - 1, bounds.size.width, 1));
++    }
++    if (flag(control, KeyNothingToScroll) || flag(control, KeyNoIndicator) || control->state == kJRSUI_State_disabled)
++        return;
++    thumb = alongBar(control, bounds, &layout, layout.thumbStart, layout.thumbLength);
++    // as thick as the bar but 4 points on each side, one more beside the line
++    if (layout.upright) {
++        thumb.origin.x += 4;
++        thumb.size.width -= 7;
++    } else {
++        thumb.origin.y += control->flipped ? 4 : 3;
++        thumb.size.height -= 7;
++    }
++    setGray(context, control->part == kJRSUI_ScrollBarPart_thumb || control->state == kJRSUI_State_pressed ? 0.49 : 0.76, 1);
++    fillRounded(context, thumb, MIN(thumb.size.width, thumb.size.height) / 2);
++}
++
++int JRSUIControlGetHitPart(JRSUIRendererRef renderer, JRSUIControlRef control, CGRect bounds, CGPoint point)
++{
++    if (control == NULL)
++        return kJRSUI_Hit_unknown;
++    if (!CGRectContainsPoint(bounds, point))
++        return kJRSUI_Hit_none;
++    if (control->widget != kJRSUI_Widget_scrollBar)
++        return kJRSUI_Hit_hit;
++    if (flag(control, KeyNothingToScroll))
++        return kJRSUI_Hit_none;
++
++    ScrollLayout layout = scrollLayout(control, bounds, control->values[kJRSUI_Key_thumbProportion]);
++    CGFloat at = !layout.upright ? point.x - bounds.origin.x
++                                 : (control->flipped ? point.y - bounds.origin.y : CGRectGetMaxY(bounds) - point.y);
++
++    if (at < layout.thumbStart)
++        return kJRSUI_Hit_trackMin;
++    return at < layout.thumbStart + layout.thumbLength ? kJRSUI_Hit_thumb : kJRSUI_Hit_trackMax;
++}
++
++CGRect JRSUIControlGetScrollBarPartBounds(JRSUIControlRef control, CGRect bounds, int part)
++{
++    if (control == NULL)
++        return CGRectZero;
++
++    ScrollLayout layout = scrollLayout(control, bounds, control->values[kJRSUI_Key_thumbProportion]);
++    CGFloat end = layout.start + layout.length, thumbEnd = layout.thumbStart + layout.thumbLength;
++
++    switch (part) {
++    case kJRSUI_ScrollBarPart_thumb:
++        return alongBar(control, bounds, &layout, layout.thumbStart, layout.thumbLength);
++    case kJRSUI_ScrollBarPart_trackMin:
++        return alongBar(control, bounds, &layout, layout.start, layout.thumbStart - layout.start);
++    case kJRSUI_ScrollBarPart_trackMax:
++        return alongBar(control, bounds, &layout, thumbEnd, end - thumbEnd);
++    default:
++        return CGRectZero; // there are no arrows since Mac OS X 10.7
++    }
++}
++
++// What part of the way that the thumb can go lies in that many points
++CGFloat JRSUIControlGetScrollBarOffsetFor(JRSUIControlRef control, CGRect bounds, int offset, int visibleAmount, int extent)
++{
++    if (control == NULL || extent <= 0)
++        return 0;
++
++    ScrollLayout layout = scrollLayout(control, bounds, (double) visibleAmount / extent);
++    CGFloat way = layout.length - layout.thumbLength;
++
++    return way > 0 ? offset / way : 0;
++}
++
++// The choice in System Settings, Appearance: "Click in the scroll bar to: Jump to the spot that's clicked"
++Boolean JRSUIControlShouldScrollToClick(void)
++{
++    return CFPreferencesGetAppBooleanValue(CFSTR("AppleScrollerPagingBehavior"), kCFPreferencesCurrentApplication, NULL);
++}
++
++// --- All widgets
++
++static void paintGradient(JRSUIControlRef control, CGContextRef context, CGRect bounds)
++{
++    switch (control->variant) {
++    case kJRSUI_Variant_gradientListBackgroundEven:
++        setGray(context, 1, 1);
++        break;
++    case kJRSUI_Variant_gradientListBackgroundOdd:
++        setGray(context, 0.957, 1);
++        break;
++    case kJRSUI_Variant_gradientSideBar:
++        setGray(context, 0.93, 1);
++        break;
++    case kJRSUI_Variant_gradientSideBarSelection:
++        setGray(context, 0.80, 1);
++        break;
++    case kJRSUI_Variant_gradientSideBarFocusedSelection:
++        setAccent(context, 1);
++        break;
++    default:
++        setGray(context, 0.925, 1);
++        break;
++    }
++    CGContextFillRect(context, bounds);
++}
++
++void JRSUIControlDraw(JRSUIRendererRef renderer, JRSUIControlRef control, CGContextRef context, CGRect bounds)
++{
++    static const ThemeButtonKind pushes[] = {kThemePushButtonNormal, kThemePushButtonSmall, kThemePushButtonMini};
++    static const CGFloat pushHeights[] = {20, 17, 15};
++    static const ThemeButtonKind checks[] = {kThemeCheckBox, kThemeCheckBoxSmall, kThemeCheckBoxMini};
++    static const ThemeButtonKind radios[] = {kThemeRadioButton, kThemeRadioButtonSmall, kThemeRadioButtonMini};
++    static const CGFloat checkSides[] = {18, 16, 14};
++    static const ThemeButtonKind combos[] = {kThemeComboBox, kThemeComboBoxSmall, kThemeComboBoxMini};
++    static const CGFloat comboHeights[] = {20, 17, 14};
++    static const ThemeButtonKind steppers[] = {kThemeIncDecButton, kThemeIncDecButtonSmall, kThemeIncDecButtonMini};
++    static const CGFloat stepperSizes[][2] = {{13, 23}, {11, 20}, {9, 16}};
++    HIThemeOrientation orientation;
++    ThemeDrawState state;
++    int size;
++
++    if (control == NULL || context == NULL || bounds.size.width <= 0 || bounds.size.height <= 0)
++        return;
++    orientation = themeOrientation(control);
++    state = themeState(control);
++    size = sizeIndex(control);
++
++    CGContextSaveGState(context);
++    switch (control->widget) {
++    case kJRSUI_Widget_buttonPush:
++        paintButton(control, context, bounds, pushes[size], 0, pushHeights[size]);
++        break;
++    case kJRSUI_Widget_buttonPushTextured:
++        paintButton(control, context, bounds, kThemePushButtonTextured, 0, pushHeights[size]);
++        break;
++    case kJRSUI_Widget_buttonPushInset:
++    case kJRSUI_Widget_buttonPushInset2:
++        paintCapsule(control, context, bounds, false);
++        break;
++    case kJRSUI_Widget_buttonPushScope:
++    case kJRSUI_Widget_buttonPushScope2:
++        paintCapsule(control, context, bounds, true);
++        break;
++    case kJRSUI_Widget_buttonBevel:
++        paintButton(control, context, bounds, kThemeBevelButton, 0, 0);
++        break;
++    case kJRSUI_Widget_buttonBevelInset:
++        paintButton(control, context, bounds, kThemeBevelButtonInset, 0, 0);
++        break;
++    case kJRSUI_Widget_buttonBevelRound:
++        paintButton(control, context, bounds, kThemeRoundedBevelButton, 0, 0);
++        break;
++    case kJRSUI_Widget_buttonCheckBox:
++        paintButton(control, context, bounds, checks[size], checkSides[size], checkSides[size]);
++        break;
++    case kJRSUI_Widget_buttonRadio:
++        paintButton(control, context, bounds, radios[size], checkSides[size], checkSides[size]);
++        break;
++    case kJRSUI_Widget_buttonComboBox:
++    case kJRSUI_Widget_buttonComboBoxInset:
++        paintButton(control, context, bounds, combos[size], 0, comboHeights[size]);
++        break;
++    case kJRSUI_Widget_buttonPopUp:
++    case kJRSUI_Widget_buttonPopUpInset:
++    case kJRSUI_Widget_buttonPopUpSquare:
++        paintPopUp(control, context, bounds, false);
++        break;
++    case kJRSUI_Widget_buttonPopDown:
++    case kJRSUI_Widget_buttonPopDownInset:
++    case kJRSUI_Widget_buttonPopDownSquare:
++        paintPopUp(control, context, bounds, true);
++        break;
++    case kJRSUI_Widget_buttonDisclosure:
++        paintButton(control, context, bounds, kThemeRoundedBevelButton, 21, 21);
++        setGray(context, 0, isDim(control) ? 0.3 : 0.75);
++        chevron(control, context, CGRectGetMidX(bounds), CGRectGetMidY(bounds), 3.5, control->values[kJRSUI_Key_value] != 0 ? -3.5 : 3.5);
++        break;
++    case kJRSUI_Widget_buttonListHeader:
++        paintButton(control, context, bounds, kThemeListHeaderButton, 0, 0);
++        break;
++    case kJRSUI_Widget_buttonLittleArrows: {
++        // Java says by the value which of the two is pressed: 1 the upper
++        HIThemeButtonDrawInfo info = {0};
++        CGRect rect = placed(control, bounds, stepperSizes[size][0], stepperSizes[size][1]);
++
++        info.kind = steppers[size];
++        info.state = control->state == kJRSUI_State_pressed ? (control->values[kJRSUI_Key_value] != 0 ? kThemeStatePressedUp : kThemeStatePressedDown) : state;
++        HIThemeDrawButton(&rect, &info, context, orientation, NULL);
++        break;
++    }
++    case kJRSUI_Widget_buttonRound:
++    case kJRSUI_Widget_buttonRoundInset:
++    case kJRSUI_Widget_buttonRoundInset2:
++        paintButton(control, context, bounds, kThemeRoundButton, 0, 0);
++        break;
++    case kJRSUI_Widget_buttonRoundHelp:
++        paintButton(control, context, bounds, kThemeRoundButtonHelp, 20, 20);
++        break;
++    case kJRSUI_Widget_buttonSearchFieldCancel: {
++        CGRect round = placed(control, bounds, 14, 14), cross = CGRectInset(round, 4.5, 4.5);
++
++        setGray(context, 0, control->state == kJRSUI_State_pressed ? 0.6 : 0.4);
++        fillRounded(context, round, 7);
++        setGray(context, 1, 1);
++        CGContextBeginPath(context);
++        CGContextMoveToPoint(context, CGRectGetMinX(cross), CGRectGetMinY(cross));
++        CGContextAddLineToPoint(context, CGRectGetMaxX(cross), CGRectGetMaxY(cross));
++        CGContextMoveToPoint(context, CGRectGetMaxX(cross), CGRectGetMinY(cross));
++        CGContextAddLineToPoint(context, CGRectGetMinX(cross), CGRectGetMaxY(cross));
++        CGContextSetLineWidth(context, 1.25);
++        CGContextStrokePath(context);
++        break;
++    }
++    case kJRSUI_Widget_buttonSearchFieldFind: {
++        CGRect place = placed(control, bounds, 14, 14), round = CGRectMake(place.origin.x + 1.5, place.origin.y + (control->flipped ? 1.5 : 4.5), 8, 8);
++        CGFloat down = control->flipped ? 1 : -1, x = CGRectGetMidX(round) + 2.9, y = CGRectGetMidY(round) + 2.9 * down;
++
++        setGray(context, 0, 0.5);
++        CGContextSetLineWidth(context, 1.5);
++        CGContextStrokeEllipseInRect(context, round);
++        CGContextBeginPath(context);
++        CGContextMoveToPoint(context, x, y);
++        CGContextAddLineToPoint(context, x + 3, y + 3 * down);
++        CGContextStrokePath(context);
++        if (control->variant == kJRSUI_Variant_menuPopup || control->variant == kJRSUI_Variant_menuGlyph) {
++            CGContextScaleCTM(context, 1, 1);
++            chevron(control, context, CGRectGetMaxX(place) + 3, CGRectGetMidY(place), 2, 2);
++        }
++        break;
++    }
++    case kJRSUI_Widget_buttonSegmented:
++    case kJRSUI_Widget_buttonSegmentedInset:
++    case kJRSUI_Widget_buttonSegmentedInset2:
++    case kJRSUI_Widget_buttonSegmentedSCurve:
++    case kJRSUI_Widget_buttonSegmentedTextured:
++    case kJRSUI_Widget_buttonSegmentedToolbar:
++        paintSegment(control, context, bounds, false);
++        break;
++    case kJRSUI_Widget_tab:
++        paintSegment(control, context, bounds, true);
++        break;
++    case kJRSUI_Widget_disclosureTriangle:
++        paintTriangle(control, context, bounds);
++        break;
++    case kJRSUI_Widget_dividerGrabber: {
++        HIThemeGrabberDrawInfo info = {0, state};
++
++        HIThemeDrawGrabber(&bounds, &info, context, orientation);
++        break;
++    }
++    case kJRSUI_Widget_dividerSeparatorBar: {
++        HIThemeSeparatorDrawInfo info = {0, state};
++
++        HIThemeDrawSeparator(&bounds, &info, context, orientation);
++        break;
++    }
++    case kJRSUI_Widget_dividerSplitter: {
++        // the mark in the middle of a divider
++        CGRect dot = CGRectMake(floor(CGRectGetMidX(bounds)) - 3, floor(CGRectGetMidY(bounds)) - 3, 6, 6);
++
++        setGray(context, 0, 0.12);
++        fillRounded(context, dot, 3);
++        setGray(context, 0, 0.18);
++        strokeRounded(context, dot, 3);
++        break;
++    }
++    case kJRSUI_Widget_focus:
++        HIThemeDrawFocusRect(&bounds, true, context, orientation);
++        break;
++    case kJRSUI_Widget_frameGroupBox:
++    case kJRSUI_Widget_frameGroupBoxSecondary: {
++        HIThemeGroupBoxDrawInfo info = {0};
++
++        info.state = state;
++        info.kind = control->widget == kJRSUI_Widget_frameGroupBox ? kHIThemeGroupBoxKindPrimary : kHIThemeGroupBoxKindSecondary;
++        HIThemeDrawGroupBox(&bounds, &info, context, orientation);
++        break;
++    }
++    case kJRSUI_Widget_frameListBox:
++        paintFrame(control, context, bounds, kHIThemeFrameListBox);
++        break;
++    case kJRSUI_Widget_frameTextField:
++        paintFrame(control, context, bounds, kHIThemeFrameTextFieldSquare);
++        break;
++    case kJRSUI_Widget_frameTextFieldRound:
++        paintFrame(control, context, bounds, size == 0 ? kHIThemeFrameTextFieldRound : (size == 1 ? kHIThemeFrameTextFieldRoundSmall : kHIThemeFrameTextFieldRoundMini));
++        break;
++    case kJRSUI_Widget_framePlacard: {
++        HIThemePlacardDrawInfo info = {0, state};
++
++        HIThemeDrawPlacard(&bounds, &info, context, orientation);
++        break;
++    }
++    case kJRSUI_Widget_frameWell: {
++        HIThemeButtonDrawInfo info = {0};
++        CGRect rect = CGRectInset(bounds, 1, 1);
++
++        info.state = state;
++        HIThemeDrawGenericWell(&rect, &info, context, orientation);
++        break;
++    }
++    case kJRSUI_Widget_toolbarItemWell:
++        setGray(context, 0, 0.12);
++        fillRounded(context, bounds, 5);
++        break;
++    case kJRSUI_Widget_growBox:
++    case kJRSUI_Widget_growBoxTextured:
++        setGray(context, 0, 0.35);
++        CGContextSetLineWidth(context, 1);
++        for (int i = 1; i <= 3; i++) {
++            CGFloat right = CGRectGetMaxX(bounds) - 1, bottom = control->flipped ? CGRectGetMaxY(bounds) - 1 : CGRectGetMinY(bounds) + 1;
++
++            CGContextBeginPath(context);
++            CGContextMoveToPoint(context, right - 4 * i, bottom);
++            CGContextAddLineToPoint(context, right, bottom + (control->flipped ? -4 * i : 4 * i));
++            CGContextStrokePath(context);
++        }
++        break;
++    case kJRSUI_Widget_gradient:
++        paintGradient(control, context, bounds);
++        break;
++    case kJRSUI_Widget_background:
++        setGray(context, 0.925, 1);
++        CGContextFillRect(context, bounds);
++        break;
++    case kJRSUI_Widget_menu:
++        setGray(context, 0.965, 1);
++        CGContextFillRect(context, bounds);
++        break;
++    case kJRSUI_Widget_menuItem:
++    case kJRSUI_Widget_menuTitle:
++        // GUESS: Java asks for these only for the entry that is chosen
++        if (control->state != kJRSUI_State_disabled) {
++            setAccent(context, 1);
++            CGContextFillRect(context, bounds);
++        }
++        break;
++    case kJRSUI_Widget_menuBar:
++        setGray(context, 0.965, 1);
++        CGContextFillRect(context, bounds);
++        break;
++    case kJRSUI_Widget_progressBar:
++    case kJRSUI_Widget_progressRelevance:
++        paintProgress(control, context, bounds, false);
++        break;
++    case kJRSUI_Widget_progressIndeterminateBar:
++        paintProgress(control, context, bounds, true);
++        break;
++    case kJRSUI_Widget_progressSpinner:
++    case kJRSUI_Widget_synchronization:
++        paintSpinner(control, context, bounds);
++        break;
++    case kJRSUI_Widget_scrollBar:
++        paintScrollBar(control, context, bounds);
++        break;
++    case kJRSUI_Widget_scrollColumnSizer:
++        setGray(context, 0, 0.35);
++        CGContextFillRect(context, CGRectMake(CGRectGetMidX(bounds) - 2, CGRectGetMidY(bounds) - 4, 1, 8));
++        CGContextFillRect(context, CGRectMake(CGRectGetMidX(bounds) + 1, CGRectGetMidY(bounds) - 4, 1, 8));
++        break;
++    case kJRSUI_Widget_slider:
++        paintSlider(control, context, bounds, false);
++        if (!flag(control, KeyNoIndicator)) {
++            Boolean upright = control->orientation == kJRSUI_Orientation_vertical;
++            CGFloat side = 21, way = (upright ? bounds.size.height : bounds.size.width) - side;
++            double value = MAX(0, MIN(1, control->values[kJRSUI_Key_value]));
++
++            paintSlider(control, context, upright ? CGRectMake(bounds.origin.x, bounds.origin.y + way * (control->flipped ? 1 - value : value), bounds.size.width, side)
++                                                  : CGRectMake(bounds.origin.x + way * value, bounds.origin.y, side, bounds.size.height), true);
++        }
++        break;
++    case kJRSUI_Widget_sliderThumb:
++        paintSlider(control, context, bounds, true);
++        break;
++    case kJRSUI_Widget_dial: {
++        CGFloat side = MIN(bounds.size.width, bounds.size.height) - 2;
++        CGRect round = CGRectMake(CGRectGetMidX(bounds) - side / 2, CGRectGetMidY(bounds) - side / 2, side, side);
++
++        setGray(context, 1, 1);
++        fillRounded(context, round, side / 2);
++        setGray(context, 0, 0.35);
++        strokeRounded(context, round, side / 2);
++        break;
++    }
++    case kJRSUI_Widget_titleBarCloseBox:
++    case kJRSUI_Widget_titleBarCollapseBox:
++    case kJRSUI_Widget_titleBarZoomBox:
++    case kJRSUI_Widget_titleBarToolbarButton:
++        paintWindowButton(control, context, bounds);
++        break;
++    case kJRSUI_Widget_windowFrame: {
++        // the title bar of a window that Java draws inside another
++        CGFloat height = control->values[kJRSUI_Key_windowTitleBarHeight];
++        CGRect bar = bounds;
++
++        if (height > 0 && height < bounds.size.height) {
++            bar.size.height = height;
++            if (!control->flipped)
++                bar.origin.y = CGRectGetMaxY(bounds) - height;
++        }
++        setGray(context, isDim(control) ? 0.965 : 0.91, 1);
++        CGContextFillRect(context, bar);
++        setGray(context, 0, 0.18);
++        CGContextFillRect(context, CGRectMake(bar.origin.x, control->flipped ? CGRectGetMaxY(bar) - 1 : bar.origin.y, bar.size.width, 1));
++        break;
++    }
++    default:
++        break;
++    }
++    CGContextRestoreGState(context);
++}
+diff --git a/src/frameworks/JavaRuntimeSupport/src/JavaRuntimeSupport.m b/src/frameworks/JavaRuntimeSupport/src/JavaRuntimeSupport.m
+index 02a2ef2d0..57dba39c8 100644
+--- a/src/frameworks/JavaRuntimeSupport/src/JavaRuntimeSupport.m
++++ b/src/frameworks/JavaRuntimeSupport/src/JavaRuntimeSupport.m
+@@ -18,319 +18,96 @@
+ */
+ 
+ 
+-#include <JavaRuntimeSupport/JavaRuntimeSupport.h>
+-#include <stdlib.h>
+-#include <stdio.h>
+-
+-static int verbose = 0;
+-
+-__attribute__((constructor))
+-static void initme(void) {
+-    verbose = getenv("STUB_VERBOSE") != NULL;
+-}
+-
+-void* CopyCFStringToFilesystemRepresentation(void)
+-{
+-    if (verbose) puts("STUB: CopyCFStringToFilesystemRepresentation called");
+-    return NULL;
+-}
+-
+-void* CopyCFStringToUTF8(void)
+-{
+-    if (verbose) puts("STUB: CopyCFStringToUTF8 called");
+-    return NULL;
+-}
+-
+-void* GetHitPart(void)
+-{
+-    if (verbose) puts("STUB: GetHitPart called");
+-    return NULL;
+-}
++// What Java asks the system about itself. The functions are not documented; how they are called is known from the open OpenJDK 7 and later
++// (java_props_macosx.c).
+ 
+-void* GetScrollBarHitPart(void)
+-{
+-    if (verbose) puts("STUB: GetScrollBarHitPart called");
+-    return NULL;
+-}
+-
+-void* JRSAccessibilityUnregisterUniqueIdForUIElement(void)
+-{
+-    if (verbose) puts("STUB: JRSAccessibilityUnregisterUniqueIdForUIElement called");
+-    return NULL;
+-}
+-
+-void* JRSCopyCanonicalLanguageForPrimaryLanguage(void)
+-{
+-    if (verbose) puts("STUB: JRSCopyCanonicalLanguageForPrimaryLanguage called");
+-    return NULL;
+-}
+-
+-void* JRSCopyOSJavaSupportVersion(void)
+-{
+-    if (verbose) puts("STUB: JRSCopyOSJavaSupportVersion called");
+-    return NULL;
+-}
+-
+-void* JRSCopyOSName(void)
+-{
+-    if (verbose) puts("STUB: JRSCopyOSName called");
+-    return NULL;
+-}
+-
+-void* JRSCopyOSVersion(void)
+-{
+-    if (verbose) puts("STUB: JRSCopyOSVersion called");
+-    return NULL;
+-}
+-
+-void* JRSCopyPrimaryLanguage(void)
+-{
+-    if (verbose) puts("STUB: JRSCopyPrimaryLanguage called");
+-    return NULL;
+-}
+-
+-void* JRSFontAlignStyleForFractionalMeasurement(void)
+-{
+-    if (verbose) puts("STUB: JRSFontAlignStyleForFractionalMeasurement called");
+-    return NULL;
+-}
+-
+-void* JRSFontAlignStyleForIntegerMeasurement(void)
+-{
+-    if (verbose) puts("STUB: JRSFontAlignStyleForIntegerMeasurement called");
+-    return NULL;
+-}
+-
+-void* JRSFontCreateFallbackFontForCharacters(void)
+-{
+-    if (verbose) puts("STUB: JRSFontCreateFallbackFontForCharacters called");
+-    return NULL;
+-}
+-
+-void* JRSFontGetAdvancesForGlyphsAndStyle(void)
+-{
+-    if (verbose) puts("STUB: JRSFontGetAdvancesForGlyphsAndStyle called");
+-    return NULL;
+-}
+-
+-void* JRSFontGetBoundingBoxesForGlyphsAndStyle(void)
+-{
+-    if (verbose) puts("STUB: JRSFontGetBoundingBoxesForGlyphsAndStyle called");
+-    return NULL;
+-}
+-
+-void* JRSFontGetRenderingStyleForContext(void)
+-{
+-    if (verbose) puts("STUB: JRSFontGetRenderingStyleForContext called");
+-    return NULL;
+-}
+-
+-void* JRSFontGetRenderingStyleForHints(void)
+-{
+-    if (verbose) puts("STUB: JRSFontGetRenderingStyleForHints called");
+-    return NULL;
+-}
+-
+-void* JRSFontSetRenderingStyleOnContext(void)
+-{
+-    if (verbose) puts("STUB: JRSFontSetRenderingStyleOnContext called");
+-    return NULL;
+-}
+-
+-void* JRSFontStyleIsAntialiased(void)
+-{
+-    if (verbose) puts("STUB: JRSFontStyleIsAntialiased called");
+-    return NULL;
+-}
+-
+-void* JRSFontStyleUsesFractionalMetrics(void)
+-{
+-    if (verbose) puts("STUB: JRSFontStyleUsesFractionalMetrics called");
+-    return NULL;
+-}
+-
+-void* JRSSetDefaultLocalization(void)
+-{
+-    if (verbose) puts("STUB: JRSSetDefaultLocalization called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlCreate(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlCreate called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlDraw(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlDraw called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlGetHitPart(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlGetHitPart called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlGetScrollBarOffsetFor(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlGetScrollBarOffsetFor called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlGetScrollBarPartBounds(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlGetScrollBarPartBounds called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlRelease(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlRelease called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlSetAlignmentHorizontal(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetAlignmentHorizontal called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlSetAlignmentVertical(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetAlignmentVertical called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlSetAnimating(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetAnimating called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlSetDirection(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetDirection called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlSetOrientation(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetOrientation called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlSetPresentationState(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetPresentationState called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlSetScrollBarPart(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetScrollBarPart called");
+-    return NULL;
+-}
+-
+-void* JRSUIControlSetSegmentPosition(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetSegmentPosition called");
+-    return NULL;
+-}
++#import <JavaRuntimeSupport/JavaRuntimeSupport.h>
++#include <stdlib.h>
++#include <string.h>
++#include <mach/kern_return.h>
+ 
+-void* JRSUIControlSetShowArrows(void)
++CFStringRef JRSCopyOSName(void)
+ {
+-    if (verbose) puts("STUB: JRSUIControlSetShowArrows called");
+-    return NULL;
++    return CFRetain(CFSTR("Mac OS X"));
+ }
+ 
+-void* JRSUIControlSetSize(void)
++CFStringRef JRSCopyOSVersion(void)
+ {
+-    if (verbose) puts("STUB: JRSUIControlSetSize called");
+-    return NULL;
+-}
++    NSOperatingSystemVersion version = [[NSProcessInfo processInfo] operatingSystemVersion];
+ 
+-void* JRSUIControlSetState(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetState called");
+-    return NULL;
++    if (version.patchVersion == 0)
++        return (CFStringRef) [[NSString alloc] initWithFormat: @"%ld.%ld", (long) version.majorVersion, (long) version.minorVersion];
++    return (CFStringRef) [[NSString alloc] initWithFormat: @"%ld.%ld.%ld", (long) version.majorVersion, (long) version.minorVersion,
++                                                           (long) version.patchVersion];
+ }
+ 
+-void* JRSUIControlSetUserInterfaceLayoutDirection(void)
++// Apple's own Java is long gone from the system
++CFStringRef JRSCopyOSJavaSupportVersion(void)
+ {
+-    if (verbose) puts("STUB: JRSUIControlSetUserInterfaceLayoutDirection called");
+     return NULL;
+ }
+ 
+-void* JRSUIControlSetValueByKey(void)
++CFStringRef JRSCopyPrimaryLanguage(void)
+ {
+-    if (verbose) puts("STUB: JRSUIControlSetValueByKey called");
+-    return NULL;
+-}
++    CFArrayRef languages = CFLocaleCopyPreferredLanguages();
++    CFStringRef first = NULL;
+ 
+-void* JRSUIControlSetVariant(void)
+-{
+-    if (verbose) puts("STUB: JRSUIControlSetVariant called");
+-    return NULL;
++    if (languages != NULL) {
++        if (CFArrayGetCount(languages) > 0)
++            first = CFRetain(CFArrayGetValueAtIndex(languages, 0));
++        CFRelease(languages);
++    }
++    return first != NULL ? first : CFRetain(CFSTR("en"));
+ }
+ 
+-void* JRSUIControlSetWidget(void)
++CFStringRef JRSCopyCanonicalLanguageForPrimaryLanguage(CFStringRef language)
+ {
+-    if (verbose) puts("STUB: JRSUIControlSetWidget called");
+-    return NULL;
++    return language != NULL ? CFLocaleCreateCanonicalLanguageIdentifierFromString(kCFAllocatorDefault, language) : NULL;
+ }
+ 
+-void* JRSUIControlSetWindowType(void)
++// The language in which the system's own texts of this program appear
++void JRSSetDefaultLocalization(CFStringRef language)
+ {
+-    if (verbose) puts("STUB: JRSUIControlSetWindowType called");
+-    return NULL;
++    if (language == NULL)
++        return;
++    [[NSUserDefaults standardUserDefaults] setVolatileDomain: [NSDictionary dictionaryWithObject: [NSArray arrayWithObject: (NSString *) language]
++                                                                                          forKey: @"AppleLanguages"]
++                                                     forName: @"JRSDefaultLocalization"];
+ }
+ 
+-void* JRSUIControlShouldScrollToClick(void)
++void JRSAccessibilityUnregisterUniqueIdForUIElement(CFTypeRef element)
+ {
+-    if (verbose) puts("STUB: JRSUIControlShouldScrollToClick called");
+-    return NULL;
++    // nothing is registered: elements of Java programs are ordinary objects here
+ }
+ 
+-void* JRSUIGetKey(void)
++char *CopyCFStringToUTF8(CFStringRef string)
+ {
+-    if (verbose) puts("STUB: JRSUIGetKey called");
+-    return NULL;
+-}
++    const char *text = string != NULL ? [(NSString *) string UTF8String] : NULL;
+ 
+-void* JRSUIRendererCreate(void)
+-{
+-    if (verbose) puts("STUB: JRSUIRendererCreate called");
+-    return NULL;
++    return text != NULL ? strdup(text) : NULL;
+ }
+ 
+-void* JRSUIRendererRelease(void)
++char *CopyCFStringToFilesystemRepresentation(CFStringRef string)
+ {
+-    if (verbose) puts("STUB: JRSUIRendererRelease called");
+-    return NULL;
+-}
++    const char *text = string != NULL && CFStringGetLength(string) > 0 ? [(NSString *) string fileSystemRepresentation] : NULL;
+ 
+-void* do_transfer_port_send_right(void)
+-{
+-    if (verbose) puts("STUB: do_transfer_port_send_right called");
+-    return NULL;
++    return text != NULL ? strdup(text) : NULL;
+ }
+ 
+-void* port_send_right_transfer_server(void)
++int GetHitPart(JRSUIRendererRef renderer, JRSUIControlRef control, CGRect bounds, CGPoint point)
+ {
+-    if (verbose) puts("STUB: port_send_right_transfer_server called");
+-    return NULL;
++    return JRSUIControlGetHitPart(renderer, control, bounds, point);
+ }
+ 
+-void* port_send_right_transfer_server_routine(void)
++int GetScrollBarHitPart(JRSUIRendererRef renderer, JRSUIControlRef control, CGRect bounds, CGPoint point)
+ {
+-    if (verbose) puts("STUB: port_send_right_transfer_server_routine called");
+-    return NULL;
++    return JRSUIControlGetHitPart(renderer, control, bounds, point);
+ }
+ 
+-void* transfer_port_send_right(void)
+-{
+-    if (verbose) puts("STUB: transfer_port_send_right called");
+-    return NULL;
+-}
++// The sending of a Mach port from Java's plug-in to a browser, which went with Apple's own Java. No open code calls these any more, so what they take
++// isn't known; they fail.
++#define NOT_HERE(name) int name(void) { return KERN_FAILURE; }
++NOT_HERE(do_transfer_port_send_right)
++NOT_HERE(port_send_right_transfer_server)
++NOT_HERE(port_send_right_transfer_server_routine)
++NOT_HERE(transfer_port_send_right)
+diff --git a/tests/src/jrs_font.c b/tests/src/jrs_font.c
+new file mode 100644
+index 000000000..1a6ab714f
+--- /dev/null
++++ b/tests/src/jrs_font.c
+@@ -0,0 +1,57 @@
++// guest test: what Java's own text drawing asks JavaRuntimeSupport about glyphs: how it draws for java.awt.RenderingHints, how wide glyphs are and how much
++// room they take. The calls are those of OpenJDK, src/java.desktop/macosx/native/libawt_lwawt/font (AWTStrike.m, CGGlyphImages.m, AWTFont.m); the hints'
++// numbers are sun.awt.SunHints'. The measures are compared with Core Text's own.
++// Build: clang -F/System/Library/Frameworks/JavaVM.framework/Frameworks -framework JavaRuntimeSupport -framework CoreText -framework CoreGraphics jrs_font.c
++#include <CoreText/CoreText.h>
++#include <JavaRuntimeSupport/JRSFont.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(what, ok) do { if (!(ok)) { printf("FAIL line %d: %s\n", __LINE__, what); failures++; } } while (0)
++
++int main(void) {
++    JRSFontRenderingStyle plain = JRSFontGetRenderingStyleForHints(1, 1), smooth = JRSFontGetRenderingStyleForHints(1, 2),
++                          exact = JRSFontGetRenderingStyleForHints(2, 2);
++    CHECK("no smoothing when it isn't wanted", !JRSFontStyleIsAntialiased(plain));
++    CHECK("smoothing when it is wanted", JRSFontStyleIsAntialiased(smooth) && JRSFontStyleIsAntialiased(exact));
++    CHECK("whole pixels unless fractions are wanted", !JRSFontStyleUsesFractionalMetrics(smooth) && JRSFontStyleUsesFractionalMetrics(exact));
++    CHECK("one kind can be made of the other", JRSFontStyleUsesFractionalMetrics(JRSFontAlignStyleForFractionalMeasurement(smooth))
++                    && !JRSFontStyleUsesFractionalMetrics(JRSFontAlignStyleForIntegerMeasurement(exact)));
++
++    CTFontRef font = CTFontCreateWithName(CFSTR("Helvetica"), 13, NULL);
++    const UniChar text[] = {'W', 'i', ' ', 'g'};
++    CGGlyph glyphs[4];
++    CHECK("the font has the letters", CTFontGetGlyphsForCharacters(font, text, glyphs, 4));
++    CGSize known[4], advances[4], whole[4], twice[4];
++    CTFontGetAdvancesForGlyphs(font, kCTFontOrientationDefault, glyphs, known, 4);
++    JRSFontGetAdvancesForGlyphsAndStyle(font, &CGAffineTransformIdentity, exact, glyphs, 4, advances);
++    JRSFontGetAdvancesForGlyphsAndStyle(font, &CGAffineTransformIdentity, smooth, glyphs, 4, whole);
++    CGAffineTransform larger = CGAffineTransformMakeScale(2, 2);
++    JRSFontGetAdvancesForGlyphsAndStyle(font, &larger, exact, glyphs, 4, twice);
++    for (int i = 0; i < 4; i++) {
++        CHECK("advances with fractions", fabs(advances[i].width - known[i].width) < 0.01);
++        CHECK("advances in whole pixels", whole[i].width == round(known[i].width));
++        CHECK("advances of a drawing twice as large", fabs(twice[i].width - 2 * known[i].width) < 0.01);
++    }
++    CGRect boxes[4];
++    JRSFontGetBoundingBoxesForGlyphsAndStyle(font, &CGAffineTransformIdentity, smooth, glyphs, 4, boxes);
++    CHECK("a W has room", boxes[0].size.width >= 8 && boxes[0].size.height >= 8);
++    CHECK("a W is wider than an i", boxes[0].size.width > boxes[1].size.width);
++    CHECK("a space has none", CGRectIsEmpty(boxes[2]));
++    CHECK("a g goes below the line", CGRectGetMinY(boxes[3]) < 0);
++    CHECK("whole pixels", CGRectEqualToRect(boxes[0], CGRectIntegral(boxes[0])));
++
++    const UniChar japanese[] = {0x65E5};
++    CTFontRef other = JRSFontCreateFallbackFontForCharacters(font, japanese, 1);
++    if (other != NULL) {
++        CGGlyph glyph = 0;
++        CHECK("another font has what this one lacks", CTFontGetGlyphsForCharacters(other, japanese, &glyph, 1) && glyph != 0);
++        CFRelease(other);
++    } else
++        printf("no font with Japanese here\n");
++    CHECK("no characters, no font", JRSFontCreateFallbackFontForCharacters(font, NULL, 0) == NULL);
++    CFRelease(font);
++    printf(failures ? "FAILED: %d\n" : "PASS\n", failures);
++    return failures != 0;
++}
+diff --git a/tests/src/jrsui_controls.c b/tests/src/jrsui_controls.c
+new file mode 100644
+index 000000000..89d73f5c3
+--- /dev/null
++++ b/tests/src/jrsui_controls.c
+@@ -0,0 +1,119 @@
++// guest test: the controls that Java's own look for the Mac (com.apple.laf.AquaLookAndFeel) lets JavaRuntimeSupport draw.
++// The calls and numbers are those of OpenJDK, src/java.desktop/macosx/native/libosxui (JRSUIController.m, JRSUIConstantSync.m) and
++// classes/apple/laf/JRSUIConstants.java. How the controls look isn't compared: only that each draws something, inside of what it was given and a
++// small shadow around, that a disabled or pressed one differs, and that the parts of a scroll bar and what is hit fit together.
++// Build: clang -F/System/Library/Frameworks/JavaVM.framework/Frameworks -framework JavaRuntimeSupport -framework CoreGraphics jrsui_controls.c
++#include <CoreGraphics/CoreGraphics.h>
++#include <JavaRuntimeSupport/JRSUI.h>
++#include <stdio.h>
++#include <string.h>
++
++enum { W = 160, H = 60, EDGE = 20 };
++static uint32_t pixels[W * H];
++static int failures;
++#define CHECK(what, ok) do { if (!(ok)) { printf("FAIL line %d: %s\n", __LINE__, what); failures++; } } while (0)
++
++static uint32_t draw(CGContextRef context, JRSUIRendererRef renderer, JRSUIControlRef control, CGRect bounds, int *inside, int *outside) {
++    memset(pixels, 0, sizeof(pixels));
++    JRSUIControlDraw(renderer, control, context, bounds);
++    uint32_t sum = 0;
++    *inside = *outside = 0;
++    for (int y = 0; y < H; y++) {
++        for (int x = 0; x < W; x++) {
++            uint32_t p = pixels[y * W + x];
++            sum = sum * 31 + p;
++            if (p == 0)
++                continue;
++            CGPoint at = {x + 0.5, H - y - 0.5};
++            if (CGRectContainsPoint(bounds, at))
++                ++*inside;
++            else if (!CGRectContainsPoint(CGRectInset(bounds, -6, -6), at))
++                ++*outside;
++        }
++    }
++    return sum;
++}
++
++static void number(JRSUIControlRef control, int key, double value) {
++    CFNumberRef n = CFNumberCreate(NULL, kCFNumberDoubleType, &value);
++    JRSUIControlSetValueByKey(control, JRSUIGetKey(key), n);
++    CFRelease(n);
++}
++
++int main(void) {
++    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++    CGContextRef context = CGBitmapContextCreate(pixels, W, H, 8, 4 * W, space, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host);
++    JRSUIRendererRef renderer = JRSUIRendererCreate();
++    CHECK("a renderer", renderer != NULL);
++    CGRect wide = CGRectMake(EDGE, 18, W - 2 * EDGE, 24), square = CGRectMake(70, 20, 20, 20);
++    int inside, outside;
++
++    static const struct { int widget; const char *name; int isSquare, hasValue; } widgets[] = {
++        {kJRSUI_Widget_buttonPush, "push button", 0, 0}, {kJRSUI_Widget_buttonCheckBox, "check box", 1, 1}, {kJRSUI_Widget_buttonRadio, "radio button", 1, 1},
++        {kJRSUI_Widget_buttonPopUp, "pop-up button", 0, 0}, {kJRSUI_Widget_buttonPopDown, "pull-down button", 0, 0}, {kJRSUI_Widget_buttonComboBox, "combo box", 0, 0},
++        {kJRSUI_Widget_buttonBevel, "bevel button", 0, 0}, {kJRSUI_Widget_buttonLittleArrows, "stepper", 1, 0}, {kJRSUI_Widget_buttonRoundHelp, "help button", 1, 0},
++        {kJRSUI_Widget_frameTextField, "text field", 0, 0}, {kJRSUI_Widget_frameTextFieldRound, "search field", 0, 0}, {kJRSUI_Widget_frameListBox, "list frame", 0, 0},
++        {kJRSUI_Widget_frameGroupBox, "group box", 0, 0}, {kJRSUI_Widget_progressBar, "progress bar", 0, 1}, {kJRSUI_Widget_progressIndeterminateBar, "busy bar", 0, 0},
++        {kJRSUI_Widget_progressSpinner, "busy wheel", 1, 0}, {kJRSUI_Widget_slider, "slider", 0, 1}, {kJRSUI_Widget_sliderThumb, "slider's knob", 1, 0},
++        {kJRSUI_Widget_tab, "tab", 0, 0}, {kJRSUI_Widget_disclosureTriangle, "disclosure triangle", 1, 0}, {kJRSUI_Widget_buttonListHeader, "table header", 0, 0},
++        {kJRSUI_Widget_dividerSplitter, "split divider", 0, 0}, {kJRSUI_Widget_menuItem, "menu item", 0, 0},
++        {kJRSUI_Widget_titleBarCloseBox, "close button", 1, 0}, {kJRSUI_Widget_titleBarZoomBox, "zoom button", 1, 0},
++    };
++    for (size_t i = 0; i < sizeof(widgets) / sizeof(widgets[0]); i++) {
++        JRSUIControlRef control = JRSUIControlCreate(false);
++        JRSUIControlSetWidget(control, widgets[i].widget);
++        JRSUIControlSetState(control, kJRSUI_State_active);
++        JRSUIControlSetSize(control, kJRSUI_Size_regular);
++        JRSUIControlSetOrientation(control, kJRSUI_Orientation_horizontal);
++        JRSUIControlSetDirection(control, kJRSUI_Direction_right);
++        JRSUIControlSetAlignmentVertical(control, kJRSUI_AlignmentVertical_center);
++        JRSUIControlSetAlignmentHorizontal(control, kJRSUI_AlignmentHorizontal_center);
++        JRSUIControlSetSegmentPosition(control, kJRSUI_SegmentPosition_only);
++        if (widgets[i].widget == kJRSUI_Widget_menuItem)
++            JRSUIControlSetState(control, kJRSUI_State_pressed);
++        if (widgets[i].hasValue)
++            number(control, kJRSUI_Key_value, 0);
++        uint32_t first = draw(context, renderer, control, widgets[i].isSquare ? square : wide, &inside, &outside);
++        if (inside < 10 || outside > 0) {
++            printf("FAIL %s: %d pixels drawn, %d far outside\n", widgets[i].name, inside, outside);
++            failures++;
++        }
++        if (widgets[i].hasValue) {
++            number(control, kJRSUI_Key_value, 1);
++            if (draw(context, renderer, control, widgets[i].isSquare ? square : wide, &inside, &outside) == first) {
++                printf("FAIL %s: the value makes no difference\n", widgets[i].name);
++                failures++;
++            }
++        }
++        JRSUIControlRelease(control);
++    }
++
++    // The parts of a scroll bar: the thumb lies in the track, a point is what it lies in, and dragging by the whole room scrolls to the end.
++    JRSUIControlRef bar = JRSUIControlCreate(true);
++    CGRect track = CGRectMake(0, 0, 15, 200);
++    JRSUIControlSetWidget(bar, kJRSUI_Widget_scrollBar);
++    JRSUIControlSetState(bar, kJRSUI_State_active);
++    JRSUIControlSetSize(bar, kJRSUI_Size_regular);
++    JRSUIControlSetOrientation(bar, kJRSUI_Orientation_vertical);
++    number(bar, kJRSUI_Key_thumbProportion, 0.25);
++    number(bar, kJRSUI_Key_thumbStart, 0);
++    CGRect top = JRSUIControlGetScrollBarPartBounds(bar, track, kJRSUI_ScrollBarPart_thumb);
++    number(bar, kJRSUI_Key_thumbStart, 1);
++    CGRect bottom = JRSUIControlGetScrollBarPartBounds(bar, track, kJRSUI_ScrollBarPart_thumb);
++    CHECK("the thumb is in the track", CGRectContainsRect(track, top) && CGRectContainsRect(track, bottom));
++    CHECK("the thumb has a size", top.size.width > 0 && top.size.height >= 30 && top.size.height <= 60);
++    CHECK("the thumb moves down", CGRectGetMinY(bottom) > CGRectGetMaxY(top));
++    CHECK("a point on the thumb", JRSUIControlGetHitPart(renderer, bar, track, CGPointMake(CGRectGetMidX(bottom), CGRectGetMidY(bottom))) == kJRSUI_Hit_thumb);
++    CHECK("a point above the thumb", JRSUIControlGetHitPart(renderer, bar, track, CGPointMake(CGRectGetMidX(bottom), 40)) == kJRSUI_Hit_trackMin);
++    CHECK("a point beside the bar", JRSUIControlGetHitPart(renderer, bar, track, CGPointMake(100, 40)) == kJRSUI_Hit_none);
++    JRSUIControlRelease(bar);
++
++    // What is NULL draws nothing and ends nothing.
++    JRSUIControlDraw(renderer, NULL, context, wide);
++    JRSUIControlRelease(NULL);
++    JRSUIRendererRelease(renderer);
++    CGContextRelease(context);
++    CGColorSpaceRelease(space);
++    printf(failures ? "FAILED: %d\n" : "PASS\n", failures);
++    return failures != 0;
++}

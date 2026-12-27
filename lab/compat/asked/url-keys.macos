@@ -1,0 +1,515 @@
+# macOS 27.3, arm64
+file	NSURLAddedToDirectoryDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+file	NSURLApplicationIsScriptableKey	yes	nil	-
+file	NSURLAttributeModificationDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+file	NSURLCanonicalPathKey	yes	__NSCFString	TMP/T/url
+file	NSURLContentAccessDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+file	NSURLContentModificationDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+file	NSURLContentTypeKey	yes	_UTCoreType	public.plain-text
+file	NSURLCreationDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+file	NSURLCustomIconKey	yes	nil	-
+file	NSURLDirectoryEntryCountKey	yes	nil	-
+file	NSURLDocumentIdentifierKey	yes	nil	-
+file	NSURLEffectiveIconKey	yes	NSImage	<NSImage 0x75d8c48a00 Size={32, 32} RepProvider=<NSImageISIc
+file	NSURLFileAllocatedSizeKey	yes	__NSCFNumber	8192
+file	NSURLFileContentIdentifierKey	yes	__NSCFNumber	25967461
+file	NSURLFileIdentifierKey	yes	__NSCFNumber	25967461
+file	NSURLFileProtectionKey	yes	__NSCFConstantString	NSURLFileProtectionCompleteUntilFirstUserAuthentication
+file	NSURLFileResourceIdentifierKey	yes	__NSCFData	{length = 16, bytes = 0x653b8c01000000006745640000000000}
+file	NSURLFileResourceTypeKey	yes	__NSCFConstantString	NSURLFileResourceTypeRegular
+file	NSURLFileSecurityKey	yes	__NSFileSecurity	<FileSecurity 0x1057ae7b0> [0x75d9038680] {FILESEC_OWNER = 5
+file	NSURLFileSizeKey	yes	__NSCFNumber	5000
+file	NSURLGenerationIdentifierKey	yes	__NSCFData	{length = 12, bytes = 0x653b8c010000000002000000}
+file	NSURLHasHiddenExtensionKey	yes	__NSCFBoolean	0
+file	NSURLIsAliasFileKey	yes	__NSCFBoolean	0
+file	_NSURLIsApplicationKey	yes	__NSCFBoolean	0
+file	NSURLIsDirectoryKey	yes	__NSCFBoolean	0
+file	NSURLIsExcludedFromBackupKey	yes	__NSCFBoolean	0
+file	NSURLIsExecutableKey	yes	__NSCFBoolean	0
+file	NSURLIsHiddenKey	yes	__NSCFBoolean	0
+file	NSURLIsMountTriggerKey	yes	__NSCFBoolean	0
+file	NSURLIsPackageKey	yes	__NSCFBoolean	0
+file	NSURLIsPurgeableKey	yes	__NSCFBoolean	0
+file	NSURLIsReadableKey	yes	__NSCFBoolean	1
+file	NSURLIsRegularFileKey	yes	__NSCFBoolean	1
+file	NSURLIsSparseKey	yes	__NSCFBoolean	0
+file	NSURLIsSymbolicLinkKey	yes	__NSCFBoolean	0
+file	NSURLIsSystemImmutableKey	yes	__NSCFBoolean	0
+file	NSURLIsUbiquitousItemKey	yes	nil	-
+file	NSURLIsUserImmutableKey	yes	__NSCFBoolean	0
+file	NSURLIsVolumeKey	yes	__NSCFBoolean	0
+file	NSURLIsWritableKey	yes	__NSCFBoolean	1
+file	NSURLLabelColorKey	yes	nil	-
+file	NSURLLabelNumberKey	yes	__NSCFNumber	0
+file	NSURLLinkCountKey	yes	__NSCFNumber	1
+file	NSURLLocalizedLabelKey	yes	nil	-
+file	NSURLLocalizedNameKey	yes	NSTaggedPointerString	note.txt
+file	NSURLLocalizedTypeDescriptionKey	yes	__NSCFConstantString	Plain Text Document
+file	NSURLMayHaveExtendedAttributesKey	yes	__NSCFBoolean	1
+file	NSURLMayShareFileContentKey	yes	__NSCFBoolean	0
+file	NSURLNameKey	yes	NSTaggedPointerString	note.txt
+file	NSURLParentDirectoryURLKey	yes	NSURL	file://TMP
+file	_NSURLPathKey	yes	Swift.__StringStorage	TMP/T/url-keys-48
+file	NSURLPreferredIOBlockSizeKey	yes	__NSCFNumber	1048576
+file	NSURLQuarantinePropertiesKey	yes	nil	-
+file	NSURLTagNamesKey	yes	nil	-
+file	NSURLThumbnailDictionaryKey	yes	nil	-
+file	NSURLThumbnailKey	yes	nil	-
+file	NSURLTotalFileAllocatedSizeKey	yes	__NSCFNumber	8192
+file	NSURLTotalFileSizeKey	yes	__NSCFNumber	5000
+file	NSURLTypeIdentifierKey	yes	__NSCFConstantString	public.plain-text
+file	NSURLUbiquitousItemContainerDisplayNameKey	yes	nil	-
+file	NSURLUbiquitousItemDownloadRequestedKey	yes	nil	-
+file	NSURLUbiquitousItemDownloadingErrorKey	yes	nil	-
+file	NSURLUbiquitousItemDownloadingStatusKey	yes	nil	-
+file	NSURLUbiquitousItemHasUnresolvedConflictsKey	yes	nil	-
+file	NSURLUbiquitousItemIsDownloadedKey	yes	nil	-
+file	NSURLUbiquitousItemIsDownloadingKey	yes	nil	-
+file	NSURLUbiquitousItemIsExcludedFromSyncKey	yes	nil	-
+file	NSURLUbiquitousItemIsSharedKey	yes	nil	-
+file	NSURLUbiquitousItemIsSyncPausedKey	yes	nil	-
+file	NSURLUbiquitousItemIsUploadedKey	yes	nil	-
+file	NSURLUbiquitousItemIsUploadingKey	yes	nil	-
+file	NSURLUbiquitousItemPercentDownloadedKey	yes	nil	-
+file	NSURLUbiquitousItemPercentUploadedKey	yes	nil	-
+file	NSURLUbiquitousItemSupportedSyncControlsKey	yes	nil	-
+file	NSURLUbiquitousItemUploadingErrorKey	yes	nil	-
+file	NSURLUbiquitousSharedItemCurrentUserPermissionsKey	yes	nil	-
+file	NSURLUbiquitousSharedItemCurrentUserRoleKey	yes	nil	-
+file	NSURLUbiquitousSharedItemMostRecentEditorNameComponentsKey	yes	nil	-
+file	NSURLUbiquitousSharedItemOwnerNameComponentsKey	yes	nil	-
+file	NSURLVolumeAvailableCapacityForImportantUsageKey	yes	__NSCFNumber	189215420280
+file	NSURLVolumeAvailableCapacityForOpportunisticUsageKey	yes	__NSCFNumber	164660758596
+file	NSURLVolumeAvailableCapacityKey	yes	__NSCFNumber	147146313728
+file	NSURLVolumeCreationDateKey	yes	__NSTaggedDate	2026-12-11 06:42:20 +0000
+file	NSURLVolumeIdentifierKey	yes	__NSCFData	{length = 8, bytes = 0x6745640000000000}
+file	NSURLVolumeIsAutomountedKey	yes	__NSCFBoolean	0
+file	NSURLVolumeIsBrowsableKey	yes	__NSCFBoolean	1
+file	NSURLVolumeIsEjectableKey	yes	__NSCFBoolean	0
+file	NSURLVolumeIsEncryptedKey	yes	__NSCFBoolean	0
+file	NSURLVolumeIsInternalKey	yes	__NSCFBoolean	1
+file	NSURLVolumeIsJournalingKey	yes	__NSCFBoolean	1
+file	NSURLVolumeIsLocalKey	yes	__NSCFBoolean	1
+file	NSURLVolumeIsReadOnlyKey	yes	__NSCFBoolean	0
+file	NSURLVolumeIsRemovableKey	yes	__NSCFBoolean	0
+file	NSURLVolumeIsRootFileSystemKey	yes	__NSCFBoolean	1
+file	NSURLVolumeLocalizedFormatDescriptionKey	yes	__NSCFString	APFS (Encrypted)
+file	NSURLVolumeLocalizedNameKey	yes	__NSCFString	Macintosh HD
+file	NSURLVolumeMaximumFileSizeKey	yes	__NSCFNumber	36028797018963967
+file	NSURLVolumeMountFromLocationKey	yes	NSTaggedPointerString	disk4s1s1
+file	NSURLVolumeNameKey	yes	__NSCFString	Macintosh HD
+file	NSURLVolumeResourceCountKey	yes	__NSCFNumber	2180307
+file	NSURLVolumeSubtypeKey	yes	__NSCFNumber	1
+file	NSURLVolumeSupportsAccessPermissionsKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsAdvisoryFileLockingKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsCasePreservedNamesKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsCaseSensitiveNamesKey	yes	__NSCFBoolean	0
+file	NSURLVolumeSupportsCompressionKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsExclusiveRenamingKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsExtendedSecurityKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsFileCloningKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsFileProtectionKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsHardLinksKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsImmutableFilesKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsJournalingKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsPersistentIDsKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsRenamingKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsRootDirectoryDatesKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsSparseFilesKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsSwapRenamingKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsSymbolicLinksKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsVolumeSizesKey	yes	__NSCFBoolean	1
+file	NSURLVolumeSupportsZeroRunsKey	yes	__NSCFBoolean	1
+file	NSURLVolumeTotalCapacityKey	yes	__NSCFNumber	494384795648
+file	NSURLVolumeTypeNameKey	yes	NSTaggedPointerString	apfs
+file	NSURLVolumeURLForRemountingKey	yes	nil	-
+file	NSURLVolumeURLKey	yes	NSURL	file:///
+file	NSURLVolumeUUIDStringKey	yes	__NSCFString	F95C88CB-7ACA-49FA-B204-B3C679FC725C
+folder	NSURLAddedToDirectoryDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+folder	NSURLApplicationIsScriptableKey	yes	nil	-
+folder	NSURLAttributeModificationDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+folder	NSURLCanonicalPathKey	yes	__NSCFString	TMP/T/url
+folder	NSURLContentAccessDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+folder	NSURLContentModificationDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+folder	NSURLContentTypeKey	yes	_UTCoreType	public.folder
+folder	NSURLCreationDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+folder	NSURLCustomIconKey	yes	nil	-
+folder	NSURLDirectoryEntryCountKey	yes	__NSCFNumber	2
+folder	NSURLDocumentIdentifierKey	yes	nil	-
+folder	NSURLEffectiveIconKey	yes	NSImage	<NSImage 0x75d8c49680 Size={32, 32} RepProvider=<NSImageISIc
+folder	NSURLFileAllocatedSizeKey	yes	nil	-
+folder	NSURLFileContentIdentifierKey	yes	__NSCFNumber	25967460
+folder	NSURLFileIdentifierKey	yes	__NSCFNumber	25967460
+folder	NSURLFileProtectionKey	yes	nil	-
+folder	NSURLFileResourceIdentifierKey	yes	__NSCFData	{length = 16, bytes = 0x643b8c01000000006745640000000000}
+folder	NSURLFileResourceTypeKey	yes	__NSCFConstantString	NSURLFileResourceTypeDirectory
+folder	NSURLFileSecurityKey	yes	__NSFileSecurity	<FileSecurity 0x75d8d24000> [0x75d903a200] {FILESEC_OWNER = 
+folder	NSURLFileSizeKey	yes	nil	-
+folder	NSURLGenerationIdentifierKey	yes	__NSCFData	{length = 12, bytes = 0x643b8c010000000003000000}
+folder	NSURLHasHiddenExtensionKey	yes	__NSCFBoolean	0
+folder	NSURLIsAliasFileKey	yes	__NSCFBoolean	0
+folder	_NSURLIsApplicationKey	yes	__NSCFBoolean	0
+folder	NSURLIsDirectoryKey	yes	__NSCFBoolean	1
+folder	NSURLIsExcludedFromBackupKey	yes	__NSCFBoolean	0
+folder	NSURLIsExecutableKey	yes	__NSCFBoolean	1
+folder	NSURLIsHiddenKey	yes	__NSCFBoolean	0
+folder	NSURLIsMountTriggerKey	yes	__NSCFBoolean	0
+folder	NSURLIsPackageKey	yes	__NSCFBoolean	0
+folder	NSURLIsPurgeableKey	yes	__NSCFBoolean	0
+folder	NSURLIsReadableKey	yes	__NSCFBoolean	1
+folder	NSURLIsRegularFileKey	yes	__NSCFBoolean	0
+folder	NSURLIsSparseKey	yes	__NSCFBoolean	0
+folder	NSURLIsSymbolicLinkKey	yes	__NSCFBoolean	0
+folder	NSURLIsSystemImmutableKey	yes	__NSCFBoolean	0
+folder	NSURLIsUbiquitousItemKey	yes	nil	-
+folder	NSURLIsUserImmutableKey	yes	__NSCFBoolean	0
+folder	NSURLIsVolumeKey	yes	__NSCFBoolean	0
+folder	NSURLIsWritableKey	yes	__NSCFBoolean	1
+folder	NSURLLabelColorKey	yes	nil	-
+folder	NSURLLabelNumberKey	yes	__NSCFNumber	0
+folder	NSURLLinkCountKey	yes	__NSCFNumber	1
+folder	NSURLLocalizedLabelKey	yes	nil	-
+folder	NSURLLocalizedNameKey	yes	__NSCFString	url-keys-48934
+folder	NSURLLocalizedTypeDescriptionKey	yes	NSTaggedPointerString	Folder
+folder	NSURLMayHaveExtendedAttributesKey	yes	__NSCFBoolean	1
+folder	NSURLMayShareFileContentKey	yes	__NSCFBoolean	0
+folder	NSURLNameKey	yes	__NSCFString	url-keys-48934
+folder	NSURLParentDirectoryURLKey	yes	NSURL	file://TMP
+folder	_NSURLPathKey	yes	__NSCFString	TMP/T/url-keys-48
+folder	NSURLPreferredIOBlockSizeKey	yes	__NSCFNumber	1048576
+folder	NSURLQuarantinePropertiesKey	yes	nil	-
+folder	NSURLTagNamesKey	yes	nil	-
+folder	NSURLThumbnailDictionaryKey	yes	nil	-
+folder	NSURLThumbnailKey	yes	nil	-
+folder	NSURLTotalFileAllocatedSizeKey	yes	nil	-
+folder	NSURLTotalFileSizeKey	yes	nil	-
+folder	NSURLTypeIdentifierKey	yes	__NSCFConstantString	public.folder
+folder	NSURLUbiquitousItemContainerDisplayNameKey	yes	nil	-
+folder	NSURLUbiquitousItemDownloadRequestedKey	yes	nil	-
+folder	NSURLUbiquitousItemDownloadingErrorKey	yes	nil	-
+folder	NSURLUbiquitousItemDownloadingStatusKey	yes	nil	-
+folder	NSURLUbiquitousItemHasUnresolvedConflictsKey	yes	nil	-
+folder	NSURLUbiquitousItemIsDownloadedKey	yes	nil	-
+folder	NSURLUbiquitousItemIsDownloadingKey	yes	nil	-
+folder	NSURLUbiquitousItemIsExcludedFromSyncKey	yes	nil	-
+folder	NSURLUbiquitousItemIsSharedKey	yes	nil	-
+folder	NSURLUbiquitousItemIsSyncPausedKey	yes	nil	-
+folder	NSURLUbiquitousItemIsUploadedKey	yes	nil	-
+folder	NSURLUbiquitousItemIsUploadingKey	yes	nil	-
+folder	NSURLUbiquitousItemPercentDownloadedKey	yes	nil	-
+folder	NSURLUbiquitousItemPercentUploadedKey	yes	nil	-
+folder	NSURLUbiquitousItemSupportedSyncControlsKey	yes	nil	-
+folder	NSURLUbiquitousItemUploadingErrorKey	yes	nil	-
+folder	NSURLUbiquitousSharedItemCurrentUserPermissionsKey	yes	nil	-
+folder	NSURLUbiquitousSharedItemCurrentUserRoleKey	yes	nil	-
+folder	NSURLUbiquitousSharedItemMostRecentEditorNameComponentsKey	yes	nil	-
+folder	NSURLUbiquitousSharedItemOwnerNameComponentsKey	yes	nil	-
+folder	NSURLVolumeAvailableCapacityForImportantUsageKey	yes	__NSCFNumber	189215412088
+folder	NSURLVolumeAvailableCapacityForOpportunisticUsageKey	yes	__NSCFNumber	164660750404
+folder	NSURLVolumeAvailableCapacityKey	yes	__NSCFNumber	147146305536
+folder	NSURLVolumeCreationDateKey	yes	__NSTaggedDate	2026-12-11 06:42:20 +0000
+folder	NSURLVolumeIdentifierKey	yes	__NSCFData	{length = 8, bytes = 0x6745640000000000}
+folder	NSURLVolumeIsAutomountedKey	yes	__NSCFBoolean	0
+folder	NSURLVolumeIsBrowsableKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeIsEjectableKey	yes	__NSCFBoolean	0
+folder	NSURLVolumeIsEncryptedKey	yes	__NSCFBoolean	0
+folder	NSURLVolumeIsInternalKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeIsJournalingKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeIsLocalKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeIsReadOnlyKey	yes	__NSCFBoolean	0
+folder	NSURLVolumeIsRemovableKey	yes	__NSCFBoolean	0
+folder	NSURLVolumeIsRootFileSystemKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeLocalizedFormatDescriptionKey	yes	__NSCFString	APFS (Encrypted)
+folder	NSURLVolumeLocalizedNameKey	yes	__NSCFString	Macintosh HD
+folder	NSURLVolumeMaximumFileSizeKey	yes	__NSCFNumber	36028797018963967
+folder	NSURLVolumeMountFromLocationKey	yes	NSTaggedPointerString	disk4s1s1
+folder	NSURLVolumeNameKey	yes	__NSCFString	Macintosh HD
+folder	NSURLVolumeResourceCountKey	yes	__NSCFNumber	2180311
+folder	NSURLVolumeSubtypeKey	yes	__NSCFNumber	1
+folder	NSURLVolumeSupportsAccessPermissionsKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsAdvisoryFileLockingKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsCasePreservedNamesKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsCaseSensitiveNamesKey	yes	__NSCFBoolean	0
+folder	NSURLVolumeSupportsCompressionKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsExclusiveRenamingKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsExtendedSecurityKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsFileCloningKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsFileProtectionKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsHardLinksKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsImmutableFilesKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsJournalingKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsPersistentIDsKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsRenamingKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsRootDirectoryDatesKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsSparseFilesKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsSwapRenamingKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsSymbolicLinksKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsVolumeSizesKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeSupportsZeroRunsKey	yes	__NSCFBoolean	1
+folder	NSURLVolumeTotalCapacityKey	yes	__NSCFNumber	494384795648
+folder	NSURLVolumeTypeNameKey	yes	NSTaggedPointerString	apfs
+folder	NSURLVolumeURLForRemountingKey	yes	nil	-
+folder	NSURLVolumeURLKey	yes	NSURL	file:///
+folder	NSURLVolumeUUIDStringKey	yes	__NSCFString	F95C88CB-7ACA-49FA-B204-B3C679FC725C
+link	NSURLAddedToDirectoryDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+link	NSURLApplicationIsScriptableKey	yes	nil	-
+link	NSURLAttributeModificationDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+link	NSURLCanonicalPathKey	yes	__NSCFString	TMP/T/url
+link	NSURLContentAccessDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+link	NSURLContentModificationDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+link	NSURLContentTypeKey	yes	_UTCoreType	public.symlink
+link	NSURLCreationDateKey	yes	__NSTaggedDate	2026-12-25 08:18:44 +0000
+link	NSURLCustomIconKey	yes	nil	-
+link	NSURLDirectoryEntryCountKey	yes	nil	-
+link	NSURLDocumentIdentifierKey	yes	nil	-
+link	NSURLEffectiveIconKey	yes	NSImage	<NSImage 0x75d8c4a440 Size={32, 32} RepProvider=<NSImageISIc
+link	NSURLFileAllocatedSizeKey	yes	__NSCFNumber	0
+link	NSURLFileContentIdentifierKey	yes	__NSCFNumber	25967462
+link	NSURLFileIdentifierKey	yes	__NSCFNumber	25967462
+link	NSURLFileProtectionKey	yes	nil	-
+link	NSURLFileResourceIdentifierKey	yes	__NSCFData	{length = 16, bytes = 0x663b8c01000000006745640000000000}
+link	NSURLFileResourceTypeKey	yes	__NSCFConstantString	NSURLFileResourceTypeSymbolicLink
+link	NSURLFileSecurityKey	yes	__NSFileSecurity	<FileSecurity 0x75d8d24120> [0x75d903a940] {FILESEC_OWNER = 
+link	NSURLFileSizeKey	yes	__NSCFNumber	8
+link	NSURLGenerationIdentifierKey	yes	__NSCFData	{length = 12, bytes = 0x663b8c010000000001000000}
+link	NSURLHasHiddenExtensionKey	yes	__NSCFBoolean	0
+link	NSURLIsAliasFileKey	yes	__NSCFBoolean	1
+link	_NSURLIsApplicationKey	yes	__NSCFBoolean	0
+link	NSURLIsDirectoryKey	yes	__NSCFBoolean	0
+link	NSURLIsExcludedFromBackupKey	yes	__NSCFBoolean	0
+link	NSURLIsExecutableKey	yes	__NSCFBoolean	1
+link	NSURLIsHiddenKey	yes	__NSCFBoolean	0
+link	NSURLIsMountTriggerKey	yes	__NSCFBoolean	0
+link	NSURLIsPackageKey	yes	__NSCFBoolean	0
+link	NSURLIsPurgeableKey	yes	__NSCFBoolean	0
+link	NSURLIsReadableKey	yes	__NSCFBoolean	1
+link	NSURLIsRegularFileKey	yes	__NSCFBoolean	0
+link	NSURLIsSparseKey	yes	__NSCFBoolean	0
+link	NSURLIsSymbolicLinkKey	yes	__NSCFBoolean	1
+link	NSURLIsSystemImmutableKey	yes	__NSCFBoolean	0
+link	NSURLIsUbiquitousItemKey	yes	nil	-
+link	NSURLIsUserImmutableKey	yes	__NSCFBoolean	0
+link	NSURLIsVolumeKey	yes	__NSCFBoolean	0
+link	NSURLIsWritableKey	yes	__NSCFBoolean	1
+link	NSURLLabelColorKey	yes	nil	-
+link	NSURLLabelNumberKey	yes	__NSCFNumber	0
+link	NSURLLinkCountKey	yes	__NSCFNumber	1
+link	NSURLLocalizedLabelKey	yes	nil	-
+link	NSURLLocalizedNameKey	yes	NSTaggedPointerString	link
+link	NSURLLocalizedTypeDescriptionKey	yes	NSTaggedPointerString	Alias
+link	NSURLMayHaveExtendedAttributesKey	yes	__NSCFBoolean	1
+link	NSURLMayShareFileContentKey	yes	__NSCFBoolean	0
+link	NSURLNameKey	yes	NSTaggedPointerString	link
+link	NSURLParentDirectoryURLKey	yes	NSURL	file://TMP
+link	_NSURLPathKey	yes	Swift.__StringStorage	TMP/T/url-keys-48
+link	NSURLPreferredIOBlockSizeKey	yes	__NSCFNumber	1048576
+link	NSURLQuarantinePropertiesKey	yes	nil	-
+link	NSURLTagNamesKey	yes	nil	-
+link	NSURLThumbnailDictionaryKey	yes	nil	-
+link	NSURLThumbnailKey	yes	nil	-
+link	NSURLTotalFileAllocatedSizeKey	yes	__NSCFNumber	0
+link	NSURLTotalFileSizeKey	yes	__NSCFNumber	8
+link	NSURLTypeIdentifierKey	yes	__NSCFConstantString	public.symlink
+link	NSURLUbiquitousItemContainerDisplayNameKey	yes	nil	-
+link	NSURLUbiquitousItemDownloadRequestedKey	yes	nil	-
+link	NSURLUbiquitousItemDownloadingErrorKey	yes	nil	-
+link	NSURLUbiquitousItemDownloadingStatusKey	yes	nil	-
+link	NSURLUbiquitousItemHasUnresolvedConflictsKey	yes	nil	-
+link	NSURLUbiquitousItemIsDownloadedKey	yes	nil	-
+link	NSURLUbiquitousItemIsDownloadingKey	yes	nil	-
+link	NSURLUbiquitousItemIsExcludedFromSyncKey	yes	nil	-
+link	NSURLUbiquitousItemIsSharedKey	yes	nil	-
+link	NSURLUbiquitousItemIsSyncPausedKey	yes	nil	-
+link	NSURLUbiquitousItemIsUploadedKey	yes	nil	-
+link	NSURLUbiquitousItemIsUploadingKey	yes	nil	-
+link	NSURLUbiquitousItemPercentDownloadedKey	yes	nil	-
+link	NSURLUbiquitousItemPercentUploadedKey	yes	nil	-
+link	NSURLUbiquitousItemSupportedSyncControlsKey	yes	nil	-
+link	NSURLUbiquitousItemUploadingErrorKey	yes	nil	-
+link	NSURLUbiquitousSharedItemCurrentUserPermissionsKey	yes	nil	-
+link	NSURLUbiquitousSharedItemCurrentUserRoleKey	yes	nil	-
+link	NSURLUbiquitousSharedItemMostRecentEditorNameComponentsKey	yes	nil	-
+link	NSURLUbiquitousSharedItemOwnerNameComponentsKey	yes	nil	-
+link	NSURLVolumeAvailableCapacityForImportantUsageKey	yes	__NSCFNumber	189215403896
+link	NSURLVolumeAvailableCapacityForOpportunisticUsageKey	yes	__NSCFNumber	164660742212
+link	NSURLVolumeAvailableCapacityKey	yes	__NSCFNumber	147146297344
+link	NSURLVolumeCreationDateKey	yes	__NSTaggedDate	2026-12-11 06:42:20 +0000
+link	NSURLVolumeIdentifierKey	yes	__NSCFData	{length = 8, bytes = 0x6745640000000000}
+link	NSURLVolumeIsAutomountedKey	yes	__NSCFBoolean	0
+link	NSURLVolumeIsBrowsableKey	yes	__NSCFBoolean	1
+link	NSURLVolumeIsEjectableKey	yes	__NSCFBoolean	0
+link	NSURLVolumeIsEncryptedKey	yes	__NSCFBoolean	0
+link	NSURLVolumeIsInternalKey	yes	__NSCFBoolean	1
+link	NSURLVolumeIsJournalingKey	yes	__NSCFBoolean	1
+link	NSURLVolumeIsLocalKey	yes	__NSCFBoolean	1
+link	NSURLVolumeIsReadOnlyKey	yes	__NSCFBoolean	0
+link	NSURLVolumeIsRemovableKey	yes	__NSCFBoolean	0
+link	NSURLVolumeIsRootFileSystemKey	yes	__NSCFBoolean	1
+link	NSURLVolumeLocalizedFormatDescriptionKey	yes	__NSCFString	APFS (Encrypted)
+link	NSURLVolumeLocalizedNameKey	yes	__NSCFString	Macintosh HD
+link	NSURLVolumeMaximumFileSizeKey	yes	__NSCFNumber	36028797018963967
+link	NSURLVolumeMountFromLocationKey	yes	NSTaggedPointerString	disk4s1s1
+link	NSURLVolumeNameKey	yes	__NSCFString	Macintosh HD
+link	NSURLVolumeResourceCountKey	yes	__NSCFNumber	2180315
+link	NSURLVolumeSubtypeKey	yes	__NSCFNumber	1
+link	NSURLVolumeSupportsAccessPermissionsKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsAdvisoryFileLockingKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsCasePreservedNamesKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsCaseSensitiveNamesKey	yes	__NSCFBoolean	0
+link	NSURLVolumeSupportsCompressionKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsExclusiveRenamingKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsExtendedSecurityKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsFileCloningKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsFileProtectionKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsHardLinksKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsImmutableFilesKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsJournalingKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsPersistentIDsKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsRenamingKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsRootDirectoryDatesKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsSparseFilesKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsSwapRenamingKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsSymbolicLinksKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsVolumeSizesKey	yes	__NSCFBoolean	1
+link	NSURLVolumeSupportsZeroRunsKey	yes	__NSCFBoolean	1
+link	NSURLVolumeTotalCapacityKey	yes	__NSCFNumber	494384795648
+link	NSURLVolumeTypeNameKey	yes	NSTaggedPointerString	apfs
+link	NSURLVolumeURLForRemountingKey	yes	nil	-
+link	NSURLVolumeURLKey	yes	NSURL	file:///
+link	NSURLVolumeUUIDStringKey	yes	__NSCFString	F95C88CB-7ACA-49FA-B204-B3C679FC725C
+volume	NSURLAddedToDirectoryDateKey	yes	__NSTaggedDate	2026-12-11 06:42:20 +0000
+volume	NSURLApplicationIsScriptableKey	yes	nil	-
+volume	NSURLAttributeModificationDateKey	yes	__NSTaggedDate	2026-12-11 06:42:20 +0000
+volume	NSURLCanonicalPathKey	yes	NSTaggedPointerString	/
+volume	NSURLContentAccessDateKey	yes	__NSTaggedDate	2026-12-11 06:42:20 +0000
+volume	NSURLContentModificationDateKey	yes	__NSTaggedDate	2026-12-11 06:42:20 +0000
+volume	NSURLContentTypeKey	yes	_UTCoreType	public.volume
+volume	NSURLCreationDateKey	yes	__NSTaggedDate	2026-12-11 06:42:20 +0000
+volume	NSURLCustomIconKey	yes	nil	-
+volume	NSURLDirectoryEntryCountKey	yes	__NSCFNumber	21
+volume	NSURLDocumentIdentifierKey	yes	nil	-
+volume	NSURLEffectiveIconKey	yes	NSImage	<NSImage 0x75d8c4a4e0 Size={32, 32} RepProvider=<NSImageISIc
+volume	NSURLFileAllocatedSizeKey	yes	nil	-
+volume	NSURLFileContentIdentifierKey	yes	__NSCFNumber	2
+volume	NSURLFileIdentifierKey	yes	__NSCFNumber	2
+volume	NSURLFileProtectionKey	yes	__NSCFConstantString	NSURLFileProtectionCompleteUntilFirstUserAuthentication
+volume	NSURLFileResourceIdentifierKey	yes	__NSCFData	{length = 16, bytes = 0x02000000000000006745640000000000}
+volume	NSURLFileResourceTypeKey	yes	__NSCFConstantString	NSURLFileResourceTypeDirectory
+volume	NSURLFileSecurityKey	yes	__NSFileSecurity	<FileSecurity 0x75d8d24170> [0x75d903b080] {FILESEC_OWNER = 
+volume	NSURLFileSizeKey	yes	nil	-
+volume	NSURLGenerationIdentifierKey	yes	__NSCFData	{length = 12, bytes = 0x020000000000000001000000}
+volume	NSURLHasHiddenExtensionKey	yes	__NSCFBoolean	0
+volume	NSURLIsAliasFileKey	yes	__NSCFBoolean	0
+volume	_NSURLIsApplicationKey	yes	__NSCFBoolean	0
+volume	NSURLIsDirectoryKey	yes	__NSCFBoolean	1
+volume	NSURLIsExcludedFromBackupKey	yes	__NSCFBoolean	0
+volume	NSURLIsExecutableKey	yes	__NSCFBoolean	1
+volume	NSURLIsHiddenKey	yes	__NSCFBoolean	0
+volume	NSURLIsMountTriggerKey	yes	__NSCFBoolean	0
+volume	NSURLIsPackageKey	yes	__NSCFBoolean	0
+volume	NSURLIsPurgeableKey	yes	__NSCFBoolean	0
+volume	NSURLIsReadableKey	yes	__NSCFBoolean	1
+volume	NSURLIsRegularFileKey	yes	__NSCFBoolean	0
+volume	NSURLIsSparseKey	yes	__NSCFBoolean	0
+volume	NSURLIsSymbolicLinkKey	yes	__NSCFBoolean	0
+volume	NSURLIsSystemImmutableKey	yes	__NSCFBoolean	0
+volume	NSURLIsUbiquitousItemKey	yes	nil	-
+volume	NSURLIsUserImmutableKey	yes	__NSCFBoolean	0
+volume	NSURLIsVolumeKey	yes	__NSCFBoolean	1
+volume	NSURLIsWritableKey	yes	__NSCFBoolean	0
+volume	NSURLLabelColorKey	yes	nil	-
+volume	NSURLLabelNumberKey	yes	__NSCFNumber	0
+volume	NSURLLinkCountKey	yes	__NSCFNumber	1
+volume	NSURLLocalizedLabelKey	yes	nil	-
+volume	NSURLLocalizedNameKey	yes	__NSCFString	Macintosh HD
+volume	NSURLLocalizedTypeDescriptionKey	yes	NSTaggedPointerString	Volume
+volume	NSURLMayHaveExtendedAttributesKey	yes	__NSCFBoolean	0
+volume	NSURLMayShareFileContentKey	yes	__NSCFBoolean	0
+volume	NSURLNameKey	yes	__NSCFString	Macintosh HD
+volume	NSURLParentDirectoryURLKey	yes	nil	-
+volume	_NSURLPathKey	yes	NSTaggedPointerString	/
+volume	NSURLPreferredIOBlockSizeKey	yes	__NSCFNumber	1048576
+volume	NSURLQuarantinePropertiesKey	yes	nil	-
+volume	NSURLTagNamesKey	yes	nil	-
+volume	NSURLThumbnailDictionaryKey	yes	nil	-
+volume	NSURLThumbnailKey	yes	nil	-
+volume	NSURLTotalFileAllocatedSizeKey	yes	nil	-
+volume	NSURLTotalFileSizeKey	yes	nil	-
+volume	NSURLTypeIdentifierKey	yes	__NSCFConstantString	public.volume
+volume	NSURLUbiquitousItemContainerDisplayNameKey	yes	nil	-
+volume	NSURLUbiquitousItemDownloadRequestedKey	yes	nil	-
+volume	NSURLUbiquitousItemDownloadingErrorKey	yes	nil	-
+volume	NSURLUbiquitousItemDownloadingStatusKey	yes	nil	-
+volume	NSURLUbiquitousItemHasUnresolvedConflictsKey	yes	nil	-
+volume	NSURLUbiquitousItemIsDownloadedKey	yes	nil	-
+volume	NSURLUbiquitousItemIsDownloadingKey	yes	nil	-
+volume	NSURLUbiquitousItemIsExcludedFromSyncKey	yes	nil	-
+volume	NSURLUbiquitousItemIsSharedKey	yes	nil	-
+volume	NSURLUbiquitousItemIsSyncPausedKey	yes	nil	-
+volume	NSURLUbiquitousItemIsUploadedKey	yes	nil	-
+volume	NSURLUbiquitousItemIsUploadingKey	yes	nil	-
+volume	NSURLUbiquitousItemPercentDownloadedKey	yes	nil	-
+volume	NSURLUbiquitousItemPercentUploadedKey	yes	nil	-
+volume	NSURLUbiquitousItemSupportedSyncControlsKey	yes	nil	-
+volume	NSURLUbiquitousItemUploadingErrorKey	yes	nil	-
+volume	NSURLUbiquitousSharedItemCurrentUserPermissionsKey	yes	nil	-
+volume	NSURLUbiquitousSharedItemCurrentUserRoleKey	yes	nil	-
+volume	NSURLUbiquitousSharedItemMostRecentEditorNameComponentsKey	yes	nil	-
+volume	NSURLUbiquitousSharedItemOwnerNameComponentsKey	yes	nil	-
+volume	NSURLVolumeAvailableCapacityForImportantUsageKey	yes	__NSCFNumber	189215391608
+volume	NSURLVolumeAvailableCapacityForOpportunisticUsageKey	yes	__NSCFNumber	164660561988
+volume	NSURLVolumeAvailableCapacityKey	yes	__NSCFNumber	147146117120
+volume	NSURLVolumeCreationDateKey	yes	__NSTaggedDate	2026-12-11 06:42:20 +0000
+volume	NSURLVolumeIdentifierKey	yes	__NSCFData	{length = 8, bytes = 0x6745640000000000}
+volume	NSURLVolumeIsAutomountedKey	yes	__NSCFBoolean	0
+volume	NSURLVolumeIsBrowsableKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeIsEjectableKey	yes	__NSCFBoolean	0
+volume	NSURLVolumeIsEncryptedKey	yes	__NSCFBoolean	0
+volume	NSURLVolumeIsInternalKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeIsJournalingKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeIsLocalKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeIsReadOnlyKey	yes	__NSCFBoolean	0
+volume	NSURLVolumeIsRemovableKey	yes	__NSCFBoolean	0
+volume	NSURLVolumeIsRootFileSystemKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeLocalizedFormatDescriptionKey	yes	NSTaggedPointerString	APFS
+volume	NSURLVolumeLocalizedNameKey	yes	__NSCFString	Macintosh HD
+volume	NSURLVolumeMaximumFileSizeKey	yes	__NSCFNumber	36028797018963967
+volume	NSURLVolumeMountFromLocationKey	yes	NSTaggedPointerString	disk4s1s1
+volume	NSURLVolumeNameKey	yes	__NSCFString	Macintosh HD
+volume	NSURLVolumeResourceCountKey	yes	__NSCFNumber	2180320
+volume	NSURLVolumeSubtypeKey	yes	__NSCFNumber	1
+volume	NSURLVolumeSupportsAccessPermissionsKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsAdvisoryFileLockingKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsCasePreservedNamesKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsCaseSensitiveNamesKey	yes	__NSCFBoolean	0
+volume	NSURLVolumeSupportsCompressionKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsExclusiveRenamingKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsExtendedSecurityKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsFileCloningKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsFileProtectionKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsHardLinksKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsImmutableFilesKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsJournalingKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsPersistentIDsKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsRenamingKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsRootDirectoryDatesKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsSparseFilesKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsSwapRenamingKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsSymbolicLinksKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsVolumeSizesKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeSupportsZeroRunsKey	yes	__NSCFBoolean	1
+volume	NSURLVolumeTotalCapacityKey	yes	__NSCFNumber	494384795648
+volume	NSURLVolumeTypeNameKey	yes	NSTaggedPointerString	apfs
+volume	NSURLVolumeURLForRemountingKey	yes	nil	-
+volume	NSURLVolumeURLKey	yes	NSURL	file:///
+volume	NSURLVolumeUUIDStringKey	yes	__NSCFString	F95C88CB-7ACA-49FA-B204-B3C679FC725C
+set	NSURLTagNamesKey	yes	__NSArrayM	(     Red,     Work )
+set	NSURLIsExcludedFromBackupKey	yes	__NSCFBoolean	1
+set	NSURLLabelNumberKey	yes	__NSCFNumber	2
+attribute	com.apple.FinderInfo	32	
+attribute	com.apple.metadata:_kMDItemUserTags	59	(     "Red\n6",     "Work\n0" )
+attribute	com.apple.metadata:com_apple_backup_excludeItem	61	com.apple.backupd
+attribute	com.apple.provenance	11	
+set	NSURLIsExcludedFromBackupKey	yes	__NSCFBoolean	0
+set	NSURLTagNamesKey	yes	nil	(null)
+set	NSURLLabelNumberKey	yes	__NSCFNumber	0

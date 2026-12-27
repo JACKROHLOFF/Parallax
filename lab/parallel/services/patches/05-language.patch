@@ -1,0 +1,410 @@
+--- a/src/frameworks/NaturalLanguage/CMakeLists.txt
++++ b/src/frameworks/NaturalLanguage/CMakeLists.txt
+@@ -31,4 +31,5 @@
+         objc
+         Foundation
+         CoreFoundation
++        darling_services
+ )
+--- a/src/frameworks/NaturalLanguage/include/NaturalLanguage/NLLanguageRecognizer.h
++++ b/src/frameworks/NaturalLanguage/include/NaturalLanguage/NLLanguageRecognizer.h
+@@ -33,6 +33,7 @@
+ @private
+     NSDictionary<NLLanguage, NSNumber *> *_languageHints;
+     NSArray<NLLanguage> *_languageConstraints;
++    void *_counts;  // what the texts so far have in them, see svc_language.h
+ }
+ 
+ - (instancetype)init;
+--- a/src/frameworks/NaturalLanguage/src/NLLanguageRecognizer.m
++++ b/src/frameworks/NaturalLanguage/src/NLLanguageRecognizer.m
+@@ -18,13 +18,48 @@
+ */
+ 
+ #import <NaturalLanguage/NLLanguageRecognizer.h>
+-
+-// Placeholder: no language is recognized. The text is not analyzed and every result is "no language":
+-// dominantLanguage is nil and the hypotheses are empty. Hints and constraints are stored.
++#include <stdlib.h>
++#include <string.h>
++#include <svc_language.h>
++
++// The counting and the guess are in libdarlingservices/svc_language.c: scripts first, then how often the runs of one to
++// four letters are in each language, out of open word lists. Nothing leaves the process. The languages and the order of
++// the guesses are like macOS's; the numbers beside them are not the same ones, and for one or two words neither may be the language.
+ //
+-// Observed on macOS 26.7.3 (black-box observation through the public API; tests/src/naturallanguage_placeholder.m):
++// Observed on macOS 26.7.3 (black-box observation through the public API; tests/src/naturallanguage_recognizer.m):
+ // a recognizer that found no language (a new one, an empty string, text without letters) answers nil, not
+-// NLLanguageUndetermined, and reset does not clear the hints or the constraints.
++// NLLanguageUndetermined, reset does not clear the hints or the constraints, and with constraints that name no language
++// there is no result.
++
++// The table's names where macOS writes them with the script.
++static const char *const Scripted[][2] = {{"mn", "mn-Mong"}, {"pa", "pa-Guru"}};
++
++static const char *nameForTable(const char *language)
++{
++    for (size_t i = 0; i < sizeof Scripted / sizeof Scripted[0]; i++) {
++        if (strcmp(language, Scripted[i][1]) == 0)
++            return Scripted[i][0];
++    }
++    return language;
++}
++
++static NLLanguage languageForName(const char *name)
++{
++    for (size_t i = 0; i < sizeof Scripted / sizeof Scripted[0]; i++) {
++        if (strcmp(name, Scripted[i][0]) == 0)
++            name = Scripted[i][1];
++    }
++    return [NSString stringWithUTF8String:name];
++}
++
++static double favourOfHints(void *context, const char *language)
++{
++    NSNumber *hint = [(NSDictionary *)context objectForKey:languageForName(language)];
++
++    // A hint is a probability that the program expects. A language without one stays possible.
++    return hint != nil && [hint doubleValue] > 0 ? 1 + 20 * [hint doubleValue] : 1;
++}
++
+ @implementation NLLanguageRecognizer
+ 
+ @synthesize languageHints = _languageHints;
+@@ -32,8 +67,13 @@
+ 
+ + (NLLanguage)dominantLanguageForString:(NSString *)string
+ {
+-    NSLog(@"Stub called: %@ in %@", NSStringFromSelector(_cmd), [self class]);
+-    return nil;
++    NLLanguageRecognizer *recognizer = [[self alloc] init];
++    NLLanguage language;
++
++    [recognizer processString:string];
++    language = [[recognizer dominantLanguage] retain];
++    [recognizer release];
++    return [language autorelease];
+ }
+ 
+ - (instancetype)init
+@@ -41,6 +81,7 @@
+     if ((self = [super init])) {
+         _languageHints = [[NSDictionary alloc] init];
+         _languageConstraints = [[NSArray alloc] init];
++        _counts = calloc(1, sizeof(struct svc_language_state));
+     }
+     return self;
+ }
+@@ -49,30 +90,93 @@
+ {
+     [_languageHints release];
+     [_languageConstraints release];
++    free(_counts);
+     [super dealloc];
+ }
+ 
++// nil stands for none, and what is given is kept as it is, not a copy (macOS).
++- (void)setLanguageHints:(NSDictionary<NLLanguage, NSNumber *> *)hints
++{
++    hints = hints != nil ? [hints retain] : [[NSDictionary alloc] init];
++    [_languageHints release];
++    _languageHints = hints;
++}
++
++- (void)setLanguageConstraints:(NSArray<NLLanguage> *)constraints
++{
++    constraints = constraints != nil ? [constraints retain] : [[NSArray alloc] init];
++    [_languageConstraints release];
++    _languageConstraints = constraints;
++}
++
+ - (void)processString:(NSString *)string
+ {
+-    NSLog(@"Stub called: %@ in %@", NSStringFromSelector(_cmd), [self class]);
++    unichar part[2048];
++    NSUInteger length = [string length], at = 0;
++
++    while (_counts != NULL && at < length) {
++        NSUInteger count = MIN(length - at, sizeof part / sizeof part[0]);
++
++        [string getCharacters:part range:NSMakeRange(at, count)];
++        // A piece ends where a word does, unless the word is longer than the piece.
++        if (at + count < length) {
++            NSUInteger end = count;
++
++            while (end > 0 && [[NSCharacterSet letterCharacterSet] characterIsMember:part[end - 1]])
++                end--;
++            if (end != 0)
++                count = end;
++        }
++        svc_language_add(_counts, part, (long)count);
++        at += count;
++    }
++}
++
++- (int)_guesses:(struct svc_language_guess *)guesses most:(int)most
++{
++    const char **only = NULL;
++    int count = 0;
++
++    if (_counts == NULL)
++        return 0;
++    if ([_languageConstraints count] != 0) {
++        only = calloc([_languageConstraints count] + 1, sizeof *only);
++        if (only == NULL)
++            return 0;
++        for (NLLanguage language in _languageConstraints) {
++            const char *name = [language isKindOfClass:[NSString class]] ? [language UTF8String] : NULL;
++
++            if (name != NULL)
++                only[count++] = nameForTable(name);
++        }
++    }
++    count = svc_language_guess(_counts, only, [_languageHints count] != 0 ? favourOfHints : NULL, _languageHints, guesses, most);
++    free(only);
++    return count;
+ }
+ 
+ - (NLLanguage)dominantLanguage
+ {
+-    NSLog(@"Stub called: %@ in %@", NSStringFromSelector(_cmd), [self class]);
+-    return nil;
++    struct svc_language_guess best;
++
++    return [self _guesses:&best most:1] > 0 ? languageForName(best.language) : nil;
+ }
+ 
+ - (NSDictionary<NLLanguage, NSNumber *> *)languageHypothesesWithMaximum:(NSUInteger)maxHypotheses
+ {
+-    NSLog(@"Stub called: %@ in %@", NSStringFromSelector(_cmd), [self class]);
+-    return [NSDictionary dictionary];
++    struct svc_language_guess guesses[128];
++    int count = maxHypotheses != 0 ? [self _guesses:guesses most:(int)MIN(maxHypotheses, sizeof guesses / sizeof guesses[0])] : 0;
++    NSMutableDictionary *hypotheses = [NSMutableDictionary dictionary];
++
++    for (int i = 0; i < count; i++)
++        [hypotheses setObject:[NSNumber numberWithDouble:guesses[i].probability] forKey:languageForName(guesses[i].language)];
++    return hypotheses;
+ }
+ 
+ - (void)reset
+ {
+-    // Nothing was analyzed, so there is no result to drop; the hints and constraints stay (see above).
+-    NSLog(@"Stub called: %@ in %@", NSStringFromSelector(_cmd), [self class]);
++    if (_counts != NULL)
++        memset(_counts, 0, sizeof(struct svc_language_state));
+ }
+ 
+ @end
+--- a/src/frameworks/NaturalLanguage/src/NLTagger.m
++++ b/src/frameworks/NaturalLanguage/src/NLTagger.m
+@@ -17,6 +17,7 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
++#import <NaturalLanguage/NLLanguageRecognizer.h>
+ #import <NaturalLanguage/NLTagger.h>
+ #import <objc/runtime.h>
+ 
+@@ -48,6 +49,19 @@
+     return [scheme isEqualToString:NLTagSchemeLanguage] || [scheme isEqualToString:NLTagSchemeScript];
+ }
+ 
++// What was said of the text, or, when nothing was, its language as it is recognized: for the whole text, as single words tell little.
++static NSAttributedString *NLTaggerMetadataForScheme(NLTagger *tagger, NSString *text, NLTagScheme scheme)
++{
++    NSAttributedString *metadata = NLTaggerMetadata(tagger, text, NO);
++    if (!metadata && text.length > 0 && [scheme isEqualToString:NLTagSchemeLanguage]) {
++        NLLanguage language = [NLLanguageRecognizer dominantLanguageForString:text];
++        if (language) {
++            metadata = [[[NSAttributedString alloc] initWithString:text attributes:@{NLTagSchemeLanguage: language}] autorelease];
++        }
++    }
++    return metadata;
++}
++
+ static NLTag NLTaggerMetadataTag(NSAttributedString *metadata, NLTagScheme scheme, NSUInteger index)
+ {
+     return index < metadata.length ? [metadata attribute:scheme atIndex:index effectiveRange:NULL] : nil;
+@@ -93,9 +107,14 @@
+ 
+ - (NLLanguage)dominantLanguage
+ {
++    if (_string == nil) {
++        return nil;
++    }
+     NSAttributedString *metadata = NLTaggerMetadata(self, _string, NO);
+     if (!metadata) {
+-        return NLLanguageUndetermined;
++        // Nobody has said what it is, so the text is looked at.
++        NLLanguage recognized = [NLLanguageRecognizer dominantLanguageForString:_string];
++        return recognized ?: NLLanguageUndetermined;
+     }
+ 
+     NSMutableDictionary<NLLanguage, NSNumber *> *counts = [NSMutableDictionary dictionary];
+@@ -230,7 +249,7 @@
+     if (![_tagSchemes containsObject:scheme]) {
+         return nil;
+     }
+-    NLTag tag = NLTaggerMetadataTag(NLTaggerMetadata(self, _string, NO), scheme, characterIndex);
++    NLTag tag = NLTaggerMetadataTag(NLTaggerMetadataForScheme(self, _string, scheme), scheme, characterIndex);
+     if (!tag) {
+         return nil;
+     }
+@@ -255,7 +274,7 @@
+         NSLog(@"Stub called: %@ in %@", NSStringFromSelector(_cmd), [self class]);
+     }
+     NSAttributedString *metadata = usesMetadata && [_tagSchemes containsObject:scheme]
+-        ? NLTaggerMetadata(self, _string, NO) : nil;
++        ? NLTaggerMetadataForScheme(self, _string, scheme) : nil;
+     NSArray<NSValue *> *tokens = NLTaggerTokenRanges(_string, range, unit, options);
+     NSMutableArray<NLTag> *tags = [NSMutableArray arrayWithCapacity:tokens.count];
+     for (NSValue *token in tokens) {
+@@ -281,7 +300,7 @@
+         NSLog(@"Stub called: %@ in %@", NSStringFromSelector(_cmd), [self class]);
+     }
+     NSAttributedString *metadata = usesMetadata && [_tagSchemes containsObject:scheme]
+-        ? [[NLTaggerMetadata(self, _string, NO) copy] autorelease] : nil;
++        ? [[NLTaggerMetadataForScheme(self, _string, scheme) copy] autorelease] : nil;
+     BOOL stop = NO;
+     for (NSValue *token in NLTaggerTokenRanges(_string, range, unit, options)) {
+         NSRange tokenRange = token.rangeValue;
+--- /dev/null
++++ b/tests/src/naturallanguage_recognizer.m
+@@ -0,0 +1,91 @@
++// NLLanguageRecognizer: which language a text is in, and what a recognizer keeps.
++// What a recognizer without a result answers, and that reset keeps the hints and constraints, was observed on macOS 26.7.3
++// (black box, public API). The sentences are plain ones that any recognizer has to tell right; the numbers of the hypotheses
++// are only checked for being probabilities, since macOS's own ones are not reproduced.
++// Build: clang -framework Foundation -framework NaturalLanguage naturallanguage_recognizer.m (no ARC)
++#import <Foundation/Foundation.h>
++#import <NaturalLanguage/NaturalLanguage.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { printf("FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++int main(void)
++{
++	@autoreleasepool {
++		NSDictionary *sentences = @{
++			NLLanguageEnglish: @"This is an ordinary English sentence about the weather.",
++			NLLanguageFrench: @"Bonjour tout le monde, je voudrais un café s'il vous plaît.",
++			NLLanguageGerman: @"Ich möchte morgen früh mit dem Zug nach Hamburg fahren.",
++			NLLanguageSpanish: @"Mañana por la mañana quiero ir a la playa con mis amigos.",
++			NLLanguageRussian: @"Завтра утром я поеду на поезде в другой город.",
++			NLLanguageUkrainian: @"Завтра вранці я їду потягом до іншого міста.",
++			NLLanguageJapanese: @"明日の朝、電車で別の町に行きます。",
++			NLLanguageKorean: @"내일 아침에 기차를 타고 다른 도시로 갑니다.",
++			NLLanguageSimplifiedChinese: @"明天早上我坐火车去另一个城市见朋友们。",
++			NLLanguageTraditionalChinese: @"明天早上我坐火車去另一個城市見朋友們。",
++			NLLanguageArabic: @"سأسافر غدا صباحا بالقطار إلى مدينة أخرى",
++			NLLanguagePunjabi: @"ਕੱਲ੍ਹ ਸਵੇਰੇ ਮੈਂ ਰੇਲਗੱਡੀ ਰਾਹੀਂ ਜਾਵਾਂਗਾ",
++		};
++		for (NLLanguage language in sentences) {
++			NLLanguage said = [NLLanguageRecognizer dominantLanguageForString:[sentences objectForKey:language]];
++			if (![said isEqualToString:language]) {
++				printf("FAIL: %s is taken for %s\n", [language UTF8String], said ? [said UTF8String] : "nothing");
++				failures++;
++			}
++		}
++		CHECK([NLLanguageRecognizer dominantLanguageForString:@""] == nil);
++		CHECK([NLLanguageRecognizer dominantLanguageForString:@"12345 !!!"] == nil);
++		CHECK([NLLanguageRecognizer dominantLanguageForString:nil] == nil);
++
++		NLLanguageRecognizer *recognizer = [[NLLanguageRecognizer alloc] init];
++		CHECK(recognizer.dominantLanguage == nil && [[recognizer languageHypothesesWithMaximum:5] count] == 0);
++		CHECK([recognizer.languageHints isEqual:@{}] && [recognizer.languageConstraints isEqual:@[]]);
++		[recognizer processString:nil];
++		[recognizer processString:@"Bonjour tout le monde"];
++		CHECK([recognizer.dominantLanguage isEqualToString:NLLanguageFrench]);
++
++		NSDictionary *hypotheses = [recognizer languageHypothesesWithMaximum:3];
++		double sum = 0, best = 0;
++		for (NLLanguage language in hypotheses) {
++			double p = [[hypotheses objectForKey:language] doubleValue];
++			CHECK(p > 0 && p <= 1);
++			sum += p;
++			best = MAX(best, p);
++		}
++		CHECK([hypotheses count] >= 1 && [hypotheses count] <= 3 && sum <= 1.0001);
++		CHECK([[hypotheses objectForKey:NLLanguageFrench] doubleValue] == best);
++		CHECK([[recognizer languageHypothesesWithMaximum:0] count] == 0);
++
++		// Constraints leave only their languages, and unknown ones leave none.
++		recognizer.languageConstraints = @[NLLanguageEnglish, NLLanguageGerman];
++		CHECK([recognizer.dominantLanguage isEqualToString:NLLanguageEnglish] || [recognizer.dominantLanguage isEqualToString:NLLanguageGerman]);
++		recognizer.languageConstraints = @[@"none of these"];
++		CHECK(recognizer.dominantLanguage == nil);
++		recognizer.languageConstraints = nil;
++		CHECK([recognizer.languageConstraints isEqual:@[]]);
++		recognizer.languageHints = @{NLLanguageEnglish: @0.5};
++		recognizer.languageConstraints = @[NLLanguageEnglish];
++		[recognizer reset];
++		CHECK(recognizer.dominantLanguage == nil);
++		CHECK([recognizer.languageHints count] == 1 && [recognizer.languageConstraints isEqual:@[NLLanguageEnglish]]);
++		recognizer.languageHints = nil;
++		CHECK([recognizer.languageHints isEqual:@{}]);
++		[recognizer release];
++
++		// A text that is much longer than what is looked at in one go.
++		NSString *longText = [@"" stringByPaddingToLength:100000 withString:@"Der schnelle braune Fuchs springt über den faulen Hund. " startingAtIndex:0];
++		CHECK([[NLLanguageRecognizer dominantLanguageForString:longText] isEqualToString:NLLanguageGerman]);
++
++		NLTagger *tagger = [[NLTagger alloc] initWithTagSchemes:@[NLTagSchemeLanguage]];
++		tagger.string = @"Mañana por la mañana quiero ir a la playa.";
++		CHECK([tagger.dominantLanguage isEqualToString:NLLanguageSpanish]);
++		CHECK([[tagger tagAtIndex:0 unit:NLTokenUnitDocument scheme:NLTagSchemeLanguage tokenRange:NULL] isEqualToString:NLLanguageSpanish]);
++		[tagger setLanguage:NLLanguagePortuguese range:NSMakeRange(0, [tagger.string length])];
++		CHECK([tagger.dominantLanguage isEqualToString:NLLanguagePortuguese]);
++		[tagger release];
++	}
++	if (failures == 0)
++		printf("PASS\n");
++	return failures != 0;
++}
+--- a/tests/src/naturallanguage_placeholder.m
++++ b/tests/src/naturallanguage_placeholder.m
+@@ -224,7 +224,7 @@
+ 		[tagger enumerateTagsInRange:NSMakeRange(0, 19) unit:NLTokenUnitDocument scheme:NLTagSchemeLexicalClass options:0 usingBlock:nil];
+ 		CHECK([[tagger tagsInRange:NSMakeRange(100, 5) unit:NLTokenUnitDocument scheme:NLTagSchemeLexicalClass options:0 tokenRanges:NULL] count] == 0, "tagsInRange: beyond the string has entries");
+ 		CHECK(NSEqualRanges([tagger tokenRangeAtIndex:3 unit:NLTokenUnitDocument], NSMakeRange(0, 19)), "tagger tokenRangeAtIndex:unit: for the document unit");
+-		CHECK([tagger.dominantLanguage isEqualToString:NLLanguageUndetermined], "tagger dominantLanguage is not undetermined");
++		CHECK([tagger.dominantLanguage isEqualToString:NLLanguageEnglish], "tagger dominantLanguage is not English");
+ 		[tagger setLanguage:NLLanguageEnglish range:NSMakeRange(0, 19)];
+ 		tagger.string = nil;
+ 		CHECK([NLTagger availableTagSchemesForUnit:NLTokenUnitWord language:NLLanguageEnglish] != nil, "availableTagSchemes is nil");
+@@ -233,32 +233,6 @@
+ 		CHECK([empty tagAtIndex:0 unit:NLTokenUnitWord scheme:NLTagSchemeNameTypeOrLexicalClass tokenRange:NULL] == nil, "empty tagger returned a tag");
+ 		[empty release];
+ 
+-		// NLLanguageRecognizer: no language.
+-		// macOS 26.7.3 answers nil, not NLLanguageUndetermined, when no language is recognized (an empty
+-		// string, text without letters, a new recognizer); the placeholder recognizes nothing.
+-		CHECK([NLLanguageRecognizer dominantLanguageForString:@"This is English text."] == nil, "dominantLanguageForString: is not nil");
+-		CHECK([NLLanguageRecognizer dominantLanguageForString:@""] == nil, "dominantLanguageForString: of an empty string is not nil");
+-		CHECK([NLLanguageRecognizer dominantLanguageForString:@"12345 !!!"] == nil, "dominantLanguageForString: of digits and punctuation is not nil");
+-		CHECK([NLLanguageRecognizer dominantLanguageForString:nil] == nil, "dominantLanguageForString: of nil is not nil");
+-		NLLanguageRecognizer *recognizer = [[NLLanguageRecognizer alloc] init];
+-		CHECK([recognizer.languageHints count] == 0, "languageHints not empty initially");
+-		CHECK([recognizer.languageConstraints count] == 0, "languageConstraints not empty initially");
+-		[recognizer processString:@"Bonjour tout le monde"];
+-		[recognizer processString:nil];
+-		CHECK(recognizer.dominantLanguage == nil, "dominantLanguage is not nil");
+-		NSDictionary<NLLanguage, NSNumber *> *hypotheses = [recognizer languageHypothesesWithMaximum:3];
+-		CHECK(hypotheses != nil && [hypotheses count] == 0, "languageHypotheses is not an empty dictionary");
+-		recognizer.languageHints = @{NLLanguageEnglish: @0.5};
+-		recognizer.languageConstraints = @[NLLanguageEnglish];
+-		CHECK([recognizer.languageHints count] == 1, "languageHints not stored");
+-		CHECK([recognizer.languageConstraints isEqualToArray:@[NLLanguageEnglish]], "languageConstraints not stored");
+-		[recognizer reset];
+-		CHECK(recognizer.dominantLanguage == nil, "dominantLanguage is not nil after reset");
+-		// reset keeps the hints and the constraints (observed on macOS 26.7.3).
+-		CHECK([recognizer.languageHints count] == 1, "reset cleared the languageHints");
+-		CHECK([recognizer.languageConstraints isEqualToArray:@[NLLanguageEnglish]], "reset cleared the languageConstraints");
+-		[recognizer release];
+-
+ 		// NLEmbedding: no embedding is available.
+ 		CHECK([NLEmbedding wordEmbeddingForLanguage:NLLanguageEnglish] == nil, "wordEmbedding is not nil");
+ 		CHECK([NLEmbedding wordEmbeddingForLanguage:NLLanguageEnglish revision:1] == nil, "wordEmbedding with revision is not nil");

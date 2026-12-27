@@ -1,0 +1,8 @@
+import sys,json; sys.path.insert(0,'/srv/lab/bugs'); from result import *
+k=json.load(open('/srv/lab/bugs/kernel.json'))['result']; w=k['wrong']
+M={'madvise-wipes':['madvise/'],'exlock-ignored':['open/EXLOCK','open/SHLOCK'],'chown-always-succeeds':['owner/'],'thread-policy-ignored':['policy/','thread/policy','task/policy'],'nice-20':['nice/default','nice/reads','nice/nice'],'memory-numbers':['wait/ru_','limit/ru_','task/resident','task/VM','proc/TASKINFO'],'exit-status-zero':['proc/EXITSTATUS'],'acl-opens-file':['acl/'],
+'background-priority-refused':['nice/DARWIN'],'memory-looks-full':['host/'],'thread-cpu-use-zero':['thread/cpu'],'peer-is-always-root':['socket/PEERCRED'],'locked-files-not-locked':['flags/'],'purgeable-memory-fails':['purgeable/'],'sysv-shared-memory-missing':['sysv/'],'waitid-signal-numbers':['wait/waitid'],'exec-without-permission':['errno/exec'],'kqueue-user-trigger-lost':['kq/ENABLE'],'sysctl-names-missing':['sysctl/'],'socket-options-refused':['socket/SO_','socket/PEERPID','socket/RCV','socket/SND','socket/TCP','socket/unknown'],'thread-names-cut':['thread/long'],'creation-date-refused':['attr/'],'nofollow-any-ignored':['open/NOFOLLOW'],'pipe-nosigpipe-forgotten':['pipe/NOSIG','pipe/GETNOSIG'],'minherit-missing':['minherit/','vm/inherit']}
+for s,ps in M.items():
+    L=[f'BAD  {n} {t}' for n,t in w.items() if any(n.startswith(p) for p in ps)]; assert L,s
+    result('runtime-'+s,'confirmed',"Command: `python3 run.py kernel` in `runtime/` (branch `claude/research-runtime`). Runs: 5 on this build today, the same questions wrong each time. What it printed:\n\n```\n"+'\n'.join(L)+"\n```")
+print(len(M),len(w))

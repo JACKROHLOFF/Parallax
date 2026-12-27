@@ -1,0 +1,126 @@
+diff --git a/mac-suite/suite/explore.h b/mac-suite/suite/explore.h
+index ab6a9a09..787ba68b 100644
+--- a/mac-suite/suite/explore.h
++++ b/mac-suite/suite/explore.h
+@@ -15,7 +15,7 @@ static NSMutableArray *held;         // looks and the views in them: let go on t
+ static pthread_t firstThread;
+ static NSRegularExpression *leaveAction, *leaveName;
+ static NSMutableSet *doneAlready, *seenThings, *onlyThese, *road; static BOOL roadOnly;  // the road: what the same tester did in this app on a genuine macOS
+-static double exploreEnd; static NSInteger exploreLeft;
++static double exploreEnd; static NSInteger exploreLeft; static BOOL byHand;  // "by hand": also what only a hand and a keyboard do, see below
+ 
+ static void tell(NSString *what) { if (outside && what) @synchronized (outside) { if (outside.count < 40) [outside addObject:what]; } }
+ static NSString *shorter(NSString *s, NSUInteger most) { s = [[s componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]] componentsJoinedByString:@" "]; return s.length > most ? [s substringToIndex:[s rangeOfComposedCharacterSequenceAtIndex:most].location] : s; }
+@@ -283,6 +283,60 @@ static void postKeys(NSWindow *w, NSString *text) {
+ 
+ static NSPoint middle(NSDictionary *t) { NSRect r = [t[@"in window"] rectValue]; return NSMakePoint(NSMidX(r), NSMidY(r)); }
+ 
++// ---- by hand ("by hand": true in the request) ----
++// Keys with meaning, held modifiers and the wheel, and what is selected or typed afterwards, told in words. The events are given to the app at once and not through its queue, so that each has been dealt with when the next one comes and the
++// state can be read between them. Off unless asked for: recordings made before don't have these functions.
++
++static void keyNow(NSWindow *w, unichar c, unsigned short code, NSUInteger flags) {
++    NSString *s = [NSString stringWithCharacters:&c length:1]; if (c >= 0xF700) flags |= NSEventModifierFlagFunction;
++    for (int up = 0; up < 2; up++) [NSApp sendEvent:[NSEvent keyEventWithType:up ? NSEventTypeKeyUp : NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:[w windowNumber] context:nil
++                                                                   characters:s charactersIgnoringModifiers:s isARepeat:NO keyCode:code]];
++}
++
++static void clickNow(NSWindow *w, NSPoint p, NSUInteger flags) {  // the release waits in the queue: the press tracks until it finds it
++    NSEvent *e[2]; for (int up = 0; up < 2; up++) e[up] = [NSEvent mouseEventWithType:up ? NSEventTypeLeftMouseUp : NSEventTypeLeftMouseDown location:p modifierFlags:flags timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:[w windowNumber] context:nil eventNumber:6999 clickCount:1 pressure:up ? 0 : 1];
++    [NSApp postEvent:e[1] atStart:YES]; [NSApp sendEvent:e[0]];
++    NSEvent *left = [NSApp nextEventMatchingMask:NSEventMaskLeftMouseUp untilDate:[NSDate distantPast] inMode:NSDefaultRunLoopMode dequeue:YES]; if (left) [NSApp sendEvent:left];
++}
++
++static NSString *rowsOf(NSTableView *t) { NSMutableArray *a = [NSMutableArray array]; NSIndexSet *s = [t selectedRowIndexes]; for (NSUInteger i = [s firstIndex]; i != NSNotFound && a.count < 9; i = [s indexGreaterThanIndex:i]) [a addObject:@(i)]; return a.count ? [a componentsJoinedByString:@"+"] : @"none"; }
++
++static NSPoint rowAt(NSTableView *t, NSInteger row) { NSRect r = [t convertRect:NSIntersectionRect([t rectOfRow:row], [t visibleRect]) toView:nil]; return NSMakePoint(NSMinX(r) + MIN(r.size.width / 2, 90), NSMidY(r)); }
++
++static void rowsByHand(NSWindow *w, NSTableView *t) {
++    if ([t numberOfRows] < 3 || NSIsEmptyRect(NSIntersectionRect([t rectOfRow:2], [t visibleRect]))) { tell(@"by hand: fewer than three rows to be seen"); return; }
++    NSString *many = [t allowsMultipleSelection] ? @"many" : @"one";
++    clickNow(w, rowAt(t, 0), 0); tell([NSString stringWithFormat:@"by hand (%@): click on row 0 selects %@", many, rowsOf(t)]);
++    keyNow(w, NSDownArrowFunctionKey, 125, NSEventModifierFlagShift); keyNow(w, NSDownArrowFunctionKey, 125, NSEventModifierFlagShift); tell([@"by hand: shift down twice selects " stringByAppendingString:rowsOf(t)]);
++    keyNow(w, NSUpArrowFunctionKey, 126, NSEventModifierFlagShift); tell([@"by hand: shift up selects " stringByAppendingString:rowsOf(t)]);
++    clickNow(w, rowAt(t, 0), 0); clickNow(w, rowAt(t, 2), NSEventModifierFlagCommand); tell([@"by hand: command click on row 2 selects " stringByAppendingString:rowsOf(t)]);
++    clickNow(w, rowAt(t, 2), NSEventModifierFlagCommand); tell([@"by hand: and again selects " stringByAppendingString:rowsOf(t)]);
++    // the pages say only whether something moved: how many rows fit is another matter on each system
++    clickNow(w, rowAt(t, 0), 0); CGFloat y = [t visibleRect].origin.y; NSScrollView *s = [t enclosingScrollView]; BOOL more = [t bounds].size.height > [s documentVisibleRect].size.height * 1.5;
++    keyNow(w, NSEndFunctionKey, 119, 0); BOOL moved = fabs([t visibleRect].origin.y - y) > 1; tell([NSString stringWithFormat:@"by hand: End in a list that %@ %@", more ? @"goes on" : @"fits", moved ? @"scrolls" : @"stays"]);
++    keyNow(w, NSHomeFunctionKey, 115, 0);
++}
++
++static void textByHand(NSWindow *w, NSPoint p) {
++    clickNow(w, p, 0); NSTextView *e = (id)[w firstResponder]; if (!is(e, "NSTextView")) { tell(@"by hand: no text takes the keyboard"); return; }
++    if (![e isEditable]) { tell(@"by hand: the text can't be changed"); return; }
++    NSUInteger was = [[e string] length]; NSRange end = NSMakeRange(was, 0); [e setSelectedRange:end];
++    [e insertText:@"ab\U0001F44D\U0001F3FDc" replacementRange:end]; NSString *(^typed)(void) = ^{ NSString *s = [e string]; return s.length >= was ? [[[s substringFromIndex:was] dataUsingEncoding:NSNonLossyASCIIStringEncoding] length] ? [[[NSString alloc] initWithData:[[s substringFromIndex:was] dataUsingEncoding:NSNonLossyASCIIStringEncoding] encoding:NSASCIIStringEncoding] autorelease] : @"" : @"less than before"; };
++    tell([@"by hand: typed " stringByAppendingString:typed()]); if ([[e string] length] <= was) return;
++    keyNow(w, NSLeftArrowFunctionKey, 123, 0); keyNow(w, 0x7F, 51, 0); tell([@"by hand: left and delete leave " stringByAppendingString:typed()]);
++    keyNow(w, NSLeftArrowFunctionKey, 123, NSEventModifierFlagShift); tell([NSString stringWithFormat:@"by hand: shift left selects %lu", (unsigned long)[e selectedRange].length]);
++    if ([[e string] length] > was) { [e setSelectedRange:NSMakeRange(was, [[e string] length] - was)]; keyNow(w, 0x7F, 51, 0); }  // as it was
++}
++
++static void wheelByHand(NSWindow *w, NSView *v) {
++    NSScrollView *s = [v enclosingScrollView]; if (!s) { tell(@"by hand: nothing to scroll"); return; }
++    __block int began = 0, moved = 0, ended = 0; NSNotificationCenter *c = [NSNotificationCenter defaultCenter]; CGFloat y = [[s contentView] bounds].origin.y;
++    id a = [c addObserverForName:@"NSScrollViewWillStartLiveScrollNotification" object:s queue:nil usingBlock:^(NSNotification *n) { began++; }], b = [c addObserverForName:@"NSScrollViewDidLiveScrollNotification" object:s queue:nil usingBlock:^(NSNotification *n) { moved++; }], d = [c addObserverForName:@"NSScrollViewDidEndLiveScrollNotification" object:s queue:nil usingBlock:^(NSNotification *n) { ended++; }];
++    for (int i = 0; i < 6; i++) { CGEventRef e = CGEventCreateScrollWheelEvent(NULL, kCGScrollEventUnitPixel, 1, i < 5 ? -20 : 0); CGEventSetIntegerValueField(e, kCGScrollWheelEventIsContinuous, 1); CGEventSetIntegerValueField(e, kCGScrollWheelEventScrollPhase, i == 0 ? 1 : i < 5 ? 2 : 4); [s scrollWheel:[NSEvent eventWithCGEvent:e]]; CFRelease(e); }
++    [c removeObserver:a]; [c removeObserver:b]; [c removeObserver:d];
++    tell([NSString stringWithFormat:@"by hand: the wheel %@; told begin %d, move %@, end %d", fabs([[s contentView] bounds].origin.y - y) > 1 ? @"scrolls" : @"moves nothing", began, moved ? @"yes" : @"no", ended]);
++}
++
+ // What can be done with what is in a window: {name, how, thing}. How: click, choose N, segment N, tab N, type, row N, slide, tool, close, resize, right
+ static NSArray *possible(NSDictionary *w) {
+     NSMutableArray *out = [NSMutableArray array]; NSCountedSet *names = [NSCountedSet set]; NSMutableArray *all = [NSMutableArray arrayWithArray:w[@"bar"]]; int fields = 0, rights = 0;
+@@ -302,6 +356,11 @@ static NSArray *possible(NSDictionary *w) {
+         else if ([kind isEqual:@"stepper"]) CAN(name, @"step", 0);
+         else if ([kind isEqual:@"table"] || [kind isEqual:@"outline"]) for (NSInteger i = 0; i < MIN([t[@"rows"] integerValue], 3); i++) CAN(([NSString stringWithFormat:@"%@ row %ld", kind, i]), @"row", i);
+         if ([@[@"table", @"outline", @"editor", @"collection"] containsObject:kind] && rights++ < 2) CAN(([NSString stringWithFormat:@"right click on %@", kind]), @"right", 0);
++        if (byHand && !t[@"drawn"]) {
++            if ([kind isEqual:@"table"] || [kind isEqual:@"outline"]) CAN(([NSString stringWithFormat:@"by hand: rows of %@", kind]), @"hand rows", 0);
++            if ([kind isEqual:@"field"] || [kind isEqual:@"editor"]) CAN(([NSString stringWithFormat:@"by hand: text in %@", name]), @"hand text", 0);
++            if ([@[@"table", @"outline", @"editor", @"text", @"collection"] containsObject:kind] && [t[@"view"] enclosingScrollView]) CAN(([NSString stringWithFormat:@"by hand: wheel on %@", kind]), @"hand wheel", 0);
++        }
+     }
+     return out;
+ }
+@@ -340,6 +399,9 @@ static void perform(NSDictionary *f) {
+     else if ([how isEqual:@"step"]) { NSRect r = [t[@"in window"] rectValue]; postMouse(w, NSMakePoint(NSMidX(r), NSMinY(r) + r.size.height * 0.75), 1, NO); }
+     else if ([how isEqual:@"right"]) { NSPoint p = middle(t); NSEvent *e = [NSEvent mouseEventWithType:NSEventTypeRightMouseDown location:p modifierFlags:0 timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:[w windowNumber] context:nil eventNumber:1 clickCount:1 pressure:1];
+         NSMenu *m = [v menuForEvent:e]; NSMutableArray *names = [NSMutableArray array]; [m update]; for (NSMenuItem *i in [m itemArray]) if (![i isSeparatorItem] && ![i isHidden]) [names addObject:shorter(some([i title]) ?: @"", 60)]; tell(names.count ? [@"its menu: " stringByAppendingString:[names componentsJoinedByString:@" | "]] : @"no menu"); }
++    else if ([how isEqual:@"hand rows"]) rowsByHand(w, v);
++    else if ([how isEqual:@"hand text"]) { NSRect r = [t[@"in window"] rectValue]; textByHand(w, NSMakePoint(NSMinX(r) + MIN(r.size.width / 2, 60), NSMaxY(r) - MIN(r.size.height / 2, 14))); }
++    else if ([how isEqual:@"hand wheel"]) wheelByHand(w, v);
+     else if ([how isEqual:@"type"]) { NSRect r = [t[@"in window"] rectValue]; postMouse(w, NSMakePoint(NSMinX(r) + MIN(r.size.width / 2, 60), NSMaxY(r) - MIN(r.size.height / 2, 14)), 1, NO); postKeys(w, @"quartz"); }
+     else { NSString *over = is(v, "NSView") ? hitAt(w, middle(t), v) : nil; if (over) tell([@"under it lies " stringByAppendingString:over]); postMouse(w, middle(t), 1, NO); }
+ }
+@@ -414,7 +476,7 @@ static void tryOne(NSDictionary *f, NSArray *way, NSString *path, int depth) {
+         onFirstThread([^{ @try { perform(f); } @catch (NSException *e) { exceptions++; SAY("exception %s: %s", e.name.UTF8String, e.reason.UTF8String); SAY("thrown by %s", thrower(e).UTF8String); threw = [[NSString stringWithFormat:@"%@: %@", e.name, shorter(e.reason, 300)] retain]; } } copy]);
+         NSString *hangs = quiet(0.06, 2.2); NSDictionary *after = hangs ? nil : lookNow();
+         __block NSArray *did = @[]; __block BOOL pressed = NO; if (after) onFirst(4, ^{ [held addObject:did = difference(before, after)]; });
+-        if (after && !did.count && !threw && ![f[@"how"] isEqual:@"menu"]) {
++        if (after && !did.count && !threw && ![f[@"how"] isEqual:@"menu"] && ![f[@"how"] hasPrefix:@"hand"]) {
+             usleep(120000); id v = f[@"thing"][@"view"]; pressed = [f[@"how"] isEqual:@"click"] && is(v, "NSButton");  // the second time as AppKit's own performClick: does it, which no half-closed sheet stops
+             onFirstThread([^{ @try { if (pressed) [v performClick:nil]; else perform(f); } @catch (NSException *e) { exceptions++; } } copy]); hangs = quiet(0.06, 2.2); after = hangs ? nil : lookNow();
+             if (after) onFirst(4, ^{ [held addObject:did = difference(before, after)]; });
+@@ -498,6 +560,7 @@ static void explore(NSString *file) {  // on the witness's own thread
+         char path[1100]; snprintf(path, sizeof path, "%s/explored.jsonl", folder); if (!explored) explored = fopen(path, "a");
+         leaveAction = said[@"leave"] ? [[NSRegularExpression regularExpressionWithPattern:said[@"leave"] options:0 error:NULL] retain] : nil;
+         leaveName = said[@"leave name"] ? [[NSRegularExpression regularExpressionWithPattern:said[@"leave name"] options:NSRegularExpressionCaseInsensitive error:NULL] retain] : nil;
++        byHand = [said[@"by hand"] boolValue];
+         exploreLeft = [said[@"most"] integerValue] ?: 120; exploreEnd = CFAbsoluteTimeGetCurrent() + ([said[@"seconds"] doubleValue] ?: 40);
+         doneAlready = [[NSMutableSet setWithArray:said[@"done"] ?: @[]] retain]; onlyThese = said[@"only"] ? [[NSMutableSet setWithArray:said[@"only"]] retain] : nil; seenThings = [NSMutableSet new];
+         if (said[@"road"]) { road = [NSMutableSet new]; for (NSString *o in said[@"road"]) [road addObject:withoutActions(o)]; }
+diff --git a/mac-suite/suite/farm_use.py b/mac-suite/suite/farm_use.py
+index 1bee255e..258990b2 100644
+--- a/mac-suite/suite/farm_use.py
++++ b/mac-suite/suite/farm_use.py
+@@ -406,7 +406,7 @@ class Use:
+         while True:
+             file.unlink(missing_ok=True)
+             leave = "|".join([LEAVE.pattern.replace("terminate|", ""), "^(?:_handleInsertFrom|startDictation|orderFrontCharacterPalette|_zoom[A-Z]|_tile[A-Z]|_moveToDisplay|alternateArrangeInFront)"])  # nothing leaves the app while it is explored, so only what a desktop does with windows stays out
+-            (self.folder / "explore.json").write_text(json.dumps({"leave": leave, "leave name": r"\b(?:uninstall|shut ?down|restart|relaunch|emoji)\b", "most": most, "seconds": seconds, "done": done, **({"only": only} if only else {}), **({"road": self.road} if self.road else {})}))
++            (self.folder / "explore.json").write_text(json.dumps({"leave": leave, "leave name": r"\b(?:uninstall|shut ?down|restart|relaunch|emoji)\b", "most": most, "seconds": seconds, "done": done, **({"only": only} if only else {}), **({"by hand": True} if os.environ.get("BY_HAND") else {}), **({"road": self.road} if self.road else {})}))
+             self.ask("explore explore.json", 8)
+             last, still = 0, time.monotonic()
+             while self.job.poll() is None and time.monotonic() < end:

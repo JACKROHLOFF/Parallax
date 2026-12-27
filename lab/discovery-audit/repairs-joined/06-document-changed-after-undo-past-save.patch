@@ -1,0 +1,48 @@
+diff --git a/src/external/cocotron/AppKit/NSDocument.m b/src/external/cocotron/AppKit/NSDocument.m
+index 6561ef679..e9d416710 100644
+--- a/src/external/cocotron/AppKit/NSDocument.m
++++ b/src/external/cocotron/AppKit/NSDocument.m
+@@ -515,6 +515,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+     // alone here, the documentation of what makes a change discardable is not applied.
+     switch ((NSDocumentChangeType) (changeType & ~NSChangeDiscardable)) {
+     case NSChangeDone:
++        // Undone past the last save, then changed: no undo or redo leads back to what is on the disk, so the count must not meet 0 until the next save.
++        if (NS_EXTRA(NSDocument, self)->_changeCount < 0)
++            NS_EXTRA(NSDocument, self)->_changeCount = 1 << 30;
+         NS_EXTRA(NSDocument, self)->_changeCount++;
+         break;
+ 
+@@ -1791,7 +1794,7 @@ struct CloseQuestion {
+ }
+ 
+ - (void) _undoManagerDidRedoChange: (NSNotification *) note {
+-    [self updateChangeCount: NSChangeDone];
++    [self updateChangeCount: NSChangeRedone];
+ }
+ 
+ - (void) _undoManagerDidCloseGroup: (NSNotification *) note {
+diff --git a/src/external/cocotron/tests/appkit-document-changed-after-undo-past-save.m b/src/external/cocotron/tests/appkit-document-changed-after-undo-past-save.m
+new file mode 100644
+index 000000000..aa959c945
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-document-changed-after-undo-past-save.m
+@@ -0,0 +1,19 @@
++// Save, undo what was saved, then change something else: the document differs from the file and has to say so. Redoing back to the saved state makes it clean.
++//   clang -o t appkit-document-changed-after-undo-past-save.m -framework Cocoa && ./t
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++static int failed;
++static void is(const char *what, NSDocument *d, BOOL want) { BOOL got = [d isDocumentEdited]; printf("%s %s: %s\n", got == want ? "ok" : "FAIL", what, got ? "changed" : "as saved"); failed += got != want; }
++@interface Paper : NSDocument { @public NSMutableString *text; } - (void) put: (NSString *) s; @end
++@implementation Paper
++- (id) init { if ((self = [super init])) text = [@"" mutableCopy]; return self; }
++- (void) put: (NSString *) s { [[self undoManager] registerUndoWithTarget: self selector: @selector(put:) object: [[text copy] autorelease]]; [text setString: s]; }
++@end
++static void step(Paper *d, NSString *s) { NSUndoManager *u = [d undoManager]; [u beginUndoGrouping]; [d put: s]; [u endUndoGrouping]; }
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication]; Paper *d = [[Paper alloc] init]; NSUndoManager *u = [d undoManager]; [u setGroupsByEvent: NO];
++    is("new", d, NO); step(d, @"a"); is("one change", d, YES); [d updateChangeCount: NSChangeCleared]; is("saved", d, NO);
++    [u undo]; is("undone past the save", d, YES); [u redo]; is("redone to the saved state", d, NO);
++    [u undo]; step(d, @"b"); is("undone past the save, then another change", d, YES); [u undo]; is("that change undone", d, YES); [u redo]; is("and redone", d, YES);
++    [d updateChangeCount: NSChangeCleared]; is("saved again", d, NO); step(d, @"c"); is("changed", d, YES); [u undo]; is("and undone", d, NO);
++} return failed != 0; }

@@ -1,0 +1,127 @@
+diff --git a/src/external/cocotron/AppKit/NSTabViewController.m b/src/external/cocotron/AppKit/NSTabViewController.m
+index 5943f77..0fdf49f 100644
+--- a/src/external/cocotron/AppKit/NSTabViewController.m
++++ b/src/external/cocotron/AppKit/NSTabViewController.m
+@@ -260,6 +260,13 @@ static const CGFloat SegmentMargin = 8; // GUESS: above and below the segmented
+ - (void) tabViewDidChangeNumberOfTabViewItems: (NSTabView *) tabView {
+ }
+ 
++// Many settings windows say how large they are only when a tab appears.
++- (void) preferredContentSizeDidChangeForViewController: (NSViewController *) controller {
++    [super preferredContentSizeDidChangeForViewController: controller];
++    if (controller == [[[self tabView] selectedTabViewItem] viewController])
++        [self _fitWindow];
++}
++
+ #pragma mark The control that chooses a tab
+ 
+ - (NSString *) _labelOfItem: (NSTabViewItem *) item {
+diff --git a/src/external/cocotron/AppKit/NSViewController.m b/src/external/cocotron/AppKit/NSViewController.m
+index f4e616b..8d73e6d 100644
+--- a/src/external/cocotron/AppKit/NSViewController.m
++++ b/src/external/cocotron/AppKit/NSViewController.m
+@@ -209,8 +209,15 @@ NS_EXTRA_SYNTHESIZE_COPY(NSViewController, identifier, _identifier, NSUserInterf
+     return NS_EXTRA(NSViewController, self)->_preferredContentSize;
+ }
+ 
++// The controller that contains or presents this one hears of a new size, as documented for
++// -preferredContentSizeDidChangeForViewController:.
+ - (void) setPreferredContentSize: (NSSize) size {
++    if (NSEqualSizes(NS_EXTRA(NSViewController, self)->_preferredContentSize, size))
++        return;
+     NS_EXTRA(NSViewController, self)->_preferredContentSize = size;
++    [[self parentViewController] preferredContentSizeDidChangeForViewController: self];
++    if ([self presentingViewController] != [self parentViewController])
++        [[self presentingViewController] preferredContentSizeDidChangeForViewController: self];
+ }
+ 
+ - (NSString *) nibName {
+diff --git a/src/external/cocotron/tests/appkit-tab-preferred-size-later.m b/src/external/cocotron/tests/appkit-tab-preferred-size-later.m
+new file mode 100644
+index 0000000..7f36626
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-tab-preferred-size-later.m
+@@ -0,0 +1,83 @@
++// Standalone AppKit regression: a controller's new preferredContentSize reaches the controller that contains it (documented for
++// -preferredContentSizeDidChangeForViewController:), and the window of a tab view controller takes the size that the chosen tab asks for
++// when it appears. Seen on macOS 26: the settings of FSNotes, whose tabs say their size as they appear, open 550 points wide.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++
++static void expect(BOOL ok, const char *what) {
++    if (!ok) {
++        failures++;
++        printf("FAIL: %s\n", what);
++    }
++}
++
++@interface Parent : NSViewController {
++  @public
++    int _told;
++    NSViewController *_by;
++}
++@end
++@implementation Parent
++- (void) preferredContentSizeDidChangeForViewController: (NSViewController *) controller {
++    [super preferredContentSizeDidChangeForViewController: controller];
++    _told++;
++    _by = controller;
++}
++@end
++
++@interface Page : NSViewController {
++  @public
++    NSSize _wanted;
++}
++@end
++@implementation Page
++- (void) loadView {
++    [self setView: [[[NSView alloc] initWithFrame: NSMakeRect(0, 0, 300, 200)] autorelease]];
++}
++- (void) viewWillAppear {
++    [super viewWillAppear];
++    [self setPreferredContentSize: _wanted];
++}
++@end
++
++static NSTabViewItem *tab(NSString *label, NSSize size) {
++    Page *page = [[[Page alloc] init] autorelease];
++    page->_wanted = size;
++    NSTabViewItem *item = [NSTabViewItem tabViewItemWithViewController: page];
++    [item setLabel: label];
++    return item;
++}
++
++int main(void) {
++    NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
++    [NSApplication sharedApplication];
++
++    Parent *parent = [[[Parent alloc] init] autorelease];
++    NSViewController *child = [[[NSViewController alloc] init] autorelease];
++    [parent addChildViewController: child];
++    [child setPreferredContentSize: NSMakeSize(120, 80)];
++    expect(parent->_told == 1 && parent->_by == child, "the parent hears of a child's new size");
++
++    NSTabViewController *tabs = [[[NSTabViewController alloc] init] autorelease];
++    [tabs setTabStyle: NSTabViewControllerTabStyleToolbar];
++    [tabs addTabViewItem: tab(@"One", NSMakeSize(550, 495))];
++    [tabs addTabViewItem: tab(@"Two", NSMakeSize(560, 300))];
++    NSWindow *window = [NSWindow windowWithContentViewController: tabs];
++    [window makeKeyAndOrderFront: nil];
++    [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.2]];
++    expect(NSEqualSizes([[tabs view] frame].size, NSMakeSize(550, 495)), "the window opens at the size the first tab asks for");
++    CGFloat top = NSMaxY([window frame]);
++    [tabs setSelectedTabViewItemIndex: 1];
++    [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.6]];
++    expect(NSEqualSizes([[tabs view] frame].size, NSMakeSize(560, 300)), "it takes the size of the next tab");
++    expect(NSMaxY([window frame]) == top, "and keeps its top edge");
++    [[[tabs tabViewItems][0] viewController] setPreferredContentSize: NSMakeSize(700, 700)];
++    expect(NSEqualSizes([[tabs view] frame].size, NSMakeSize(560, 300)), "a tab that isn't chosen changes nothing");
++
++    [pool drain];
++    if (failures == 0)
++        printf("OK\n");
++    return failures != 0;
++}

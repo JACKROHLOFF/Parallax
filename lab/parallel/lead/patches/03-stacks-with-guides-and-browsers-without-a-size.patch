@@ -1,0 +1,394 @@
+diff --git a/src/external/cocotron/AppKit/NSBrowser.m b/src/external/cocotron/AppKit/NSBrowser.m
+index 94f6b4d..31da722 100644
+--- a/src/external/cocotron/AppKit/NSBrowser.m
++++ b/src/external/cocotron/AppKit/NSBrowser.m
+@@ -41,6 +41,17 @@ NSString *const NSBrowserColumnConfigurationDidChangeNotification = @"NSBrowserC
+ 
+ @implementation NSBrowser
+ 
++// A browser is a container of columns: it has no size of its own and takes the room there is. (It inherited the size of one line of text from NSControl, and
++// a window laid out by constraints shrank to it.) Evidence: Bluetility, whose window is a browser above a bar, keeps its 720 points on macOS 27.3
++// (farm/reference, open list). GUESS: that it isn't hugged either. Asked of macOS by compat/asked/own-sizes.m. Test: tests/appkit-browser-no-own-size.m
++- (NSSize) intrinsicContentSize {
++    return NSMakeSize(NSViewNoIntrinsicMetric, NSViewNoIntrinsicMetric);
++}
++
++- (NSLayoutPriority) _defaultContentHuggingPriorityForOrientation: (NSLayoutConstraintOrientation) orientation {
++    return NSLayoutPriorityDefaultLow;
++}
++
+ + (Class) cellClass {
+     return [NSBrowserCell class];
+ }
+diff --git a/src/external/cocotron/AppKit/NSStackView.m b/src/external/cocotron/AppKit/NSStackView.m
+index 36833e0..f1688f0 100644
+--- a/src/external/cocotron/AppKit/NSStackView.m
++++ b/src/external/cocotron/AppKit/NSStackView.m
+@@ -17,6 +17,7 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
++#import <AppKit/NSLayoutGuide.h>
+ #import <AppKit/NSStackView.h>
+ #import <AppKit/NSWindow.h>
+ #import "NSViewLayoutInternal.h"
+@@ -1287,7 +1288,7 @@ typedef struct {
+ 
+ #pragma mark - Constraint-based arrangement
+ 
+-static const char arrangementConstraintsKey;
++static const char arrangementConstraintsKey, arrangementGuidesKey;
+ static const char constraintModeKey;
+ 
+ // When an arranged view takes part in Auto Layout (it has constraints of its
+@@ -1394,6 +1395,7 @@ static const NSLayoutPriority HighPriority = NSLayoutPriorityRequired - 1;
+ static const NSLayoutPriority GravityEdgePriority = 750;
+ static const NSLayoutPriority GravitySpacingPriority = 749.99;
+ static const NSLayoutPriority GravityCenterPriority = 748;
++static const NSLayoutPriority EqualCenteringPriority = 749;
+ // Just below the default content hugging priority.
+ static const NSLayoutPriority GravityAreaGapPriority = 249.5;
+ static const NSLayoutPriority CrossAlignmentPriority = 260;
+@@ -1408,6 +1410,33 @@ static const NSLayoutPriority SizingPriority = 249;
+     return size != NSViewNoIntrinsicMetric ? size : -1;
+ }
+ 
++// Guides are what lies between the views or around a group of them, so that the engine can do sums over more than two views. Kept from one arrangement
++// to the next; the ones that are no longer used go.
++- (NSLayoutGuide *) _arrangementGuide: (NSUInteger) n {
++    NSMutableArray *guides = objc_getAssociatedObject(self, &arrangementGuidesKey);
++
++    if (guides == nil) {
++        guides = [NSMutableArray array];
++        objc_setAssociatedObject(self, &arrangementGuidesKey, guides, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++    }
++    while ([guides count] <= n) {
++        NSLayoutGuide *guide = [[[NSLayoutGuide alloc] init] autorelease];
++
++        [self addLayoutGuide: guide];
++        [guides addObject: guide];
++    }
++    return [guides objectAtIndex: n];
++}
++
++- (void) _keepArrangementGuides: (NSUInteger) count {
++    NSMutableArray *guides = objc_getAssociatedObject(self, &arrangementGuidesKey);
++
++    while ([guides count] > count) {
++        [self removeLayoutGuide: [guides lastObject]];
++        [guides removeLastObject];
++    }
++}
++
+ - (NSArray *) _arrangementConstraintsForEntries: (NSArray *) entries {
+     NSMutableArray *created = [NSMutableArray array];
+     NSUInteger i, count = [entries count];
+@@ -1426,6 +1455,7 @@ static const NSLayoutPriority SizingPriority = 249;
+                                                   : NSLayoutConstraintOrientationHorizontal;
+     BOOL gravityAreas = _distribution == NSStackViewDistributionGravityAreas;
+     NSLayoutAttribute alignment = [self alignment];
++    NSUInteger guides = 0;
+ 
+     // An alignment for the other axis is ignored, as when frames are used.
+     if ([self _alignmentIsVertical: alignment] == vertical)
+@@ -1482,9 +1512,22 @@ static const NSLayoutPriority SizingPriority = 249;
+         CGFloat gap = [self _spacingAfter: entry];
+ 
+         [created addObject: arrangeConstraint(next->view, start, NSLayoutRelationGreaterThanOrEqual, entry->view, end, gap, HighPriority)];
+-        if (!gravityAreas)
+-            // Equal spacing and equal centering are arranged like fill here: the
+-            // constraint engine has no layout guides to space the views evenly.
++        if (_distribution == NSStackViewDistributionEqualSpacing || _distribution == NSStackViewDistributionEqualCentering) {
++            // Documented: with equal spacing the views keep their sizes and the room that is left goes evenly between them; with equal centering their
++            // centers are evenly apart, as long as the spacing is kept. A guide lies between each pair, and all guides are as long as the first.
++            BOOL centers = _distribution == NSStackViewDistributionEqualCentering;
++            NSLayoutAttribute center = vertical ? NSLayoutAttributeCenterY : NSLayoutAttributeCenterX;
++            NSLayoutGuide *guide = [self _arrangementGuide: i];
++
++            guides = i + 1;
++            [created addObject: arrangeConstraint(guide, start, NSLayoutRelationEqual, entry->view, centers ? center : end, 0, HighPriority)];
++            [created addObject: arrangeConstraint(guide, end, NSLayoutRelationEqual, next->view, centers ? center : start, 0, HighPriority)];
++            if (i > 0)
++                [created addObject: arrangeConstraint(guide, length, NSLayoutRelationEqual, [self _arrangementGuide: 0], length, 0,
++                                                      centers ? EqualCenteringPriority : HighPriority)];
++            // the smallest stack view that holds them has just the spacing
++            [created addObject: arrangeConstraint(next->view, start, NSLayoutRelationEqual, entry->view, end, gap, SizingPriority)];
++        } else if (!gravityAreas)
+             [created addObject: arrangeConstraint(next->view, start, NSLayoutRelationEqual, entry->view, end, gap, HighPriority)];
+         else if (entry->gravity == next->gravity)
+             [created addObject: arrangeConstraint(next->view, start, NSLayoutRelationEqual, entry->view, end, gap, GravitySpacingPriority)];
+@@ -1495,27 +1538,25 @@ static const NSLayoutPriority SizingPriority = 249;
+     }
+ 
+     if (gravityAreas) {
+-        // The center area is centered in the stack view, from the sizes its views have now.
+-        NSInteger firstCenter = -1, lastCenter = -1;
+-        CGFloat groupLength = 0;
+-
+-        for (i = 0; i < count; i++) {
+-            NSStackViewEntry *entry = [entries objectAtIndex: i];
+-            CGFloat size = [self _mainSizeForConstraints: entry->view];
++        // The center area is centered in the stack view: a guide from its first view to its last, whatever gives the views their sizes.
++        NSView *firstCenter = nil, *lastCenter = nil;
+ 
++        for (NSStackViewEntry *entry in entries) {
+             if (entry->gravity != NSStackViewGravityCenter)
+                 continue;
+-            if (firstCenter < 0)
+-                firstCenter = i;
+-            else
+-                groupLength += [self _spacingAfter: [entries objectAtIndex: lastCenter]];
+-            lastCenter = i;
+-            groupLength += size >= 0 ? size : (vertical ? NSHeight([entry->view frame]) : NSWidth([entry->view frame]));
++            if (firstCenter == nil)
++                firstCenter = entry->view;
++            lastCenter = entry->view;
++        }
++        if (firstCenter != nil) {
++            NSLayoutGuide *group = [self _arrangementGuide: 0];
++            NSLayoutAttribute center = vertical ? NSLayoutAttributeCenterY : NSLayoutAttributeCenterX;
++
++            guides = 1;
++            [created addObject: arrangeConstraint(group, start, NSLayoutRelationEqual, firstCenter, start, 0, HighPriority)];
++            [created addObject: arrangeConstraint(group, end, NSLayoutRelationEqual, lastCenter, end, 0, HighPriority)];
++            [created addObject: arrangeConstraint(group, center, NSLayoutRelationEqual, self, center, 0, GravityCenterPriority)];
+         }
+-        if (firstCenter >= 0)
+-            [created addObject: arrangeConstraint(((NSStackViewEntry *) [entries objectAtIndex: firstCenter])->view, start,
+-                                                  NSLayoutRelationEqual, self, vertical ? NSLayoutAttributeCenterY : NSLayoutAttributeCenterX,
+-                                                  -groupLength / 2, GravityCenterPriority)];
+     } else {
+         // Views that hug their content least take the space the stack view has
+         // to spare. With equal priorities the earlier view takes it: the later
+@@ -1548,6 +1589,7 @@ static const NSLayoutPriority SizingPriority = 249;
+             }
+         }
+     }
++    [self _keepArrangementGuides: guides];
+     return created;
+ }
+ 
+@@ -1563,6 +1605,8 @@ static const NSLayoutPriority SizingPriority = 249;
+     BOOL active = [self _constraintArrangementIsActive];
+ 
+     [self _applyArrangementMode: active];
++    if (!active || [[self _attachedEntries] count] == 0)
++        [self _keepArrangementGuides: 0];
+     // Without arranged views (all of them detached) there is nothing to constrain.
+     if (active && [[self _attachedEntries] count] != 0) {
+         NSArray *attached = [self _attachedEntries];
+diff --git a/src/external/cocotron/tests/appkit-box-separator-size.m b/src/external/cocotron/tests/appkit-box-separator-size.m
+new file mode 100644
+index 0000000..5edfe78
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-box-separator-size.m
+@@ -0,0 +1,56 @@
++// clang -framework AppKit appkit-box-separator-size.m -o t && ./t
++// What a separator, a titled box, sliders, wheels and level indicators ask of a layout, and that the room which is left over goes to the list and not to the line above it.
++// The numbers are macOS 27.3's (compat/asked/control-sizes.m, with the SDKs of macOS 15 and 27).
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(what, ...) do { if (!(what)) { failures++; printf("FAIL line %d: %s ", __LINE__, #what); printf("" __VA_ARGS__); putchar('\n'); } } while (0)
++
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication];
++    NSBox *line = [[NSBox alloc] initWithFrame: NSMakeRect(0, 0, 100, 5)];
++    [line setBoxType: NSBoxSeparator];
++    CHECK(NSEqualSizes([line intrinsicContentSize], NSMakeSize(NSViewNoIntrinsicMetric, 1)), "%s", [NSStringFromSize([line intrinsicContentSize]) UTF8String]);
++    CHECK([line alignmentRectInsets].top == 2 && [line alignmentRectInsets].bottom == 2 && [line alignmentRectInsets].left == 0);
++    CHECK([line contentHuggingPriorityForOrientation: NSLayoutConstraintOrientationVertical] == 750);
++    CHECK([line contentHuggingPriorityForOrientation: NSLayoutConstraintOrientationHorizontal] == 250);
++    CHECK([line fittingSize].height == 5);
++    NSBox *upright = [[NSBox alloc] initWithFrame: NSMakeRect(0, 0, 5, 100)];
++    [upright setBoxType: NSBoxSeparator];
++    CHECK([upright intrinsicContentSize].width == 1 && [upright intrinsicContentSize].height == NSViewNoIntrinsicMetric);
++
++    // a line above a list, in a window: the line stays a line
++    NSView *content = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 300, 200)], *list = [[NSView alloc] initWithFrame: NSZeroRect];
++    NSBox *between = [[NSBox alloc] initWithFrame: NSMakeRect(0, 100, 300, 5)];
++    [between setBoxType: NSBoxSeparator];
++    for (NSView *v in @[ between, list ]) { [v setTranslatesAutoresizingMaskIntoConstraints: NO]; [content addSubview: v]; }
++    [NSLayoutConstraint activateConstraints: @[ [[content widthAnchor] constraintEqualToConstant: 300], [[content heightAnchor] constraintEqualToConstant: 200], [[between topAnchor] constraintEqualToAnchor: [content topAnchor]],
++        [[list topAnchor] constraintEqualToAnchor: [between bottomAnchor]], [[list bottomAnchor] constraintEqualToAnchor: [content bottomAnchor]], [[between leadingAnchor] constraintEqualToAnchor: [content leadingAnchor]],
++        [[between trailingAnchor] constraintEqualToAnchor: [content trailingAnchor]], [[list leadingAnchor] constraintEqualToAnchor: [content leadingAnchor]], [[list trailingAnchor] constraintEqualToAnchor: [content trailingAnchor]] ]];
++    [content layoutSubtreeIfNeeded];
++    CHECK(NSHeight([between frame]) == 5, "%g", NSHeight([between frame]));
++    CHECK(NSHeight([list frame]) == 199, "%g", NSHeight([list frame]));
++
++    NSSlider *slider = [[NSSlider alloc] initWithFrame: NSMakeRect(0, 0, 100, 40)];
++    [slider sizeToFit];
++    CHECK(NSWidth([slider frame]) == 100, "%g", NSWidth([slider frame]));
++    [slider setSliderType: NSSliderTypeCircular];
++    CHECK([slider contentHuggingPriorityForOrientation: NSLayoutConstraintOrientationHorizontal] == 750);
++    NSLevelIndicator *level = [[NSLevelIndicator alloc] initWithFrame: NSMakeRect(0, 0, 100, 40)];
++    CHECK([level intrinsicContentSize].width == NSViewNoIntrinsicMetric && [level intrinsicContentSize].height == 16);
++    [level sizeToFit];
++    CHECK(NSEqualSizes([level frame].size, NSMakeSize(100, 18)));
++    NSProgressIndicator *wheel = [[NSProgressIndicator alloc] initWithFrame: NSMakeRect(0, 0, 100, 40)];
++    CHECK([wheel contentHuggingPriorityForOrientation: NSLayoutConstraintOrientationHorizontal] == 250);
++    [wheel setStyle: NSProgressIndicatorStyleSpinning];
++    CHECK([wheel contentHuggingPriorityForOrientation: NSLayoutConstraintOrientationHorizontal] == 750);
++    CHECK([[[NSSwitch alloc] initWithFrame: NSMakeRect(0, 0, 100, 40)] contentHuggingPriorityForOrientation: NSLayoutConstraintOrientationHorizontal] == 750);
++    NSTextField *label = [NSTextField labelWithString: @"Label"];
++    CHECK([label contentHuggingPriorityForOrientation: NSLayoutConstraintOrientationHorizontal] == 251);
++    CHECK([[NSTextField wrappingLabelWithString: @"Label"] contentHuggingPriorityForOrientation: NSLayoutConstraintOrientationHorizontal] == 250);
++    CHECK(fmod([label intrinsicContentSize].width * 2, 1) == 0, "%g", [label intrinsicContentSize].width);
++    CHECK(fmod([label fittingSize].width, 1) == 0 && [label fittingSize].width >= NSWidth([label frame]), "%g", [label fittingSize].width);
++    printf(failures ? "%d FAILED\n" : "PASS\n", failures);
++    return failures != 0;
++} }
+diff --git a/src/external/cocotron/tests/appkit-browser-no-own-size.m b/src/external/cocotron/tests/appkit-browser-no-own-size.m
+new file mode 100644
+index 0000000..1e4d179
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-browser-no-own-size.m
+@@ -0,0 +1,20 @@
++// clang -framework AppKit appkit-browser-no-own-size.m -o t && ./t
++// A window with a browser above a bar, laid out by constraints, keeps the height it was given, and the browser takes what the bar leaves.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication];
++    int failures = 0;
++    NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 600, 400) styleMask: NSWindowStyleMaskTitled | NSWindowStyleMaskResizable backing: NSBackingStoreBuffered defer: NO];
++    NSView *content = [w contentView], *bar = [[NSView alloc] initWithFrame: NSZeroRect];
++    NSBrowser *b = [[NSBrowser alloc] initWithFrame: NSMakeRect(0, 0, 100, 100)];
++    for (NSView *v in @[ b, bar ]) { [v setTranslatesAutoresizingMaskIntoConstraints: NO]; [content addSubview: v]; }
++    [NSLayoutConstraint activateConstraints: @[ [[b topAnchor] constraintEqualToAnchor: [content topAnchor]], [[b leadingAnchor] constraintEqualToAnchor: [content leadingAnchor]], [[b trailingAnchor] constraintEqualToAnchor: [content trailingAnchor]],
++        [[bar topAnchor] constraintEqualToAnchor: [b bottomAnchor]], [[bar bottomAnchor] constraintEqualToAnchor: [content bottomAnchor]], [[bar heightAnchor] constraintEqualToConstant: 32], [[bar leadingAnchor] constraintEqualToAnchor: [content leadingAnchor]], [[bar trailingAnchor] constraintEqualToAnchor: [content trailingAnchor]] ]];
++    [w layoutIfNeeded];
++    if (NSHeight([[w contentView] frame]) != 400) { printf("FAIL the window's content is %g high\n", NSHeight([[w contentView] frame])); failures++; }
++    if (NSHeight([b frame]) != 368) { printf("FAIL the browser is %g high\n", NSHeight([b frame])); failures++; }
++    puts(failures ? "FAILED" : "PASS");
++    return failures != 0;
++} }
+diff --git a/src/external/cocotron/tests/appkit-date-picker-shows-time.m b/src/external/cocotron/tests/appkit-date-picker-shows-time.m
+new file mode 100644
+index 0000000..798b911
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-date-picker-shows-time.m
+@@ -0,0 +1,48 @@
++// clang -framework AppKit appkit-date-picker-shows-time.m -o t && ./t
++// A date picker shows each part that -datePickerElements asks for. Changing one part leaves the others as they are.
++// Documented: NSDatePickerElementFlags; the width with and without a time is macOS 27.3's order of size (compat/asked/control-sizes.m: 187 points with both).
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(what, ...) do { if (!(what)) { failures++; printf("FAIL line %d: %s ", __LINE__, #what); printf("" __VA_ARGS__); putchar('\n'); } } while (0)
++
++static CGFloat width(NSDatePicker *p, NSDatePickerElementFlags f) { [p setDatePickerElements: f]; return [p intrinsicContentSize].width; }
++static void press(NSDatePicker *p, NSWindow *w, NSPoint at) {
++    at = [p convertPoint: at toView: nil];
++    NSEvent *up = [NSEvent mouseEventWithType: NSEventTypeLeftMouseUp location: at modifierFlags: 0 timestamp: 0 windowNumber: [w windowNumber] context: nil eventNumber: 0 clickCount: 1 pressure: 0];
++    NSEvent *down = [NSEvent mouseEventWithType: NSEventTypeLeftMouseDown location: at modifierFlags: 0 timestamp: 0 windowNumber: [w windowNumber] context: nil eventNumber: 0 clickCount: 1 pressure: 1];
++    [NSApp postEvent: up atStart: YES];
++    [p mouseDown: down];
++}
++
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication];
++    NSDatePicker *p = [[NSDatePicker alloc] initWithFrame: NSMakeRect(20, 20, 260, 28)];
++    NSCalendar *c = [NSCalendar calendarWithIdentifier: NSCalendarIdentifierGregorian];
++    [c setTimeZone: [NSTimeZone timeZoneWithName: @"UTC"]];
++    [p setCalendar: c]; [p setLocale: [NSLocale localeWithLocaleIdentifier: @"en_US"]];
++    CGFloat both = width(p, NSDatePickerElementFlagYearMonthDay | NSDatePickerElementFlagHourMinuteSecond), day = width(p, NSDatePickerElementFlagYearMonthDay), month = width(p, NSDatePickerElementFlagYearMonth),
++            time = width(p, NSDatePickerElementFlagHourMinuteSecond), minutes = width(p, NSDatePickerElementFlagHourMinute), none = width(p, 0);
++    CHECK(both > day + 50 && both > time + 50, "%g %g %g", both, day, time);
++    CHECK(month > none + 30 && month < day, "%g %g %g", month, day, none);
++    CHECK(minutes > none + 30 && minutes < time, "%g %g %g", minutes, time, none);
++
++    // the arrows change the day, and the time stays
++    NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 300, 80) styleMask: NSWindowStyleMaskTitled backing: NSBackingStoreBuffered defer: NO];
++    [[w contentView] addSubview: p]; [w makeKeyAndOrderFront: nil];
++    NSDateComponents *d = [[NSDateComponents alloc] init];
++    [d setYear: 2026]; [d setMonth: 3]; [d setDay: 14]; [d setHour: 21]; [d setMinute: 5]; [d setSecond: 9];
++    [p setDatePickerElements: NSDatePickerElementFlagYearMonthDay | NSDatePickerElementFlagHourMinuteSecond];
++    NSDate *was = [c dateFromComponents: d];
++    [p setDateValue: was]; [p sizeToFit];
++    NSRect b = [p bounds];
++    BOOL flipped = [p isFlipped];
++    press(p, w, NSMakePoint(8, NSMidY(b))); // the first part, the month
++    press(p, w, NSMakePoint(NSMaxX(b) - 5, flipped ? NSMidY(b) - 5 : NSMidY(b) + 5));
++    NSDateComponents *now = [c components: NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour | NSCalendarUnitMinute | NSCalendarUnitSecond fromDate: [p dateValue]];
++    CHECK([now month] == 4 && [now day] == 14 && [now year] == 2026, "%ld/%ld/%ld", (long) [now month], (long) [now day], (long) [now year]);
++    CHECK([now hour] == 21 && [now minute] == 5 && [now second] == 9, "%ld:%ld:%ld", (long) [now hour], (long) [now minute], (long) [now second]);
++    printf(failures ? "%d FAILED\n" : "PASS\n", failures);
++    return failures != 0;
++} }
+diff --git a/src/external/cocotron/tests/appkit-stack-view-even-spacing.m b/src/external/cocotron/tests/appkit-stack-view-even-spacing.m
+new file mode 100644
+index 0000000..714cb97
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-stack-view-even-spacing.m
+@@ -0,0 +1,67 @@
++// clang -framework AppKit appkit-stack-view-even-spacing.m -o t && ./t
++// Stack views share out the room that is left as their distribution says (NSStackView.h and its documentation): evenly between the views, evenly between their centers,
++// or around a centered group; also when a view has its size from constraints and none of its own (the picture in MacPass' welcome window).
++#import <AppKit/AppKit.h>
++#include <math.h>
++#include <stdio.h>
++
++static int failures;
++#define CHECK(what, ...) do { if (!(what)) { failures++; printf("FAIL line %d: %s ", __LINE__, #what); printf("" __VA_ARGS__); putchar('\n'); } } while (0)
++#define NEAR(a, b) CHECK(fabs((a) - (b)) <= 0.5, "%g, not %g", (double) (a), (double) (b))
++
++static NSView *box(CGFloat w, CGFloat h) {
++    NSView *v = [[NSView alloc] initWithFrame: NSZeroRect];
++    [v setTranslatesAutoresizingMaskIntoConstraints: NO];
++    [[[v widthAnchor] constraintEqualToConstant: w] setActive: YES];
++    [[[v heightAnchor] constraintEqualToConstant: h] setActive: YES];
++    return v;
++}
++static NSStackView *stack(NSArray *views, NSStackViewDistribution d, CGFloat width) {
++    NSStackView *s = [NSStackView stackViewWithViews: views];
++    NSView *in = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 500, 100)];
++    [s setTranslatesAutoresizingMaskIntoConstraints: NO];
++    [s setDistribution: d]; [s setSpacing: 10];
++    [in addSubview: s];
++    if (width > 0) [[[s widthAnchor] constraintEqualToConstant: width] setActive: YES];
++    [[[s leadingAnchor] constraintEqualToAnchor: [in leadingAnchor]] setActive: YES]; [[[s topAnchor] constraintEqualToAnchor: [in topAnchor]] setActive: YES];
++    [in layoutSubtreeIfNeeded];
++    return s;
++}
++#define X(v) NSMinX([(v) frame])
++#define R(v) NSMaxX([(v) frame])
++
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication];
++    NSView *a = box(20, 20), *b = box(40, 20), *c = box(60, 20);
++    stack(@[ a, b, c ], NSStackViewDistributionEqualSpacing, 300); // 300 - 120 = 180: 90 in each gap
++    NEAR(X(a), 0); NEAR(X(b), 110); NEAR(X(c), 240); NEAR(NSWidth([b frame]), 40);
++
++    a = box(20, 20), b = box(40, 20), c = box(60, 20);
++    stack(@[ a, b, c ], NSStackViewDistributionEqualCentering, 300); // the centers of the first and the last at 10 and 270, the middle one at 140
++    NEAR(NSMidX([a frame]), 10); NEAR(NSMidX([b frame]), 140); NEAR(NSMidX([c frame]), 270);
++
++    a = box(20, 20), b = box(40, 20), c = box(60, 20);
++    NSStackView *tight = stack(@[ a, b, c ], NSStackViewDistributionEqualSpacing, 0); // as small as it can be
++    NEAR(NSWidth([tight frame]), 140); NEAR(X(b), 30);
++
++    // the centered group, with sizes from constraints
++    a = box(20, 20), b = box(40, 20);
++    NSStackView *s = [[NSStackView alloc] initWithFrame: NSZeroRect];
++    NSView *in = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 500, 100)];
++    [s setTranslatesAutoresizingMaskIntoConstraints: NO]; [s setSpacing: 10];
++    [s setDistribution: NSStackViewDistributionGravityAreas];
++    [s addView: a inGravity: NSStackViewGravityCenter]; [s addView: b inGravity: NSStackViewGravityCenter];
++    [in addSubview: s];
++    NSLayoutConstraint *width = [[s widthAnchor] constraintEqualToConstant: 300];
++    [width setActive: YES]; [[[s leadingAnchor] constraintEqualToAnchor: [in leadingAnchor]] setActive: YES]; [[[s topAnchor] constraintEqualToAnchor: [in topAnchor]] setActive: YES];
++    [in layoutSubtreeIfNeeded];
++    NEAR(X(a), 115); NEAR(R(b), 185);
++    [width setActive: NO]; [in layoutSubtreeIfNeeded];
++    NEAR(NSWidth([s frame]), 70);
++
++    // another distribution leaves nothing behind
++    [s setDistribution: NSStackViewDistributionFill]; [in layoutSubtreeIfNeeded];
++    NEAR(X(a), 0); NEAR(X(b), 30);
++    printf(failures ? "%d FAILED\n" : "PASS\n", failures);
++    return failures != 0;
++} }

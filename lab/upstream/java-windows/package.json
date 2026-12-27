@@ -1,0 +1,23 @@
+{
+  "title": "Java programs open their windows",
+  "repositories": [
+    {
+      "repo": "darling",
+      "folders": [
+        "src/frameworks/JavaRuntimeSupport",
+        "tests/src"
+      ],
+      "commits": [
+        {
+          "message": "JavaRuntimeSupport and JavaNativeFoundation: what Java's windows need",
+          "from": [
+            {
+              "patch": "java-windows"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tests": []
+}

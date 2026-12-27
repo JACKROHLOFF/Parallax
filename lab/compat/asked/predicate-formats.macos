@@ -1,0 +1,152 @@
+# macOS 27.3, arm64
+SUBQUERY(sessions, $session, $session.year == 2020).@count > 0 | NSComparisonPredicate | SUBQUERY(sessions, $session, $session.year == 2020).@count > 0 1 0 1
+SUBQUERY(sessions, $s, ANY $s.title CONTAINS 'T').@count > 1 | NSComparisonPredicate | SUBQUERY(sessions, $s, ANY $s.title CONTAINS "T").@count > 1 [NSInvalidArgumentException: The left hand side for an ALL or ANY operator must be either an NSArray or an NSSet.] 0 [NSInvalidArgumentException: The left hand side for an ALL or ANY operator must be either an NSArray or an NSSet.]
+subquery(sessions, $s, $s.year > 2018 AND $s.title != 'One').@count == 1 | NSComparisonPredicate | SUBQUERY(sessions, $s, $s.year > 2018 AND $s.title != "One").@count == 1 1 0 1
+SUBQUERY(sessions, $s, $s.year == 2019)[SIZE] == 1 | NSComparisonPredicate | SUBQUERY(sessions, $s, $s.year == 2019)[SIZE] == 1 1 0 0
+sessions.@count > 1 | NSComparisonPredicate | sessions.@count > 1 1 0 0
+ANY sessions.year == 2019 | NSComparisonPredicate | ANY sessions.year == 2019 1 0 0
+ALL sessions.year == 2020 | NSComparisonPredicate | ALL sessions.year == 2020 0 1 1
+NONE tags == 'red' | NSCompoundPredicate | NOT ANY tags == "red" 0 1 1
+SOME tags BEGINSWITH 'g' | NSComparisonPredicate | ANY tags BEGINSWITH "g" 0 1 0
+NOT (ANY tags == 'red') | NSCompoundPredicate | NOT ANY tags == "red" 0 1 1
+ANY tags IN {'red', 'green'} | NSComparisonPredicate | ANY tags IN {"red", "green"} 1 1 0
+tags[FIRST] == 'red' | NSComparisonPredicate | tags[FIRST] == "red" 1 0 0
+tags[LAST] == 'blue' | NSComparisonPredicate | tags[LAST] == "blue" 1 0 0
+tags[0] == 'red' | NSComparisonPredicate | tags[0] == "red" 1 0 [NSRangeException: *** -[__NSArray0 objectAtIndex:]: index 0 beyond bounds for empty array]
+tags[SIZE] == 2 | NSComparisonPredicate | tags[SIZE] == 2 1 0 0
+name ==[c] 'ANN' | NSComparisonPredicate | name ==[c] "ANN" 1 0 0
+name CONTAINS[cd] 'emile' | NSComparisonPredicate | name CONTAINS[cd] "emile" 0 0 1
+name BEGINSWITH[c] 'B' | NSComparisonPredicate | name BEGINSWITH[c] "B" 0 1 0
+name ENDSWITH 'n' | NSComparisonPredicate | name ENDSWITH "n" 1 0 0
+name LIKE '?nn' | NSComparisonPredicate | name LIKE "?nn" 1 0 0
+name LIKE[c] 'B*' | NSComparisonPredicate | name LIKE[c] "B*" 0 1 0
+name MATCHES '[A-Z].*' | NSComparisonPredicate | name MATCHES "[A-Z].*" 1 0 0
+name IN {'Ann', 'bob'} | NSComparisonPredicate | name IN {"Ann", "bob"} 1 1 0
+name IN[c] {'ann'} | NSComparisonPredicate | name IN[c] {"ann"} 0 0 0
+age BETWEEN {10, 40} | NSComparisonPredicate | age BETWEEN {10, 40} 1 1 0
+age >= 12 && age <= 31 | NSCompoundPredicate | age >= 12 AND age <= 31 1 1 0
+age = 12 || age = 70 | NSCompoundPredicate | age == 12 OR age == 70 0 1 1
+!(age < 20) | NSCompoundPredicate | NOT age < 20 1 0 1
+age % 2 == 0 | raises NSInvalidArgumentException: Unable to parse the format string "age % 2 == 0"
+age + 1 * 2 == 33 | NSComparisonPredicate | age + (1 * 2) == 33 1 0 0
+(age + 1) * 2 == 64 | NSComparisonPredicate | (age + 1) * 2 == 64 1 0 0
+age ** 2 > 1000 | NSComparisonPredicate | age ** 2 > 1000 0 0 1
+-age < -30 | NSComparisonPredicate | 0 - age < -30 1 0 1
+age == 0x1F | NSComparisonPredicate | age == 31 1 0 0
+age > 1e1 | NSComparisonPredicate | age > 10 1 1 1
+on == YES | NSComparisonPredicate | on == 1 1 0 1
+on == TRUE | NSComparisonPredicate | on == 1 1 0 1
+on = false | NSComparisonPredicate | on == 0 0 1 0
+TRUEPREDICATE | NSTruePredicate | TRUEPREDICATE 1 1 1
+FALSEPREDICATE | NSFalsePredicate | FALSEPREDICATE 0 0 0
+self.age > 20 | NSComparisonPredicate | age > 20 1 0 1
+SELF.name != nil | NSComparisonPredicate | name != nil 1 1 1
+name != NULL | NSComparisonPredicate | name != nil 1 1 1
+nothing == nil | NSComparisonPredicate | nothing == nil 1 1 1
+nothing == NIL | NSComparisonPredicate | nothing == nil 1 1 1
+max({1, 2, 3}) == 3 | NSComparisonPredicate | max:({1, 2, 3}) == 3 1 1 1
+sum(sessions.year) > 0 | NSComparisonPredicate | sum:(sessions.year) > 0 1 0 1
+count(tags) == 2 | NSComparisonPredicate | count:(tags) == 2 1 0 0
+average({2, 4}) == 3 | NSComparisonPredicate | average:({2, 4}) == 3 1 1 1
+uppercase(name) == 'ANN' | NSComparisonPredicate | uppercase:(name) == "ANN" 1 0 0
+lowercase(name) == 'ann' | NSComparisonPredicate | lowercase:(name) == "ann" 1 0 0
+length(name) == 3 | NSComparisonPredicate | length:(name) == 3 1 1 0
+ FUNCTION(name, 'length') == 3 ENDS with 9
+FUNCTION(name, 'stringByAppendingString:', 'x') == 'Annx' | NSComparisonPredicate | FUNCTION(name, "stringByAppendingString:" , "x") == "Annx" 1 0 0
+CAST(age, 'NSString') == '31' | NSComparisonPredicate | CAST(age, "NSString") == "31" 1 0 0
+now() > CAST(0, 'NSDate') | NSComparisonPredicate | now() > CAST(0.000000, "NSDate") 1 1 1
+TERNARY(age > 20, 1, 0) == 1 | NSComparisonPredicate | TERNARY(age > 20, 1, 0) == 1 1 0 1
+IF(age > 20, 'old', 'new') == 'old' | raises NSInvalidArgumentException: Unable to parse the format string "IF(age > 20, 'old', 'new') == 'old'"
+abs(-3) == 3 | NSComparisonPredicate | abs:(-3) == 3 1 1 1
+sqrt(16) == 4 | NSComparisonPredicate | sqrt:(16) == 4 1 1 1
+floor(2.5) == 2 | NSComparisonPredicate | floor:(2.5) == 2 1 1 1
+modulus:by:(age, 10) == 1 | NSComparisonPredicate | modulus:by:(age, 10) == 1 1 0 0
+distinct(tags).@count == 2 | NSComparisonPredicate | distinct:(tags).@count == 2 [NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores] [NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores] [NSInternalInconsistencyException: Distinct is only supported for CoreData/SQLite external stores]
+@avg.sessions.year > 2000 | NSComparisonPredicate | @avg.sessions.year > 2000 [NSInvalidArgumentException: [<NSConstantDictionary ] [NSInvalidArgumentException: [<NSConstantDictionary ] [NSInvalidArgumentException: [<NSConstantDictionary ]
+sessions.@max.year == 2020 | NSComparisonPredicate | sessions.@max.year == 2020 1 0 1
+sessions.@distinctUnionOfObjects.year.@count == 2 | NSComparisonPredicate | sessions.@distinctUnionOfObjects.year.@count == 2 [NSUnknownKeyException: [<NSConstantIntegerNumber ] 0 [NSUnknownKeyException: [<NSConstantIntegerNumber ]
+tags UNION {'x'} == nil | NSComparisonPredicate | tags UNION {"x"} == nil 0 0 0
+#age == 31 | NSComparisonPredicate | age == 31 1 0 0
+name == "Ann" | NSComparisonPredicate | name == "Ann" 1 0 0
+name == 'A\u006en' | NSComparisonPredicate | name == "Ann" 1 0 0
+name == 'it\'s' | NSComparisonPredicate | name == "it's" 0 0 0
+$who == 'Ann' | NSComparisonPredicate | $who == "Ann" 0 0 0
+name == $who | NSComparisonPredicate | name == $who 0 1 0
+name TOKENMATCHES[cd] 'ann' | NSComparisonPredicate | name TOKENMATCHES[cd] "ann" 1 0 0
+{1, 2} CONTAINS 2 | NSComparisonPredicate | {1, 2} CONTAINS 2 1 1 1
+'red' IN tags | NSComparisonPredicate | "red" IN tags 1 0 0
+tags CONTAINS 'red' | NSComparisonPredicate | tags CONTAINS "red" 1 0 0
+tags.@count == 0 OR age == 31 AND name == 'x' | NSCompoundPredicate | tags.@count == 0 OR (age == 31 AND name == "x") 0 0 1
+age => 31 | NSComparisonPredicate | age >= 31 1 0 1
+age =< 12 | NSComparisonPredicate | age <= 12 0 1 0
+age <> 12 | NSComparisonPredicate | age != 12 1 0 1
+NOT age == 12 | NSCompoundPredicate | NOT age == 12 1 0 1
+sessions[0].year == 2019 | NSComparisonPredicate | sessions[0].year == 2019 1 [NSRangeException: *** -[__NSArray0 objectAtIndex:]: index 0 beyond bounds for empty array] 0
+SELF.sessions[0].year == 2019 | NSComparisonPredicate | SELF.sessions[0].year == 2019 [NSInvalidArgumentException: -[NSConstantDictionary length]: unrecognized selector sent to instance ] [NSRangeException: *** -[__NSArray0 objectAtIndex:]: index 0 beyond bounds for empty array] [NSInvalidArgumentException: -[NSConstantDictionary length]: unrecognized selector sent to instance ]
+SELF.sessions[FIRST].title == 'One' | NSComparisonPredicate | SELF.sessions[FIRST].title == "One" [NSInvalidArgumentException: -[NSConstantDictionary length]: unrecognized selector sent to instance ] 0 [NSInvalidArgumentException: -[NSConstantDictionary length]: unrecognized selector sent to instance ]
+$who.length == 3 | NSComparisonPredicate | $who.length == 3 1 1 1
+sessions.@count + tags.@count > 2 | NSComparisonPredicate | sessions.@count + tags.@count > 2 1 0 0
+CAST(age, 'NSString').length == 2 | NSComparisonPredicate | CAST(age, "NSString").length == 2 1 1 1
+name LIKE 'A*n' | NSComparisonPredicate | name LIKE "A*n" 1 0 0
+name LIKE 'a??' | NSComparisonPredicate | name LIKE "a??" 0 0 0
+name LIKE[c] 'a??' | NSComparisonPredicate | name LIKE[c] "a??" 1 0 0
+name MATCHES[c] 'a.*' | NSComparisonPredicate | name MATCHES[c] "a.*" 1 0 0
+age IN {12, 31} | NSComparisonPredicate | age IN {12, 31} 1 1 0
+age IN tags | NSComparisonPredicate | age IN tags 0 0 0
+name IN 'Ann Lee' | NSComparisonPredicate | name IN "Ann Lee" 1 0 0
+'nn' IN name | NSComparisonPredicate | "nn" IN name 1 0 0
+name CONTAINS 'nn' | NSComparisonPredicate | name CONTAINS "nn" 1 0 0
+age CONTAINS 1 | NSComparisonPredicate | age CONTAINS 1 [NSInvalidArgumentException: Can't use in/contains operator with collection 31 (not a collection)] [NSInvalidArgumentException: Can't use in/contains operator with collection 12 (not a collection)] [NSInvalidArgumentException: Can't use in/contains operator with collection 70 (not a collection)]
+tags ==  {'green'} | NSComparisonPredicate | tags == {"green"} 0 1 0
+tags IN {{'green'}, {}} | NSComparisonPredicate | tags IN {{"green"}, {}} 0 1 1
+ALL tags IN {'red', 'blue'} | NSComparisonPredicate | ALL tags IN {"red", "blue"} 1 0 1
+ALL tags.length > 3 | NSComparisonPredicate | ALL tags.length > 3 0 1 1
+ANY tags.length == 3 | NSComparisonPredicate | ANY tags.length == 3 1 0 0
+NONE tags.length == 3 | NSCompoundPredicate | NOT ANY tags.length == 3 0 1 1
+age + nothing == 1 | NSComparisonPredicate | age + nothing == 1 [NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]] [NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]] [NSInvalidArgumentException: *** -[__NSPlaceholderArray initWithObjects:count:]: attempt to insert nil object from objects[0]]
+nothing > 1 | NSComparisonPredicate | nothing > 1 0 0 0
+nothing < 1 | NSComparisonPredicate | nothing < 1 0 0 0
+nothing CONTAINS 'a' | NSComparisonPredicate | nothing CONTAINS "a" 0 0 0
+nothing BEGINSWITH 'a' | NSComparisonPredicate | nothing BEGINSWITH "a" 0 0 0
+nothing IN {1} | NSComparisonPredicate | nothing IN {1} 0 0 0
+nothing LIKE '*' | NSComparisonPredicate | nothing LIKE "*" 0 0 0
+name > 'B' | NSComparisonPredicate | name > "B" 0 1 1
+name >[c] 'B' | NSComparisonPredicate | name >[c] "B" 0 1 1
+name < 5 | NSComparisonPredicate | name < 5 [NSInvalidArgumentException: -[__NSCFNumber length]: unrecognized selector sent to instance ] [NSInvalidArgumentException: -[__NSCFNumber length]: unrecognized selector sent to instance ] [NSInvalidArgumentException: -[__NSCFNumber length]: unrecognized selector sent to instance ]
+age == '31' | NSComparisonPredicate | age == "31" 0 0 0
+age == 31.0 | NSComparisonPredicate | age == 31 1 0 0
+on == 1 | NSComparisonPredicate | on == 1 1 0 1
+tags UNION {'x'} == {'x'} | NSComparisonPredicate | tags UNION {"x"} == {"x"} 0 0 0
+(tags INTERSECT {'red'}).@count == 1 | NSComparisonPredicate | tags INTERSECT {"red"}.@count == 1 1 0 0
+(tags MINUS {'red'}).@count == 1 | NSComparisonPredicate | tags MINUS {"red"}.@count == 1 1 1 0
+SELF['name'] == 'Ann' | NSComparisonPredicate | SELF["name"] == "Ann" 1 0 0
+SELF['age'] > 20 | NSComparisonPredicate | SELF["age"] > 20 1 0 1
+FUNCTION('a', 'stringByAppendingString:', name) == 'aAnn' | NSComparisonPredicate | FUNCTION("a", "stringByAppendingString:" , name) == "aAnn" 1 0 0
+bitwiseAnd:with:(age, 1) == 1 | NSComparisonPredicate | age & 1 == 1 1 0 0
+name == | raises NSInvalidArgumentException: Unable to parse the format string "name =="
+== 1 | raises NSInvalidArgumentException: Unable to parse the format string "== 1"
+name CONTAINS | raises NSInvalidArgumentException: Unable to parse the format string "name CONTAINS"
+(name == 'a' | raises NSInvalidArgumentException: Unable to parse the format string "(name == 'a'"
+name == 'a | raises NSInvalidArgumentException: Unable to parse the format string "name == 'a"
+age BETWEEN 5 | NSComparisonPredicate | age BETWEEN 5 [NSInvalidArgumentException: Can't use between operator with rhs 5 (not an array)] [NSInvalidArgumentException: Can't use between operator with rhs 5 (not an array)] [NSInvalidArgumentException: Can't use between operator with rhs 5 (not an array)]
+foo bar | raises NSInvalidArgumentException: Unable to parse the format string "foo bar"
+ | raises NSInvalidArgumentException: Unable to parse the format string ""
+name LIKE[x] 'a' | NSComparisonPredicate | name LIKE "a" 0 0 0
+SELF | raises NSInvalidArgumentException: Unable to parse the format string "SELF"
+1 | raises NSInvalidArgumentException: Unable to parse the format string "1"
+YES | raises NSInvalidArgumentException: Unable to parse the format string "YES"
+ANY name | raises NSInvalidArgumentException: Unable to parse the format string "ANY name"
+arguments | SUBQUERY(sessions, $session, $session.year == 2020).@count > 0 AND name == "Ann" AND age IN {31} AND name BEGINSWITH[c] "a" | one
+expression 1 + 2 | 4 | 1 + 2
+expression 2 * (3 + 4) | 4 | 2 * (3 + 4)
+expression name | 3 | name
+expression @count | 3 | @count
+expression max({1, 5}) | 4 | max:({1, 5})
+expression SUBQUERY(sessions, $s, $s.year == 2020) | 13 | SUBQUERY(sessions, $s, $s.year == 2020)
+expression {1, 2, 3} | 14 | {1, 2, 3}
+expression 'text' | 0 | "text"
+expression $x | 2 | $x
+expression SELF | 1 | SELF
+expression nil | 0 | nil
+expression now() | 4 | now()
+colours: both NULL 1 one 0 other 0 same 1

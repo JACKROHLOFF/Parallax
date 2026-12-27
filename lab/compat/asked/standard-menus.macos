@@ -1,0 +1,107 @@
+== launched, no window
+"App" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "About App" orderFrontStandardAboutPanel: key "" 100000 on tag 0 target nil picture info id orderFrontStandardAboutPanel:
+  "Quit App" terminate: key "q" 100000 on tag 0 target nil picture yes id terminate:
+"File" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "New" newDocument: key "n" 100000 on tag 0 target nil picture add id newDocument:
+  "Close" performClose: key "w" 100000 on tag 0 target nil picture Close id performClose:
+  "Close All" closeAll: key "w" 180000 on alternate tag 0 target NSApplication picture X mark in a rectangle id closeAll:
+"Edit" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "Undo" undo: key "z" 100000 on tag 0 target nil picture undo id undo:
+  "Cut" cut: key "x" 100000 on tag 0 target nil picture cut id cut:
+  "Copy" copy: key "c" 100000 on tag 0 target nil picture Document overlapping another document id copy:
+  "Paste" paste: key "v" 100000 on tag 0 target nil picture Document on a clipboard id paste:
+  "Select All" selectAll: key "a" 100000 on tag 0 target nil picture insert textbox id selectAll:
+  -
+  "AutoFill" submenuAction: key "" 100000 on tag 0 target NSMenu picture autofill id _NSMenuItemAutoFillIdentifier
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000 on tag 0 target nil picture account id _handleInsertFromContactsCommand:
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000 on tag 0 target nil picture Key with dots, filled id _handleInsertFromPasswordsCommand:
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000 on tag 0 target nil picture card id _handleInsertFromCreditCardsCommand:
+  "Start Dictation…" startDictation: key "" 100000 on tag 0 target NSApplication picture Studio microphone id startDictation:
+  "Start Dictation…" startDictation: key "d" 800000 on hidden tag 1735159650 target NSApplication picture Studio microphone id startDictation:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000 on tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+"View" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "Show Toolbar" toggleToolbarShown: key "t" 100000 on tag 0 target nil picture no id toggleToolbarShown:
+"Window" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "Minimize" performMiniaturize: key "m" 100000 on tag 0 target nil picture Minus sign in a rectangle id performMiniaturize:
+  "Zoom" performZoom: key "" 100000 on tag 0 target nil picture Square with four outward triangles id performZoom:
+  "Bring All to Front" arrangeInFront: key "" 100000 on tag 0 target nil picture Three layered squares in three-dimensional perspective id arrangeInFront:
+"Help" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "App Help" showHelp: key "%3F" 100000 on tag 0 target nil picture Tips id showHelp:
+== a window with a text view
+"App" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "About App" orderFrontStandardAboutPanel: key "" 100000 on tag 0 target nil picture info id orderFrontStandardAboutPanel:
+  "Quit App" terminate: key "q" 100000 on tag 0 target nil picture yes id terminate:
+"File" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "New" newDocument: key "n" 100000 off tag 0 target nil picture add id newDocument:
+  "Close" performClose: key "w" 100000 off tag 0 target nil picture Close id performClose:
+  "Close All" closeAll: key "w" 180000 on alternate tag 0 target NSKVONotifying_NSApplication picture X mark in a rectangle id closeAll:
+"Edit" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "Undo" undo: key "z" 100000 off tag 0 target nil picture undo id undo:
+  "Cut" cut: key "x" 100000 off tag 0 target nil picture cut id cut:
+  "Copy" copy: key "c" 100000 off tag 0 target nil picture Document overlapping another document id copy:
+  "Paste" paste: key "v" 100000 off tag 0 target nil picture Document on a clipboard id paste:
+  "Select All" selectAll: key "a" 100000 off tag 0 target nil picture insert textbox id selectAll:
+  -
+  "AutoFill" submenuAction: key "" 100000 on tag 0 target NSMenu picture autofill id _NSMenuItemAutoFillIdentifier
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000 off tag 0 target nil picture account id _handleInsertFromContactsCommand:
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000 off tag 0 target nil picture Key with dots, filled id _handleInsertFromPasswordsCommand:
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000 off tag 0 target nil picture card id _handleInsertFromCreditCardsCommand:
+  "Start Dictation…" startDictation: key "d" 800000 on tag 0 target NSKVONotifying_NSApplication picture Studio microphone id startDictation:
+  "Start Dictation…" startDictation: key "d" 800000 on hidden tag 1735159650 target NSKVONotifying_NSApplication picture Studio microphone id startDictation:
+  "Start Dictation…" startDictation: key "d" 800000 on hidden tag 1735159650 target NSKVONotifying_NSApplication picture Studio microphone id startDictation:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000 on tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+"View" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "Show Toolbar" toggleToolbarShown: key "t" 100000 off tag 0 target nil picture no id toggleToolbarShown:
+"Window" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "Minimize" performMiniaturize: key "m" 100000 off tag 0 target nil picture Minus sign in a rectangle id performMiniaturize:
+  "Zoom" performZoom: key "" 100000 off tag 0 target nil picture Square with four outward triangles id performZoom:
+  "Bring All to Front" arrangeInFront: key "" 100000 on tag 0 target nil picture Three layered squares in three-dimensional perspective id arrangeInFront:
+  -
+  "First" makeKeyAndOrderFront: key "" 100000 on tag 0 target NSKVONotifying_NSWindow picture yes id makeKeyAndOrderFront:
+"Help" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "App Help" showHelp: key "%3F" 100000 on tag 0 target nil picture Tips id showHelp:
+== words are selected
+"App" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "About App" orderFrontStandardAboutPanel: key "" 100000 on tag 0 target nil picture info id orderFrontStandardAboutPanel:
+  "Quit App" terminate: key "q" 100000 on tag 0 target nil picture yes id terminate:
+"File" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "New" newDocument: key "n" 100000 off tag 0 target nil picture add id newDocument:
+  "Close" performClose: key "w" 100000 off tag 0 target nil picture Close id performClose:
+  "Close All" closeAll: key "w" 180000 on alternate tag 0 target NSKVONotifying_NSApplication picture X mark in a rectangle id closeAll:
+"Edit" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "Undo" undo: key "z" 100000 off tag 0 target nil picture undo id undo:
+  "Cut" cut: key "x" 100000 off tag 0 target nil picture cut id cut:
+  "Copy" copy: key "c" 100000 off tag 0 target nil picture Document overlapping another document id copy:
+  "Paste" paste: key "v" 100000 off tag 0 target nil picture Document on a clipboard id paste:
+  "Select All" selectAll: key "a" 100000 off tag 0 target nil picture insert textbox id selectAll:
+  -
+  "AutoFill" submenuAction: key "" 100000 on tag 0 target NSMenu picture autofill id _NSMenuItemAutoFillIdentifier
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000 off tag 0 target nil picture account id _handleInsertFromContactsCommand:
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000 off tag 0 target nil picture Key with dots, filled id _handleInsertFromPasswordsCommand:
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000 off tag 0 target nil picture card id _handleInsertFromCreditCardsCommand:
+  "Start Dictation…" startDictation: key "d" 800000 on tag 0 target NSKVONotifying_NSApplication picture Studio microphone id startDictation:
+  "Start Dictation…" startDictation: key "d" 800000 on hidden tag 1735159650 target NSKVONotifying_NSApplication picture Studio microphone id startDictation:
+  "Start Dictation…" startDictation: key "d" 800000 on hidden tag 1735159650 target NSKVONotifying_NSApplication picture Studio microphone id startDictation:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000 on tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 on hidden tag 0 target nil picture Grinning face id orderFrontCharacterPalette:
+"View" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "Show Toolbar" toggleToolbarShown: key "t" 100000 off tag 0 target nil picture no id toggleToolbarShown:
+"Window" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "Minimize" performMiniaturize: key "m" 100000 off tag 0 target nil picture Minus sign in a rectangle id performMiniaturize:
+  "Zoom" performZoom: key "" 100000 off tag 0 target nil picture Square with four outward triangles id performZoom:
+  "Bring All to Front" arrangeInFront: key "" 100000 on tag 0 target nil picture Three layered squares in three-dimensional perspective id arrangeInFront:
+  -
+  "First" makeKeyAndOrderFront: key "" 100000 on tag 0 target NSKVONotifying_NSWindow picture yes id makeKeyAndOrderFront:
+"Help" submenuAction: key "" 100000 on tag 0 target NSMenu picture no id none
+  "App Help" showHelp: key "%3F" 100000 on tag 0 target nil picture Tips id showHelp:
+ended 0

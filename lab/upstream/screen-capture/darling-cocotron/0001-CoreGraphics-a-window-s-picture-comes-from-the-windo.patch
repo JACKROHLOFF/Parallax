@@ -1,0 +1,813 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:55:54 +0000
+Subject: [PATCH 1/2] CoreGraphics: a window's picture comes from the window
+
+---
+ CoreGraphics/CGSConnection.m                  |  58 ++++
+ CoreGraphics/CGSWindow.m                      | 260 ++++--------------
+ .../Wayland.backend/CGSConnectionWayland.m    |   4 +-
+ .../Wayland.backend/CGSWindowWaylandPresent.m |  25 ++
+ CoreGraphics/X11.backend/CGSConnectionX11.m   | 153 ++++++++++-
+ .../include/CoreGraphics/CGSConnection.h      |   6 +
+ tests/coregraphics-window-list-image.m        | 150 ++++++++++
+ 7 files changed, 438 insertions(+), 218 deletions(-)
+ create mode 100644 tests/coregraphics-window-list-image.m
+
+diff --git a/CoreGraphics/CGSConnection.m b/CoreGraphics/CGSConnection.m
+index c9b8df67..7f848cc9 100644
+--- a/CoreGraphics/CGSConnection.m
++++ b/CoreGraphics/CGSConnection.m
+@@ -737,6 +737,64 @@ static void* g_nativeObserver;
+ 	return [[NSArray alloc] init];
+ }
+ 
++-(CGImageRef) createImageOfWindows:(NSArray<NSNumber*>*)numbers inRect:(CGRect)rect nominal:(BOOL)nominal
++{
++	// Back to front: the list has the front window first. A window that isn't listed (it is hidden) comes on top.
++	NSArray<NSDictionary*>* descriptions = [[self copyWindowDescriptions] autorelease];
++	NSMutableArray<NSNumber*>* order = [NSMutableArray array];
++	for (NSDictionary* description in [descriptions reverseObjectEnumerator])
++	{
++		NSNumber* number = [description objectForKey: (NSString*) kCGWindowNumber];
++		if (number != nil && [numbers containsObject: number])
++			[order addObject: number];
++	}
++	for (NSNumber* number in numbers)
++		if (![order containsObject: number])
++			[order addObject: number];
++
++	NSMutableArray* pictures = [NSMutableArray array];
++	NSMutableArray<NSValue*>* places = [NSMutableArray array];
++	CGRect around = CGRectNull;
++	CGFloat scale = 1;
++	for (NSNumber* number in order)
++	{
++		CGSWindow* window = [[[self windowForId: [number unsignedIntValue]] retain] autorelease];
++		CGRect place = CGRectNull;
++		CGImageRef picture = window != nil && [window getRect: &place] == kCGSErrorSuccess && !CGRectIsEmpty(place) ? [window copyContentsImage] : NULL;
++		if (picture == NULL)
++			continue;
++		[pictures addObject: (id) picture];
++		[places addObject: [NSValue valueWithBytes: &place objCType: @encode(CGRect)]];
++		around = CGRectUnion(around, place);
++		scale = MAX(scale, CGImageGetWidth(picture) / place.size.width);
++		CGImageRelease(picture);
++	}
++	if ([pictures count] == 0)
++		return NULL;
++	if (CGRectIsNull(rect) || CGRectIsInfinite(rect))
++		rect = around;
++	if (nominal)
++		scale = 1;
++
++	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++	CGContextRef context = CGBitmapContextCreate(NULL, ceil(rect.size.width * scale), ceil(rect.size.height * scale), 8, 0, space,
++		kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst);
++	CGColorSpaceRelease(space);
++	if (context == NULL)
++		return NULL;
++	CGContextScaleCTM(context, scale, scale);
++	for (NSUInteger i = 0; i < [pictures count]; i++)
++	{
++		CGRect place;
++		[[places objectAtIndex: i] getValue: &place];
++		CGContextDrawImage(context, CGRectMake(place.origin.x - rect.origin.x, CGRectGetMaxY(rect) - CGRectGetMaxY(place), place.size.width, place.size.height),
++			(CGImageRef) [pictures objectAtIndex: i]);
++	}
++	CGImageRef image = CGBitmapContextCreateImage(context);
++	CGContextRelease(context);
++	return image;
++}
++
+ -(CGError) destroyWindow:(CGSWindowID)winId
+ {
+ 	CGSWindow* win = [self windowForId: winId];
+diff --git a/CoreGraphics/CGSWindow.m b/CoreGraphics/CGSWindow.m
+index c53f04ee..41205438 100644
+--- a/CoreGraphics/CGSWindow.m
++++ b/CoreGraphics/CGSWindow.m
+@@ -707,196 +707,56 @@ CFArrayRef __nullable CGWindowListCreateDescriptionFromArray(CFArrayRef windowAr
+     return (CFArrayRef) descriptions;
+ }
+ 
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
+-#include <screen_capture_backend.h>
+-
+-struct darling_cg_window_capture_state {
+-    pthread_mutex_t mutex;
+-    pthread_cond_t cond;
+-    bool done;
+-    bool gotFrame;
+-    uint8_t *bytes;
+-    uint32_t width;
+-    uint32_t height;
+-    uint32_t stride;
+-};
+-
+-static void darlingCGWindowCaptureFrame(const struct darling_screen_capture_frame *frame, void *userData)
+-{
+-    struct darling_cg_window_capture_state *state = userData;
+-    pthread_mutex_lock(&state->mutex);
+-    if (!state->done && frame && frame->width && frame->height) {
+-        state->bytes = calloc((size_t) state->height * state->stride, 1);
+-        if (state->bytes && darling_screen_capture_convert_bgra(frame, state->bytes, state->stride, state->width, state->height) == 0)
+-            state->gotFrame = true;
+-        else {
+-            free(state->bytes);
+-            state->bytes = NULL;
+-        }
+-    }
+-    state->done = true;
+-    pthread_cond_broadcast(&state->cond);
+-    pthread_mutex_unlock(&state->mutex);
+-}
+-
+-static void darlingCGWindowCaptureError(int error, void *userData)
+-{
+-    struct darling_cg_window_capture_state *state = userData;
+-    (void) error;
+-    pthread_mutex_lock(&state->mutex);
+-    state->done = true;
+-    pthread_cond_broadcast(&state->cond);
+-    pthread_mutex_unlock(&state->mutex);
+-}
+-#endif
+-
+-static CGRect darlingWindowBoundsFromDescription(NSDictionary *description)
+-{
+-    NSDictionary *bounds = [description objectForKey: (NSString *) kCGWindowBounds];
+-    CGRect rect = CGRectZero;
+-    if ([bounds isKindOfClass: [NSDictionary class]])
+-        CGRectMakeWithDictionaryRepresentation((CFDictionaryRef) bounds, &rect);
+-    return rect;
+-}
+-
+ CGImageRef __nullable CGWindowListCreateImageFromArray(CGRect screenBounds,
+                                                        CFArrayRef windowArray,
+                                                        CGWindowImageOption imageOption)
+ {
+-    if (windowArray == NULL || CGRectIsNull(screenBounds) || CGRectIsEmpty(screenBounds))
+-        return NULL;
+-
+-    bool shouldBeOpaque = (imageOption & kCGWindowImageShouldBeOpaque) != 0;
+-    bool onlyShadows = (imageOption & kCGWindowImageOnlyShadows) != 0;
+-
+-    CGRect captureBounds = screenBounds;
+-    if (CGRectIsInfinite(captureBounds)) {
+-        CFArrayRef desc = CGWindowListCreateDescriptionFromArray(windowArray);
+-        CGRect unionRect = CGRectNull;
+-        if (desc) {
+-            for (CFIndex i = 0; i < CFArrayGetCount(desc); i++) {
+-                NSDictionary *d = (NSDictionary *) CFArrayGetValueAtIndex(desc, i);
+-                CGRect r = darlingWindowBoundsFromDescription(d);
+-                if (!CGRectIsEmpty(r))
+-                    unionRect = CGRectIsNull(unionRect) ? r : CGRectUnion(unionRect, r);
+-            }
+-            CFRelease(desc);
+-        }
+-        if (CGRectIsNull(unionRect) || CGRectIsEmpty(unionRect))
+-            captureBounds = CGDisplayBounds(CGMainDisplayID());
+-        else
+-            captureBounds = unionRect;
+-    }
+-
+-    size_t width = (size_t) ceil(captureBounds.size.width);
+-    size_t height = (size_t) ceil(captureBounds.size.height);
+-    if (width == 0 || height == 0)
++    if (windowArray == NULL || (!CGRectIsNull(screenBounds) && CGRectIsEmpty(screenBounds)))
+         return NULL;
+ 
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
+-    if (CFArrayGetCount(windowArray) != 0 && !onlyShadows) {
+-        struct darling_cg_window_capture_state state;
+-        struct darling_screen_capture_callbacks callbacks = {
+-            .frame = darlingCGWindowCaptureFrame,
+-            .error = darlingCGWindowCaptureError,
+-        };
+-        struct darling_screen_capture_stream *stream = NULL;
+-        CGImageRef image = NULL;
+-
+-        pthread_mutex_init(&state.mutex, NULL);
+-        pthread_cond_init(&state.cond, NULL);
+-        state.done = false;
+-        state.gotFrame = false;
+-        state.width = (uint32_t) width;
+-        state.height = (uint32_t) height;
+-        state.stride = ((state.width * 4 + 15u) & ~15u);
+-        state.bytes = NULL;
+-
+-        if (darling_screen_capture_open((int32_t) captureBounds.origin.x, (int32_t) captureBounds.origin.y,
+-                (uint32_t) width, (uint32_t) height, 0, darling_screen_capture_supports_hdr() ? 1 : 0,
+-                &callbacks, &state, &stream) == 0) {
+-            darling_screen_capture_start(stream, 1);
+-            pthread_mutex_lock(&state.mutex);
+-            for (int i = 0; i < 100 && !state.done; i++) {
+-                struct timespec ts;
+-                clock_gettime(CLOCK_REALTIME, &ts);
+-                ts.tv_nsec += 20 * 1000 * 1000;
+-                if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
+-                pthread_cond_timedwait(&state.cond, &state.mutex, &ts);
+-                pthread_mutex_unlock(&state.mutex);
+-                darling_screen_capture_wait(stream, 20);
+-                pthread_mutex_lock(&state.mutex);
+-            }
+-            pthread_mutex_unlock(&state.mutex);
+-            darling_screen_capture_close(stream);
+-        }
+-
+-        if (state.gotFrame && state.bytes) {
+-            /* True per-window isolated content is unavailable through the
+-             * ScreenCast portal; we composite visible screen pixels for the
+-             * selected windows' bounds in back-to-front order. Occluded regions
+-             * therefore reflect what was visible on screen at capture time. */
+-            CFArrayRef desc = CGWindowListCreateDescriptionFromArray(windowArray);
+-            size_t canvasStride = ((width * 4 + 15u) & ~15u);
+-            uint8_t *canvas = calloc(canvasStride * height, 1);
+-            if (canvas) {
+-                if (shouldBeOpaque)
+-                    memset(canvas, 0xff, canvasStride * height);
+-                if (desc) {
+-                    for (CFIndex i = CFArrayGetCount(desc) - 1; i >= 0; i--) {
+-                        NSDictionary *d = (NSDictionary *) CFArrayGetValueAtIndex(desc, i);
+-                        CGRect r = darlingWindowBoundsFromDescription(d);
+-                        CGRect inter = CGRectIntersection(r, captureBounds);
+-                        if (CGRectIsEmpty(inter))
+-                            continue;
+-                        int x0 = (int) floor(inter.origin.x - captureBounds.origin.x);
+-                        int y0 = (int) floor(inter.origin.y - captureBounds.origin.y);
+-                        int x1 = (int) ceil(inter.origin.x + inter.size.width - captureBounds.origin.x);
+-                        int y1 = (int) ceil(inter.origin.y + inter.size.height - captureBounds.origin.y);
+-                        if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
+-                        if (x1 > (int) width) x1 = (int) width;
+-                        if (y1 > (int) height) y1 = (int) height;
+-                        for (int y = y0; y < y1; y++) {
+-                            uint8_t *dst = canvas + (size_t) y * canvasStride + (size_t) x0 * 4;
+-                            uint8_t *src = state.bytes + (size_t) y * state.stride + (size_t) x0 * 4;
+-                            memcpy(dst, src, (size_t) (x1 - x0) * 4);
+-                            if (shouldBeOpaque)
+-                                for (int x = x0; x < x1; x++) canvas[(size_t) y * canvasStride + (size_t) x * 4 + 3] = 0xff;
+-                        }
+-                    }
+-                    CFRelease(desc);
+-                }
+-                CFDataRef data = CFDataCreate(NULL, canvas, (CFIndex)(canvasStride * height));
+-                CGDataProviderRef provider = CGDataProviderCreateWithCFData(data);
+-                CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+-                CGBitmapInfo info = shouldBeOpaque ? (kCGBitmapByteOrder32Little | kCGImageAlphaNoneSkipFirst)
+-                    : (kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst);
+-                image = CGImageCreate(width, height, 8, 32, canvasStride, space, info, provider, NULL, false, kCGRenderingIntentDefault);
+-                CGColorSpaceRelease(space);
+-                CGDataProviderRelease(provider);
+-                CFRelease(data);
+-                free(canvas);
+-            }
+-        }
+-        free(state.bytes);
+-        pthread_cond_destroy(&state.cond);
+-        pthread_mutex_destroy(&state.mutex);
+-        if (image)
++    bool opaque = (imageOption & kCGWindowImageShouldBeOpaque) != 0;
++    CGImageRef image = NULL;
++    size_t width, height;
++    if (CFArrayGetCount(windowArray) != 0 && (imageOption & kCGWindowImageOnlyShadows) == 0) {
++        // The connection has the windows one by one, as they lie over each other: a picture of the screen would show what covers them, and
++        // on Wayland nobody tells a program where its windows are.
++        // Test: tests/coregraphics-window-list-image.m
++        NSMutableArray<NSNumber *> *numbers = [NSMutableArray array];
++        for (CFIndex i = 0; i < CFArrayGetCount(windowArray); i++)
++            [numbers addObject: [NSNumber numberWithUnsignedInt: (CGWindowID) (uintptr_t) CFArrayGetValueAtIndex(windowArray, i)]];
++        image = [_CGSConnectionForID(CGSDefaultConnection)
++                createImageOfWindows: numbers
++                              inRect: screenBounds
++                             nominal: (imageOption & kCGWindowImageNominalResolution) != 0];
++        if (image == NULL || !opaque)
+             return image;
+-        return NULL;
++        width = CGImageGetWidth(image);
++        height = CGImageGetHeight(image);
++    } else {
++        // No windows, or only their shadows, which windows don't have here: nothing in the rectangle's size
++        if (CGRectIsNull(screenBounds))
++            return NULL;
++        CGSize size = CGRectIsInfinite(screenBounds) ? CGDisplayBounds(CGMainDisplayID()).size : screenBounds.size;
++        width = (size_t) ceil(size.width);
++        height = (size_t) ceil(size.height);
+     }
+-#else
+-    if (CFArrayGetCount(windowArray) != 0)
+-        return NULL;
+-#endif
+ 
+     CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+     CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, space,
+-                                                 shouldBeOpaque ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst);
++            kCGBitmapByteOrder32Little | (opaque ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst));
+     CGColorSpaceRelease(space);
+     if (context == NULL)
+-        return NULL;
+-    CGImageRef image = CGBitmapContextCreateImage(context);
++        return image;
++    if (opaque) {
++        // What is behind the windows is white then
++        CGContextSetRGBFillColor(context, 1, 1, 1, 1);
++        CGContextFillRect(context, CGRectMake(0, 0, width, height));
++    }
++    if (image != NULL) {
++        CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
++        CGImageRelease(image);
++    }
++    image = CGBitmapContextCreateImage(context);
+     CGContextRelease(context);
+     return image;
+ }
+@@ -926,47 +786,27 @@ CGImageRef __nullable CGWindowListCreateImage(CGRect screenBounds,
+                                               CGWindowID windowID,
+                                               CGWindowImageOption imageOption)
+ {
+-    // Prefer the pixels kept by a window of this process drawn with
+-    // -[CGSWindow drawImage:atPoint:]. The ScreenCast capture below is a
+-    // fallback for windows the process cannot read directly.
+-    if ((listOption & kCGWindowListOptionIncludingWindow) &&
++    // A window of this process also goes by the number of its native window
++    if ((listOption & kCGWindowListOptionIncludingWindow) && !(imageOption & kCGWindowImageOnlyShadows) &&
+         !(listOption & (kCGWindowListOptionOnScreenAboveWindow | kCGWindowListOptionOnScreenBelowWindow))) {
+         CGSWindow *window = copyCGSWindowForNumber(windowID);
+         if (window != nil) {
+-            CGImageRef image = [window copyContentsImage];
++            const void *number = (const void *) (uintptr_t) [window windowId];
++            CFArrayRef one = CFArrayCreate(NULL, &number, 1, NULL);
++            CGImageRef image = CGWindowListCreateImageFromArray(screenBounds, one, imageOption);
++            CFRelease(one);
+             [window release];
+-            if (image != NULL) {
+-                if (CGRectIsNull(screenBounds) || CGRectIsInfinite(screenBounds))
+-                    return image;
+-
+-                // Bounds are in global coordinates: the part of the window they select
+-                CGRect frame;
+-                CGImageRef cropped = NULL;
+-                CGSWindow *again = copyCGSWindowForNumber(windowID);
+-                if (again != nil && [again getRect: &frame] == kCGSErrorSuccess) {
+-                    CGRect part = CGRectOffset(screenBounds, -frame.origin.x, -frame.origin.y);
+-                    cropped = CGImageCreateWithImageInRect(image, part);
+-                }
+-                [again release];
+-                CGImageRelease(image);
+-                return cropped;
+-            }
++            return image;
+         }
+     }
+ 
+-#if defined(HAVE_PIPEWIRE) && HAVE_PIPEWIRE
+-    {
+-        CFArrayRef windows = CGWindowListCreate(listOption, windowID);
+-        CGImageRef image = NULL;
+-        if (windows != NULL) {
+-            image = CGWindowListCreateImageFromArray(screenBounds, windows, imageOption);
+-            CFRelease(windows);
+-        }
+-        return image;
++    CFArrayRef windows = CGWindowListCreate(listOption, windowID);
++    CGImageRef image = NULL;
++    if (windows != NULL) {
++        image = CGWindowListCreateImageFromArray(screenBounds, windows, imageOption);
++        CFRelease(windows);
+     }
+-#else
+-    return NULL;
+-#endif
++    return image;
+ }
+ 
+ CGError _CGSWindowDrawImage(CGSConnectionID cid, CGSWindowID wid, CGImageRef image, CGPoint origin)
+diff --git a/CoreGraphics/Wayland.backend/CGSConnectionWayland.m b/CoreGraphics/Wayland.backend/CGSConnectionWayland.m
+index 637c77b7..551c5cff 100644
+--- a/CoreGraphics/Wayland.backend/CGSConnectionWayland.m
++++ b/CoreGraphics/Wayland.backend/CGSConnectionWayland.m
+@@ -2628,8 +2628,8 @@ static NSInteger compareWindowListOrder(id a, id b, void *context) {
+         [description setObject: [NSNumber numberWithBool: [window isShown]] forKey: (NSString *) kCGWindowIsOnscreen];
+         [description setObject: [NSNumber numberWithInt: kCGBackingStoreBuffered]
+                         forKey: (NSString *) kCGWindowStoreType];
+-        // Capturing windows is not supported, so no window can be read.
+-        [description setObject: [NSNumber numberWithInt: kCGWindowSharingNone]
++        // Only this process's windows are listed, and it has their pictures (-createImageOfWindows:inRect:nominal:).
++        [description setObject: [NSNumber numberWithInt: kCGWindowSharingReadOnly]
+                         forKey: (NSString *) kCGWindowSharingState];
+         [description setObject: [NSNumber numberWithLongLong: (long long) bounds.size.width * bounds.size.height * 4]
+                         forKey: (NSString *) kCGWindowMemoryUsage];
+diff --git a/CoreGraphics/Wayland.backend/CGSWindowWaylandPresent.m b/CoreGraphics/Wayland.backend/CGSWindowWaylandPresent.m
+index 9048175c..f5bdb7b0 100644
+--- a/CoreGraphics/Wayland.backend/CGSWindowWaylandPresent.m
++++ b/CoreGraphics/Wayland.backend/CGSWindowWaylandPresent.m
+@@ -181,6 +181,31 @@ static void discardBuffer(CGSConnectionWayland *connection, struct CGSWaylandPre
+     _uiBackingDamage = CGRectNull;
+ }
+ 
++// The window's own picture: the backing the UI layer has it show, or what was drawn into it. None while a GL surface lies over the
++// window, since what that shows stays with the driver and the rest alone would be a wrong picture.
++- (CGImageRef) copyContentsImage {
++    @synchronized (_surfaces) {
++        if ([_surfaces count] != 0)
++            return NULL;
++    }
++    if (_uiBackingBytes == NULL)
++        return [super copyContentsImage];
++
++    CGImageRef image = NULL;
++    CFDataRef copy = CFDataCreate(NULL, _uiBackingBytes, (CFIndex) (_uiBackingRowBytes * _uiBackingHeight));
++    CGDataProviderRef provider = copy != NULL ? CGDataProviderCreateWithCFData(copy) : NULL;
++    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++    if (provider != NULL)
++        image = CGImageCreate(_uiBackingWidth, _uiBackingHeight, 8, 32, _uiBackingRowBytes, space,
++                              kCGBitmapByteOrder32Little | (_uiBackingOpaque ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst),
++                              provider, NULL, false, kCGRenderingIntentDefault);
++    CGColorSpaceRelease(space);
++    CGDataProviderRelease(provider);
++    if (copy != NULL)
++        CFRelease(copy);
++    return image;
++}
++
+ - (void) toplevelConfigureApplied {
+     if (!_ui)
+         return;
+diff --git a/CoreGraphics/X11.backend/CGSConnectionX11.m b/CoreGraphics/X11.backend/CGSConnectionX11.m
+index 504d463b..d0689246 100644
+--- a/CoreGraphics/X11.backend/CGSConnectionX11.m
++++ b/CoreGraphics/X11.backend/CGSConnectionX11.m
+@@ -16,6 +16,7 @@
+  You should have received a copy of the GNU General Public License
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
++#include <libkern/OSByteOrder.h>
+ #import "CGSConnectionX11.h"
+ #import "CGSWindowX11.h"
+ #import "X11DockSupport.h"
+@@ -744,22 +745,161 @@ static double windowOpacity(Display* display, Window window)
+ struct WindowListQuery {
+ 	CGSConnectionX11* connection;
+ 	NSMutableArray<NSDictionary*>* descriptions;
++	NSMutableArray<NSNumber*>* natives; // their X windows, or nil when nobody asks
+ };
+ 
+ static void queryWindowList(void* context)
+ {
+ 	struct WindowListQuery* query = (struct WindowListQuery*) context;
+-	[query->connection _addWindowDescriptionsTo: query->descriptions];
++	[query->connection _addWindowDescriptionsTo: query->descriptions natives: query->natives];
+ }
+ 
+ -(NSArray<NSDictionary*>*) copyWindowDescriptions
+ {
+-	struct WindowListQuery query = { self, [[NSMutableArray alloc] init] };
++	struct WindowListQuery query = { self, [[NSMutableArray alloc] init], nil };
+ 	withBadWindowIgnored(_display, YES, queryWindowList, &query); // YES: errors of earlier requests are still reported
+ 	return query.descriptions;
+ }
+ 
+--(void) _addWindowDescriptionsTo:(NSMutableArray<NSDictionary*>*) result
++// A window can go, or move off the screen, before its picture is taken (BadMatch, BadDrawable).
++static int ignoreAnyError(Display* display, XErrorEvent* errorEvent)
++{
++	return 0;
++}
++
++static int shiftOfMask(unsigned long mask)
++{
++	return mask != 0 ? __builtin_ctzl(mask) : 0;
++}
++
++// Copies what the window shows of the part of the screen (x, y, width, height in pixels of the root window) into the canvas, 32 bits a
++// pixel, blue first, which covers that part.
++static BOOL copyWindowPixels(Display* display, Window window, int x, int y, int width, int height, uint32_t* canvas)
++{
++	Window root = DefaultRootWindow(display), ignored;
++	XWindowAttributes attributes, screen;
++	int left, top;
++	if (!XGetWindowAttributes(display, window, &attributes) || attributes.map_state != IsViewable || !XGetWindowAttributes(display, root, &screen) ||
++		!XTranslateCoordinates(display, window, root, 0, 0, &left, &top, &ignored))
++		return NO;
++	// XGetImage takes only what lies on the screen.
++	int x0 = MAX(MAX(left, x), 0), x1 = MIN(MIN(left + attributes.width, x + width), screen.width);
++	int y0 = MAX(MAX(top, y), 0), y1 = MIN(MIN(top + attributes.height, y + height), screen.height);
++	if (x1 <= x0 || y1 <= y0)
++		return NO;
++	
++	XImage* image = XGetImage(display, window, x0 - left, y0 - top, x1 - x0, y1 - y0, AllPlanes, ZPixmap);
++	if (image == NULL)
++		return NO;
++	
++	int red = shiftOfMask(image->red_mask), green = shiftOfMask(image->green_mask), blue = shiftOfMask(image->blue_mask);
++	BOOL known = image->bits_per_pixel == 32 && image->red_mask >> red == 0xFF && image->green_mask >> green == 0xFF && image->blue_mask >> blue == 0xFF;
++	BOOL swapped = image->byte_order != LSBFirst;
++	BOOL hasAlpha = attributes.depth == 32;
++	for (int row = 0; known && row < y1 - y0; row++)
++	{
++		const uint32_t* from = (const uint32_t*) (image->data + (size_t) row * image->bytes_per_line);
++		uint32_t* to = canvas + (size_t) (y0 - y + row) * width + (x0 - x);
++		for (int i = 0; i < x1 - x0; i++)
++		{
++			uint32_t p = swapped ? OSSwapInt32(from[i]) : from[i];
++			uint32_t r = (p >> red) & 0xFF, g = (p >> green) & 0xFF, b = (p >> blue) & 0xFF, a = hasAlpha ? p >> 24 : 0xFF;
++			// what a window lets through is premultiplied, as X compositors expect it
++			uint32_t under = to[i], rest = 255 - a;
++			#define OVER(value, shift) MIN((value) + (((under >> (shift)) & 0xFF) * rest + 127) / 255, 255u)
++			to[i] = a == 0xFF ? 0xFF000000u | r << 16 | g << 8 | b : OVER(a, 24) << 24 | OVER(r, 16) << 16 | OVER(g, 8) << 8 | OVER(b, 0);
++			#undef OVER
++		}
++	}
++	XDestroyImage(image);
++	return known;
++}
++
++static void releaseCanvas(void* info, const void* data, size_t size)
++{
++	free((void*) data);
++}
++
++-(CGImageRef) createImageOfWindows:(NSArray<NSNumber*>*)numbers inRect:(CGRect)rect nominal:(BOOL)nominal
++{
++	// A window that keeps its contents has them whether it is covered, hidden or neither
++	if ([numbers count] == 1)
++	{
++		CGImageRef kept = [super createImageOfWindows: numbers inRect: rect nominal: nominal];
++		if (kept != NULL)
++			return kept;
++	}
++
++	struct WindowListQuery query = { self, [[NSMutableArray alloc] init], [[NSMutableArray alloc] init] };
++	withBadWindowIgnored(_display, YES, queryWindowList, &query);
++	NSArray<NSDictionary*>* descriptions = [query.descriptions autorelease];
++	NSArray<NSNumber*>* natives = [query.natives autorelease];
++	NSMutableIndexSet* chosen = [NSMutableIndexSet indexSet];
++	BOOL whole = CGRectIsNull(rect);
++	for (NSUInteger i = 0; i < [descriptions count]; i++)
++	{
++		NSDictionary* description = [descriptions objectAtIndex: i];
++		CGRect bounds;
++		if (![numbers containsObject: [description objectForKey: (NSString*) kCGWindowNumber]] ||
++			!CGRectMakeWithDictionaryRepresentation((CFDictionaryRef) [description objectForKey: (NSString*) kCGWindowBounds], &bounds))
++			continue;
++		[chosen addIndex: i];
++		if (whole)
++			rect = CGRectUnion(rect, bounds);
++	}
++	
++	if ([chosen count] == 0 || CGRectIsNull(rect))
++		return NULL;
++
++	CGFloat scale = _primaryScale > 0 ? _primaryScale : 1;
++	X11Frame primary = [self _primaryRoot];
++	CGRect everything = CGRectMake(-primary.x / scale, -primary.y / scale, DisplayWidth(_display, DefaultScreen(_display)) / scale,
++		DisplayHeight(_display, DefaultScreen(_display)) / scale);
++	if (CGRectIsInfinite(rect))
++		rect = everything;
++	int x = (int) floor(rect.origin.x * scale) + primary.x, y = (int) floor(rect.origin.y * scale) + primary.y;
++	double width = ceil(rect.size.width * scale), height = ceil(rect.size.height * scale);
++	if (!(width >= 1 && height >= 1 && width <= 32767 && height <= 32767))
++		return NULL;
++	uint32_t* canvas = calloc((size_t) width * (size_t) height, sizeof(uint32_t));
++	if (canvas == NULL)
++		return NULL;
++
++	BOOL any = NO;
++	XSync(_display, False);
++	XErrorHandler previousHandler = XSetErrorHandler(ignoreAnyError);
++	for (NSUInteger i = [chosen lastIndex]; i != NSNotFound; i = [chosen indexLessThanIndex: i]) // back to front
++		any |= copyWindowPixels(_display, (Window) [[natives objectAtIndex: i] unsignedLongValue], x, y, (int) width, (int) height, canvas);
++	XSync(_display, False);
++	XSetErrorHandler(previousHandler);
++	if (!any)
++	{
++		free(canvas);
++		return NULL;
++	}
++
++	CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, canvas, (size_t) width * (size_t) height * 4, releaseCanvas);
++	CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++	CGImageRef image = CGImageCreate(width, height, 8, 32, (size_t) width * 4, space, kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst,
++		provider, NULL, false, kCGRenderingIntentDefault);
++	CGDataProviderRelease(provider);
++	if (nominal && scale > 1 && image != NULL)
++	{
++		CGContextRef context = CGBitmapContextCreate(NULL, ceil(rect.size.width), ceil(rect.size.height), 8, 0, space,
++			kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedFirst);
++		if (context != NULL)
++		{
++			CGContextDrawImage(context, CGRectMake(0, 0, width / scale, height / scale), image);
++			CGImageRelease(image);
++			image = CGBitmapContextCreateImage(context);
++			CGContextRelease(context);
++		}
++	}
++	CGColorSpaceRelease(space);
++	return image;
++}
++
++-(void) _addWindowDescriptionsTo:(NSMutableArray<NSDictionary*>*) result natives:(NSMutableArray<NSNumber*>*) natives
+ {
+ 	Window root = DefaultRootWindow(_display), rootReturn, parentReturn, *children = NULL;
+ 	unsigned int count = 0;
+@@ -791,7 +931,8 @@ static void queryWindowList(void* context)
+ 			continue;
+ 
+ 		X11Point origin = X11CGPointFromRoot(primary, (X11Point){x, y});
+-		CGRect bounds = CGRectMake(origin.x, origin.y, attributes.width, attributes.height);
++		CGFloat scale = _primaryScale > 0 ? _primaryScale : 1; // the bounds are in points
++		CGRect bounds = CGRectMake(origin.x / scale, origin.y / scale, attributes.width / scale, attributes.height / scale);
+ 		CFDictionaryRef boundsDictionary = CGRectCreateDictionaryRepresentation(bounds);
+ 		BOOL own = owner == self_pid;
+ 
+@@ -813,8 +954,7 @@ static void queryWindowList(void* context)
+ 		[description setObject: [NSNumber numberWithDouble: windowOpacity(_display, client)] forKey: (NSString*) kCGWindowAlpha];
+ 		[description setObject: [NSNumber numberWithBool: attributes.map_state == IsViewable] forKey: (NSString*) kCGWindowIsOnscreen];
+ 		[description setObject: [NSNumber numberWithInt: kCGBackingStoreBuffered] forKey: (NSString*) kCGWindowStoreType];
+-		// Capturing windows is not supported, so no window can be read.
+-		[description setObject: [NSNumber numberWithInt: kCGWindowSharingNone] forKey: (NSString*) kCGWindowSharingState];
++		[description setObject: [NSNumber numberWithInt: kCGWindowSharingReadOnly] forKey: (NSString*) kCGWindowSharingState];
+ 		[description setObject: [NSNumber numberWithLongLong: (long long) attributes.width * attributes.height * 4]
+ 			forKey: (NSString*) kCGWindowMemoryUsage];
+ 		if (boundsDictionary != NULL)
+@@ -844,6 +984,7 @@ static void queryWindowList(void* context)
+ 		}
+ 
+ 		[result addObject: description];
++		[natives addObject: [NSNumber numberWithUnsignedLong: client]];
+ 	}
+ 
+ 	if (children != NULL)
+diff --git a/CoreGraphics/include/CoreGraphics/CGSConnection.h b/CoreGraphics/include/CoreGraphics/CGSConnection.h
+index d9e5ff0e..85797f3c 100644
+--- a/CoreGraphics/include/CoreGraphics/CGSConnection.h
++++ b/CoreGraphics/include/CoreGraphics/CGSConnection.h
+@@ -95,6 +95,12 @@
+ // windows carry kCGWindowName. The default implementation knows no windows.
+ -(NSArray<NSDictionary*>*) copyWindowDescriptions;
+ 
++// What the windows with these numbers (CGWindowID) show, laid over each other as they lie on the screen, on nothing. The rectangle is
++// in the coordinates of kCGWindowBounds; CGRectNull takes the one around the windows. nominal: one pixel for each point, whatever the
++// screen has. A window whose contents can't be read is left out; NULL when that leaves none. The default implementation has the windows of
++// this process that keep their contents (-[CGSWindow copyContentsImage]).
++-(CGImageRef) createImageOfWindows:(NSArray<NSNumber*>*)numbers inRect:(CGRect)rect nominal:(BOOL)nominal;
++
+ // Mouse location in CG coordinates, i.e. relative to the upper left corner
+ -(CGPoint) mouseLocation;
+ 
+diff --git a/tests/coregraphics-window-list-image.m b/tests/coregraphics-window-list-image.m
+new file mode 100644
+index 00000000..5e585239
+--- /dev/null
++++ b/tests/coregraphics-window-list-image.m
+@@ -0,0 +1,150 @@
++/*
++ * CGWindowListCreateImage and CGWindowListCreateImageFromArray give what windows show; kCGWindowBounds is in points. Screenshot tools and
++ * window pickers ask for that. Before, there was a picture only of windows without an AppKit window, or through the desktop's portal.
++ * On Wayland a program doesn't learn where its windows are, so there the picture of the whole screen is only searched for the window.
++ *
++ * Build and run: clang -framework AppKit -framework CoreGraphics coregraphics-window-list-image.m
++ */
++// CFLAGS: -framework AppKit -framework CoreGraphics
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++extern CGImageRef CGWindowListCreateImage(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption);
++extern CGImageRef CGWindowListCreateImageFromArray(CGRect, CFArrayRef, CGWindowImageOption);
++
++static int failures;
++static void expect(const char *what, BOOL good) {
++    printf("%s %s\n", good ? "ok" : "FAIL", what);
++    failures += !good;
++}
++
++@interface Halves : NSView
++@end
++@implementation Halves
++- (void) drawRect: (NSRect) dirty {
++    NSRect b = [self bounds];
++    [[NSColor colorWithDeviceRed: 1 green: 0 blue: 0 alpha: 1] set];
++    NSRectFill(NSMakeRect(0, 0, b.size.width / 2, b.size.height));
++    [[NSColor colorWithDeviceRed: 0 green: 0 blue: 1 alpha: 1] set];
++    NSRectFill(NSMakeRect(b.size.width / 2, 0, b.size.width / 2, b.size.height));
++}
++@end
++
++// Is the place, in parts of the picture's size from the upper left corner, of this colour?
++static BOOL shows(CGImageRef image, double x, double y, int r, int g, int b) {
++    size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
++    unsigned char *data = calloc(w * h, 4);
++    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++    CGContextRef c = CGBitmapContextCreate(data, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast);
++    CGContextDrawImage(c, CGRectMake(0, 0, w, h), image);
++    const unsigned char *p = data + ((size_t) (y * h) * w + (size_t) (x * w)) * 4;
++    BOOL good = abs(p[0] - r) < 40 && abs(p[1] - g) < 40 && abs(p[2] - b) < 40;
++    if (!good)
++        printf("at %.2f %.2f: %d %d %d %d\n", x, y, p[0], p[1], p[2], p[3]);
++    CGContextRelease(c);
++    CGColorSpaceRelease(space);
++    free(data);
++    return good;
++}
++
++// Is somewhere in the picture a red point with a blue one beside it?
++static BOOL showsHalves(CGImageRef image) {
++    size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
++    unsigned char *data = calloc(w * h, 4);
++    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
++    CGContextRef c = CGBitmapContextCreate(data, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast);
++    CGContextDrawImage(c, CGRectMake(0, 0, w, h), image);
++    BOOL found = NO;
++    for (size_t i = 0; i + 4 < w * h && !found; i++) {
++        const unsigned char *p = data + i * 4, *q = p + 16;
++        found = p[0] > 215 && p[1] < 40 && p[2] < 40 && q[0] < 40 && q[1] < 40 && q[2] > 215;
++    }
++    CGContextRelease(c);
++    CGColorSpaceRelease(space);
++    free(data);
++    return found;
++}
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular];
++        [NSApp finishLaunching];
++        NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 120, 200, 100) styleMask: NSWindowStyleMaskBorderless
++                                                         backing: NSBackingStoreBuffered defer: NO];
++        [window setContentView: [[[Halves alloc] init] autorelease]];
++        [window orderFrontRegardless];
++        [window display];
++        [NSApp nextEventMatchingMask: 0 untilDate: nil inMode: NSDefaultRunLoopMode dequeue: NO];
++        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 1]];
++
++        CGWindowID number = (CGWindowID) [window windowNumber];
++        double scale = [window backingScaleFactor];
++        NSArray *list = [(NSArray *) CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, number) autorelease];
++        CGRect bounds = CGRectZero;
++        CGRectMakeWithDictionaryRepresentation((CFDictionaryRef) [[list lastObject] objectForKey: (id) kCGWindowBounds], &bounds);
++        expect("the window list gives its size in points", [list count] == 1 && bounds.size.width == 200 && bounds.size.height == 100);
++        CGFloat top = [[[NSScreen screens] objectAtIndex: 0] frame].size.height;
++        expect("and its place from the screen's top", bounds.origin.x == 100 && bounds.origin.y == top - 220);
++
++        CGImageRef image = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, number, kCGWindowImageBoundsIgnoreFraming);
++        expect("there is a picture", image != NULL);
++        if (image != NULL) {
++            expect("with the screen's pixels", CGImageGetWidth(image) == 200 * scale && CGImageGetHeight(image) == 100 * scale);
++            expect("red on the left", shows(image, 0.25, 0.5, 255, 0, 0));
++            expect("blue on the right", shows(image, 0.75, 0.5, 0, 0, 255));
++            CGImageRelease(image);
++        }
++        image = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, number, kCGWindowImageNominalResolution);
++        expect("one pixel for each point when asked", image != NULL && CGImageGetWidth(image) == 200 && shows(image, 0.75, 0.5, 0, 0, 255));
++        CGImageRelease(image);
++
++        const void *one[] = {(const void *) (uintptr_t) number};
++        CFArrayRef array = CFArrayCreate(NULL, one, 1, NULL);
++        // from 50 points left of the window to its middle
++        image = CGWindowListCreateImageFromArray(CGRectMake(bounds.origin.x - 50, bounds.origin.y, 150, 100), array, kCGWindowImageDefault);
++        expect("a part of the screen", image != NULL && CGImageGetWidth(image) == 150 * scale);
++        if (image != NULL) {
++            expect("nothing beside the window", shows(image, 0.1, 0.5, 0, 0, 0));
++            expect("the window's left half", shows(image, 0.6, 0.5, 255, 0, 0));
++            CGImageRelease(image);
++        }
++        CFRelease(array);
++        image = CGWindowListCreateImage(CGRectInfinite, kCGWindowListOptionOnScreenOnly, kCGNullWindowID, kCGWindowImageDefault);
++        CGSize screen = [[[NSScreen screens] objectAtIndex: 0] frame].size;
++        BOOL wayland = getenv("WAYLAND_DISPLAY") != NULL && getenv("WAYLAND_DISPLAY")[0] != 0;
++        if (image == NULL && wayland)
++            printf("not checked: the whole screen, which this compositor gives no program\n");
++        else
++            expect("the whole screen", image != NULL && CGImageGetWidth(image) >= screen.width * scale && (wayland ? showsHalves(image) :
++                  shows(image, (bounds.origin.x + 50) / screen.width, (bounds.origin.y + 50) / screen.height, 255, 0, 0)));
++        CGImageRelease(image);
++
++        // Covered by another window, the picture is still the window's own.
++        NSWindow *above = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 120, 200, 100) styleMask: NSWindowStyleMaskBorderless
++                                                        backing: NSBackingStoreBuffered defer: NO];
++        [above setBackgroundColor: [NSColor colorWithDeviceRed: 0 green: 1 blue: 0 alpha: 1]];
++        [above setLevel: NSFloatingWindowLevel];
++        [above orderFrontRegardless];
++        [above display];
++        [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 1]];
++        CGWindowID numbers[] = {number, (CGWindowID) [above windowNumber]};
++        image = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, numbers[1], kCGWindowImageDefault);
++        expect("the window above", image != NULL && shows(image, 0.25, 0.5, 0, 255, 0));
++        CGImageRelease(image);
++        const void *both[] = {(const void *) (uintptr_t) numbers[0], (const void *) (uintptr_t) numbers[1]};
++        array = CFArrayCreate(NULL, both, 2, NULL);
++        image = CGWindowListCreateImageFromArray(CGRectNull, array, kCGWindowImageDefault);
++        expect("both, the front one in front", image != NULL && shows(image, 0.25, 0.5, 0, 255, 0));
++        CGImageRelease(image);
++        CFRelease(array);
++        if (wayland) { // an X server without a compositor keeps nothing of what is covered
++            image = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, numbers[0], kCGWindowImageDefault);
++            expect("the covered one by itself", image != NULL && shows(image, 0.25, 0.5, 255, 0, 0) && shows(image, 0.75, 0.5, 0, 0, 255));
++            CGImageRelease(image);
++        }
++        expect("nothing for a window that isn't there", CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, 987654, 0) == NULL);
++    }
++    printf("%s\n", failures ? "FAILED" : "ALL PASSED");
++    return failures != 0;
++}

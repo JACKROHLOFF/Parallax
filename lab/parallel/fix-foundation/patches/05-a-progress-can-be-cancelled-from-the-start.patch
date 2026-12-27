@@ -1,0 +1,26 @@
+A progress can be cancelled from the start
+
+NSProgress cancellable is YES until it is set (public reference; macOS 27.3.1, compat/calls); Cancel buttons that follow it stayed grey.
+resignCurrent of a progress that isn't current raises NSInvalidArgumentException.
+
+diff --git a/src/external/foundation/src/NSProgress.m b/src/external/foundation/src/NSProgress.m
+index c2bba2535..b04502864 100644
+--- a/src/external/foundation/src/NSProgress.m
++++ b/src/external/foundation/src/NSProgress.m
+@@ -272,6 +272,7 @@ static NSObject *progressTreeLock;
+     }
+ 
+     _children = [NSMutableSet new];
++    _cancellable = YES; // the documented start value (macOS 27.3.1, compat/calls)
+     _selfFraction = fraction(0, 0);
+     // The child fraction's units are irrelevant as long as the total is non-zero.
+     _childFraction = fraction(0, 1);
+@@ -332,7 +333,7 @@ static NSObject *progressTreeLock;
+     NSMutableDictionary *threadDictionary = [[NSThread currentThread] threadDictionary];
+     _NSProgressCurrentEntry *entry = [threadDictionary objectForKey: NSProgressCurrentKey];
+     if (!entry || entry->_progress != self) {
+-        [NSException raise: NSInternalInconsistencyException format: @"This NSProgress is not the current progress on this thread"];
++        [NSException raise: NSInvalidArgumentException format: @"This NSProgress is not the current progress on this thread"];
+     }
+ 
+     if (!entry->_childAttached) {

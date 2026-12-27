@@ -1,0 +1,873 @@
+--- a/src/external/cocotron/AppKit/NSSharingService.m
++++ b/src/external/cocotron/AppKit/NSSharingService.m
+@@ -1,4 +1,6 @@
+ #import <AppKit/NSSharingService.h>
++#import "NSSharingServiceDesktop.h"
++#import <AppKit/NSImage.h>
+ #import <AppKit/NSMenu.h>
+ #import <AppKit/NSMenuItem.h>
+ #import <AppKit/NSPrivateConstants.h>
+@@ -37,11 +39,35 @@
+ @implementation NSSharingService
+ 
+ + (NSArray<NSSharingService *> *) sharingServicesForItems: (NSArray *) items {
+-    return [NSArray array];
++    NSMutableArray *services = [NSMutableArray array];
++
++#if __BLOCKS__
++    for (NSString *name in _NSSharingDesktopNamesForItems(items))
++        [services addObject: [self sharingServiceNamed: name]];
++#endif /* __BLOCKS__ */
++    return services;
+ }
+ 
++// A service that Darling knows is given also when it can do nothing here (Messages): macOS gives those of a Mac
++// without an account too, and -canPerformWithItems: says so.
+ + (NSSharingService *) sharingServiceNamed: (NSSharingServiceName) serviceName {
++#if __BLOCKS__
++    NSString *title = _NSSharingDesktopTitle(serviceName);
++    NSImage *image;
++    NSSharingService *service;
++
++    if (title == nil)
++        return nil;
++    image = [[[NSImage imageWithSystemSymbolName: _NSSharingDesktopSymbol(serviceName) accessibilityDescription: title] copy] autorelease];
++    if (image == nil)
++        image = [[[NSImage imageNamed: NSImageNameShareTemplate] copy] autorelease];
++    [image setSize: NSMakeSize(16, 16)];
++    service = [[[NSSharingService alloc] initWithTitle: title image: image alternateImage: nil handler: nil] autorelease];
++    NS_EXTRA(NSSharingService, service)->_name = [serviceName copy];
++    return service;
++#else
+     return nil;
++#endif /* __BLOCKS__ */
+ }
+ 
+ #if __BLOCKS__
+@@ -62,6 +88,9 @@
+     [NS_EXTRA(NSSharingService, self)->_alternateImage release];
+     [NS_EXTRA(NSSharingService, self)->_menuItemTitle release];
+     [NS_EXTRA(NSSharingService, self)->_handler release];
++    [NS_EXTRA(NSSharingService, self)->_name release];
++    [NS_EXTRA(NSSharingService, self)->_recipients release];
++    [NS_EXTRA(NSSharingService, self)->_subject release];
+     NS_EXTRA_FREE(NSSharingService, self);
+     [super dealloc];
+ }
+@@ -78,8 +107,11 @@
+     return NS_EXTRA(NSSharingService, self)->_alternateImage;
+ }
+ 
++// The title until another one is set; nil goes back to it (macOS 26).
+ - (NSString *) menuItemTitle {
+-    return NS_EXTRA(NSSharingService, self)->_menuItemTitle;
++    NSString *title = NS_EXTRA(NSSharingService, self)->_menuItemTitle;
++
++    return title != nil ? title : NS_EXTRA(NSSharingService, self)->_title;
+ }
+ 
+ - (void) setMenuItemTitle: (NSString *) title {
+@@ -96,15 +128,58 @@
+     NS_EXTRA(NSSharingService, self)->_delegate = delegate;
+ }
+ 
+-// Only a service created with a handler can perform; the built-in services
+-// are not available.
++- (NSArray *) recipients {
++    return NS_EXTRA(NSSharingService, self)->_recipients;
++}
++
++- (void) setRecipients: (NSArray *) recipients {
++    recipients = [recipients copy];
++    [NS_EXTRA(NSSharingService, self)->_recipients release];
++    NS_EXTRA(NSSharingService, self)->_recipients = recipients;
++}
++
++- (NSString *) subject {
++    return NS_EXTRA(NSSharingService, self)->_subject;
++}
++
++- (void) setSubject: (NSString *) subject {
++    subject = [subject copy];
++    [NS_EXTRA(NSSharingService, self)->_subject release];
++    NS_EXTRA(NSSharingService, self)->_subject = subject;
++}
++
++// These four tell what a social network made of a post. No service here does.
++- (NSString *) messageBody {
++    return nil;
++}
++
++- (NSURL *) permanentLink {
++    return nil;
++}
++
++- (NSString *) accountName {
++    return nil;
++}
++
++- (NSArray *) attachmentFileURLs {
++    return nil;
++}
++
++// A service with a handler takes everything but nil (macOS 26).
+ - (BOOL) canPerformWithItems: (NSArray *) items {
++    if (items == nil)
++        return NO;
++#if __BLOCKS__
++    if (NS_EXTRA(NSSharingService, self)->_name != nil)
++        return _NSSharingDesktopCanPerform(NS_EXTRA(NSSharingService, self)->_name, items);
++#endif /* __BLOCKS__ */
+     return NS_EXTRA(NSSharingService, self)->_handler != nil;
+ }
+ 
+ // The delegate hears willShareItems: before the handler runs and didShareItems:
+ // after it, for an empty array too. A handler cannot report a failure, so
+-// didFailToShareItems:error: is never sent. The calls are made before this
++// didFailToShareItems:error: is only sent by a built-in service, whose answer comes later,
++// when the desktop has the items or the person has said no. The calls are made before this
+ // returns: macOS 10.14.4 x86_64 and 26.7.3 x86_64 (tier 2) logged will, handler and
+ // did before -performWithItems: and the menu action that calls it returned.
+ - (void) performWithItems: (NSArray *) items {
+@@ -112,13 +187,27 @@
+     void (^handler)(void) = NS_EXTRA(NSSharingService, self)->_handler;
+     id <NSSharingServiceDelegate> delegate = NS_EXTRA(NSSharingService, self)->_delegate;
+ 
+-    if (handler == nil)
++    NSString *name = NS_EXTRA(NSSharingService, self)->_name;
++
++    if (items == nil || (handler == nil && name == nil))
+         return;
+     // The handler or a delegate method may release the service or the delegate.
+     [self retain];
+     [delegate retain];
+     if ([delegate respondsToSelector: @selector(sharingService:willShareItems:)])
+         [delegate sharingService: self willShareItems: items];
++    if (name != nil) {
++        // The block keeps the service, the delegate and the items until the desktop has answered.
++        _NSSharingDesktopPerform(self, name, items, ^(NSError *error) {
++            if (error == nil && [delegate respondsToSelector: @selector(sharingService:didShareItems:)])
++                [delegate sharingService: self didShareItems: items];
++            else if (error != nil && [delegate respondsToSelector: @selector(sharingService:didFailToShareItems:error:)])
++                [delegate sharingService: self didFailToShareItems: items error: error];
++        });
++        [delegate autorelease];
++        [self autorelease];
++        return;
++    }
+     handler();
+     if ([delegate respondsToSelector: @selector(sharingService:didShareItems:)])
+         [delegate sharingService: self didShareItems: items];
+@@ -172,7 +261,7 @@
+ }
+ 
+ // What the picker lists: the services proposed for the items, which the
+-// delegate may remove from, add to or reorder. Darling proposes none itself.
++// delegate may remove from, add to or reorder.
+ - (NSArray *) _servicesToList {
+     NSArray *items = NS_EXTRA(NSSharingServicePicker, self)->_items;
+     id <NSSharingServicePickerDelegate> delegate = NS_EXTRA(NSSharingServicePicker, self)->_delegate;
+@@ -202,6 +291,7 @@
+                                      keyEquivalent: @""];
+ 
+         [entry setTarget: self];
++        [entry setImage: [service image]];
+         [entry setRepresentedObject: service];
+     }
+ }
+@@ -213,7 +303,7 @@
+ }
+ 
+ // A menu item for the application's own menus that offers what the picker would, in a submenu that is made anew each time
+-// it opens. The item keeps the picker. Darling proposes no services itself: with none, the submenu says so.
++// it opens. The item keeps the picker. With no services, the submenu says so.
+ // Public reference: NSSharingServicePicker standardShareMenuItem (macOS 13); the submenu is Darling's way to show the choice.
+ // Test: tests/appkit-standard-share-menu-item.m
+ - (NSMenuItem *) standardShareMenuItem {
+--- /dev/null
++++ b/src/external/cocotron/AppKit/NSSharingServiceDesktop.m
+@@ -0,0 +1,421 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// The old compiler of the ppc slice has no blocks; there are no built-in services there.
++#if __BLOCKS__
++#import "NSSharingServiceDesktop.h"
++#import <AppKit/AppKit.h>
++#include <fcntl.h>
++#include <stdlib.h>
++#include <svc_share.h>
++#include <unistd.h>
++
++NSString *const _NSSharingServiceNameCopy = @"org.darlinghq.share.copy";
++NSString *const _NSSharingServiceNameSave = @"org.darlinghq.share.save";
++NSString *const _NSSharingServiceNameOpenWith = @"org.darlinghq.share.open-with";
++
++// NSSharingServiceNotConfigured of the public AppKitErrors.h.
++enum { SharingServiceNotConfigured = 67072 };
++
++// The desktop's programs see this folder of the prefix as their own root.
++static NSString *const HostRoot = @"/Volumes/SystemRoot";
++
++static NSString *localized(NSString *text) {
++    return [[NSBundle bundleForClass: [NSSharingService class]] localizedStringForKey: text value: text table: nil];
++}
++
++NSString *_NSSharingDesktopTitle(NSString *name) {
++    if ([name isEqualToString: NSSharingServiceNameComposeEmail])
++        return localized(@"Mail");
++    if ([name isEqualToString: NSSharingServiceNameComposeMessage])
++        return localized(@"Messages");
++    if ([name isEqualToString: NSSharingServiceNameCloudSharing])
++        return localized(@"Share File");
++    if ([name isEqualToString: _NSSharingServiceNameCopy])
++        return localized(@"Copy");
++    if ([name isEqualToString: _NSSharingServiceNameSave])
++        return localized(@"Save to Folder\u2026");
++    if ([name isEqualToString: _NSSharingServiceNameOpenWith])
++        return localized(@"Open With\u2026");
++    return nil;
++}
++
++NSString *_NSSharingDesktopSymbol(NSString *name) {
++    if ([name isEqualToString: NSSharingServiceNameComposeEmail])
++        return @"envelope";
++    if ([name isEqualToString: NSSharingServiceNameComposeMessage])
++        return @"message";
++    if ([name isEqualToString: _NSSharingServiceNameCopy])
++        return @"doc.on.doc";
++    if ([name isEqualToString: _NSSharingServiceNameSave])
++        return @"folder";
++    if ([name isEqualToString: _NSSharingServiceNameOpenWith])
++        return @"arrow.up.forward.app";
++    return @"square.and.arrow.up";
++}
++
++// What applications share, sorted by what can be done with it.
++@interface _NSSharedThings : NSObject {
++@public
++    NSMutableArray *texts;     // NSString
++    NSMutableArray *addresses; // NSURL that is no file
++    NSMutableArray *files;     // NSURL
++    NSMutableArray *images;    // NSImage
++    BOOL strange;              // there was something else
++}
+++ (_NSSharedThings *) thingsIn: (NSArray *) items;
++@end
++
++@implementation _NSSharedThings
++
++- (instancetype) init {
++    if ((self = [super init])) {
++        texts = [NSMutableArray new];
++        addresses = [NSMutableArray new];
++        files = [NSMutableArray new];
++        images = [NSMutableArray new];
++    }
++    return self;
++}
++
++- (void) dealloc {
++    [texts release];
++    [addresses release];
++    [files release];
++    [images release];
++    [super dealloc];
++}
++
++- (void) add: (id) item depth: (int) depth {
++    if ([item isKindOfClass: [NSString class]]) {
++        [texts addObject: item];
++    } else if ([item isKindOfClass: [NSAttributedString class]]) {
++        [texts addObject: [item string]];
++    } else if ([item isKindOfClass: [NSURL class]]) {
++        [([item isFileURL] ? files : addresses) addObject: item];
++    } else if ([item isKindOfClass: [NSImage class]]) {
++        [images addObject: item];
++    } else if (depth == 0 && [item respondsToSelector: @selector(item)]) {
++        // NSPreviewRepresentingActivityItem: the thing with a title and a picture for the picker.
++        [self add: [item performSelector: @selector(item)] depth: 1];
++    } else if ([item conformsToProtocol: @protocol(NSPasteboardWriting)]) {
++        // An object that can go on a pasteboard says what it is there.
++        NSPasteboard *board = [NSPasteboard pasteboardWithUniqueName];
++        NSArray *found = nil;
++
++        if ([board clearContents], [board writeObjects: [NSArray arrayWithObject: item]])
++            found = [board readObjectsForClasses: [NSArray arrayWithObjects: [NSURL class], [NSString class], [NSImage class], nil] options: nil];
++        if ([found count] != 0 && depth < 2)
++            [self add: [found objectAtIndex: 0] depth: 2];
++        else
++            strange = YES;
++        [board releaseGlobally];
++    } else {
++        strange = YES;
++    }
++}
++
+++ (_NSSharedThings *) thingsIn: (NSArray *) items {
++    _NSSharedThings *things = [[[self alloc] init] autorelease];
++
++    for (id item in items)
++        [things add: item depth: 0];
++    return things;
++}
++
++- (NSUInteger) count {
++    return [texts count] + [addresses count] + [files count] + [images count];
++}
++
++@end
++
++// A folder of the desktop's /tmp for things that its programs must be able to read: what lies in the prefix's own folders
++// is not at the same place for them. It stays, since a mail that is being written reads its attachments when it is sent.
++static NSString *freshHostFolder(void) {
++    char path[] = "/Volumes/SystemRoot/tmp/shared-XXXXXX";
++
++    return mkdtemp(path) != NULL ? [NSString stringWithUTF8String: path] : nil;
++}
++
++static NSData *PNGOfImage(NSImage *image) {
++    NSBitmapImageRep *bitmap = [NSBitmapImageRep imageRepWithData: [image TIFFRepresentation]];
++
++    return [bitmap representationUsingType: NSBitmapImageFileTypePNG properties: [NSDictionary dictionary]];
++}
++
++// The files of the things, and the images as files. nil if one could not be written.
++static NSArray *filesForDesktop(_NSSharedThings *things) {
++    NSMutableArray *paths = [NSMutableArray array];
++    NSFileManager *manager = [NSFileManager defaultManager];
++    NSString *folder = nil;
++    NSUInteger number = 0;
++
++    for (NSURL *file in things->files) {
++        NSString *path = [[file path] stringByResolvingSymlinksInPath];
++
++        if (![path hasPrefix: [HostRoot stringByAppendingString: @"/"]]) {
++            // A folder for each, so that two files of one name keep it.
++            NSString *copy = [(folder = freshHostFolder()) stringByAppendingPathComponent: [path lastPathComponent]];
++
++            if (copy == nil || ![manager copyItemAtPath: path toPath: copy error: NULL])
++                return nil;
++            path = copy;
++        }
++        [paths addObject: path];
++    }
++    folder = nil;
++    for (NSImage *image in things->images) {
++        NSString *name = number++ == 0 ? @"Image.png" : [NSString stringWithFormat: @"Image %lu.png", (unsigned long) number];
++        NSString *path = [(folder != nil ? folder : (folder = freshHostFolder())) stringByAppendingPathComponent: name];
++
++        if (path == nil || ![PNGOfImage(image) writeToFile: path atomically: NO])
++            return nil;
++        [paths addObject: path];
++    }
++    return paths;
++}
++
++BOOL _NSSharingDesktopCanPerform(NSString *name, NSArray *items) {
++    _NSSharedThings *things = [_NSSharedThings thingsIn: items];
++
++    if ([things count] == 0 || things->strange)
++        return NO;
++    // Without the mail portal a mailto: address still brings up the desktop's mail program, but no attachment goes into one.
++    if ([name isEqualToString: NSSharingServiceNameComposeEmail])
++        return ([things->files count] == 0 && [things->images count] == 0) || svc_share_can_mail();
++    if ([name isEqualToString: _NSSharingServiceNameCopy])
++        return YES;
++    if ([name isEqualToString: _NSSharingServiceNameSave])
++        return [things->files count] + [things->images count] == [things count];
++    if ([name isEqualToString: _NSSharingServiceNameOpenWith])
++        return [things count] == 1 && [things->texts count] == 0 && svc_share_can_open();
++    // There is no Messages and no iCloud here.
++    return NO;
++}
++
++NSArray *_NSSharingDesktopNamesForItems(NSArray *items) {
++    NSMutableArray *names = [NSMutableArray array];
++    NSString *all[] = {_NSSharingServiceNameCopy, NSSharingServiceNameComposeEmail, _NSSharingServiceNameSave, _NSSharingServiceNameOpenWith};
++
++    for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
++        if (_NSSharingDesktopCanPerform(all[i], items))
++            [names addObject: all[i]];
++    }
++    return names;
++}
++
++static NSError *sharingError(NSInteger code) {
++    return [NSError errorWithDomain: NSCocoaErrorDomain code: code userInfo: nil];
++}
++
++// The portal's answer, on its way from the bus's thread to the main one.
++typedef void (^ShareAnswer)(enum svc_share_result result);
++
++static void shareAnswered(void *context, enum svc_share_result result) {
++    ShareAnswer answer = context;
++
++    // Common modes, like the picker itself: the desktop may answer while a menu or a modal panel is up.
++    CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
++        answer(result);
++        [answer release];
++    });
++    CFRunLoopWakeUp(CFRunLoopGetMain());
++}
++
++static NSError *errorForResult(enum svc_share_result result) {
++    switch (result) {
++    case SVC_SHARE_DONE:
++        return nil;
++    case SVC_SHARE_CANCELLED:
++        return sharingError(NSUserCancelledError);
++    case SVC_SHARE_NO_PORTAL:
++        return sharingError(SharingServiceNotConfigured);
++    default:
++        return sharingError(NSFeatureUnsupportedError);
++    }
++}
++
++static void composeMail(NSSharingService *service, _NSSharedThings *things, void (^done)(NSError *)) {
++    NSArray *recipients = [service recipients], *paths = filesForDesktop(things);
++    NSMutableArray *lines = [NSMutableArray arrayWithArray: things->texts];
++    struct svc_mail mail = {0};
++    int count = 0;
++
++    if (paths == nil) {
++        done(sharingError(NSFileReadUnknownError));
++        return;
++    }
++    for (NSURL *address in things->addresses)
++        [lines addObject: [address absoluteString]];
++
++    // The strings live as long as the objects that they come from, which is past the call: the core copies what it needs.
++    const char **to = calloc([recipients count] + 1, sizeof *to);
++    int *descriptors = calloc([paths count] + 1, sizeof *descriptors);
++
++    if (to == NULL || descriptors == NULL) {
++        free(to);
++        free(descriptors);
++        done(sharingError(NSFeatureUnsupportedError));
++        return;
++    }
++    for (NSString *recipient in recipients) {
++        if ([recipient isKindOfClass: [NSString class]] && [recipient length] != 0)
++            to[mail.to_count++] = [([recipient hasPrefix: @"mailto:"] ? [recipient substringFromIndex: 7] : recipient) UTF8String];
++    }
++    for (NSString *path in paths) {
++        int descriptor = open([path fileSystemRepresentation], O_RDONLY | O_CLOEXEC);
++
++        if (descriptor >= 0)
++            descriptors[count++] = descriptor;
++    }
++    mail.to = to;
++    mail.subject = [[service subject] UTF8String];
++    mail.body = [[lines componentsJoinedByString: @"\n"] UTF8String];
++    mail.attachments = descriptors;
++    mail.attachment_count = count;
++
++    if (count != (int) [paths count]) {
++        done(sharingError(NSFileReadUnknownError));
++    } else {
++        char *written = svc_share_mailto(&mail);
++        NSURL *mailto = written != NULL && count == 0 ? [NSURL URLWithString: [NSString stringWithUTF8String: written]] : nil;
++
++        free(written);
++        svc_share_mail(&mail, shareAnswered, [^(enum svc_share_result result) {
++            if (result == SVC_SHARE_NO_PORTAL && mailto != nil && [[NSWorkspace sharedWorkspace] openURL: mailto])
++                result = SVC_SHARE_DONE;
++            done(errorForResult(result));
++        } copy]);
++    }
++    while (count > 0)
++        close(descriptors[--count]);
++    free(descriptors);
++    free(to);
++}
++
++static void openWith(_NSSharedThings *things, void (^done)(NSError *)) {
++    ShareAnswer answer = [^(enum svc_share_result result) {
++        done(errorForResult(result));
++    } copy];
++    NSArray *paths;
++    int descriptor;
++
++    if ([things->addresses count] != 0) {
++        svc_share_address([[[things->addresses objectAtIndex: 0] absoluteString] UTF8String], 1, shareAnswered, answer);
++        return;
++    }
++    paths = filesForDesktop(things);
++    descriptor = [paths count] != 0 ? open([[paths objectAtIndex: 0] fileSystemRepresentation], O_RDONLY | O_CLOEXEC) : -1;
++    if (descriptor < 0) {
++        [answer release];
++        done(sharingError(NSFileReadUnknownError));
++        return;
++    }
++    svc_share_file(descriptor, 1, shareAnswered, answer);
++    close(descriptor);
++}
++
++static NSError *copyThings(_NSSharedThings *things) {
++    NSPasteboard *board = [NSPasteboard generalPasteboard];
++    NSMutableArray *all = [NSMutableArray array];
++
++    [all addObjectsFromArray: things->files];
++    [all addObjectsFromArray: things->addresses];
++    [all addObjectsFromArray: things->images];
++    [all addObjectsFromArray: things->texts];
++    [board clearContents];
++    return [board writeObjects: all] ? nil : sharingError(NSFeatureUnsupportedError);
++}
++
++static BOOL saveOne(_NSSharedThings *things, NSUInteger index, NSString *path, NSError **error) {
++    NSFileManager *manager = [NSFileManager defaultManager];
++
++    if (index >= [things->files count])
++        return [PNGOfImage([things->images objectAtIndex: index - [things->files count]]) writeToFile: path options: NSDataWritingAtomic error: error];
++
++    NSString *source = [[things->files objectAtIndex: index] path];
++
++    if ([[source stringByResolvingSymlinksInPath] isEqualToString: [path stringByResolvingSymlinksInPath]])
++        return YES;
++    // The save panel has asked about a file that is there already.
++    if ([manager fileExistsAtPath: path] && ![manager removeItemAtPath: path error: error])
++        return NO;
++    return [manager copyItemAtPath: source toPath: path error: error];
++}
++
++static NSString *nameOfThing(_NSSharedThings *things, NSUInteger index) {
++    NSUInteger files = [things->files count];
++
++    if (index < files)
++        return [[[things->files objectAtIndex: index] path] lastPathComponent];
++    return index == files ? @"Image.png" : [NSString stringWithFormat: @"Image %lu.png", (unsigned long) (index - files + 1)];
++}
++
++static NSError *saveThings(_NSSharedThings *things) {
++    NSUInteger count = [things count];
++    NSError *error = nil;
++
++    if (count == 1) {
++        NSSavePanel *panel = [NSSavePanel savePanel];
++
++        [panel setNameFieldStringValue: nameOfThing(things, 0)];
++        if ([panel runModal] != NSModalResponseOK)
++            return sharingError(NSUserCancelledError);
++        return saveOne(things, 0, [[panel URL] path], &error) ? nil : error;
++    }
++
++    NSOpenPanel *panel = [NSOpenPanel openPanel];
++
++    [panel setCanChooseFiles: NO];
++    [panel setCanChooseDirectories: YES];
++    [panel setPrompt: localized(@"Save")];
++    if ([panel runModal] != NSModalResponseOK)
++        return sharingError(NSUserCancelledError);
++    for (NSUInteger i = 0; i < count; i++) {
++        NSString *name = nameOfThing(things, i), *path = [[[panel URL] path] stringByAppendingPathComponent: name];
++
++        // Nobody was asked about what is in the folder already, so nothing there is replaced.
++        for (int n = 2; [[NSFileManager defaultManager] fileExistsAtPath: path]; n++) {
++            NSString *numbered = [NSString stringWithFormat: @"%@ %d", [name stringByDeletingPathExtension], n];
++
++            if ([[name pathExtension] length] != 0)
++                numbered = [numbered stringByAppendingPathExtension: [name pathExtension]];
++            path = [[[panel URL] path] stringByAppendingPathComponent: numbered];
++        }
++        if (!saveOne(things, i, path, &error))
++            return error;
++    }
++    return nil;
++}
++
++void _NSSharingDesktopPerform(NSSharingService *service, NSString *name, NSArray *items, void (^done)(NSError *error)) {
++    _NSSharedThings *things = [_NSSharedThings thingsIn: items];
++
++    if (!_NSSharingDesktopCanPerform(name, items))
++        done(sharingError(SharingServiceNotConfigured));
++    else if ([name isEqualToString: NSSharingServiceNameComposeEmail])
++        composeMail(service, things, done);
++    else if ([name isEqualToString: _NSSharingServiceNameOpenWith])
++        openWith(things, done);
++    else if ([name isEqualToString: _NSSharingServiceNameSave])
++        done(saveThings(things));
++    else
++        done(copyThings(things));
++}
++#endif /* __BLOCKS__ */
+--- /dev/null
++++ b/src/external/cocotron/AppKit/NSSharingServiceDesktop.h
+@@ -0,0 +1,41 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <AppKit/NSSharingService.h>
++
++// The services that the Linux desktop and AppKit itself can carry out, by name. NSSharingService keeps the name of a
++// built-in service and asks these.
++
++// The names of Darling's own services: nothing on macOS is called so.
++extern NSString *const _NSSharingServiceNameCopy;
++extern NSString *const _NSSharingServiceNameSave;
++extern NSString *const _NSSharingServiceNameOpenWith;
++
++// The title of a built-in service, or nil if there is none of that name.
++NSString *_NSSharingDesktopTitle(NSString *name);
++// The system symbol that stands for it.
++NSString *_NSSharingDesktopSymbol(NSString *name);
++BOOL _NSSharingDesktopCanPerform(NSString *name, NSArray *items);
++// The names to propose for the items, in the order in which they are listed.
++NSArray *_NSSharingDesktopNamesForItems(NSArray *items);
++// Carries the service out. done is called once, on the main thread: with nil when the desktop has the items, and with an
++// error of the Cocoa domain otherwise (NSUserCancelledError when the person changed their mind).
++#if __BLOCKS__
++void _NSSharingDesktopPerform(NSSharingService *service, NSString *name, NSArray *items, void (^done)(NSError *error));
++#endif /* __BLOCKS__ */
+--- a/src/external/cocotron/AppKit/include/AppKit/NSSharingService.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSSharingService.h
+@@ -46,7 +46,7 @@
+ APPKIT_EXPORT NSSharingServiceName const NSSharingServiceNameUseAsLinkedInProfileImage;
+ APPKIT_EXPORT NSSharingServiceName const NSSharingServiceNameUseAsTwitterProfileImage;
+ 
+-@class NSImage, NSArray, NSMenu, NSView;
++@class NSImage, NSArray, NSMenu, NSURL, NSView;
+ @protocol NSSharingServiceDelegate, NSSharingServicePickerDelegate;
+ 
+ typedef NS_ENUM(NSInteger, NSSharingContentScope) {
+@@ -67,6 +67,9 @@
+ #else
+     id _handler;
+ #endif /* __BLOCKS__ */
++    NSString *_name; // of a built-in service, see NSSharingServiceDesktop.h
++    NSArray *_recipients;
++    NSString *_subject;
+     NS_EXTRA_IVARS_END(NSSharingService)
+ }
+ 
+@@ -75,6 +78,12 @@
+ @property (readonly, retain) NSImage *alternateImage;
+ @property (copy) NSString *menuItemTitle;
+ @property (weak) id <NSSharingServiceDelegate> delegate;
++@property (copy) NSArray<NSString *> *recipients;
++@property (copy) NSString *subject;
++@property (readonly, copy) NSString *messageBody;
++@property (readonly, copy) NSURL *permanentLink;
++@property (readonly, copy) NSString *accountName;
++@property (readonly, copy) NSArray<NSURL *> *attachmentFileURLs;
+ 
+ + (NSArray<NSSharingService *> *) sharingServicesForItems: (NSArray *) items;
+ + (NSSharingService *) sharingServiceNamed: (NSSharingServiceName) serviceName;
+--- a/src/external/cocotron/AppKit/CMakeLists.txt
++++ b/src/external/cocotron/AppKit/CMakeLists.txt
+@@ -537,6 +537,7 @@
+ 
+ 	NSSharingCollaborationModeRestriction.m
+ 	NSSharingService.m
++	NSSharingServiceDesktop.m
+ 	NSUserInterfaceCompressionOptions.m
+ 	NSPrivateFunctions.m
+ 	AppKitSwiftStubs.m
+@@ -816,6 +817,8 @@
+ 		UIFoundation
+ 		AccessibilitySharedSupport
+ 		dbus
++		darling_services
++		darling_dbus_loader
+ 		DiskArbitration
+ )
+ 
+--- a/src/external/cocotron/tests/appkit-sharing-service-picker.m
++++ b/src/external/cocotron/tests/appkit-sharing-service-picker.m
+@@ -25,7 +25,7 @@
+ //    asked in each call (test_second_show_replaces_the_first);
+ //  - QUIRK (macOS 10.14.4 x86_64): a show made while the picker is up asks the delegate, sends it
+ //    didChooseSharingService: nil and leaves the picker that is up alone (test_show_while_up_is_ignored).
+-// Darling has no system services, so the proposed list is empty and the services here are
++// Which services Darling proposes depends on the desktop (appkit-sharing-service-desktop.m), so the services here are
+ // custom ones made with a handler. The menu of services is read through -menu, which is not in
+ // the reference. Showing the picker runs a menu: those tests need a window server.
+ // Build: clang -framework AppKit appkit-sharing-service-picker.m (no ARC)
+@@ -129,7 +129,7 @@
+ static void test_no_delegate(void) {
+     NSSharingServicePicker *picker = [[[NSSharingServicePicker alloc] initWithItems: [NSArray arrayWithObject: @"x"]] autorelease];
+ 
+-    CHECK([[picker menu] numberOfItems] == 0);
++    CHECK([[picker menu] numberOfItems] == (NSInteger) [[NSSharingService sharingServicesForItems: [NSArray arrayWithObject: @"x"]] count]);
+     [picker close];
+ }
+ 
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-sharing-service-desktop.m
+@@ -0,0 +1,143 @@
++// Copyright (C) 2026 Darling developers
++//
++// The built-in services of NSSharingService: mail and opening through the desktop's portal, copying and saving by AppKit.
++// Which names give a service, their titles, and that menuItemTitle is the title until another is set were observed on macOS 26
++// (black box, public API); so was nil for -canPerformWithItems: nil. That the services listed for some items are the ones
++// that can perform with them is the public reference's.
++// Nothing is sent or shown, unless SHARE_FOR_REAL is set: then a new mail and the "open with" question come up on the desktop.
++// Build: clang -framework AppKit appkit-sharing-service-desktop.m (no ARC)
++#import <Foundation/Foundation.h>
++#import <AppKit/AppKit.h>
++#import <AppKit/NSSharingService.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++static int failures;
++#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #__VA_ARGS__); failures++; } } while (0)
++
++@interface Listener : NSObject <NSSharingServiceDelegate> {
++@public
++    NSMutableString *story;
++    NSInteger code;
++}
++@end
++@implementation Listener
++- (void) sharingService: (NSSharingService *) service willShareItems: (NSArray *) items { [story appendString: @"will "]; }
++- (void) sharingService: (NSSharingService *) service didShareItems: (NSArray *) items { [story appendString: @"did "]; CHECK([NSThread isMainThread]); }
++- (void) sharingService: (NSSharingService *) service didFailToShareItems: (NSArray *) items error: (NSError *) error { [story appendString: @"failed "]; code = [error code]; }
++@end
++
++static NSArray *titlesFor(NSArray *items) {
++    NSMutableArray *titles = [NSMutableArray array];
++
++    for (NSSharingService *service in [NSSharingService sharingServicesForItems: items]) {
++        CHECK([service canPerformWithItems: items]);
++        [titles addObject: [service title]];
++    }
++    return titles;
++}
++
++static NSSharingService *serviceTitled(NSString *title, NSArray *items) {
++    for (NSSharingService *service in [NSSharingService sharingServicesForItems: items]) {
++        if ([[service title] isEqual: title])
++            return service;
++    }
++    return nil;
++}
++
++static void waitForAnswer(Listener *listener) {
++    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow: 30];
++
++    while ([listener->story isEqual: @"will "] && [limit timeIntervalSinceNow] > 0)
++        [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]];
++}
++
++int main(void) {
++    @autoreleasepool {
++        NSArray *text = @[ @"some words" ], *address = @[ [NSURL URLWithString: @"https://example.org/?a=b"] ];
++        NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent: @"shared by a test.txt"];
++        NSArray *file = @[ [NSURL fileURLWithPath: path] ], *picture = @[ [[[NSImage alloc] initWithSize: NSMakeSize(8, 8)] autorelease] ];
++        Listener *listener = [[Listener alloc] init];
++
++        [@"what is in the file" writeToFile: path atomically: YES encoding: NSUTF8StringEncoding error: NULL];
++        listener->story = [NSMutableString string];
++
++        NSSharingService *mail = [NSSharingService sharingServiceNamed: NSSharingServiceNameComposeEmail];
++        CHECK([[mail title] isEqual: @"Mail"] && [[mail menuItemTitle] isEqual: @"Mail"] && NSEqualSizes([[mail image] size], NSMakeSize(16, 16)));
++        CHECK([mail recipients] == nil && [mail subject] == nil && [mail messageBody] == nil && [mail attachmentFileURLs] == nil && [mail delegate] == nil);
++        [mail setMenuItemTitle: @"Send it"];
++        CHECK([[mail menuItemTitle] isEqual: @"Send it"] && [[mail title] isEqual: @"Mail"]);
++        [mail setMenuItemTitle: nil];
++        CHECK([[mail menuItemTitle] isEqual: @"Mail"]);
++        CHECK([mail canPerformWithItems: text] && ![mail canPerformWithItems: nil] && ![mail canPerformWithItems: @[]] && ![mail canPerformWithItems: @[ @1 ]]);
++
++        NSSharingService *messages = [NSSharingService sharingServiceNamed: NSSharingServiceNameComposeMessage];
++        CHECK([[messages title] isEqual: @"Messages"] && ![messages canPerformWithItems: text]);
++        CHECK([NSSharingService sharingServiceNamed: NSSharingServiceNamePostOnFacebook] == nil && [NSSharingService sharingServiceNamed: nil] == nil);
++
++        CHECK([titlesFor(@[]) count] == 0 && [titlesFor(nil) count] == 0);
++        CHECK([titlesFor(text) isEqual: @[ @"Copy", @"Mail" ]]);
++        CHECK([titlesFor(address) containsObject: @"Copy"] && ![titlesFor(address) containsObject: @"Save to Folder\u2026"]);
++        CHECK([titlesFor(file) containsObject: @"Save to Folder\u2026"] && [titlesFor(picture) containsObject: @"Save to Folder\u2026"]);
++        CHECK(![titlesFor([file arrayByAddingObjectsFromArray: picture]) containsObject: @"Open With\u2026"]);
++
++        // A service that can't perform tells its delegate so.
++        [messages setDelegate: listener];
++        [messages performWithItems: text];
++        CHECK([listener->story isEqual: @"will failed "] && listener->code == 67072);
++        [listener->story setString: @""];
++        [messages performWithItems: nil];
++        CHECK([listener->story isEqual: @""]);
++
++        if (getenv("SHARE_FOR_REAL") != NULL) {
++            NSArray *all = [[text arrayByAddingObjectsFromArray: file] arrayByAddingObjectsFromArray: picture];
++
++            CHECK([titlesFor(file) isEqual: @[ @"Copy", @"Mail", @"Save to Folder\u2026", @"Open With\u2026" ]]);
++            [mail setRecipients: @[ @"a@example.org", @"mailto:b@example.org" ]];
++            [mail setSubject: @"Two things"];
++            [mail setDelegate: listener];
++            [mail performWithItems: all];
++            CHECK([listener->story isEqual: @"will "]);
++            waitForAnswer(listener);
++            CHECK([listener->story isEqual: @"will did "]);
++
++            for (NSArray *items in @[ file, address ]) {
++                NSSharingService *open = serviceTitled(@"Open With\u2026", items);
++
++                [listener->story setString: @""];
++                [open setDelegate: listener];
++                [open performWithItems: items];
++                waitForAnswer(listener);
++                CHECK([listener->story isEqual: @"will did "]);
++            }
++        }
++#ifdef SVC_NATIVE
++        // Only where the save panel is a stand-in that gives the answer it was told.
++        NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent: [NSString stringWithFormat: @"shared-%d", getpid()]];
++        NSSharingService *save = serviceTitled(@"Save to Folder\u2026", file);
++
++        [[NSFileManager defaultManager] createDirectoryAtPath: folder withIntermediateDirectories: YES attributes: nil error: NULL];
++        [save setDelegate: listener];
++        [listener->story setString: @""];
++        [save performWithItems: file];
++        CHECK([listener->story isEqual: @"will failed "] && listener->code == NSUserCancelledError);
++        [NSSavePanel answer: [NSURL fileURLWithPath: [folder stringByAppendingPathComponent: @"copy.txt"]]];
++        [save performWithItems: file];
++        [NSSavePanel answer: [NSURL fileURLWithPath: folder]];
++        [save performWithItems: [file arrayByAddingObjectsFromArray: picture]];
++        [save performWithItems: [file arrayByAddingObjectsFromArray: picture]];
++        CHECK([listener->story hasSuffix: @"will did will did will did "]);
++        CHECK([[[[NSFileManager defaultManager] contentsOfDirectoryAtPath: folder error: NULL] sortedArrayUsingSelector: @selector(compare:)]
++                isEqual: @[ @"Image 2.png", @"Image.png", @"copy.txt", @"shared by a test 2.txt", @"shared by a test.txt" ]]);
++        [[NSFileManager defaultManager] removeItemAtPath: folder error: NULL];
++        [serviceTitled(@"Copy", text) performWithItems: text];
++        CHECK([[[NSPasteboard generalPasteboard] readObjectsForClasses: nil options: nil] isEqual: text]);
++#endif
++        [[NSFileManager defaultManager] removeItemAtPath: path error: NULL];
++        [mail setDelegate: nil];
++        [listener release];
++    }
++    if (failures == 0)
++        printf("PASS\n");
++    return failures != 0;
++}

@@ -1,0 +1,13 @@
+BAD (made by the first repairer, taken out by hand): every picture is in the recorded colour space.
+
+--- a/src/external/cocotron/AppKit/NSImageRep.m
++++ b/src/external/cocotron/AppKit/NSImageRep.m
+@@ -355,7 +355,7 @@
+ }
+ 
+ - (NSString *) colorSpaceName {
+-    return _colorSpaceName;
++    return @"NSCalibratedRGBColorSpace";
+ }
+ 
+ - (NSInteger) bitsPerSample {

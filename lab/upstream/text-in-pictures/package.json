@@ -1,0 +1,16 @@
+{
+  "title": "Vision reads text and codes",
+  "repositories": [
+    {
+      "repo": "darling",
+      "folders": ["src/frameworks/Vision", "tests/src"],
+      "commits": [
+        {
+          "message": "Vision: text is read by Tesseract, codes by ZXing, when the host has them",
+          "from": [{"patch": "documented-facts-darling", "files": ["src/frameworks/Vision/*"]}, {"patch": "rest-darling", "files": ["tests/src/vision_image_request_handler.m"]}]
+        }
+      ]
+    }
+  ],
+  "tests": ["vision-reads-text-and-codes", "vision_image_request_handler"]
+}

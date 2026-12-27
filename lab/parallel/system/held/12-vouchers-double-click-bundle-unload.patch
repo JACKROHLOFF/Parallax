@@ -1,0 +1,165 @@
+diff --git a/src/external/cocotron/CoreGraphics/CGEventSource.m b/src/external/cocotron/CoreGraphics/CGEventSource.m
+index 3080a25..60f8f61 100644
+--- a/src/external/cocotron/CoreGraphics/CGEventSource.m
++++ b/src/external/cocotron/CoreGraphics/CGEventSource.m
+@@ -553,11 +553,10 @@ uint32_t CGEventSourceCounterForEventType(CGEventSourceStateID stateID,
+ }
+ 
+ // The user's double-click interval is the "com.apple.mouse.doubleClickThreshold" setting of the global
+-// domain, in seconds. Without one it is one second, which is what AppKit's NSEvent doubleClickInterval
+-// reported before the window system's pointer was decoded here, and what clicks were grouped by.
++// domain, in seconds. Without one it is half a second, as on a Mac whose user never moved the slider.
+ double _CGSDoubleClickInterval(void)
+ {
+-	double interval = 1.0;
++	double interval = 0.5;
+ 	CFTypeRef value = CFPreferencesCopyAppValue(CFSTR("com.apple.mouse.doubleClickThreshold"), kCFPreferencesAnyApplication);
+ 
+ 	if (value != NULL)
+diff --git a/src/external/darlingserver/duct-tape/CMakeLists.txt b/src/external/darlingserver/duct-tape/CMakeLists.txt
+index 1a28192..826599a 100644
+--- a/src/external/darlingserver/duct-tape/CMakeLists.txt
++++ b/src/external/darlingserver/duct-tape/CMakeLists.txt
+@@ -326,6 +326,8 @@ add_library(darlingserver_duct_tape STATIC
+ 	xnu/osfmk/kern/task_ident.c
+ 	xnu/osfmk/kern/ledger.c
+ 	xnu/osfmk/bank/bank.c
++	xnu/osfmk/voucher/ipc_pthread_priority.c
++	xnu/bsd/pthread/pthread_priority.c
+ 	xnu/osfmk/kern/work_interval.c
+ 	src/work_interval.c
+ 
+diff --git a/src/external/darlingserver/duct-tape/src/init.c b/src/external/darlingserver/duct-tape/src/init.c
+index 5824166..ded760b 100644
+--- a/src/external/darlingserver/duct-tape/src/init.c
++++ b/src/external/darlingserver/duct-tape/src/init.c
+@@ -35,6 +35,7 @@ void mig_init(void);
+ void host_notify_init(void);
+ void user_data_attr_manager_init(void);
+ void bank_init(void);
++void ipc_pthread_priority_init(void);
+ void ipc_voucher_init(void);
+ void mach_init_activity_id(void);
+ 
+@@ -116,6 +117,7 @@ void dtape_init(const dtape_hooks_t* hooks) {
+ 	dtape_log_debug("user_data_attr_manager_init");
+ 	user_data_attr_manager_init();
+ 	bank_init();
++	ipc_pthread_priority_init();
+ 
+ 	dtape_log_debug("waitq_bootstrap");
+ 	waitq_bootstrap();
+diff --git a/src/external/darlingserver/duct-tape/xnu/bsd/pthread/pthread_priority.c b/src/external/darlingserver/duct-tape/xnu/bsd/pthread/pthread_priority.c
+new file mode 100644
+index 0000000..199c5db
+--- /dev/null
++++ b/src/external/darlingserver/duct-tape/xnu/bsd/pthread/pthread_priority.c
+@@ -0,0 +1,86 @@
++/*
++ * Copyright (c) 2017 Apple Inc. All rights reserved.
++ *
++ * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
++ *
++ * This file contains Original Code and/or Modifications of Original Code
++ * as defined in and that are subject to the Apple Public Source License
++ * Version 2.0 (the 'License'). You may not use this file except in
++ * compliance with the License. The rights granted to you under the License
++ * may not be used to create, or enable the creation or redistribution of,
++ * unlawful or unlicensed copies of an Apple operating system, or to
++ * circumvent, violate, or enable the circumvention or violation of, any
++ * terms of an Apple operating system software license agreement.
++ *
++ * Please obtain a copy of the License at
++ * http://www.opensource.apple.com/apsl/ and read it before using this file.
++ *
++ * The Original Code and all software distributed under the License are
++ * distributed on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER
++ * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
++ * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE, QUIET ENJOYMENT OR NON-INFRINGEMENT.
++ * Please see the License for the specific language governing rights and
++ * limitations under the License.
++ *
++ * @APPLE_OSREFERENCE_LICENSE_HEADER_END@
++ *
++ */
++
++#include <pthread/priority_private.h>
++
++#ifndef QOS_MIN_RELATIVE_PRIORITY // from <sys/qos.h> in userspace
++#define QOS_MIN_RELATIVE_PRIORITY -15
++#endif
++
++pthread_priority_compact_t
++_pthread_priority_normalize(pthread_priority_t pp)
++{
++	if (pp & _PTHREAD_PRIORITY_EVENT_MANAGER_FLAG) {
++		return _PTHREAD_PRIORITY_EVENT_MANAGER_FLAG;
++	}
++	if (_pthread_priority_has_qos(pp)) {
++		int relpri = _pthread_priority_relpri(pp);
++		if (relpri > 0 || relpri < QOS_MIN_RELATIVE_PRIORITY) {
++			pp |= _PTHREAD_PRIORITY_PRIORITY_MASK;
++		}
++		return pp & (_PTHREAD_PRIORITY_OVERCOMMIT_FLAG |
++		       _PTHREAD_PRIORITY_FALLBACK_FLAG |
++		       _PTHREAD_PRIORITY_QOS_CLASS_MASK |
++		       _PTHREAD_PRIORITY_PRIORITY_MASK);
++	}
++	return _pthread_unspecified_priority();
++}
++
++pthread_priority_compact_t
++_pthread_priority_normalize_for_ipc(pthread_priority_t pp)
++{
++	if (_pthread_priority_has_qos(pp)) {
++		int relpri = _pthread_priority_relpri(pp);
++		if (relpri > 0 || relpri < QOS_MIN_RELATIVE_PRIORITY) {
++			pp |= _PTHREAD_PRIORITY_PRIORITY_MASK;
++		}
++		return pp & (_PTHREAD_PRIORITY_QOS_CLASS_MASK |
++		       _PTHREAD_PRIORITY_PRIORITY_MASK);
++	}
++	return _pthread_unspecified_priority();
++}
++
++pthread_priority_compact_t
++_pthread_priority_combine(pthread_priority_t base_pp, thread_qos_t qos)
++{
++	if (base_pp & _PTHREAD_PRIORITY_EVENT_MANAGER_FLAG) {
++		return _PTHREAD_PRIORITY_EVENT_MANAGER_FLAG;
++	}
++
++	if (base_pp & _PTHREAD_PRIORITY_FALLBACK_FLAG) {
++		if (!qos) {
++			return (pthread_priority_compact_t)base_pp;
++		}
++	} else if (qos < _pthread_priority_thread_qos(base_pp)) {
++		return (pthread_priority_compact_t)base_pp;
++	}
++
++	return _pthread_priority_make_from_thread_qos(qos, 0,
++	           base_pp & _PTHREAD_PRIORITY_OVERCOMMIT_FLAG);
++}
+diff --git a/src/external/foundation/src/NSBundle.m b/src/external/foundation/src/NSBundle.m
+index b2e080a..5f0a1f6 100644
+--- a/src/external/foundation/src/NSBundle.m
++++ b/src/external/foundation/src/NSBundle.m
+@@ -816,10 +816,15 @@ static void __NSBundleMainBundleDealloc()
+     }
+ }
+ 
++// YES when the code is gone or never was there, NO for code that something else keeps: what the program is linked with
+ - (BOOL)unload
+ {
+-    // Not supported
+-    return NO;
++    if (_cfBundle != NULL)
++    {
++        CFBundleUnloadExecutable(_cfBundle);
++        [self _setIsLoaded: NO];
++    }
++    return ![self isLoaded];
+ }
+ 
+ - (BOOL)preflightAndReturnError:(NSError **)error

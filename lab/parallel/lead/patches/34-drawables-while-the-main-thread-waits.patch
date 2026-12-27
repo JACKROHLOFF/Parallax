@@ -1,0 +1,150 @@
+A thread that draws gets its drawables while the main thread waits, and a slow GPU doesn't end an app.
+
+1. -[CAMetalLayer nextDrawable] gave nil when every drawable waited for the main thread to show it and the main thread waited for the
+drawing thread. Qt Quick works like that; it warns "No drawable" and crashes. On macOS another process shows the frames. Now the new
+frame takes the place of the oldest one that nobody has shown, once the main thread had two refreshes' time to show it.
+2. Two waits for the GPU ended the app with abort() after one second, which a software renderer on a busy computer takes at times.
+
+Found by laying what stops apps nobody here had run side by side (factory-next/intelligence/triage.py): each cause had stopped two.
+Real apps, one run each, full Darling, before: dead without a window; after: Raspberry Pi Imager, QGroundControl (1), Karing, Musiver (2)
+show theirs. QGroundControl crashes later at another place.
+
+Test: cocotron/tests/quartzcore-metal-drawable-while-main-waits.m: 10 of 12 drawables missing before, none after. 2 has no test of its own.
+
+diff --git a/src/external/cocotron/QuartzCore/CAMetalDrawable.mm b/src/external/cocotron/QuartzCore/CAMetalDrawable.mm
+index 88aa0c7..8ccb0e7 100644
+--- a/src/external/cocotron/QuartzCore/CAMetalDrawable.mm
++++ b/src/external/cocotron/QuartzCore/CAMetalDrawable.mm
+@@ -587,8 +587,12 @@ void CAMetalDrawableTexture::build() {
+ 	submitInfo.commandBufferCount = 1;
+ 	submitInfo.pCommandBuffers = &cmdBuf;
+ 
+-	DynamicVK::vkQueueSubmit(_device->graphicsQueue(), 1, &submitInfo, theFence);
+-	if (DynamicVK::vkWaitForFences(_device->device(), 1, &theFence, VK_TRUE, /* 1s */ 1ull * 1000 * 1000 * 1000) != VK_SUCCESS) {
++	{
++		// a queue takes work from one thread at a time
++		std::lock_guard<std::mutex> queueLock(_device->graphicsQueueMutex());
++		DynamicVK::vkQueueSubmit(_device->graphicsQueue(), 1, &submitInfo, theFence);
++	}
++	if (DynamicVK::vkWaitForFences(_device->device(), 1, &theFence, VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
+ 		// TODO
+ 		abort();
+ 	}
+diff --git a/src/external/cocotron/QuartzCore/CAMetalLayer.mm b/src/external/cocotron/QuartzCore/CAMetalLayer.mm
+index 54d39e8..a958733 100644
+--- a/src/external/cocotron/QuartzCore/CAMetalLayer.mm
++++ b/src/external/cocotron/QuartzCore/CAMetalLayer.mm
+@@ -929,6 +929,20 @@ static CFStringRef defaultColorspaceName(MTLPixelFormat pixelFormat)
+ // methods
+ //
+ 
++// How long a thread waits for the main thread to show a queued frame before its own next frame replaces it: two refreshes.
++static const NSTimeInterval kPatienceWithMainThread = 2.0 / 60.0;
++
++// Called with _drawableCondition locked, which is released while the drawable's handlers run.
++- (void)_dropOldestQueuedPresent
++{
++	std::shared_ptr<CAMetalDrawableActual> superseded = _drawables[_queuedDrawables[0]];
++	--_queuedDrawableCount;
++	std::copy(_queuedDrawables.begin() + 1, _queuedDrawables.end(), _queuedDrawables.begin());
++	[_drawableCondition unlock];
++	superseded->didDrop();
++	[_drawableCondition lock];
++}
++
+ - (id<CAMetalDrawable>)nextDrawable
+ {
+ 	if ([self presentsThroughSwapchain]) {
+@@ -981,12 +995,7 @@ static CFStringRef defaultColorspaceName(MTLPixelFormat pixelFormat)
+ 					// it may render more than one frame there. The frame being made now supersedes
+ 					// the oldest queued present, which is reported as dropped. That recycles its
+ 					// drawable instead of waiting for a pass that only this thread could run.
+-					std::shared_ptr<CAMetalDrawableActual> superseded = _drawables[_queuedDrawables[0]];
+-					--_queuedDrawableCount;
+-					std::copy(_queuedDrawables.begin() + 1, _queuedDrawables.end(), _queuedDrawables.begin());
+-					[_drawableCondition unlock];
+-					superseded->didDrop();
+-					[_drawableCondition lock];
++					[self _dropOldestQueuedPresent];
+ 					continue;
+ 				}
+ 			}
+@@ -996,6 +1005,20 @@ static CFStringRef defaultColorspaceName(MTLPixelFormat pixelFormat)
+ 		// after the check above is rendered here too: the main thread cannot run the block that would do it.
+ 		BOOL isMainThread = [NSThread isMainThread];
+ 		BOOL timedOut = NO;
++
++		// macOS shows what was presented from another process, whatever the main thread does. Here the main thread does
++		// it, and it may be waiting for this very thread (Qt Quick's does, whenever the two exchange what is to be drawn):
++		// neither would go on until the time is up, and then there is no drawable. So the frame that this thread is about
++		// to make takes the place of the oldest one that nobody has shown yet, once the main thread had time to show it.
++		if (!isMainThread && _queuedDrawableCount > 0) {
++			NSDate* patience = [NSDate dateWithTimeIntervalSinceNow: kPatienceWithMainThread];
++			while (_usableDrawablesBitmap == 0 && [_drawableCondition waitUntilDate: patience])
++				;
++			if (_usableDrawablesBitmap == 0 && _queuedDrawableCount > 0) {
++				[self _dropOldestQueuedPresent];
++			}
++			continue;
++		}
+ 		if (isMainThread) {
+ 			_mainThreadWaitingForDrawable = YES;
+ 		}
+diff --git a/src/external/cocotron/tests/quartzcore-metal-drawable-while-main-waits.m b/src/external/cocotron/tests/quartzcore-metal-drawable-while-main-waits.m
+new file mode 100644
+index 0000000..3e15614
+--- /dev/null
++++ b/src/external/cocotron/tests/quartzcore-metal-drawable-while-main-waits.m
+@@ -0,0 +1,39 @@
++// A thread that draws gets its drawables while the main thread waits for it. Qt Quick works like that: its window's thread waits until the
++// drawing thread has taken over what is to be drawn. macOS shows a presented frame from another process, so the main thread isn't needed.
++#import <Cocoa/Cocoa.h>
++#import <Metal/Metal.h>
++#import <QuartzCore/QuartzCore.h>
++#include <stdio.h>
++
++static void spin(double s) { [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: s]]; }
++
++int main(void) {
++    setvbuf(stdout, NULL, _IONBF, 0); int wrong = 0;
++    @autoreleasepool {
++        id<MTLDevice> device = MTLCreateSystemDefaultDevice(); if (!device) { printf("SKIP: no Metal device\n"); return 0; }
++        id<MTLCommandQueue> queue = [device newCommandQueue]; [NSApplication sharedApplication];
++        NSWindow *window = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 200, 150) styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO];
++        for (int count = 2; count <= 3; count++) {
++            CAMetalLayer *layer = [CAMetalLayer layer]; layer.device = device; layer.frame = CGRectMake(0, 0, 200, 150); layer.drawableSize = CGSizeMake(200, 150); layer.maximumDrawableCount = count;
++            NSView *view = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 200, 150)]; view.layer = layer; view.wantsLayer = YES; window.contentView = view; [window orderFront: nil]; spin(0.2);
++            __block int without = 0; __block double longest = 0; dispatch_semaphore_t done = dispatch_semaphore_create(0);
++            dispatch_async(dispatch_get_global_queue(0, 0), ^{
++                for (int i = 0; i < 12; i++) @autoreleasepool {
++                    CFTimeInterval from = CACurrentMediaTime(); id<CAMetalDrawable> drawable = [layer nextDrawable]; longest = MAX(longest, CACurrentMediaTime() - from);
++                    if (!drawable) { without++; continue; }
++                    MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor]; pass.colorAttachments[0].texture = drawable.texture; pass.colorAttachments[0].loadAction = MTLLoadActionClear;
++                    pass.colorAttachments[0].storeAction = MTLStoreActionStore; pass.colorAttachments[0].clearColor = MTLClearColorMake(i == 11, 0, 1, 1);
++                    id<MTLCommandBuffer> buffer = [queue commandBuffer]; [[buffer renderCommandEncoderWithDescriptor: pass] endEncoding]; [buffer presentDrawable: drawable]; [buffer commit]; [buffer waitUntilCompleted];
++                }
++                dispatch_semaphore_signal(done);
++            });
++            dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);  // the main thread shows nothing meanwhile
++            if (without || longest > 0.9) { wrong++; printf("%d drawables: %d of 12 times none, longest wait %.2f s\n", count, without, longest); }
++            spin(0.3); NSBitmapImageRep *seen = nil;
++            CGImageRef image = CGWindowListCreateImage(CGRectNull, kCGWindowListOptionIncludingWindow, (CGWindowID) window.windowNumber, kCGWindowImageBoundsIgnoreFraming);
++            if (image) { seen = [[NSBitmapImageRep alloc] initWithCGImage: image]; NSColor *c = [[seen colorAtX: seen.pixelsWide / 2 y: seen.pixelsHigh / 2] colorUsingColorSpace: NSColorSpace.sRGBColorSpace]; if (c && (c.redComponent < 0.5 || c.greenComponent > 0.5)) { wrong++; printf("%d drawables: the last frame isn't shown, but %s\n", count, c.description.UTF8String); } }
++            else printf("(no picture of the window to look at)\n");
++        }
++    }
++    printf(wrong ? "%d wrong\n" : "drawables while the main thread waits: ok\n", wrong); return wrong != 0;
++}
+diff --git a/src/external/metal/deps/indium/src/indium/texture.cpp b/src/external/metal/deps/indium/src/indium/texture.cpp
+index d1b16ce..5c449e3 100644
+--- a/src/external/metal/deps/indium/src/indium/texture.cpp
++++ b/src/external/metal/deps/indium/src/indium/texture.cpp
+@@ -1247,7 +1247,7 @@ void Indium::ConcreteTexture::initializeImageLayout(VkImageLayout initialLayout,
+ 		std::lock_guard queueLock(_device->graphicsQueueMutex());
+ 		DynamicVK::vkQueueSubmit(_device->graphicsQueue(), 1, &submitInfo, theFence);
+ 	}
+-	if (DynamicVK::vkWaitForFences(_device->device(), 1, &theFence, VK_TRUE, /* 1s */ 1ull * 1000 * 1000 * 1000) != VK_SUCCESS) {
++	if (DynamicVK::vkWaitForFences(_device->device(), 1, &theFence, VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
+ 		// TODO
+ 		abort();
+ 	}

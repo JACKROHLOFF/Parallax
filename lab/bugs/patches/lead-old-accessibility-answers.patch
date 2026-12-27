@@ -1,0 +1,97 @@
+--- a/src/external/cocotron/AppKit/NSAccessibilityProtocols.m
++++ b/src/external/cocotron/AppKit/NSAccessibilityProtocols.m
+@@ -198,6 +198,17 @@
+     return NSAccessibilityUnignoredChildren(shown);
+ }
+ 
++// QUIRK: A view that answers only the methods from before 10.10 is heard by those that ask with today's: its own -accessibilityAttributeValue: is
++// asked for what it says of its children. Qt's view (every version up to today's) says there, and only there, what it has drawn; without it a window
++// of a Qt program has nothing in it for a screen reader. Evidence: the recordings of iaito and vcmi on macOS 27.3 (farm/reference), whose recorder
++// asks -accessibilityChildren and gets Qt's elements. Test: tests/appkit-accessibility-old-answers.m
++static BOOL answersTheOldWay(NSView *view) {
++    static IMP ours;
++    if (ours == NULL)
++        ours = class_getMethodImplementation([NSView class], @selector(accessibilityAttributeValue:));
++    return class_getMethodImplementation(object_getClass(view), @selector(accessibilityAttributeValue:)) != ours;
++}
++
+ @implementation NSView (NSAccessibility)
+ 
+ ACCESSIBILITY_COMMON_METHODS
+@@ -226,6 +237,17 @@
+     id value;
+     if (_NSAccessibilityStoredValue(self, NSAccessibilityChildrenAttribute, &value))
+         return value;
++    // The old method may end in NSView's, which asks this one: then the subviews are the answer.
++    static const char asking;
++    if (answersTheOldWay(self) && objc_getAssociatedObject(self, &asking) == nil) {
++        objc_setAssociatedObject(self, &asking, @YES, OBJC_ASSOCIATION_ASSIGN);
++        @try {
++            value = [self accessibilityAttributeValue: NSAccessibilityChildrenAttribute];
++        } @finally {
++            objc_setAssociatedObject(self, &asking, nil, OBJC_ASSOCIATION_ASSIGN);
++        }
++        return value;
++    }
+     return viewChildren(self);
+ }
+ 
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-accessibility-old-answers.m
+@@ -0,0 +1,56 @@
++// A view that only answers the accessibility methods from before 10.10, as Qt's does, is heard through today's methods.
++// Expected: macOS's recordings of Qt programs show the elements; the cases that end in super are our reading of the documentation, not compared with macOS.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++static int failures;
++#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++static NSAccessibilityElement *drawn;
++@interface OldView : NSView
++@end
++@implementation OldView
++- (id) accessibilityAttributeValue: (NSString *) attribute {
++    if ([attribute isEqual: NSAccessibilityChildrenAttribute]) return NSAccessibilityUnignoredChildrenForOnlyChild(drawn);
++    return [super accessibilityAttributeValue: attribute];
++}
++@end
++@interface RoleView : NSView
++@end
++@implementation RoleView
++- (id) accessibilityAttributeValue: (NSString *) attribute {
++    if ([attribute isEqual: NSAccessibilityRoleAttribute]) return NSAccessibilityGroupRole;
++    return [super accessibilityAttributeValue: attribute];
++}
++@end
++@interface Watched : OldView
++@property int number;
++@end
++@implementation Watched
++@end
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        drawn = [NSAccessibilityElement accessibilityElementWithRole: NSAccessibilityButtonRole frame: NSMakeRect(0, 0, 5, 5) label: @"Load" parent: nil];
++        OldView *old = [[OldView alloc] initWithFrame: NSMakeRect(0, 0, 10, 10)];
++        CHECK([[old accessibilityChildren] isEqual: @[drawn]]);
++        CHECK([[old accessibilityChildren] isEqual: @[drawn]]);
++        Watched *watched = [[Watched alloc] initWithFrame: NSMakeRect(0, 0, 10, 10)];  // observed, as Qt's view is: another class behind it
++        [watched addObserver: drawn forKeyPath: @"number" options: 0 context: NULL];
++        CHECK([[watched accessibilityChildren] isEqual: @[drawn]]);
++        [watched removeObserver: drawn forKeyPath: @"number"];
++        // the old method speaks of something else and leaves the children to NSView
++        RoleView *role = [[RoleView alloc] initWithFrame: NSMakeRect(0, 0, 10, 10)];
++        NSButton *button = [[NSButton alloc] initWithFrame: NSMakeRect(0, 0, 5, 5)];
++        [role addSubview: button];
++        CHECK([[role accessibilityChildren] count] == 1);
++        CHECK([[role accessibilityChildren] isEqual: [role accessibilityAttributeValue: NSAccessibilityChildrenAttribute]]);
++        NSView *plain = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 10, 10)];
++        [plain addSubview: [[NSButton alloc] initWithFrame: NSMakeRect(0, 0, 5, 5)]];
++        CHECK([[plain accessibilityChildren] count] == 1);
++        [old setAccessibilityChildren: @[]];
++        CHECK([[old accessibilityChildren] count] == 0);
++    }
++    if (!failures) puts("ok");
++    return failures != 0;
++}

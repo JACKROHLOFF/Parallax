@@ -1,0 +1,43 @@
+# macOS 27.3, arm64
+document 1 pages 3 version 1.5
+page 0 label i rotation 0 media 200 300 crop 0 0 200 300 annotations 6
+  transform 1 0 0 1 -0 -0
+  thumbnail 66 100
+page 1 label ii rotation 90 media 200 300 crop 10 20 140 230 annotations 0
+  transform 0 -1 1 0 -20 150
+  thumbnail 100 60
+page 2 label A-5 rotation 0 media 200 300 crop 0 0 200 300 annotations 0
+  transform 1 0 0 1 -0 -0
+  thumbnail 66 100
+annotation PDFAnnotationLink type Link bounds 10 10 40 20 contents nil user nil color nil url https://example.org/ action PDFActionURL destination page nil point 0 0 zoom 0 border 0 0 field nil value nil font Helvetica quads (/) interior nil keys (/    "/A",/    "/F",/    "/H",/    "/Rect",/    "/Subtype"/)
+annotation PDFAnnotationLink type Link bounds 60 10 30 20 contents nil user nil color nil url nil action PDFActionGoTo destination page A-5 point 3.40282e+38 3.40282e+38 zoom 3.40282e+38 border 0 0 field nil value nil font Helvetica quads (/) interior nil keys (/    "/A",/    "/Dest",/    "/F",/    "/H",/    "/Rect",/    "/Subtype"/)
+annotation PDFAnnotationText type Text bounds 100 6 24 24 contents A note user Someone color Device RGB colorspace 1 0 0 1 url nil action nil destination page nil point 0 0 zoom 0 border 0 0 field Someone value nil font Helvetica quads (/) interior nil keys (/    "/C",/    "/Contents",/    "/F",/    "/Name",/    "/Rect",/    "/Subtype",/    "/T"/)
+annotation PDFAnnotationMarkup type Highlight bounds 20 200 60 20 contents nil user nil color Device RGB colorspace 1 1 0 1 url nil action nil destination page nil point 0 0 zoom 0 border 0 0 field nil value nil font Helvetica quads (/    "NSPoint: {0, 20}",/    "NSPoint: {60, 20}",/    "NSPoint: {0, 0}",/    "NSPoint: {60, 0}"/) interior nil keys (/    "/C",/    "/F",/    "/QuadPoints",/    "/Rect",/    "/Subtype"/)
+annotation PDFAnnotationTextWidget type Widget bounds 100 100 80 20 contents nil user nil color nil url nil action nil destination page nil point 0 0 zoom 0 border 0 0 field name value value font Helvetica quads (/) interior nil keys (/    "/DA",/    "/DV",/    "/F",/    "/FT",/    "/Ff",/    "/MK",/    "/Rect",/    "/Subtype",/    "/T",/    "/V"/)
+annotation PDFAnnotationSquare type Square bounds 10 40 40 40 contents nil user nil color Device RGB colorspace 0 0 1 1 url nil action nil destination page nil point 0 0 zoom 0 border 3 1 field nil value nil font Helvetica quads (/) interior Device RGB colorspace 0 1 0 1 keys (/    "/Border",/    "/C",/    "/F",/    "/IC",/    "/Rect",/    "/Subtype"/)
+root label  children 2 document 1
+ 'First' open 1 children 1 index 0 page i point 10 200 zoom 3.40282e+38 action PDFActionGoTo
+   'Child' page ii point 3.40282e+38 3.40282e+38 zoom 3.40282e+38 same object 1
+ 'Zweite' open 0 children 0 index 1 page ii point 5 100 zoom 2 action PDFActionGoTo
+beyond raises NSRangeException
+added 7 page 1 at point Highlight
+removed 6 page nil; at link Link, nowhere nil
+written: pages 3 annotations 7 outline 2 string Marked words/ labels A-5
+start+1 [arke]
+start+1 [arke]
+start+5 [arke]
+end+2 [arke]
+end+50 [arke]
+end-2 [arke]
+line boundaries [Marked words]
+empty [nil] pages 0 lines 0 bounds 0
+empty grown [nil]
+overlap [Marked w] ranges 1
+apart [Marked w] ranges 1
+moved: page's document new 1, old count 3 index 1
+fresh page 0 0 612 792 label nil string nil ref 0
+new document version 0.0 data 1 attributes {/} url nil
+written title Mine
+far index raises NSRangeException: *** -[__NSArrayM insertObject:atIndex:]: index 9 beyond bounds [0 .. 1]
+far remove fine
+locked: encrypted 1 locked 1 pages 3 printing 0 status 0 string nil; wrong 0 right 1 locked 0 status 1 pages 3

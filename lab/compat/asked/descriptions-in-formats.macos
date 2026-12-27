@@ -1,0 +1,145 @@
+description: {     1 = 2; }
+format: {     1 = 2; }
+exception: {     1 = 2; }
+raise: {     1 = 2; }
+append: {     1 = 2; }
+cf: {     1 = 2; }
+localized: {     1 = 2; }
+debug: {     1 = 2; }
+description: {     a = 2; }
+format: {     a = 2; }
+exception: {     a = 2; }
+raise: {     a = 2; }
+append: {     a = 2; }
+cf: {     a = 2; }
+localized: {     a = 2; }
+debug: {     a = 2; }
+description: (     1,     b )
+format: (     1,     b )
+exception: (     1,     b )
+raise: (     1,     b )
+append: (     1,     b )
+cf: (     1,     b )
+localized: (     1,     b )
+debug: <NSConstantArray 0x104934200>( 1, b ) 
+description: {(     1 )}
+format: {(     1 )}
+exception: {(     1 )}
+raise: {(     1 )}
+append: {(     1 )}
+cf: {(     1 )}
+localized: {(     1 )}
+debug: {(     1 )}
+description: {     m = 1; }
+format: {     m = 1; }
+exception: {     m = 1; }
+raise: {     m = 1; }
+append: {     m = 1; }
+cf: {     m = 1; }
+localized: {     m = 1; }
+debug: {     m = 1; }
+description: <null>
+format: <null>
+exception: <null>
+raise: null
+append: <null>
+cf: null
+localized: <null>
+debug: <null>
+description: 1
+format: 1
+exception: 1
+raise: true
+append: 1
+cf: true
+localized: 1
+debug: 1
+description: {length = 2, bytes = 0x6162}
+format: {length = 2, bytes = 0x6162}
+exception: {length = 2, bytes = 0x6162}
+raise: {length = 2, bytes = 0x6162}
+append: {length = 2, bytes = 0x6162}
+cf: {length = 2, bytes = 0x6162}
+localized: {length = 2, bytes = 0x6162}
+debug: <6162>
+description: 1970-01-01 00:00:00 +0000
+format: 1970-01-01 00:00:00 +0000
+exception: 1970-01-01 00:00:00 +0000
+raise: 1970-01-01 00:00:00 +0000
+append: 1970-01-01 00:00:00 +0000
+cf: 1970-01-01 00:00:00 +0000
+localized: Thursday, January 1, 1970 at 12:00:00 AM Greenwich Mean Time
+debug: 1970-01-01 00:00:00 +0000
+description: Error Domain=d Code=3 "(null)"
+format: Error Domain=d Code=3 "(null)"
+exception: Error Domain=d Code=3 "(null)"
+raise: Error Domain=d Code=3 "(null)"
+append: Error Domain=d Code=3 "(null)"
+cf: Error Domain=d Code=3 "(null)"
+localized: Error Domain=d Code=3 "(null)"
+debug: Error Domain=d Code=3 "(null)"
+description: http://x.y/z
+format: http://x.y/z
+exception: http://x.y/z
+raise: http://x.y/z
+append: http://x.y/z
+cf: http://x.y/z
+localized: http://x.y/z
+debug: http://x.y/z
+description: {(     1 )}
+format: <NSCountedSet: 0x104fddb80> (1 [1])
+exception: <NSCountedSet: 0x104fddb80> (1 [1])
+raise: {(     1 )}
+append: <NSCountedSet: 0x104fddb80> (1 [1])
+cf: {(     1 )}
+localized: <NSCountedSet: 0x104fddb80> (1 [1])
+debug: {(     1 )}
+description: {(     1 )}
+format: {(     1 )}
+exception: {(     1 )}
+raise: {(     1 )}
+append: {(     1 )}
+cf: {(     1 )}
+localized: {(     1 )}
+debug: {(     1 )}
+description: <NSIndexSet: 0x91442ade0e701557>[number of indexes: 1 (in 1 ranges), indexes: (3)]
+format: <NSIndexSet: 0x91442ade0e701557>[number of indexes: 1 (in 1 ranges), indexes: (3)]
+exception: <NSIndexSet: 0x91442ade0e701557>[number of indexes: 1 (in 1 ranges), indexes: (3)]
+raise: <NSIndexSet: 0x91442ade0e701557>[number of indexes: 1 (in 1 ranges), indexes: (3)]
+append: <NSIndexSet: 0x91442ade0e701557>[number of indexes: 1 (in 1 ranges), indexes: (3)]
+cf: <NSIndexSet: 0x91442ade0e701557>[number of indexes: 1 (in 1 ranges), indexes: (3)]
+localized: <NSIndexSet: 0x91442ade0e701557>[number of indexes: 1 (in 1 ranges), indexes: (3)]
+debug: <NSIndexSet: 0x91442ade0e701557>[number of indexes: 1 (in 1 ranges), indexes: (3)]
+description: t{ }
+format: t{ }
+exception: t{ }
+raise: t{ }
+append: t{ }
+cf: t{ }
+localized: t{ }
+debug: t{ }
+description: <_NSSwiftCharacterSet: 0x104fe51c0>
+format: <_NSSwiftCharacterSet: 0x104fe51c0>
+exception: <_NSSwiftCharacterSet: 0x104fe51c0>
+raise: <_NSSwiftCharacterSet: 0x104fe51c0>
+append: <_NSSwiftCharacterSet: 0x104fe51c0>
+cf: <_NSSwiftCharacterSet: 0x104fe51c0>
+localized: <_NSSwiftCharacterSet: 0x104fe51c0>
+debug: <_NSSwiftCharacterSet: 0x104fe51c0>
+description: <_NSSwiftLocale: 0x104fe5c50>
+format: <_NSSwiftLocale: 0x104fe5c50>
+exception: <_NSSwiftLocale: 0x104fe5c50>
+raise: <_NSSwiftLocale: 0x104fe5c50>
+append: <_NSSwiftLocale: 0x104fe5c50>
+cf: <_NSSwiftLocale: 0x104fe5c50>
+localized: <_NSSwiftLocale: 0x104fe5c50>
+debug: <_NSSwiftLocale: 0x104fe5c50> 'de_DE'}
+description: GMT (GMT) offset 0
+format: GMT (GMT) offset 0
+exception: GMT (GMT) offset 0
+raise: GMT (GMT) offset 0
+append: GMT (GMT) offset 0
+cf: GMT (GMT) offset 0
+localized: GMT (GMT) offset 0
+debug: GMT (GMT) offset 0
+ended 0

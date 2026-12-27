@@ -1,0 +1,292 @@
+The methods that change a collection in place (insertObject:in<Key>AtIndex:, add<Key>Object: and the rest) are heard by observers when they are called directly.
+Only setters were: the place for the others held a "#warning observation in an array may not work without the above". So a list bound to such a key never showed a new row. MacPass could not make an entry or a group: it looked for the new row, got none and raised an exception (NSIndexSet of -1). Seven kinds of methods, also for keys that depend on the changed one.
+Evidence: Apple's documentation of +automaticallyNotifiesObserversForKey: names these methods; MacPass on macOS 27.3.1 makes entry and group without an exception. Found by reading what apps say and nobody says on macOS (testimony.py), then a program of 40 lines that shows it. By hand; no repair loop took part. Not compared with a Mac: the kind that a dependent key is told.
+
+diff --git a/src/external/foundation/src/NSKeyValueObserving.m b/src/external/foundation/src/NSKeyValueObserving.m
+index c3f7cfb..419a128 100644
+--- a/src/external/foundation/src/NSKeyValueObserving.m
++++ b/src/external/foundation/src/NSKeyValueObserving.m
+@@ -1135,6 +1135,161 @@ NSKVONotifyingInfo *_NSKVONotifyingCreateInfoWithOriginalClass(Class cls)
+     return (NSKVONotifyingInfo *)indexedIvars;
+ }
+ 
++// The methods that change a collection in place (-insertObject:in<Key>AtIndex: and the rest). Apple's documentation of +automaticallyNotifiesObserversForKey: names them
++// beside the setters: whoever calls one directly is heard, with the indexes or objects it was called with. A mutable proxy (-mutableArrayValueForKey:) isn't told of here:
++// it announces the change itself and then calls the method of the original class.
++// Test: tests/kvo-indexed-accessors.m
++static NSString *_NSKVOCopyKeyForMethod(id self, SEL _cmd, IMP *original)
++{
++    NSKVONotifyingInfo *notifyingInfo = object_getIndexedIvars(object_getClass(self));
++    OSSpinLockLock(&_NSKVONotifyingInfoPropertyKeysSpinLock);
++    NSString *key = [(NSString *)CFDictionaryGetValue(notifyingInfo->_cachedKeys, _cmd) retain];
++    OSSpinLockUnlock(&_NSKVONotifyingInfoPropertyKeysSpinLock);
++    *original = class_getMethodImplementation(notifyingInfo->_originalClass, _cmd);
++    return key;
++}
++
++static void _NSKVOInsertObjectAtIndexAndNotify(id self, SEL _cmd, id object, NSUInteger idx)
++{
++    IMP original;
++    NSString *key = _NSKVOCopyKeyForMethod(self, _cmd, &original);
++    NSIndexSet *indexes = [[NSIndexSet alloc] initWithIndex:idx];
++    [self willChange:NSKeyValueChangeInsertion valuesAtIndexes:indexes forKey:key];
++    ((void (*)(id, SEL, id, NSUInteger))original)(self, _cmd, object, idx);
++    [self didChange:NSKeyValueChangeInsertion valuesAtIndexes:indexes forKey:key];
++    [indexes release];
++    [key release];
++}
++
++static void _NSKVOInsertObjectsAtIndexesAndNotify(id self, SEL _cmd, id objects, NSIndexSet *indexes)
++{
++    IMP original;
++    NSString *key = _NSKVOCopyKeyForMethod(self, _cmd, &original);
++    [self willChange:NSKeyValueChangeInsertion valuesAtIndexes:indexes forKey:key];
++    ((void (*)(id, SEL, id, NSIndexSet *))original)(self, _cmd, objects, indexes);
++    [self didChange:NSKeyValueChangeInsertion valuesAtIndexes:indexes forKey:key];
++    [key release];
++}
++
++static void _NSKVORemoveObjectAtIndexAndNotify(id self, SEL _cmd, NSUInteger idx)
++{
++    IMP original;
++    NSString *key = _NSKVOCopyKeyForMethod(self, _cmd, &original);
++    NSIndexSet *indexes = [[NSIndexSet alloc] initWithIndex:idx];
++    [self willChange:NSKeyValueChangeRemoval valuesAtIndexes:indexes forKey:key];
++    ((void (*)(id, SEL, NSUInteger))original)(self, _cmd, idx);
++    [self didChange:NSKeyValueChangeRemoval valuesAtIndexes:indexes forKey:key];
++    [indexes release];
++    [key release];
++}
++
++static void _NSKVORemoveObjectsAtIndexesAndNotify(id self, SEL _cmd, NSIndexSet *indexes)
++{
++    IMP original;
++    NSString *key = _NSKVOCopyKeyForMethod(self, _cmd, &original);
++    [self willChange:NSKeyValueChangeRemoval valuesAtIndexes:indexes forKey:key];
++    ((void (*)(id, SEL, NSIndexSet *))original)(self, _cmd, indexes);
++    [self didChange:NSKeyValueChangeRemoval valuesAtIndexes:indexes forKey:key];
++    [key release];
++}
++
++static void _NSKVOReplaceObjectAtIndexAndNotify(id self, SEL _cmd, NSUInteger idx, id object)
++{
++    IMP original;
++    NSString *key = _NSKVOCopyKeyForMethod(self, _cmd, &original);
++    NSIndexSet *indexes = [[NSIndexSet alloc] initWithIndex:idx];
++    [self willChange:NSKeyValueChangeReplacement valuesAtIndexes:indexes forKey:key];
++    ((void (*)(id, SEL, NSUInteger, id))original)(self, _cmd, idx, object);
++    [self didChange:NSKeyValueChangeReplacement valuesAtIndexes:indexes forKey:key];
++    [indexes release];
++    [key release];
++}
++
++static void _NSKVOReplaceObjectsAtIndexesAndNotify(id self, SEL _cmd, NSIndexSet *indexes, id objects)
++{
++    IMP original;
++    NSString *key = _NSKVOCopyKeyForMethod(self, _cmd, &original);
++    [self willChange:NSKeyValueChangeReplacement valuesAtIndexes:indexes forKey:key];
++    ((void (*)(id, SEL, NSIndexSet *, id))original)(self, _cmd, indexes, objects);
++    [self didChange:NSKeyValueChangeReplacement valuesAtIndexes:indexes forKey:key];
++    [key release];
++}
++
++#define _NSKVOSetMethodAndNotify(name, mutation, objects) static void name(id self, SEL _cmd, id value) \
++{ \
++    IMP original; \
++    NSString *key = _NSKVOCopyKeyForMethod(self, _cmd, &original); \
++    NSSet *changed = (objects); \
++    [self willChangeValueForKey:key withSetMutation:mutation usingObjects:changed]; \
++    ((void (*)(id, SEL, id))original)(self, _cmd, value); \
++    [self didChangeValueForKey:key withSetMutation:mutation usingObjects:changed]; \
++    [key release]; \
++}
++_NSKVOSetMethodAndNotify(_NSKVOAddObjectAndNotify, NSKeyValueUnionSetMutation, value != nil ? [NSSet setWithObject:value] : [NSSet set])
++_NSKVOSetMethodAndNotify(_NSKVORemoveObjectAndNotify, NSKeyValueMinusSetMutation, value != nil ? [NSSet setWithObject:value] : [NSSet set])
++_NSKVOSetMethodAndNotify(_NSKVOUnionSetAndNotify, NSKeyValueUnionSetMutation, value)
++_NSKVOSetMethodAndNotify(_NSKVOMinusSetAndNotify, NSKeyValueMinusSetMutation, value)
++_NSKVOSetMethodAndNotify(_NSKVOIntersectSetAndNotify, NSKeyValueIntersectSetMutation, value)
++
++// The method of this name if it takes these arguments ('@' an object, 'Q' an index) and gives nothing back; another one that only has the name is left alone.
++static SEL _NSKVOCollectionMethod(Class cls, NSString *name, const char *arguments)
++{
++    SEL selector = NSSelectorFromString(name);
++    Method method = class_getInstanceMethod(cls, selector);
++    BOOL fits = method != NULL && method_getNumberOfArguments(method) == 2 + strlen(arguments);
++    if (fits)
++    {
++        char *type = method_copyReturnType(method);
++        fits = type[strspn(type, "rnNoORV")] == _C_VOID;
++        free(type);
++    }
++    for (unsigned int i = 0; fits && arguments[i] != 0; i++)
++    {
++        char *type = method_copyArgumentType(method, 2 + i);
++        fits = arguments[i] == _C_ID ? type[0] == _C_ID : strchr("QqLlIi", type[0]) != NULL;
++        free(type);
++    }
++    return fits ? selector : NULL;
++}
++
++static void _NSKVONotifyingEnableCollectionMethods(NSKVONotifyingInfo *notifyingInfo, NSString *key)
++{
++    if ([key length] == 0)
++    {
++        return;
++    }
++    Class cls = notifyingInfo->_originalClass;
++    NSString *Key = [[[key substringToIndex:1] uppercaseString] stringByAppendingString:[key substringFromIndex:1]];
++#define METHOD(arguments, ...) _NSKVOCollectionMethod(cls, [NSString stringWithFormat:__VA_ARGS__], arguments)
++#define NOTIFY(selector, function) if (selector != NULL) NSKVONotifyingSetMethodImplementation(notifyingInfo, selector, (IMP)&function, key)
++    // As with the mutable proxies: only where there is a way to put in and one to take out are they the methods of a collection.
++    SEL insertObject = METHOD("@Q", @"insertObject:in%@AtIndex:", Key), insertObjects = METHOD("@@", @"insert%@:atIndexes:", Key);
++    SEL removeObjectAt = METHOD("Q", @"removeObjectFrom%@AtIndex:", Key), removeObjectsAt = METHOD("@", @"remove%@AtIndexes:", Key);
++    if ((insertObject != NULL || insertObjects != NULL) && (removeObjectAt != NULL || removeObjectsAt != NULL))
++    {
++        SEL replaceObject = METHOD("Q@", @"replaceObjectIn%@AtIndex:withObject:", Key), replaceObjects = METHOD("@@", @"replace%@AtIndexes:with%@:", Key, Key);
++        NOTIFY(insertObject, _NSKVOInsertObjectAtIndexAndNotify);
++        NOTIFY(insertObjects, _NSKVOInsertObjectsAtIndexesAndNotify);
++        NOTIFY(removeObjectAt, _NSKVORemoveObjectAtIndexAndNotify);
++        NOTIFY(removeObjectsAt, _NSKVORemoveObjectsAtIndexesAndNotify);
++        NOTIFY(replaceObject, _NSKVOReplaceObjectAtIndexAndNotify);
++        NOTIFY(replaceObjects, _NSKVOReplaceObjectsAtIndexesAndNotify);
++    }
++    SEL addObject = METHOD("@", @"add%@Object:", Key), unionSet = METHOD("@", @"add%@:", Key);
++    SEL removeObject = METHOD("@", @"remove%@Object:", Key), minusSet = METHOD("@", @"remove%@:", Key);
++    if ((addObject != NULL || unionSet != NULL) && (removeObject != NULL || minusSet != NULL))
++    {
++        SEL intersectSet = METHOD("@", @"intersect%@:", Key);
++        NOTIFY(addObject, _NSKVOAddObjectAndNotify);
++        NOTIFY(unionSet, _NSKVOUnionSetAndNotify);
++        NOTIFY(removeObject, _NSKVORemoveObjectAndNotify);
++        NOTIFY(minusSet, _NSKVOMinusSetAndNotify);
++        NOTIFY(intersectSet, _NSKVOIntersectSetAndNotify);
++    }
++#undef METHOD
++#undef NOTIFY
++}
++
+ void _NSKVONotifyingEnableForInfoAndKey(NSKVONotifyingInfo *notifyingInfo, NSString *key)
+ {
+     OSSpinLockLock(&_NSKVONotifyingInfoPropertyKeysSpinLock);
+@@ -1262,10 +1417,7 @@ void _NSKVONotifyingEnableForInfoAndKey(NSKVONotifyingInfo *notifyingInfo, NSStr
+         NSKeyValueSetter *notifyingSetter = [NSObject _createValueSetterWithContainerClassID:notifyingInfo->_notifyingClass key:key];
+         [(NSKeyValueIvarSetter *)notifyingSetter makeNSKVONotifying];
+     }
+-    // id ret = _NSKeyValueMutableArrayGetterForIsaAndKey(notifyingInfo->_originalClass, key);
+-    // the above is not required for NSOperation. I don't think. There are 2 further calls (and associated chunks of NSKVONotifyintSetMethodImplementation) for sets and ordered sets.
+-#warning observation in an array may not work without the above.
+-    return;
++    _NSKVONotifyingEnableCollectionMethods(notifyingInfo, key);
+ }
+ 
+ static void NSKVONotifyingSetMethodImplementation(NSKVONotifyingInfo *notifyingInfo, SEL selector, IMP newImplementation, NSString *optionalKey)
+diff --git a/src/external/foundation/tests/kvo-indexed-accessors.m b/src/external/foundation/tests/kvo-indexed-accessors.m
+new file mode 100644
+index 0000000..8af8e91
+--- /dev/null
++++ b/src/external/foundation/tests/kvo-indexed-accessors.m
+@@ -0,0 +1,104 @@
++// Copyright (C) 2026 Darling Developers
++//
++// The methods that change a collection in place are heard by observers when they are called directly (Apple's documentation of +automaticallyNotifiesObserversForKey:):
++// once, with kind and indexes; also by those of a key that depends on it. Seen in MacPass: a new entry never came into the list, which then made a selection of row -1.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++@interface Group : NSObject { NSMutableArray *_items; NSMutableSet *_tags; } @end
++@implementation Group
++- (id) init { if ((self = [super init]) != nil) { _items = [[NSMutableArray alloc] init]; _tags = [[NSMutableSet alloc] init]; } return self; }
+++ (NSSet *) keyPathsForValuesAffectingEntries { return [NSSet setWithObject: @"items"]; }
++- (NSArray *) entries { return [[_items copy] autorelease]; }
++- (NSUInteger) countOfItems { return [_items count]; }
++- (id) objectInItemsAtIndex: (NSUInteger) i { return [_items objectAtIndex: i]; }
++- (void) insertObject: (id) o inItemsAtIndex: (NSUInteger) i { [_items insertObject: o atIndex: i]; }
++- (void) insertItems: (NSArray *) o atIndexes: (NSIndexSet *) i { [_items insertObjects: o atIndexes: i]; }
++- (void) removeObjectFromItemsAtIndex: (NSUInteger) i { [_items removeObjectAtIndex: i]; }
++- (void) removeItemsAtIndexes: (NSIndexSet *) i { [_items removeObjectsAtIndexes: i]; }
++- (void) replaceObjectInItemsAtIndex: (NSUInteger) i withObject: (id) o { [_items replaceObjectAtIndex: i withObject: o]; }
++- (void) replaceItemsAtIndexes: (NSIndexSet *) i withItems: (NSArray *) o { [_items replaceObjectsAtIndexes: i withObjects: o]; }
++- (NSSet *) tags { return [[_tags copy] autorelease]; }
++- (void) addTagsObject: (id) o { [_tags addObject: o]; }
++- (void) removeTagsObject: (id) o { [_tags removeObject: o]; }
++- (void) addTags: (NSSet *) o { [_tags unionSet: o]; }
++- (void) removeTags: (NSSet *) o { [_tags minusSet: o]; }
++- (int) insertObject: (id) o inOddAtIndex: (NSUInteger) i { return 7; } // gives something back: no method of a collection
++- (void) removeObjectFromOddAtIndex: (NSUInteger) i { }
++- (NSArray *) odd { return [NSArray array]; }
++@end
++
++@interface Listener : NSObject { @public int heard; NSKeyValueChange kind; NSIndexSet *indexes; id newOnes, oldOnes; } @end
++@implementation Listener
++- (void) observeValueForKeyPath: (NSString *) path ofObject: (id) object change: (NSDictionary *) change context: (void *) context {
++    heard++;
++    kind = [[change objectForKey: NSKeyValueChangeKindKey] unsignedIntegerValue];
++    indexes = [[change objectForKey: NSKeyValueChangeIndexesKey] retain];
++    newOnes = [[change objectForKey: NSKeyValueChangeNewKey] retain];
++    oldOnes = [[change objectForKey: NSKeyValueChangeOldKey] retain];
++}
++@end
++
++#define HEARD(l, k, where) do { EXPECT(l->heard == 1); EXPECT(l->kind == (k)); EXPECT([l->indexes isEqual: (where)]); l->heard = 0; } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        Group *group = [[Group alloc] init];
++        Listener *items = [[Listener alloc] init], *entries = [[Listener alloc] init], *tags = [[Listener alloc] init], *odd = [[Listener alloc] init];
++        NSKeyValueObservingOptions both = NSKeyValueObservingOptionNew | NSKeyValueObservingOptionOld;
++        NSIndexSet *first = [NSIndexSet indexSetWithIndex: 0], *two = [NSIndexSet indexSetWithIndexesInRange: NSMakeRange(1, 2)];
++
++        // Someone who only observes the key that depends on it. macOS sends NSKeyValueChangeSetting there (GUESS; how the dependent key is told was so before).
++        [group addObserver: entries forKeyPath: @"entries" options: both context: NULL];
++        [group insertObject: @"a" inItemsAtIndex: 0];
++        EXPECT(entries->heard == 1);
++        EXPECT([[group valueForKey: @"entries"] count] == 1);
++
++        [group addObserver: items forKeyPath: @"items" options: both context: NULL];
++        [group insertItems: [NSArray arrayWithObjects: @"b", @"c", nil] atIndexes: two];
++        HEARD(items, NSKeyValueChangeInsertion, two);
++        EXPECT([items->newOnes isEqual: ([NSArray arrayWithObjects: @"b", @"c", nil])]);
++        [group replaceObjectInItemsAtIndex: 0 withObject: @"A"];
++        HEARD(items, NSKeyValueChangeReplacement, first);
++        EXPECT([items->oldOnes isEqual: [NSArray arrayWithObject: @"a"]] && [items->newOnes isEqual: [NSArray arrayWithObject: @"A"]]);
++        [group replaceItemsAtIndexes: two withItems: [NSArray arrayWithObjects: @"B", @"C", nil]];
++        HEARD(items, NSKeyValueChangeReplacement, two);
++        [group removeObjectFromItemsAtIndex: 0];
++        HEARD(items, NSKeyValueChangeRemoval, first);
++        EXPECT([items->oldOnes isEqual: [NSArray arrayWithObject: @"A"]]);
++        [group removeItemsAtIndexes: [NSIndexSet indexSetWithIndexesInRange: NSMakeRange(0, 2)]];
++        HEARD(items, NSKeyValueChangeRemoval, [NSIndexSet indexSetWithIndexesInRange: NSMakeRange(0, 2)]);
++        EXPECT([group countOfItems] == 0);
++        EXPECT(entries->heard == 6);
++
++        // the proxy, once and not twice
++        [[group mutableArrayValueForKey: @"items"] addObject: @"d"];
++        HEARD(items, NSKeyValueChangeInsertion, first);
++
++        [group addObserver: tags forKeyPath: @"tags" options: both context: NULL];
++        [group addTagsObject: @"x"];
++        EXPECT(tags->heard == 1 && tags->kind == NSKeyValueChangeInsertion && [tags->newOnes isEqual: [NSSet setWithObject: @"x"]]);
++        [group addTags: [NSSet setWithObjects: @"x", @"y", nil]];
++        EXPECT(tags->heard == 2 && [tags->newOnes isEqual: [NSSet setWithObject: @"y"]]);
++        [group removeTagsObject: @"x"];
++        EXPECT(tags->heard == 3 && tags->kind == NSKeyValueChangeRemoval);
++        [group removeTags: [NSSet setWithObject: @"y"]];
++        EXPECT(tags->heard == 4 && [[group valueForKey: @"tags"] count] == 0);
++        [[group mutableSetValueForKey: @"tags"] addObject: @"z"];
++        EXPECT(tags->heard == 5);
++
++        [group addObserver: odd forKeyPath: @"odd" options: both context: NULL];
++        EXPECT([group insertObject: @"o" inOddAtIndex: 0] == 7 && odd->heard == 0);
++        [group removeObserver: entries forKeyPath: @"entries"];
++        [group removeObserver: items forKeyPath: @"items"];
++        [group removeObserver: tags forKeyPath: @"tags"];
++        [group removeObserver: odd forKeyPath: @"odd"];
++        [group insertObject: @"e" inItemsAtIndex: 0];
++        EXPECT(items->heard == 0 && [group countOfItems] == 2);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

@@ -1,0 +1,526 @@
+== zoomAll:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the application answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 0 bottom 0 right 0 top 0] zoomed
+  P [left 0 bottom 0 right 0 top 0] zoomed
+  S [left 0 bottom 0 right 1128 top 555] zoomed
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 0 bottom 0 right 0 top 0] zoomed
+  A [left 0 bottom 0 right 0 top 0] zoomed key
+  in front to back: A B F S N M H
+  asked: A which frame?, A should zoom?, B which frame?, B should zoom?, S which frame?, S should zoom?, P which frame?, P should zoom?, N which frame?, N should zoom?, M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ a second time
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: A which frame?, A should zoom?, B which frame?, B should zoom?, S which frame?, S should zoom?, P which frame?, P should zoom?, N which frame?, N should zoom?, M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== zoomAll: when some are zoomed
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 0 bottom 0 right 0 top 0] zoomed
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: B which frame?, B should zoom?, M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the application answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 0 bottom 0 right 0 top 0] zoomed
+  P [left 0 bottom 0 right 0 top 0] zoomed
+  S [left 0 bottom 0 right 1128 top 555] zoomed
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 0 bottom 0 right 0 top 0] zoomed key
+  in front to back: A B F S N M H
+  asked: A which frame?, A should zoom?, B which frame?, B should zoom?, S which frame?, S should zoom?, P which frame?, P should zoom?, N which frame?, N should zoom?, M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== miniaturizeAll:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the application answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675] key
+  P [left 900 bottom 500 right 498 top 325] not shown minimized
+  S [left 160 bottom 180 right 1118 top 535] not shown minimized
+  F [left 180 bottom 200 right 1198 top 605] not shown minimized
+  B [left 200 bottom 220 right 1008 top 455] not shown minimized
+  A [left 220 bottom 240 right 1008 top 415] not shown minimized
+  in front to back: N B S F A M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ a second time
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675] key
+  P [left 900 bottom 500 right 498 top 325] not shown minimized
+  S [left 160 bottom 180 right 1118 top 535] not shown minimized
+  F [left 180 bottom 200 right 1198 top 605] not shown minimized
+  B [left 200 bottom 220 right 1008 top 455] not shown minimized
+  A [left 220 bottom 240 right 1008 top 415] not shown minimized
+  in front to back: N B S F A M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== closeAll:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the application answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325] not shown
+  S [left 160 bottom 180 right 1118 top 535] not shown
+  F [left 180 bottom 200 right 1198 top 605] not shown
+  B [left 200 bottom 220 right 1008 top 455] key
+  A [left 220 bottom 240 right 1008 top 415] not shown
+  in front to back: B N M H S F A
+  asked: A should close?, A closes, B should close?, F should close?, F closes, S should close?, S closes, P should close?, P closes, M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== arrangeInFront:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the application answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== alternateArrangeInFront:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the application answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== F _zoomFill:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, off
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 689 bottom 402 right 689 top 403] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== F _zoomLeft:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 0 bottom 402 right 1378 top 403] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== F _zoomBottomRight:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 1378 bottom 0 right 0 top 805] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== F _zoomLeftAndRight:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 0 bottom 402 right 1378 top 403] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 864 bottom 0 right 0 top 0]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== S _zoomFill:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535] key
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: S A B F N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 564 bottom 277 right 564 top 278] key
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: S A B F N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== S _zoomLeft:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535] key
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: S A B F N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 0 bottom 277 right 1128 top 278] key
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: S A B F N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== S _zoomTopRight:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535] key
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: S A B F N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 1128 bottom 555 right 0 top 0] key
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: S A B F N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== S _zoomCenter:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535] key
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: S A B F N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 639 bottom 357 right 639 top 358] key
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: S A B F N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== P _zoomRight:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325] key
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 864 bottom 0 right 0 top 0] key
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== _zoomQuarters:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 0 bottom 555 right 1128 top 0]
+  F [left 0 bottom 0 right 1378 top 805] zoomed
+  B [left 864 bottom 0 right 0 top 543]
+  A [left 864 bottom 544 right 0 top 0] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== _zoomLeftThreeUp:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 1378 bottom 0 right 0 top 805]
+  B [left 864 bottom 544 right 0 top 0]
+  A [left 0 bottom 0 right 864 top 0] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== performMiniaturize:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415] key
+  in front to back: A B F S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, on
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455] key
+  A [left 220 bottom 240 right 1008 top 415] not shown minimized
+  in front to back: B F S N A M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== N performMiniaturize:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675] key
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: N A B F S M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, off
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675] key
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: N A B F S M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== N performClose:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675] key
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: N A B F S M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, off
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675] key
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605]
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: N A B F S M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+== F performZoom:
+ before
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?
+ the window answers it: yes, off
+ after
+  M [left 100 bottom 100 right 1328 top 755] not shown minimized
+  H [left 120 bottom 120 right 1298 top 725] not shown
+  N [left 140 bottom 160 right 1268 top 675]
+  P [left 900 bottom 500 right 498 top 325]
+  S [left 160 bottom 180 right 1118 top 535]
+  F [left 180 bottom 200 right 1198 top 605] key
+  B [left 200 bottom 220 right 1008 top 455]
+  A [left 220 bottom 240 right 1008 top 415]
+  in front to back: F A B S N M H
+  asked: M which frame?, H which frame?, N which frame?, P which frame?, S which frame?, F which frame?, B which frame?, A which frame?

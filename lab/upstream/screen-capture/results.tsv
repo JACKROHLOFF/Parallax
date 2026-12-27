@@ -1,0 +1,5 @@
+test	without	said	with	said
+screencapturekit_declined	FAIL	(1, 10.2 s) 2026-12-25 03:25:58.776 screencapturekit_declined-x86_64[119:7551] CGSMainConnectionID: cannot create the default connection (CGSNewConnection error	ok	(0, 0.2 s) OK
+cg-display-stream-contract	ok	(0, 0.3 s) PASSED	ok	(0, 8.3 s) PASSED
+coregraphics-window-list-image	FAIL	(1, 2.6 s) ok the window list gives its size in points	ok	(0, 2.8 s) ALL PASSED
+screencapture-every-way	FAIL	(77, 2.1 s) SKIP: this session gives no pictures of the screen	ok	(0, 2.9 s) PASS

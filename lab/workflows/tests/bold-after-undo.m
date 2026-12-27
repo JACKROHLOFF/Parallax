@@ -1,0 +1,10 @@
+// bold-after-undo.m: the Bold command follows the selected text also after an Undo, which changes the font and not the selection.
+//   clang -o t bold-after-undo.m -framework Cocoa && ./t
+#include "person.h"
+static NSMenuItem *add(NSMenu *m, NSString *t, SEL a) { NSMenuItem *i = [[[NSMenuItem alloc] initWithTitle: t action: a keyEquivalent: @""] autorelease]; [m addItem: i]; return i; }
+static BOOL isBold(NSTextView *t, NSUInteger i) { return ([[NSFontManager sharedFontManager] traitsOfFont: [[t textStorage] attribute: NSFontAttributeName atIndex: i effectiveRange: NULL]] & NSBoldFontMask) != 0; }
+int main(void) { @autoreleasepool {
+  Desk *d = [Desk desk]; NSTextView *t = [d textWithUndo: YES]; [t setRichText: YES]; NSMenu *bar = [[NSMenu alloc] initWithTitle: @""], *m = [[NSMenu alloc] initWithTitle: @"Edit"]; [[bar addItemWithTitle: @"Edit" action: NULL keyEquivalent: @""] setSubmenu: m]; [NSApp setMainMenu: bar]; NSMenuItem *u = add(m, @"Undo", @selector(undo:)), *r = add(m, @"Redo", @selector(redo:)); void (^press)(NSMenuItem *) = ^(NSMenuItem *i) { [[i menu] update]; [[i menu] performActionForItemAtIndex: [[i menu] indexOfItem: i]]; [d rest]; [[i menu] update]; };
+  NSMenuItem *f = [m addItemWithTitle: @"Font" action: NULL keyEquivalent: @""]; NSMenu *fm = [[NSMenu alloc] initWithTitle: @"Font"]; [f setSubmenu: fm]; NSMenuItem *b = add(fm, @"Bold", @selector(addFontTrait:)); [b setTag: NSBoldFontMask]; [b setTarget: [NSFontManager sharedFontManager]];
+  [t setUsesFontPanel: YES]; [[NSFontManager sharedFontManager] setFontMenu: fm]; [t setString: @"plain bold"]; [t setFont: [NSFont fontWithName: @"Helvetica" size: 14]]; [d rest]; [[t undoManager] removeAllActions]; [t setSelectedRange: NSMakeRange(6, 4)]; press(b); expect(isBold(t, 7) && !isBold(t, 1), "Bold", "%d %d", isBold(t, 7), isBold(t, 1)); [d menu: @selector(undo:)]; expect(!isBold(t, 7), "undone", "still"); press(b); expect(isBold(t, 7), "Bold again right after makes it bold", "nothing happened");
+} return finish(); }

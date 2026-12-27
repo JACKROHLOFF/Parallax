@@ -1,0 +1,54 @@
+# macOS 27.3, arm64, stamped as built with the SDK of macOS 15
+insert before, change b's kind
+  will change, has a b c
+  object 0 type 1 from nil to 0.0
+  object b type 4 from 0.1 to 0.2
+  did change, has 0 a b c
+delete 0, rename b to b5
+  will change, has 0 a b5 c
+  object 0 type 2 from 0.0 to nil
+  object b5 type 4 from 0.2 to 0.1
+  did change, has a b5 c
+rename b5 to b6
+  will change, has a b6 c
+  object b6 type 4 from 0.1 to 0.1
+  did change, has a b6 c
+swap a and c
+  will change, has y b6 0
+  object y type 3 from 0.0 to 0.2
+  object 0 type 3 from 0.2 to 0.0
+  did change, has 0 b6 y
+inserted and deleted at once
+refresh an object
+  will change, has 0 b6 y
+  object b6 type 4 from 0.1 to 0.1
+  did change, has 0 b6 y
+same value
+  will change, has 0 b6 y
+  object b6 type 4 from 0.1 to 0.1
+  did change, has 0 b6 y
+limit 2: 0 b6
+  will change, has 0 b6
+  object 1 type 1 from nil to 0.1
+  did change, has 0 1 b6
+limit 2, now: 0 1 b6
+snapshot: fetch
+  snapshot NSDiffableDataSourceSnapshot sections d69e6c783a242772974cfc99189691b88e9d37c3 items 4 reloaded 0
+snapshot: insert
+  snapshot NSDiffableDataSourceSnapshot sections d69e6c783a242772974cfc99189691b88e9d37c3 items 5 reloaded 0
+snapshot: change
+  snapshot NSDiffableDataSourceSnapshot sections d69e6c783a242772974cfc99189691b88e9d37c3 items 5 reloaded 1
+difference: fetch
+difference: insert
+  difference + 3(-1) -
+difference: change
+  difference + 4(4) - 4(4)
+difference: move
+  difference + 5(4) - 4(5)
+late
+  only did change, has 0 1 2 3 4 y zz
+sections not sorted by them 0
+  sections 0: titles 
+cache cache key kind
+no delegate, before 7  only did change, has 0 1 2 3 4 5 y zz
+ after 7

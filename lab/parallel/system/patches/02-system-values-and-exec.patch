@@ -1,0 +1,490 @@
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/misc/sysctl.h b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/misc/sysctl.h
+index 6658e8c..4a28092 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/misc/sysctl.h
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/include/xnu_syscall/bsd/impl/misc/sysctl.h
+@@ -34,9 +34,16 @@ struct known_sysctl
+ 
+ 	union {
+ 		const struct known_sysctl* subctls; // for CTLTYPE_NODE
+-		sysctl_handler_t handler; // for everything else
++		sysctl_handler_t handler; // for everything else; NULL for a fixed number, which is `value`
+ 	};
++	long long value;
+ };
+ extern const struct known_sysctl sysctls_root;
+ 
++// A number that never changes and cannot be set
++#define fixed_int(_oid, _name, _value) \
++	{ .oid = _oid, .type = CTLTYPE_INT, .exttype = "I", .name = _name, .handler = NULL, .value = _value }
++#define fixed_quad(_oid, _name, _value) \
++	{ .oid = _oid, .type = CTLTYPE_QUAD, .exttype = "Q", .name = _name, .handler = NULL, .value = _value }
++
+ #endif // LINUX_SYSCTL_H
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_hw.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_hw.c
+index 5a4bba3..e781884 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_hw.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_hw.c
+@@ -43,6 +43,10 @@ enum {
+ 	_HW_AVAILCPU_COMPAT,
+ 	_HW_PACKAGES,
+ 	_HW_CPUFAMILY,
++	_HW_CPUFREQUENCY_MIN,
++	_HW_CPUFREQUENCY_MAX,
++	_HW_NPERFLEVELS,
++	_HW_PERFLEVEL0,
+ };
+ 
+ static sysctl_handler(handle_ncpu);
+@@ -52,6 +56,7 @@ static sysctl_handler(handle_physicalcpu_max);
+ static sysctl_handler(handle_logicalcpu);
+ static sysctl_handler(handle_logicalcpu_max);
+ static sysctl_handler(handle_memsize);
++static sysctl_handler(handle_physmem);
+ static sysctl_handler(handle_pagesize);
+ static sysctl_handler(handle_cputype);
+ static sysctl_handler(handle_cpusubtype);
+@@ -364,7 +369,34 @@ static const struct known_sysctl sysctls_hw_optional[] = {
+ };
+ #endif
+ 
++#if defined(__i386__) || defined(__x86_64__)
++// Since macOS 12 the processors are also told by kind; a Mac with an Intel processor has one kind.
++static const struct known_sysctl sysctls_hw_perflevel0[] = {
++	{ .oid = 1, .type = CTLTYPE_INT, .exttype = "I", .name = "physicalcpu", .handler = handle_physicalcpu },
++	{ .oid = 2, .type = CTLTYPE_INT, .exttype = "I", .name = "physicalcpu_max", .handler = handle_physicalcpu_max },
++	{ .oid = 3, .type = CTLTYPE_INT, .exttype = "I", .name = "logicalcpu", .handler = handle_logicalcpu },
++	{ .oid = 4, .type = CTLTYPE_INT, .exttype = "I", .name = "logicalcpu_max", .handler = handle_logicalcpu_max },
++	{ .oid = 5, .type = CTLTYPE_QUAD, .exttype = "Q", .name = "l1icachesize", .handler = handle_l1icachesize },
++	{ .oid = 6, .type = CTLTYPE_QUAD, .exttype = "Q", .name = "l1dcachesize", .handler = handle_l1dcachesize },
++	{ .oid = 7, .type = CTLTYPE_QUAD, .exttype = "Q", .name = "l2cachesize", .handler = handle_l2cachesize },
++	{ .oid = 8, .type = CTLTYPE_QUAD, .exttype = "Q", .name = "l3cachesize", .handler = handle_l3cachesize },
++	{ .oid = -1 }
++};
++#endif
++
+ const struct known_sysctl sysctls_hw[] = {
++	fixed_int(HW_BYTEORDER, "byteorder", __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__ ? 1234 : 4321),
++	{ .oid = HW_PHYSMEM, .type = CTLTYPE_INT, .exttype = "I", .name = "physmem", .handler = handle_physmem },
++	{ .oid = HW_USERMEM, .type = CTLTYPE_INT, .exttype = "I", .name = "usermem", .handler = handle_physmem },
++	fixed_int(HW_VECTORUNIT, "vectorunit", 1),
++#if defined(__i386__) || defined(__x86_64__)
++	fixed_quad(HW_TB_FREQ, "tbfrequency", 1000000000), // mach_absolute_time() counts nanoseconds
++	fixed_quad(HW_BUS_FREQ, "busfrequency", 100000000),
++	{ .oid = _HW_CPUFREQUENCY_MIN, .type = CTLTYPE_QUAD, .exttype = "Q", .name = "cpufrequency_min", .handler = handle_cpufrequency },
++	{ .oid = _HW_CPUFREQUENCY_MAX, .type = CTLTYPE_QUAD, .exttype = "Q", .name = "cpufrequency_max", .handler = handle_cpufrequency },
++	fixed_int(_HW_NPERFLEVELS, "nperflevels", 1),
++	{ .oid = _HW_PERFLEVEL0, .type = CTLTYPE_NODE, .exttype = "", .name = "perflevel0", .subctls = sysctls_hw_perflevel0 },
++#endif
+ 	{ .oid = HW_NCPU, .type = CTLTYPE_INT, .exttype = "", .name = "ncpu", .handler = handle_ncpu },
+ 	{ .oid = HW_AVAILCPU, .type = CTLTYPE_INT, .exttype = "", .name = "activecpu", .handler = handle_activecpu },
+ 	// XNU registers HW_AVAILCPU only as "activecpu"; this older Darling name is still queried by Darling's Foundation
+@@ -493,6 +525,18 @@ sysctl_handler(handle_memsize)
+ 	return 0;
+ }
+ 
++// the old way to ask for the memory: an int, so at most 2 GB less one
++sysctl_handler(handle_physmem)
++{
++	uint64_t bytes = 0;
++	unsigned long length = sizeof(bytes);
++
++	sysctl_handle_size(sizeof(int));
++	handle_memsize(NULL, 0, &bytes, &length, NULL, 0);
++	*((int*) old) = bytes > INT32_MAX ? INT32_MAX : (int) bytes;
++	return 0;
++}
++
+ sysctl_handler(handle_pagesize)
+ {
+ 	if (old == NULL)
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_kern.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_kern.c
+index edff409..69a17db 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_kern.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_kern.c
+@@ -49,6 +49,10 @@ enum {
+ 	_KERN_NUM_TASKTHREADS,
+ 	_KERN_WQ_MAX_THREADS,
+ 	_KERN_WQ_MAX_CONSTRAINED_THREADS,
++	_KERN_HV_SUPPORT,
++	_KERN_VM_PRESSURE_LEVEL,
++	_KERN_SLEEPTIME,
++	_KERN_WAKETIME,
+ 
+ 	_KERN_SEMMNS = 1000,
+ };
+@@ -88,6 +92,8 @@ static sysctl_handler(handle_osreleasetype);
+ static sysctl_handler(handle_bootargs);
+ static sysctl_handler(handle_bootsessionuuid);
+ static sysctl_handler(handle_secure_kernel);
++static sysctl_handler(handle_clockrate);
++static sysctl_handler(handle_never);
+ 
+ extern int _sysctl_proc(int what, int flag, struct kinfo_proc* out, unsigned long* buflen);
+ extern int _sysctl_procargs(int pid, char* buf, unsigned long* buflen);
+@@ -95,11 +101,40 @@ extern int strlcpy(char* dst, const char* src, __SIZE_TYPE__ dst_size);
+ extern __SIZE_TYPE__ strlen(const char* str);
+ 
+ const struct known_sysctl sysctls_kern_sysv[] = {
++	fixed_quad(1, "shmmax", 4194304), // KSYSV_SHMMAX ... KSYSV_SHMALL
++	fixed_quad(2, "shmmin", 1),
++	fixed_quad(3, "shmmni", 32),
++	fixed_quad(4, "shmseg", 8),
++	fixed_quad(5, "shmall", 1024),
+ 	{ .oid = _KERN_SEMMNS, .type = CTLTYPE_INT, .exttype = "I", .name = "semmns", .handler = handle_sysv_semmns },
+ 	{ .oid = -1 }
+ };
+ 
++static const struct known_sysctl sysctls_kern_ipc[] = {
++	fixed_int(1, "maxsockbuf", 8388608), // KIPC_MAXSOCKBUF, KIPC_SOMAXCONN
++	fixed_int(3, "somaxconn", 128),
++	{ .oid = -1 }
++};
++
+ const struct known_sysctl sysctls_kern[] = {
++	{ .oid = KERN_CLOCKRATE, .type = CTLTYPE_STRUCT, .exttype = "S,clockinfo", .name = "clockrate", .handler = handle_clockrate },
++	{ .oid = KERN_IPC, .type = CTLTYPE_NODE, .exttype = "", .name = "ipc", .subctls = sysctls_kern_ipc },
++	fixed_int(KERN_MAXVNODES, "maxvnodes", 263168),
++	fixed_int(KERN_SECURELVL, "securelevel", 0),
++	fixed_int(KERN_HOSTID, "hostid", 0),
++	fixed_int(KERN_POSIX1, "posix1version", 200112),
++	fixed_int(KERN_NGROUPS, "ngroups", 16),
++	fixed_int(KERN_JOB_CONTROL, "job_control", 1),
++	fixed_int(KERN_SAVED_IDS, "saved_ids", 1),
++	fixed_int(KERN_AIOMAX, "aiomax", 90),
++	fixed_int(KERN_AIOPROCMAX, "aioprocmax", 16),
++	fixed_int(KERN_AIOTHREADS, "aiothreads", 4),
++	fixed_int(KERN_COREDUMP, "coredump", 1),
++	fixed_int(KERN_SUGID_COREDUMP, "sugid_coredump", 0),
++	fixed_int(_KERN_HV_SUPPORT, "hv_support", 0), // no hypervisor for the guest
++	fixed_int(_KERN_VM_PRESSURE_LEVEL, "memorystatus_vm_pressure_level", 1), // normal
++	{ .oid = _KERN_SLEEPTIME, .type = CTLTYPE_STRUCT, .exttype = "S,timeval", .name = "sleeptime", .handler = handle_never },
++	{ .oid = _KERN_WAKETIME, .type = CTLTYPE_STRUCT, .exttype = "S,timeval", .name = "waketime", .handler = handle_never },
+ 	{ .oid = _KERN_MEMORYSTATUS_LEVEL, .type = CTLTYPE_INT, .exttype = "I", .name = "memorystatus_level", .handler = handle_memorystatus_level },
+ 	{ .oid = _KERN_MAX_TASK_PMEM, .type = CTLTYPE_INT, .exttype = "I", .name = "max_task_pmem", .handler = handle_max_task_pmem },
+ 	{ .oid = _KERN_MSGBUF, .type = CTLTYPE_STRING, .exttype = "S", .name = "msgbuf", .handler = handle_msgbuf },
+@@ -283,6 +318,24 @@ sysctl_handler(handle_boottime)
+ 	return 0;
+ }
+ 
++// struct clockinfo: ticks per second, microseconds per tick, and the rates of the statistics and profiling clocks
++sysctl_handler(handle_clockrate)
++{
++	static const struct { int hz, tick, tickadj, stathz, profhz; } rate = { 100, 10000, 0, 100, 100 };
++
++	sysctl_handle_size(sizeof(rate));
++	memcpy(old, &rate, sizeof(rate));
++	return 0;
++}
++
++// The time of an event that has not happened since the start: the guest does not see the host sleep.
++sysctl_handler(handle_never)
++{
++	sysctl_handle_size(sizeof(struct bsd_timeval));
++	memset(old, 0, sizeof(struct bsd_timeval));
++	return 0;
++}
++
+ sysctl_handler(handle_ostype)
+ {
+ 	const char* s = EMULATED_SYSNAME;
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_machdep.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_machdep.c
+index f1f4b0a..8a73e1d 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_machdep.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_machdep.c
+@@ -116,8 +116,12 @@ enum {
+ 	_CPU_CORE_COUNT,
+ 	_CPU_THREAD_COUNT,
+ 	_CPU_FEATURE_BITS,
++	_CPU_CORES_PER_PACKAGE,
++	_CPU_LOGICAL_PER_PACKAGE,
++	_MACHDEP_TSC,
+ };
+ 
++static sysctl_handler(handle_tsc_frequency);
+ static sysctl_handler(handle_vendor);
+ static sysctl_handler(handle_max_basic);
+ static sysctl_handler(handle_family);
+@@ -139,11 +143,20 @@ const struct known_sysctl sysctls_machdep_cpu[] = {
+ 		{ .oid = _CPU_FEATURES, .type = CTLTYPE_STRING, .exttype = "S", .name = "features", .handler = handle_features },
+ 		{ .oid = _CPU_CORE_COUNT, .type = CTLTYPE_INT, .exttype = "I", .name = "core_count", .handler = handle_core_count },
+ 		{ .oid = _CPU_THREAD_COUNT, .type = CTLTYPE_INT, .exttype = "I", .name = "thread_count", .handler = handle_thread_count },
++		// the old names of both: per processor package
++		{ .oid = _CPU_CORES_PER_PACKAGE, .type = CTLTYPE_INT, .exttype = "I", .name = "cores_per_package", .handler = handle_core_count },
++		{ .oid = _CPU_LOGICAL_PER_PACKAGE, .type = CTLTYPE_INT, .exttype = "I", .name = "logical_per_package", .handler = handle_thread_count },
+ 	{ .oid = _CPU_FEATURE_BITS, .type = CTLTYPE_QUAD, .exttype = "IU", .name = "feature_bits", .handler = handle_feature_bits },
+ 	{ .oid = -1 }
+ };
+ 
++static const struct known_sysctl sysctls_machdep_tsc[] = {
++	{ .oid = 1, .type = CTLTYPE_QUAD, .exttype = "Q", .name = "frequency", .handler = handle_tsc_frequency },
++	{ .oid = -1 }
++};
++
+ const struct known_sysctl sysctls_machdep[] = {
++	{ .oid = _MACHDEP_TSC, .type = CTLTYPE_NODE, .exttype = "", .name = "tsc", .subctls = sysctls_machdep_tsc },
+ 	{ .oid = _MACHDEP_CPU, .type = CTLTYPE_NODE, .exttype = "", .name = "cpu", .subctls = sysctls_machdep_cpu },
+ 	{ .oid = -1 }
+ };
+@@ -193,6 +206,12 @@ sysctl_handler(handle_feature_bits)
+     return 0;
+ }
+ 
++// the time stamp counter runs at the frequency the processor is sold with
++sysctl_handler(handle_tsc_frequency)
++{
++	return sys_sysctlbyname("hw.cpufrequency", 0, old, oldlen, NULL, 0);
++}
++
+ sysctl_handler(handle_vendor)
+ {
+ 	unsigned int level = 0;
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_net.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_net.c
+index 628f717..3f754d8 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_net.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_net.c
+@@ -55,7 +55,39 @@ static const struct known_sysctl sysctls_net_inet_udp[] = {
+ 	{ .oid = -1 },
+ };
+ 
++// the values of macOS; the buffers and times of a connection are the host's
++static const struct known_sysctl sysctls_net_inet_tcp[] = {
++	fixed_int(3, "mssdflt", 512), // TCPCTL_MSSDFLT ... TCPCTL_KEEPINIT
++	fixed_int(6, "keepidle", 7200000),
++	fixed_int(7, "keepintvl", 75000),
++	fixed_int(8, "sendspace", 131072),
++	fixed_int(9, "recvspace", 131072),
++	fixed_int(10, "keepinit", 75000),
++	fixed_int(100, "keepcnt", 8),
++	fixed_int(101, "autorcvbufmax", 4194304),
++	fixed_int(102, "autosndbufmax", 4194304),
++	fixed_int(103, "win_scale_factor", 3),
++	{ .oid = -1 },
++};
++
++static const struct known_sysctl sysctls_net_inet_ip_portrange[] = {
++	fixed_int(100, "first", 49152),
++	fixed_int(101, "last", 65535),
++	fixed_int(102, "hifirst", 49152),
++	fixed_int(103, "hilast", 65535),
++	{ .oid = -1 },
++};
++
++static const struct known_sysctl sysctls_net_inet_ip[] = {
++	fixed_int(1, "forwarding", 0), // IPCTL_FORWARDING, IPCTL_DEFTTL
++	fixed_int(3, "ttl", 64),
++	{ .oid = 100, .type = CTLTYPE_NODE, .exttype = "", .name = "portrange", .subctls = sysctls_net_inet_ip_portrange },
++	{ .oid = -1 },
++};
++
+ static const struct known_sysctl sysctls_net_inet[] = {
++	{ .oid = IPPROTO_IP, .type = CTLTYPE_NODE, .exttype = "", .name = "ip", .subctls = sysctls_net_inet_ip },
++	{ .oid = IPPROTO_TCP, .type = CTLTYPE_NODE, .exttype = "", .name = "tcp", .subctls = sysctls_net_inet_tcp },
+ 	{ .oid = IPPROTO_UDP, .type = CTLTYPE_NODE, .exttype = "", .name = "udp", .subctls = sysctls_net_inet_udp },
+ 	{ .oid = -1 },
+ };
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_vm.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_vm.c
+index 12d66d1..d016cd1 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_vm.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/helper/misc/sysctl_vm.c
+@@ -18,6 +18,13 @@ enum {
+ 	// the OID for this sysctl is OID_AUTO, so we can assign anything to it
+ 	_VM_PAGE_PURGEABLE_COUNT = 1000,
+ 	_VM_PAGE_PAGEABLE_INTERNAL_COUNT,
++	_VM_PAGE_FREE_COUNT,
++	_VM_PAGES,
++	_VM_PAGESIZE,
++	_VM_MEMORY_PRESSURE,
++	_VM_PAGE_SPECULATIVE_COUNT,
++	_VM_PAGE_REUSABLE_COUNT,
++	_VM_COMPRESSOR_MODE,
+ };
+ 
+ // fixed numbers of <sys/sysctl.h> (VM_LOADAVG, VM_SWAPUSAGE); sysctl(3) callers use
+@@ -30,7 +37,18 @@ static sysctl_handler(handle_page_pageable_internal_count);
+ static sysctl_handler(handle_swapusage);
+ static sysctl_handler(handle_loadavg);
+ 
++static sysctl_handler(handle_page_free_count);
++static sysctl_handler(handle_pages);
++static sysctl_handler(handle_pagesize);
++
+ const struct known_sysctl sysctls_vm[] = {
++	{ .oid = _VM_PAGE_FREE_COUNT, .type = CTLTYPE_INT, .exttype = "I", .name = "page_free_count", .handler = handle_page_free_count },
++	{ .oid = _VM_PAGES, .type = CTLTYPE_INT, .exttype = "I", .name = "pages", .handler = handle_pages },
++	{ .oid = _VM_PAGESIZE, .type = CTLTYPE_INT, .exttype = "I", .name = "pagesize", .handler = handle_pagesize },
++	fixed_int(_VM_MEMORY_PRESSURE, "memory_pressure", 0),
++	fixed_int(_VM_PAGE_SPECULATIVE_COUNT, "page_speculative_count", 0),
++	fixed_int(_VM_PAGE_REUSABLE_COUNT, "page_reusable_count", 0),
++	fixed_int(_VM_COMPRESSOR_MODE, "compressor_mode", 4),
+ 	{ .oid = _VM_PAGE_PURGEABLE_COUNT, .type = CTLTYPE_INT, .exttype = "I", .name = "page_purgeable_count", .handler = handle_page_purgeable_count },
+ 	{ .oid = _VM_PAGE_PAGEABLE_INTERNAL_COUNT, .type = CTLTYPE_INT, .exttype = "IU", .name = "page_pageable_internal_count", .handler = handle_page_pageable_internal_count },
+ 	{ .oid = _VM_LOADAVG, .type = CTLTYPE_OPAQUE, .exttype = "S,loadavg", .name = "loadavg", .handler = handle_loadavg },
+@@ -134,6 +152,28 @@ int _sysctl_memorystatus_level(int* level) {
+ 	return 0;
+ }
+ 
++static long out_uint(uint64_t value, void* old, unsigned long* oldlen) {
++	sysctl_handle_size(sizeof(uint32_t));
++	*(uint32_t*)old = value > UINT_MAX ? UINT_MAX : (uint32_t)value;
++	return 0;
++};
++
++static sysctl_handler(handle_page_free_count) {
++	struct meminfo info;
++	int status = read_meminfo(&info);
++	return status < 0 ? status : out_uint(info.free * 1024 / native_sysconf(LINUX_SC_PAGESIZE), old, oldlen);
++};
++
++static sysctl_handler(handle_pages) {
++	struct meminfo info;
++	int status = read_meminfo(&info);
++	return status < 0 ? status : out_uint(info.total * 1024 / native_sysconf(LINUX_SC_PAGESIZE), old, oldlen);
++};
++
++static sysctl_handler(handle_pagesize) {
++	return out_uint(native_sysconf(LINUX_SC_PAGESIZE), old, oldlen);
++};
++
+ static sysctl_handler(handle_page_purgeable_count) {
+ 	if (old && oldlen && *oldlen >= sizeof(uint32_t)) {
+ 		// pretend we have nothing purgeable
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/sysctl.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/sysctl.c
+index 1d54b82..8fc811c 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/sysctl.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/misc/sysctl.c
+@@ -3,6 +3,7 @@
+ #include <sys/errno.h>
+ #include <stddef.h>
+ #include <limits.h>
++#include <stdbool.h>
+ 
+ #include <darling/emulation/common/base.h>
+ #include <darling/emulation/conversion/errno.h>
+@@ -81,11 +82,49 @@ long copyout_string_truncated(const char* str, char* out, unsigned long* out_len
+ 	return 0;
+ }
+ 
++// Answers for one value. What is the same for all of them is settled here: the value that is set, a caller that does
++// not ask for the old value (it may give no place for its length either), and fixed numbers.
++static long answer(const struct known_sysctl* node, bool settable, const int* name, int nlen, void* old,
++		unsigned long* oldlen, void* _new, unsigned long newlen)
++{
++	unsigned long no_length = 0;
++
++	if (oldlen == NULL)
++	{
++		oldlen = &no_length;
++		old = NULL;
++	}
++	if (_new != NULL && newlen > 0 && !settable)
++		return -EPERM;
++	if (node->handler != NULL)
++		return node->handler(name, nlen, old, oldlen, _new, newlen);
++
++	unsigned long size = node->type == CTLTYPE_QUAD ? sizeof(long long) : sizeof(int);
++	int number = (int) node->value;
++	if (old != NULL)
++	{
++		if (*oldlen < size)
++			return -ENOMEM;
++		memcpy(old, node->type == CTLTYPE_QUAD ? (const void*) &node->value : &number, size);
++	}
++	*oldlen = size;
++	return 0;
++}
++
++static bool can_be_set(const struct known_sysctl* top, const struct known_sysctl* node)
++{
++	// those of "sysctl" and the unnamed node decide for themselves
++	if (top->oid == CTL_UNSPEC || top->oid == _CTL_SYSCTL)
++		return true;
++	return top->oid == CTL_KERN && (node->oid == KERN_HOSTNAME || node->oid == KERN_DOMAINNAME);
++}
++
+ long sys_sysctl(int* name, unsigned int nlen, void* old,
+ 		unsigned long* oldlen, void* _new, unsigned long newlen)
+ {
+ 	int i;
+ 	const struct known_sysctl* current = &sysctls_root;
++	const struct known_sysctl* top = NULL;
+ 
+ 	// __simple_printf("sysctl %d,%d\n", name[0], name[1]);
+ 
+@@ -110,6 +149,8 @@ long sys_sysctl(int* name, unsigned int nlen, void* old,
+ 		}
+ 
+ 		current = next;
++		if (top == NULL)
++			top = current;
+ 		if (next->type != CTLTYPE_NODE)
+ 			break;
+ 	}
+@@ -120,7 +161,7 @@ long sys_sysctl(int* name, unsigned int nlen, void* old,
+ 		return -EISDIR;
+ 	}
+ 
+-	long rv = current->handler(name, nlen, old, oldlen, _new, newlen);
++	long rv = answer(current, can_be_set(top, current), name, nlen, old, oldlen, _new, newlen);
+ 	// __simple_printf("sysctl rv %d\n", rv);
+ 	return rv;
+ }
+@@ -129,6 +170,7 @@ long sys_sysctl(int* name, unsigned int nlen, void* old,
+ long sys_sysctlbyname(const char* name, unsigned long namelen, void* old, unsigned long* oldlen, void* _new, unsigned long newlen)
+ {
+ 	const struct known_sysctl* current = &sysctls_root;
++	const struct known_sysctl* top = NULL;
+ 	char* saveptr;
+ 	const char* token;
+ 	char name_copy[128];
+@@ -162,11 +204,13 @@ long sys_sysctlbyname(const char* name, unsigned long namelen, void* old, unsign
+ 			return -ENOENT;
+ 
+ 		current = next;
++		if (top == NULL)
++			top = current;
+ 		token = strtok_r(NULL, ".", &saveptr);
+ 	}
+ 
+ 	if (current->type == CTLTYPE_NODE)
+ 		return -EISDIR;
+ 
+-	return current->handler(NULL, 0, old, oldlen, _new, newlen);
++	return answer(current, can_be_set(top, current), NULL, 0, old, oldlen, _new, newlen);
+ }
+diff --git a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/execve.c b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/execve.c
+index c7c577f..38d24bf 100644
+--- a/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/execve.c
++++ b/src/external/xnu/darling/src/libsystem_kernel/emulation/src/xnu_syscall/bsd/impl/process/execve.c
+@@ -230,6 +230,18 @@ long sys_execve_with_spawn_options(const char* fname, const char** argvp, const
+ 	if (fd < 0)
+ 		return fd;
+ 
++	// XNU's exec_check_permissions(). Linux does not look at the program itself: what it starts is mldr.
++	struct linux_stat program;
++#ifdef __NR_fstat64
++	ret = LINUX_SYSCALL(__NR_fstat64, fd, &program);
++#else
++	ret = LINUX_SYSCALL(__NR_fstat, fd, &program);
++#endif
++	if (ret < 0 || (program.st_mode & 0170000) != 0100000 /* S_IFREG */ || !(program.st_mode & 0111)) {
++		close_internal(fd);
++		return ret < 0 ? errno_linux_to_bsd(ret) : -EACCES;
++	}
++
+ 	ret = sys_read_nocancel(fd, shebang, sizeof(shebang));
+ 	if (ret < 0) {
+ 		close_internal(fd);
+@@ -304,11 +316,9 @@ long sys_execve_with_spawn_options(const char* fname, const char** argvp, const
+ 		is_script = shebang[0] == '#' && shebang[1] == '!';
+ 		if (!is_script)
+ 		{
++			// A text without "#!" is no program. Shells and posix_spawnp() hand it to /bin/sh when they get this error.
+ 			if (istext(shebang[0]) && istext(shebang[1]) && istext(shebang[2]) && istext(shebang[3]))
+-			{
+-				strcpy(shebang, "#!/bin/sh\n");
+-				is_script = true;
+-			}
++				return -ENOEXEC;
+ 		}
+ 	}
+ 

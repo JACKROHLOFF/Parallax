@@ -1,0 +1,165 @@
+An object whose initialiser refused, or never ran, is given back without harm; a text that is no UUID gives nil.
+
+-[NSOperation dealloc] read through a pointer that only init fills. AutoPkgr ended there. Asked of all public classes at once (made, never
+initialised, released), 45 crash that aren't WebKit's own; repaired here: NSOperation and its subclasses, NSCache, NSKeyedArchiver,
+NSURLCache, NSUUID.
+
+That question led to a plainer fault: -[NSUUID initWithUUIDString:] gave an object for every text, "nonsense" included. The documentation says
+nil. Programs use exactly this to tell whether a text is a UUID.
+
+Test: foundation/tests/objects-that-refuse.m: 4 wrong and a crash before, ok after. Not run on macOS.
+
+diff --git a/src/external/cfnetwork/src/URL/NSURLCache.m b/src/external/cfnetwork/src/URL/NSURLCache.m
+index 3496f08..357e927 100644
+--- a/src/external/cfnetwork/src/URL/NSURLCache.m
++++ b/src/external/cfnetwork/src/URL/NSURLCache.m
+@@ -415,8 +415,11 @@ static Boolean sharedURLCacheSet = false;
+ 
+ - (void)dealloc
+ {
+-    _CFURLCacheSetNSCache(_cacheRef, NULL);
+-    CFRelease(_cacheRef);
++    if (_cacheRef != NULL)
++    {
++        _CFURLCacheSetNSCache(_cacheRef, NULL);
++        CFRelease(_cacheRef);
++    }
+     [super dealloc];
+ }
+ 
+diff --git a/src/external/corefoundation/NSCache.m b/src/external/corefoundation/NSCache.m
+index 1515775..900739e 100644
+--- a/src/external/corefoundation/NSCache.m
++++ b/src/external/corefoundation/NSCache.m
+@@ -158,7 +158,9 @@ static CFMutableDictionaryRef sLiveCaches = NULL;
+     CFNotificationCenterRemoveObserver(CFNotificationCenterGetLocalCenter(), self, CFSTR("UIApplicationDidEnterBackgroundNotification"), NULL);
+     [_discardableObjects release];
+     _discardableObjects = nil;
+-    CFRelease(_objects);
++    if (_objects != NULL) {
++        CFRelease(_objects);
++    }
+     _objects = NULL;
+     _delegate = nil;
+     [super dealloc];
+diff --git a/src/external/foundation/src/NSKeyedArchiver.m b/src/external/foundation/src/NSKeyedArchiver.m
+index f98aa51..4a89a29 100644
+--- a/src/external/foundation/src/NSKeyedArchiver.m
++++ b/src/external/foundation/src/NSKeyedArchiver.m
+@@ -775,17 +775,27 @@ static void _release(CFAllocatorRef allocator, const void *value)
+ 
+ - (void)dealloc
+ {
+-    CFRelease(_stream);
++    // what refused its arguments has none of these
++    if (_stream != NULL)
++    {
++        CFRelease(_stream);
++    }
+     [_classNameMap release];
+     [_containers release];
+     [_objects release];
+-    CFRelease(_objRefMap);
++    if (_objRefMap != NULL)
++    {
++        CFRelease(_objRefMap);
++    }
+     if (_replacementMap != NULL)
+     {
+         CFRelease(_replacementMap);
+     }
+-    CFDictionaryApplyFunction(_conditionals, releaseConditionalReferences, NULL);
+-    CFRelease(_conditionals);
++    if (_conditionals != NULL)
++    {
++        CFDictionaryApplyFunction(_conditionals, releaseConditionalReferences, NULL);
++        CFRelease(_conditionals);
++    }
+     if (_visited != nil)
+     {
+         CFRelease(_visited);
+diff --git a/src/external/foundation/src/NSOperation.m b/src/external/foundation/src/NSOperation.m
+index 81778ca..0c6485a 100644
+--- a/src/external/foundation/src/NSOperation.m
++++ b/src/external/foundation/src/NSOperation.m
+@@ -672,6 +672,12 @@ static char NSOperationNameKey;
+ }
+ 
+ - (void)dealloc {
++    // A subclass whose initialiser refused, or that never called ours, has nothing to undo.
++    if (_internal == nil)
++    {
++        [super dealloc];
++        return;
++    }
+     if (_internal->_state == NSOperationStateExecuting)
+     {
+         DEBUG_BREAK();
+diff --git a/src/external/foundation/src/NSUUID.m b/src/external/foundation/src/NSUUID.m
+index 7c8e4f6..37bb556 100644
+--- a/src/external/foundation/src/NSUUID.m
++++ b/src/external/foundation/src/NSUUID.m
+@@ -5,6 +5,7 @@
+ //  Copyright (c) 2014 Apportable. All rights reserved.
+ //
+ 
++#include <uuid/uuid.h>
+ #import <Foundation/NSUUID.h>
+ 
+ #import <Foundation/NSCoder.h>
+@@ -186,7 +187,15 @@ static NSString * const NSUUIDBytesKey = @"NS.uuidbytes";
+ 
+ - (id)initWithUUIDString:(NSString *)string
+ {
+-    _cfUUID = CFUUIDCreateFromString(kCFAllocatorDefault, (CFStringRef)string);
++    // A text that is no UUID gives nil, as the documentation says. CFUUIDCreateFromString() makes something of every text.
++    uuid_t bytes;
++    const char *text = [string UTF8String];
++    if (text == NULL || uuid_parse(text, bytes) != 0)
++    {
++        [self release];
++        return nil;
++    }
++    _cfUUID = CFUUIDCreateFromUUIDBytes(kCFAllocatorDefault, *(CFUUIDBytes *)bytes);
+     return self;
+ }
+ 
+@@ -198,7 +207,10 @@ static NSString * const NSUUIDBytesKey = @"NS.uuidbytes";
+ 
+ - (void)dealloc
+ {
+-    CFRelease(_cfUUID);
++    if (_cfUUID != NULL)
++    {
++        CFRelease(_cfUUID);
++    }
+     [super dealloc];
+ }
+ 
+diff --git a/src/external/foundation/tests/objects-that-refuse.m b/src/external/foundation/tests/objects-that-refuse.m
+new file mode 100644
+index 0000000..a065f6c
+--- /dev/null
++++ b/src/external/foundation/tests/objects-that-refuse.m
+@@ -0,0 +1,21 @@
++// An object that was made but whose initialiser refused, or never ran, is given back without harm. AutoPkgr ended in -[NSOperation dealloc].
++#import <Foundation/Foundation.h>
++static int wrong;
++#define CHECK(what, name) do { if (!(what)) { wrong++; printf("wrong: %s\n", name); } } while (0)
++@interface Refuses : NSOperation @end
++@implementation Refuses
++- (id)initWithNothing { [self release]; return nil; }
++@end
++
++int main(void) {
++    setvbuf(stdout, NULL, _IONBF, 0);
++    @autoreleasepool {
++        // "Returns nil for invalid strings" (documentation)
++        for (NSString *s in @[@"nonsense", @"", @"12345678-1234-1234-1234", @"zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz"]) CHECK([[NSUUID alloc] initWithUUIDString:s] == nil, s.UTF8String);
++        NSUUID *good = [[[NSUUID alloc] initWithUUIDString:@"E621E1F8-C36C-495A-93FC-0C247A3E6E5F"] autorelease];
++        CHECK([good.UUIDString isEqual:@"E621E1F8-C36C-495A-93FC-0C247A3E6E5F"], "a UUID");
++        CHECK([[Refuses alloc] initWithNothing] == nil, "an operation that refuses");
++        for (NSString *name in @[@"NSUUID", @"NSOperation", @"NSBlockOperation", @"NSInvocationOperation", @"NSCache", @"NSKeyedArchiver", @"NSURLCache"]) { printf("%s\n", name.UTF8String); [[NSClassFromString(name) alloc] release]; }
++    }
++    printf(wrong ? "%d wrong\n" : "objects that refuse: ok\n", wrong); return wrong != 0;
++}

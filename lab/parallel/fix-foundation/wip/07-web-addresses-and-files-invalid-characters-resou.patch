@@ -1,0 +1,666 @@
+Web addresses and files: invalid characters, resource values, loading methods, file wrappers
+
+For programs of macOS 14 and later +URLWithString: and +componentsWithString: percent-encode invalid characters (documented);
+encodingInvalidCharacters:NO stays strict. Setting an unknown or read-only resource value is no error (documented). Promised
+items, the loading methods of NSURL from before NSURLConnection, [[NSFileWrapper alloc] init] (it ended the program), the
+wrapper's attributes, and the domain of NSRegularExpression's error answer as macOS 27.3.1 does (compat/calls).
+
+diff --git a/src/external/corefoundation/NSURL.m b/src/external/corefoundation/NSURL.m
+index eca991296..a88f2f580 100644
+--- a/src/external/corefoundation/NSURL.m
++++ b/src/external/corefoundation/NSURL.m
+@@ -2086,22 +2086,35 @@ static CFTypeRef CFURLSetPropertyForKey(CFURLRef url, CFStringRef key, CFTypeRef
+     return acceptedValue;
+ }
+ 
+-Boolean CFURLSetResourcePropertyForKey(CFURLRef url, CFStringRef key, CFTypeRef propertyValue, CFErrorRef *error)
++// "Attempts to set a read-only resource property or to set a resource property not supported by the resource are ignored
++// and are not considered errors" (CFURL.h, NSURL's documentation): only a change that was tried and failed is one.
++static Boolean CFURLSettingSucceeded(CFErrorRef failure, CFErrorRef *error)
+ {
+-    CFMutableDictionaryRef resourceInfo = CFURLResourceInfo(url);
+-
+-    CFTypeRef value = CFURLSetPropertyForKey(url, key, propertyValue, error);
+-    
+-    CFURLResourceInfoUpdateRelease(resourceInfo, key, value);
+-
+-    if (value != NULL)
++    if (failure == NULL)
+     {
+         return true;
+     }
++    if (error != NULL)
++    {
++        *error = failure;
++    }
+     else
+     {
+-        return false;
++        CFRelease(failure);
+     }
++    return false;
++}
++
++Boolean CFURLSetResourcePropertyForKey(CFURLRef url, CFStringRef key, CFTypeRef propertyValue, CFErrorRef *error)
++{
++    CFMutableDictionaryRef resourceInfo = CFURLResourceInfo(url);
++
++    CFErrorRef failure = NULL;
++    CFTypeRef value = propertyValue != NULL ? CFURLSetPropertyForKey(url, key, propertyValue, &failure) : NULL;
++
++    CFURLResourceInfoUpdateRelease(resourceInfo, key, value);
++
++    return CFURLSettingSucceeded(failure, error);
+ }
+ 
+ struct URLPropertyContext {
+@@ -2119,16 +2132,14 @@ static void applyProperties(const void *key, const void *value, void *context)
+         return;
+     }
+ 
+-    CFTypeRef acceptedValue = CFURLSetPropertyForKey(ctx->url, key, value, ctx->error);
++    CFErrorRef failure = NULL;
++    CFTypeRef acceptedValue = CFURLSetPropertyForKey(ctx->url, key, value, &failure);
+     if (acceptedValue != NULL)
+     {
+         CFURLResourceInfoUpdate(ctx->resourceInfo, key, acceptedValue);
+         CFRelease(acceptedValue);
+     }
+-    else
+-    {
+-        *ctx->success = false;
+-    }
++    *ctx->success = CFURLSettingSucceeded(failure, ctx->error);
+ }
+ 
+ Boolean CFURLSetResourcePropertiesForKeys(CFURLRef url, CFDictionaryRef keyedPropertyValues, CFErrorRef *error)
+@@ -2142,7 +2153,10 @@ Boolean CFURLSetResourcePropertiesForKeys(CFURLRef url, CFDictionaryRef keyedPro
+         &success
+     };
+ 
+-    CFDictionaryApplyFunction(keyedPropertyValues, &applyProperties, &ctx);
++    if (keyedPropertyValues != NULL)
++    {
++        CFDictionaryApplyFunction(keyedPropertyValues, &applyProperties, &ctx);
++    }
+     CFURLResourceInfoRelease(resourceInfo);
+ 
+     return success;
+@@ -3063,6 +3077,14 @@ static void CFURLReturnError(CFErrorRef cfError, NSError **error)
+ // item is present or absent, so reachability and the resource values are those of the item.
+ - (BOOL)checkPromisedItemIsReachableAndReturnError:(NSError **)error
+ {
++    if (![self isFileURL])
++    {
++        if (error != NULL)
++        {
++            *error = [objc_getClass("NSError") errorWithDomain:(NSString *)CFSTR("NSCocoaErrorDomain") code:262 userInfo:nil]; // NSFileReadUnsupportedSchemeError
++        }
++        return NO;
++    }
+     return CFURLResourceIsReachable([self _cfurl], (CFErrorRef *)error);
+ }
+ 
+@@ -3077,9 +3099,14 @@ static void CFURLReturnError(CFErrorRef cfError, NSError **error)
+ 
+ - (NSDictionary *)promisedItemResourceValuesForKeys:(NSArray *)keys error:(NSError **)error
+ {
+-    if (![self checkPromisedItemIsReachableAndReturnError:error])
++    // Keys without a value are left out; only a value that has to be read makes a missing item an error.
++    if (error != NULL)
+     {
+-        return nil;
++        *error = nil;
++    }
++    if (keys == nil)
++    {
++        return [objc_getClass("NSDictionary") dictionary];
+     }
+     return [self resourceValuesForKeys:keys error:error];
+ }
+diff --git a/src/external/foundation/include/Foundation/NSFileWrapper.h b/src/external/foundation/include/Foundation/NSFileWrapper.h
+index 711e34329..361ec13ae 100644
+--- a/src/external/foundation/include/Foundation/NSFileWrapper.h
++++ b/src/external/foundation/include/Foundation/NSFileWrapper.h
+@@ -40,6 +40,8 @@ NS_SWIFT_NAME(FileWrapper)
+ @property (readonly, copy) NSData *serializedRepresentation;
+ - (NSString *)addFileWrapper:(NSFileWrapper *)child;
+ - (NSString *)addRegularFileWithContents:(NSData *)data preferredFilename:(NSString *)fileName;
++- (NSString *)addFileWithPath:(NSString *)path NS_DEPRECATED_MAC(10_0, 10_10);
++- (NSString *)addSymbolicLinkWithDestination:(NSString *)path preferredFilename:(NSString *)filename NS_DEPRECATED_MAC(10_0, 10_10);
+ - (void)removeFileWrapper:(NSFileWrapper *)child;
+ - (NSDictionary *)fileWrappers;
+ - (NSString *)keyForFileWrapper:(NSFileWrapper *)child NS_SWIFT_NAME(keyForChildFileWrapper(_:));
+diff --git a/src/external/foundation/include/Foundation/NSURL.h b/src/external/foundation/include/Foundation/NSURL.h
+index abe997878..0643650c4 100644
+--- a/src/external/foundation/include/Foundation/NSURL.h
++++ b/src/external/foundation/include/Foundation/NSURL.h
+@@ -299,4 +299,15 @@ NS_ASSUME_NONNULL_BEGIN
+ + (nullable instancetype)URLWithString:(NSString *)URLString encodingInvalidCharacters:(BOOL)encodingInvalidCharacters;
+ - (nullable instancetype)initWithString:(NSString *)URLString encodingInvalidCharacters:(BOOL)encodingInvalidCharacters;
+ @end
++
++@class NSURLHandle;
++
++@interface NSURL (NSURLLoading)
++- (NSURLHandle *)URLHandleUsingCache:(BOOL)shouldUseCache;
++- (NSData *)resourceDataUsingCache:(BOOL)shouldUseCache;
++- (void)loadResourceDataNotifyingClient:(id)client usingCache:(BOOL)shouldUseCache;
++- (BOOL)setResourceData:(NSData *)data;
++- (id)propertyForKey:(NSString *)propertyKey;
++- (BOOL)setProperty:(id)property forKey:(NSString *)propertyKey;
++@end
+ NS_ASSUME_NONNULL_END
+diff --git a/src/external/foundation/src/NSFileManager.m b/src/external/foundation/src/NSFileManager.m
+index bc0ee1c70..8451ba47d 100644
+--- a/src/external/foundation/src/NSFileManager.m
++++ b/src/external/foundation/src/NSFileManager.m
+@@ -1031,7 +1031,7 @@ static NSURL *_NSItemReplacementDirectoryForItem(NSURL *item, NSError **error)
+     }
+ 
+     NSString *path = [paths objectAtIndex:0];
+-    NSURL *dirUrl = [NSURL fileURLWithPath:path];
++    NSURL *dirUrl = [NSURL fileURLWithPath:path isDirectory:YES];
+     if (shouldCreate && ![self fileExistsAtPath:path] &&
+         ![self createDirectoryAtPath:path withIntermediateDirectories:YES attributes:nil error:error])
+     {
+diff --git a/src/external/foundation/src/NSFileWrapper.m b/src/external/foundation/src/NSFileWrapper.m
+index 5780eabb7..a80c64d4c 100644
+--- a/src/external/foundation/src/NSFileWrapper.m
++++ b/src/external/foundation/src/NSFileWrapper.m
+@@ -201,6 +201,15 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	return sharedInstance;
+ }
+ 
++// A wrapper made with -init is that of an empty regular file.
++// QUIRK (compat, macOS 27.3.1): isRegularFile is YES, regularFileContents is empty data. Evidence: black-box observation (compat/calls).
++- (id) init
++{
++	if (object_getClass(self) == [NSFileWrapper class])
++		return [self initRegularFileWithContents: [NSData data]];
++	return [super init];
++}
++
+ - (BOOL) updateFromPath: (NSString*) path attributes: (NSDictionary*) attrs
+ {
+     path = [path copy];
+@@ -215,9 +224,10 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ - (BOOL) updateFromPath: (NSString*) path
+ {
+ 	if ([self needsToBeUpdatedFromPath: path]) {
++		NSDictionary* attrs = [[NSFileManager defaultManager] fileAttributesAtPath: path traverseLink: NO];
++		if (!attrs) return NO;
+ 		[_fileAttributes release];
+ 		_fileAttributes = nil;
+-		NSDictionary* attrs = [[NSFileManager defaultManager] fileAttributesAtPath: path traverseLink: NO];
+ 		return [self updateFromPath: path attributes: attrs];
+ 	}
+ 	return NO;
+@@ -414,14 +424,9 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 
+ - (void) setFilename: (NSString*) filename 
+ {
+-	if ([filename length]) {
+-		if (filename != _filename) {
+-			[_filename autorelease];
+-			_filename = [filename retain];
+-		}
+-		return;
+-	}	
+-	[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper setFilename:] filename may not be nil or empty."];
++	// Any name, also none: asked of macOS 27.3.1 (compat/calls).
++	[_filename autorelease];
++	_filename = [filename copy];
+ }
+ 
+ - (NSString*) preferredFilename
+@@ -435,11 +440,11 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	if ([preferredFilename length]) {
+ 		if (preferredFilename != _preferredFilename) {
+ 			[_preferredFilename autorelease];
+-			_preferredFilename = [preferredFilename retain];
++			_preferredFilename = [preferredFilename copy];
+ 		}
+ 		return;
+ 	}
+-	[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper setPreferredFilename:] preferredFilename may not be nil or empty."];
++	[NSException raise: NSInvalidArgumentException format: @"-[NSFileWrapper setPreferredFilename:] preferredFilename may not be nil or empty."];
+ }
+ 
+ - (void) setFileAttributes: (NSDictionary*) attributes
+@@ -456,6 +461,18 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	return _fileAttributes;
+ }
+ 
++- (NSString*) addFileWithPath: (NSString*) path
++{
++	[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper %@] sent to a non directory file wrapper.", NSStringFromSelector(_cmd)];
++	return nil;
++}
++
++- (NSString*) addSymbolicLinkWithDestination: (NSString*) path preferredFilename: (NSString*) filename
++{
++	[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper %@] sent to a non directory file wrapper.", NSStringFromSelector(_cmd)];
++	return nil;
++}
++
+ - (BOOL) isRegularFile
+ {
+ 	return NO;
+@@ -513,10 +530,12 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 
+ - (BOOL) needsToBeUpdatedFromPath: (NSString*) path
+ {
+-	NSDate* changeDateSelf = [[self fileAttributes] fileModificationDate];
+-	NSDate* changeDatePath = [[[NSFileManager defaultManager] fileAttributesAtPath: path 
+-																	  traverseLink: NO] fileModificationDate];
+-	return [changeDatePath compare: changeDateSelf] > 0;
++	// QUIRK (compat, macOS 27.3.1): a path where nothing lies needs an update, and no path raises. Evidence: black-box observation (compat/calls).
++	if (path == nil)
++		[NSException raise: NSInvalidArgumentException format: @"-[NSFileWrapper needsToBeUpdatedFromPath:] path may not be nil."];
++	NSDate* changeDatePath = [[[NSFileManager defaultManager] fileAttributesAtPath: path traverseLink: NO] fileModificationDate];
++	NSDate* changeDateSelf = [self recordedModificationDate];
++	return !changeDatePath || !changeDateSelf || [changeDatePath compare: changeDateSelf] > 0;
+ }
+ 
+ 
+@@ -612,6 +631,14 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	return madeAt;
+ }
+ 
++// A wrapper made from data has the attributes of a new file.
++// QUIRK (compat, macOS 27.3.1): its date, the permissions 0666 and the type. Evidence: black-box observation (compat/calls).
++- (NSDictionary*) fileAttributes
++{
++	if (_fileAttributes || !madeAt) return _fileAttributes;
++	return [NSDictionary dictionaryWithObjectsAndKeys: madeAt, NSFileModificationDate,
++		[NSNumber numberWithInt: 0666], NSFilePosixPermissions, NSFileTypeRegular, NSFileType, nil];
++}
+ 
+ - (BOOL) updateFromPath: (NSString*) path attributes: (NSDictionary*) attrs
+ {
+@@ -656,8 +683,8 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ {
+ 	BOOL result = [[self regularFileContents] writeToFile: path 
+ 											   atomically: atomicFlag];
+-	if ([self fileAttributes]) {
+-		[[NSFileManager defaultManager] changeFileAttributes: [self fileAttributes]
++	if (_fileAttributes) {
++		[[NSFileManager defaultManager] changeFileAttributes: _fileAttributes
+ 													  atPath: path];
+ 	}
+ 	if (updateFilenamesFlag) {
+@@ -684,7 +711,7 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	if (!result) {
+ 		NSError* cause = nil;
+ 		result = [[self regularFileContents] writeToURL: url options: atomic ? NSDataWritingAtomic : 0 error: &cause];
+-		if (result) applyRecordedAttributes([self fileAttributes], url);
++		if (result) applyRecordedAttributes(_fileAttributes, url);
+ 		else if (error) *error = cause;
+ 	}
+ 	return result;
+@@ -744,6 +771,22 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	return [self addFileWrapper: child];
+ }
+ 
++- (NSString*) addFileWithPath: (NSString*) path
++{
++	NSFileWrapper* child = [[[NSFileWrapper alloc] initWithPath: path] autorelease];
++	return child ? [self addFileWrapper: child] : nil;
++}
++
++- (NSString*) addSymbolicLinkWithDestination: (NSString*) path preferredFilename: (NSString*) filename
++{
++	if (![filename length]) {
++		[NSException raise: NSInvalidArgumentException format: @"-[NSFileWrapper %@] filename may not be nil or empty.", NSStringFromSelector(_cmd)];
++	}
++	NSFileWrapper* child = [[[NSFileWrapper alloc] initSymbolicLinkWithDestination: path] autorelease];
++	[child setPreferredFilename: filename];
++	return [self addFileWrapper: child];
++}
++
+ - (NSString*) addFileWrapper: (NSFileWrapper*) wrapper
+ {
+ 	if (!contentDictionary) {
+@@ -770,9 +813,9 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	NSString* key;
+ 	BOOL result = YES;
+ 	
+-	[fm createDirectoryAtPath: path attributes: [self fileAttributes]];
+-	if ([self fileAttributes]) {
+-		[[NSFileManager defaultManager] changeFileAttributes: [self fileAttributes]
++	[fm createDirectoryAtPath: path attributes: _fileAttributes];
++	if (_fileAttributes) {
++		[[NSFileManager defaultManager] changeFileAttributes: _fileAttributes
+ 													  atPath: path];
+ 	}
+ 	while ((key = [enumerator nextObject])) {
+@@ -850,7 +893,7 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+  originalContentsURL: (NSURL*) originalContentsURL error: (NSError**) outError
+ {
+ 	NSDictionary* children = contentDictionary;
+-	NSDictionary* recorded = [self fileAttributes];
++	NSDictionary* recorded = _fileAttributes;
+ 	return writeNode(self, url, options, outError, ^BOOL(NSURL* target, NSError** error) {
+ 		// The directory has to be new. Observed on macOS 26.7.3 and 10.14.4: without the atomic option, writing a
+ 		// directory where anything exists fails with NSFileWriteFileExistsError, so the directory is not written
+@@ -961,8 +1004,8 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ {
+ 	BOOL result = [[NSFileManager defaultManager] createSymbolicLinkAtPath: path 
+ 															   pathContent: [self symbolicLinkDestination]];
+-	if ([self fileAttributes]) {
+-		[[NSFileManager defaultManager] changeFileAttributes: [self fileAttributes]
++	if (_fileAttributes) {
++		[[NSFileManager defaultManager] changeFileAttributes: _fileAttributes
+ 													  atPath: path];
+ 	}
+ 	if (updateFilenamesFlag) {
+diff --git a/src/external/foundation/src/NSRegularExpression.m b/src/external/foundation/src/NSRegularExpression.m
+index a0ae037fe..f74b3276e 100644
+--- a/src/external/foundation/src/NSRegularExpression.m
++++ b/src/external/foundation/src/NSRegularExpression.m
+@@ -5,6 +5,7 @@
+ //  Copyright (c) 2014 Apportable. All rights reserved.
+ //
+ 
++#import <Foundation/FoundationErrors.h>
+ #import <Foundation/NSRegularExpression.h>
+ 
+ #import <Foundation/NSArray.h>
+@@ -132,7 +133,7 @@
+         {
+             if (error)
+             {
+-                *error = [NSError errorWithDomain:@"NSRegularExpressionError" code:status userInfo:[NSDictionary dictionaryWithObjects:(id[]){ [NSNumber numberWithInt:parse_err.line], [NSNumber numberWithInt:parse_err.offset] } forKeys:(id[]){ @"line", @"offset" } count:2]];
++                *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFormattingError userInfo:[NSDictionary dictionaryWithObjects:(id[]){ [NSNumber numberWithInt:parse_err.line], [NSNumber numberWithInt:parse_err.offset] } forKeys:(id[]){ @"line", @"offset" } count:2]];
+             }
+             [self release];
+             return nil;
+diff --git a/src/external/foundation/src/NSURL.m b/src/external/foundation/src/NSURL.m
+index 5d2375c43..64846a601 100644
+--- a/src/external/foundation/src/NSURL.m
++++ b/src/external/foundation/src/NSURL.m
+@@ -17,6 +17,10 @@
+ #import <CoreFoundation/CFURL.h>
+ #import <objc/runtime.h>
+ 
++// NSURLXMLCompletions.m
++extern NSString *DarlingEncodeInvalidURLCharacters(NSString *string);
++extern BOOL DarlingURLParsingEncodesInvalidCharacters(void);
++
+ NSString *const NSURLFileScheme = @"file";
+ 
+ // Private classes
+@@ -648,10 +652,26 @@ OBJC_PROTOCOL_IMPL_PUSH
+ - (id)initWithString:(NSString *)string relativeToURL:(NSURL *)url
+ {
+     CFURLRef cfurl = CFURLCreateWithString(kCFAllocatorDefault, (CFStringRef)string, [url _cfurl]);
++    if (cfurl == NULL && string != nil && DarlingURLParsingEncodesInvalidCharacters())
++    {
++        // Documented for programs linked on or after macOS 14: a string that is not valid gets its invalid characters
++        // percent-encoded; a valid one is kept as it is.
++        NSString *encoded = DarlingEncodeInvalidURLCharacters(string);
++        if (encoded != nil)
++        {
++            cfurl = CFURLCreateWithString(kCFAllocatorDefault, (CFStringRef)encoded, [url _cfurl]);
++        }
++    }
+     return [self _initWithOwnedCFURL:cfurl];
+ }
+ OBJC_PROTOCOL_IMPL_POP
+ 
++// The parsing without that, for -initWithString:encodingInvalidCharacters: with NO.
++- (id)_initWithValidString:(NSString *)string
++{
++    return [self _initWithOwnedCFURL:CFURLCreateWithString(kCFAllocatorDefault, (CFStringRef)string, NULL)];
++}
++
+ OBJC_PROTOCOL_IMPL_PUSH
+ - (id)initWithDataRepresentation:(NSData *)data relativeToURL:(NSURL *)url
+ {
+@@ -669,17 +689,19 @@ OBJC_PROTOCOL_IMPL_POP
+ - (id)_initWithDataRepresentation:(NSData *)data relativeToURL:(NSURL *)url absolute:(BOOL)absolute
+ {
+     CFURLRef created = NULL;
+-    if (data != nil)
++    if (data == nil)
+     {
+-        CFURLRef base = url != nil ? [url _cfurl] : NULL;
+-        if (absolute)
+-        {
+-            created = CFURLCreateAbsoluteURLWithBytes(kCFAllocatorDefault, (const UInt8 *)[data bytes], [data length], kCFStringEncodingUTF8, base, false);
+-        }
+-        else
+-        {
+-            created = CFURLCreateWithBytes(kCFAllocatorDefault, (const UInt8 *)[data bytes], [data length], kCFStringEncodingUTF8, base);
+-        }
++        // No data is no text, which names the base itself (asked of macOS 27.3.1, compat/calls)
++        data = [NSData data];
++    }
++    CFURLRef base = url != nil ? [url _cfurl] : NULL;
++    if (absolute)
++    {
++        created = CFURLCreateAbsoluteURLWithBytes(kCFAllocatorDefault, (const UInt8 *)[data bytes], [data length], kCFStringEncodingUTF8, base, false);
++    }
++    else
++    {
++        created = CFURLCreateWithBytes(kCFAllocatorDefault, (const UInt8 *)[data bytes], [data length], kCFStringEncodingUTF8, base);
+     }
+     if ([self class] == [NSURL class])
+     {
+diff --git a/src/external/foundation/src/NSURLComponents.m b/src/external/foundation/src/NSURLComponents.m
+index 002585e6b..f37b5b62b 100644
+--- a/src/external/foundation/src/NSURLComponents.m
++++ b/src/external/foundation/src/NSURLComponents.m
+@@ -6,6 +6,10 @@
+ #import <Foundation/NSException.h>
+ #import <CoreFoundation/CFURLComponents.h>
+ 
++// NSURLXMLCompletions.m
++extern NSString *DarlingEncodeInvalidURLCharacters(NSString *string);
++extern BOOL DarlingURLParsingEncodesInvalidCharacters(void);
++
+ @implementation NSURLComponents
+ 
+ - (instancetype)init
+@@ -18,12 +22,31 @@
+     return self;
+ }
+ 
++// For programs linked on or after macOS 14 a string that is not valid gets its invalid characters percent-encoded, as
++// NSURL's parsing does (documented).
+ - (instancetype)initWithString:(NSString *)string
+ {
+     if (string == nil) { // GUESS: like a string that is no URL
+         [self release];
+         return nil;
+     }
++    if (DarlingURLParsingEncodesInvalidCharacters())
++    {
++        CFURLComponentsRef valid = _CFURLComponentsCreateWithString(kCFAllocatorDefault, (CFStringRef)string);
++        if (valid != NULL)
++        {
++            CFRelease(valid);
++        }
++        else
++        {
++            string = DarlingEncodeInvalidURLCharacters(string);
++        }
++    }
++    return [self _initWithValidString:string];
++}
++
++- (instancetype)_initWithValidString:(NSString *)string
++{
+     self = [super init];
+     if (self) {
+         _components = _CFURLComponentsCreateWithString(kCFAllocatorDefault, (CFStringRef)string);
+diff --git a/src/external/foundation/src/NSURLHandle.m b/src/external/foundation/src/NSURLHandle.m
+index b511e523b..08c4e07d2 100644
+--- a/src/external/foundation/src/NSURLHandle.m
++++ b/src/external/foundation/src/NSURLHandle.m
+@@ -243,7 +243,12 @@ static NSMapTable *handleCache;             // absolute URL string -> weak NSURL
+ 
+ @implementation _NSURLDataHandle
+ 
+-+ (BOOL)canInitWithURL:(NSURL *)url { return url != nil; }
++// A scheme nothing can be loaded from, such as mailto, has no handle (asked of macOS 27.3.1, compat/calls).
+++ (BOOL)canInitWithURL:(NSURL *)url
++{
++    NSString *scheme = [[url scheme] lowercaseString];
++    return scheme != nil && [[NSArray arrayWithObjects:@"file", @"http", @"https", @"ftp", @"data", nil] containsObject:scheme];
++}
+ 
+ - (void)beginLoadInBackground
+ {
+@@ -255,7 +260,39 @@ static NSMapTable *handleCache;             // absolute URL string -> weak NSURL
+ 
+ - (BOOL)writeData:(NSData *)data
+ {
+-    return [_url isFileURL] && [data writeToURL:_url atomically:YES];
++    return data != nil && [_url isFileURL] && [data writeToURL:_url atomically:YES];
++}
++
++@end
++
++// The way to a URL's contents before NSURLConnection (NSURLHandle.h, NSURL.h: deprecated since macOS 10.4).
++@implementation NSURL (NSURLLoading)
++
++- (NSURLHandle *)URLHandleUsingCache:(BOOL)shouldUseCache
++{
++    Class handleClass = [NSURLHandle URLHandleClassForURL:self];
++    if (handleClass == Nil)
++        [NSException raise:NSInvalidArgumentException format:@"*** -[NSURL URLHandleUsingCache:]: no handle class loads %@", self];
++    if (shouldUseCache) return [NSURLHandle cachedHandleForURL:self];
++    return [[[handleClass alloc] initWithURL:self cached:NO] autorelease];
+ }
+ 
++- (NSData *)resourceDataUsingCache:(BOOL)shouldUseCache
++{
++    NSURLHandle *handle = [self URLHandleUsingCache:shouldUseCache];
++    return shouldUseCache ? [handle resourceData] : [handle loadInForeground];
++}
++
++- (void)loadResourceDataNotifyingClient:(id)client usingCache:(BOOL)shouldUseCache
++{
++    if ([NSURLHandle URLHandleClassForURL:self] == Nil) return;
++    NSURLHandle *handle = [self URLHandleUsingCache:shouldUseCache];
++    [handle addClient:client];
++    [handle loadInBackground];
++}
++
++- (BOOL)setResourceData:(NSData *)data { return [[self URLHandleUsingCache:YES] writeData:data]; }
++- (id)propertyForKey:(NSString *)propertyKey { return [[self URLHandleUsingCache:YES] propertyForKey:propertyKey]; }
++- (BOOL)setProperty:(id)property forKey:(NSString *)propertyKey { return [[self URLHandleUsingCache:YES] writeProperty:property forKey:propertyKey]; }
++
+ @end
+diff --git a/src/external/foundation/src/NSURLXMLCompletions.m b/src/external/foundation/src/NSURLXMLCompletions.m
+index a89526143..93196be99 100644
+--- a/src/external/foundation/src/NSURLXMLCompletions.m
++++ b/src/external/foundation/src/NSURLXMLCompletions.m
+@@ -205,7 +205,7 @@ static NSString *DarlingReplaceLoneSurrogates(NSString *string)
+ // and an internationalized host name is converted to Punycode.
+ // Observed on macOS 26.7.3: '%41' becomes '%2541', an unpaired surrogate becomes U+FFFD (percent-encoded), and a
+ // host such as the German word for "books" with a u-umlaut becomes its xn-- form. Test: tests/nsurl-xml-completions.m
+-static NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
++NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
+ {
+     if (!string)
+         return nil;
+@@ -277,6 +277,21 @@ static NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
+     return out;
+ }
+ 
++extern uint32_t dyld_get_program_sdk_version(void);
++
++BOOL DarlingURLParsingEncodesInvalidCharacters(void)
++{
++    return dyld_get_program_sdk_version() >= 0x000e0000;
++}
++
++@interface NSURL (DarlingValidString)
++- (id)_initWithValidString:(NSString *)string;
++@end
++
++@interface NSURLComponents (DarlingValidString)
++- (instancetype)_initWithValidString:(NSString *)string;
++@end
++
+ @implementation NSURL (DarlingPublicCompletions)
+ 
+ + (instancetype)URLWithString:(NSString *)URLString encodingInvalidCharacters:(BOOL)encodingInvalidCharacters
+@@ -299,7 +314,7 @@ static NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
+         [self release];
+         return nil;
+     }
+-    return [self initWithString:target];
++    return [self _initWithValidString:target];
+ }
+ 
+ @end
+@@ -324,7 +339,7 @@ static NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
+         [self release];
+         return nil;
+     }
+-    return [self initWithString:target];
++    return [self _initWithValidString:target];
+ }
+ 
+ // encodedHost is the host in its ASCII (Punycode) form; the setter takes that form and stores the Unicode host.
+diff --git a/src/external/foundation/tests/nsurl-invalid-characters.m b/src/external/foundation/tests/nsurl-invalid-characters.m
+new file mode 100644
+index 000000000..8e4eace0d
+--- /dev/null
++++ b/src/external/foundation/tests/nsurl-invalid-characters.m
+@@ -0,0 +1,51 @@
++// NSURL and NSURLComponents encode the invalid characters of a string for programs linked on or after macOS 14 (documented:
++// NSURL.h, "URLWithString:"), a valid string is kept, and -initWithString:encodingInvalidCharacters: with NO stays strict.
++// Resource values: a key that is not supported or read-only is ignored and no error (documented). Asked of macOS 27.3.1: compat/calls.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++extern uint32_t dyld_get_program_sdk_version(void);
++static int failures;
++#define EXPECT(c, what) do { if (!(c)) { printf("FAIL %s\n", what); failures++; } } while (0)
++static BOOL same(id a, id b) { return a == b || [a isEqual:b]; }
++int main(void)
++{
++    @autoreleasepool {
++        BOOL encodes = dyld_get_program_sdk_version() >= 0x000e0000;
++        EXPECT(same([[NSURL URLWithString:@"http://x.com/a%20b"] absoluteString], @"http://x.com/a%20b"), "a valid string is kept");
++        EXPECT(same([[NSURL URLWithString:@"http://x.com/a b"] absoluteString], encodes ? @"http://x.com/a%20b" : nil), "a space");
++        EXPECT(same([[NSURL URLWithString:@"c d" relativeToURL:[NSURL URLWithString:@"http://x.com/a/b"]] absoluteString], encodes ? @"http://x.com/a/c%20d" : nil), "a relative string");
++        EXPECT(same([[NSURLComponents componentsWithString:@"http://x.com/a b?q=c d"] percentEncodedQuery], encodes ? @"q=c%20d" : nil), "components");
++        EXPECT([NSURL URLWithString:@"http://x.com/a b" encodingInvalidCharacters:NO] == nil, "NO stays strict");
++        EXPECT([NSURLComponents componentsWithString:@"http://x.com/a b" encodingInvalidCharacters:NO] == nil, "NO stays strict for components");
++        EXPECT([NSURL URLWithString:@"http://x.com/a b" encodingInvalidCharacters:YES] != nil, "YES encodes in any program");
++
++        NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
++        [[NSData data] writeToFile:path atomically:NO];
++        NSURL *file = [NSURL fileURLWithPath:path], *web = [NSURL URLWithString:@"http://x.com/"];
++        NSError *error = nil;
++        EXPECT([file setResourceValue:@1 forKey:@"NoSuchKey" error:&error] && !error, "a key nobody knows");
++        EXPECT([file setResourceValue:@1 forKey:NSURLFileSizeKey error:&error] && !error, "a read-only key");
++        EXPECT([file setResourceValue:nil forKey:@"NoSuchKey" error:NULL], "no value");
++        EXPECT([file setResourceValues:nil error:NULL], "no values");
++        EXPECT([[web promisedItemResourceValuesForKeys:@[@"NoSuchKey"] error:&error] count] == 0 && !error, "promised values of keys nobody knows");
++        EXPECT(![web checkPromisedItemIsReachableAndReturnError:&error] && [error code] == 262, "a promised item is a file");
++
++        EXPECT([[file resourceDataUsingCache:NO] length] == 0 && [file setResourceData:[NSData dataWithBytes:"abc" length:3]], "writing a file's data");
++        EXPECT([[file resourceDataUsingCache:NO] length] == 3, "reading it again");
++        BOOL raised = NO;
++        @try { [[NSURL URLWithString:@"mailto:a@x.com"] resourceDataUsingCache:NO]; } @catch (NSException *e) { raised = [[e name] isEqual:NSInvalidArgumentException]; }
++        EXPECT(raised, "nothing loads a mailto URL");
++        [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
++
++        [NSRegularExpression regularExpressionWithPattern:@"(" options:0 error:&error];
++        EXPECT([[error domain] isEqual:NSCocoaErrorDomain] && [error code] == 2048, "a bad pattern's error");
++
++        NSFileWrapper *wrapper = [[[NSFileWrapper alloc] init] autorelease];
++        EXPECT([wrapper isRegularFile] && [[wrapper regularFileContents] length] == 0, "a wrapper from init is an empty file");
++        EXPECT([[wrapper fileAttributes] filePosixPermissions] == 0666, "its permissions");
++        NSFileWrapper *folder = [[[NSFileWrapper alloc] initDirectoryWithFileWrappers:@{}] autorelease];
++        EXPECT([[folder addSymbolicLinkWithDestination:@"x" preferredFilename:@"link"] isEqual:@"link"] && [[[folder fileWrappers] objectForKey:@"link"] isSymbolicLink], "a link in a folder");
++    }
++    if (!failures) printf("ok\n");
++    return failures != 0;
++}

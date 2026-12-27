@@ -1,0 +1,79 @@
+From 06dc242142a39eae7988d2ecf965e313352e1bfb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 17:14:41 +0000
+Subject: [PATCH] const_cast to a pointer or a reference is its operand
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/parser.h                |  1 +
+ src/parser/expr_ops.cpp     | 30 ++++++++++++++++++++++++++++++
+ src/parser/expr_primary.cpp |  3 +--
+ 3 files changed, 32 insertions(+), 2 deletions(-)
+
+diff --git a/src/parser.h b/src/parser.h
+index 149482d3..8c745bd1 100644
+--- a/src/parser.h
++++ b/src/parser.h
+@@ -1125,6 +1125,7 @@ private:
+ 	ExpressionPtr parseNamedCast();
+ 	ExpressionPtr parsePointerCast();
+ 	ExpressionPtr parseReinterpretCast();
++	ExpressionPtr parseConstCast();
+ 	void checkPointerCastTarget(const Type& target) const;
+ 
+ 	std::optional<Type> peekCastTargetName(size_t& nameTokens);
+diff --git a/src/parser/expr_ops.cpp b/src/parser/expr_ops.cpp
+index 7d9fa254..9de1a884 100644
+--- a/src/parser/expr_ops.cpp
++++ b/src/parser/expr_ops.cpp
+@@ -655,6 +655,36 @@ ExpressionPtr Parser::parseReinterpretCast() {
+ 	return expression;
+ }
+ 
++// "const_cast<T &>(operand)" and "const_cast<T *>(operand)" only take const away, which no lowering here keeps,
++// so the cast is its operand. The type is read past, since it can name a resource, as in
++// "const_cast<texture2d<float, access::read_write> thread &>(t).fence()".
++ExpressionPtr Parser::parseConstCast() {
++	advance();
++	expect(TokenKind::Less, "after const_cast");
++	int depth = 1;
++	TokenKind last = TokenKind::Less;
++	while (true) {
++		const TokenKind token = kind();
++		if (token == TokenKind::EndOfFile || token == TokenKind::Semicolon) {
++			throw CompileError("expected \">\" to close the type of const_cast");
++		}
++		depth += token == TokenKind::Less ? 1 : token == TokenKind::Greater ? -1 : token == TokenKind::ShiftRight ? -2 : 0;
++		advance();
++		if (depth <= 0) {
++			break;
++		}
++		last = token;
++	}
++	if (depth < 0 || (last != TokenKind::Star && last != TokenKind::Ampersand)) {
++		throw CompileError("const_cast is to a pointer or a reference");
++	}
++	expect(TokenKind::LParen, "before the operand of const_cast");
++	const NestingScope scope(*this);
++	ExpressionPtr operand = parseExpression();
++	expect(TokenKind::RParen, "to close the operand of const_cast");
++	return operand;
++}
++
+ // "(device const T *)operand": a C-style cast to a device or constant pointer. Any other
+ // qualified type, a thread or threadgroup pointer, a reference and a pointer to void or
+ // to an array stay refused. The cast is a Construct whose type is the pointer; sema lowers it
+diff --git a/src/parser/expr_primary.cpp b/src/parser/expr_primary.cpp
+index b938e426..dbfdb2bc 100644
+--- a/src/parser/expr_primary.cpp
++++ b/src/parser/expr_primary.cpp
+@@ -419,8 +419,7 @@ ExpressionPtr Parser::parsePrimary() {
+ 			return parseReinterpretCast();
+ 		}
+ 		if (atKeyword("const_cast")) {
+-			throw CompileError(std::string(current().text) + " is not supported; "
+-				"use static_cast or a functional cast for a value conversion");
++			return parseConstCast();
+ 		}
+ 	}
+ 

@@ -1,0 +1,42 @@
+Views: beginning a page without a print job raises, a page is hung from its upper left corner, and a page may be narrowed or shortened by a fifth, not by half, before a line is cut (macOS 27.3.1).
+Out of fix-appkit-2's wip/07.
+Gate, recorded calls only (light test): work +2, near +1, far +6; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -5465,6 +5534,9 @@ static void displaySubview(NSView *child, NSRect rect) {
+     CGFloat scale = [self _printScaleOfOperation: operation];
+     CGAffineTransform transform = CGAffineTransformIdentity;
+ 
++    if (operation == nil)
++        [NSException raise: NSInternalInconsistencyException format: @"a page begins only while printing"]; // as macOS 27.3.1 does
++
+     [NSCurrentFocusStack() addObject: self];
+ 
+     // A page of a PrintCore job is begun by the operation, in the session that owns the context; a second begin
+@@ -5557,11 +5629,11 @@ static NSAttributedString *pageMark(NSString *string) {
+ }
+ 
+ - (CGFloat) widthAdjustLimit {
+-    return 0.5;
++    return 0.2; // macOS 27.3.1
+ }
+ 
+ - (CGFloat) heightAdjustLimit {
+-    return 0.5;
++    return 0.2; // macOS 27.3.1
+ }
+ 
+ - (void) adjustPageWidthNew: (CGFloat *) adjusted
+@@ -5590,7 +5662,9 @@ static NSAttributedString *pageMark(NSString *string) {
+ - (NSPoint) locationOfPrintRect: (NSRect) rect {
+     NSPrintOperation *operation = [NSPrintOperation currentOperation];
+ 
+-    if (operation == nil || ![operation _usesPrintCore])
++    if (operation == nil)
++        return NSMakePoint(0, -fabs(rect.size.height)); // a page of no size, hung from its upper left corner; macOS 27.3.1
++    if (![operation _usesPrintCore])
+         return NSZeroPoint;
+ 
+     NSPrintInfo *printInfo = [operation printInfo];

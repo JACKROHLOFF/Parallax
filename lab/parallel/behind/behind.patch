@@ -1,0 +1,127 @@
+The explorer goes on behind a step that Darling can't take (parallel/behind/README.md). For the project's own repository, from its top: git apply aurora-mac-config/darling-dev/parallel/behind/behind.patch
+Off unless BEHIND=1 is set for the farm; explored.jsonl and all counts stay as they are.
+
+--- a/aurora-mac-config/darling-dev/mac-suite/suite/explore.h
++++ b/aurora-mac-config/darling-dev/mac-suite/suite/explore.h
+@@ -316,8 +316,28 @@
+     return hit ? plainName(@(object_getClassName(hit))) : @"nothing";
+ }
+ 
++// A step that can't be taken here (its menu item is off or not there, its button is missing) hides everything behind it, run after run, though its action is known from macOS. behind() sends that action itself.
++static NSMenuItem *itemNamed(NSMenu *menu, NSArray *names, NSUInteger i) {
++    for (NSMenuItem *x in [menu itemArray]) if (i < names.count && [some([x title]) ?: @"" isEqual:names[i]]) { NSMenuItem *y = i + 1 == names.count ? x : itemNamed([x submenu], names, i + 1); if (y) return y; }
++    return nil;
++}
++
++static void send(NSDictionary *f) {
++    SEL s = NSSelectorFromString(f[@"action"]); NSArray *names = [f[@"title"] componentsSeparatedByString:@" > "]; NSMenuItem *i = nil; id to = nil; NSString *in = f[@"in"];
++    if (in) {  // a window's own control: who takes it is nearly always the window's controller or delegate, or stands in its responder chain
++        for (NSWindow *w in [[NSApp windows] copy]) if (!to && [w isVisible] && [shorter(some([w title]) ?: @"", 50) isEqual:in]) {
++            if (![w isKeyWindow] && [w canBecomeKeyWindow]) [w makeKeyAndOrderFront:nil];
++            for (id x in @[[w windowController] ?: @0, [w delegate] ?: @0, [[w contentViewController] self] ?: @0, w]) if (!to && [x respondsToSelector:s]) to = x; }
++    } else if ([names[0] isEqual:@"status item"]) { for (id x in statusItems()) if (!i) i = itemNamed(statusMenu(x), [names subarrayWithRange:NSMakeRange(1, names.count - 1)], 0); }
++    else i = itemNamed([NSApp mainMenu], names, 0);
++    if ([i action] == s) to = [i target]; if (!to) to = [NSApp targetForAction:s to:nil from:i];
++    tell(in ? @"by hand: the window has no such control" : i ? @"by hand: its menu item is off" : @"by hand: it has no menu item");
++    if (to) [NSApp sendAction:s to:to from:i ?: (id)NSApp]; else tell(@"by hand: nobody takes its action");
++}
++
+ static void perform(NSDictionary *f) {
+     NSDictionary *t = f[@"thing"]; NSString *how = f[@"how"]; NSInteger n = [f[@"n"] integerValue]; id v = t[@"view"]; NSWindow *w = f[@"window"];
++    if ([how isEqual:@"by hand"]) { send(f); return; }
+     if ([how isEqual:@"menu"]) {  // by its name: items come and go
+         NSMutableArray *menus = [NSMutableArray array]; list([NSApp mainMenu], @"", @"", menus); NSArray *items = statusItems(); for (NSUInteger i = 0; i < items.count; i++) list(statusMenu(items[i]), [NSString stringWithFormat:@"s%lu", i], @"status item", menus);
+         for (NSDictionary *m in menus) if ([m[@"name"] isEqual:f[@"title"]] && [m[@"action"] isEqual:f[@"action"]]) { if ([m[@"on"] boolValue]) press(m[@"path"]); else tell(@"is off now"); return; }
+@@ -465,7 +485,7 @@
+ 
+ static BOOL still(NSDictionary *f) {  // is the thing still where it was?
+     __block BOOL yes = YES;
+-    if ([f[@"how"] isEqual:@"menu"]) return YES;
++    if ([f[@"how"] isEqual:@"menu"] || [f[@"how"] isEqual:@"by hand"]) return YES;
+     onFirst(4, ^{ NSWindow *w = f[@"window"]; id v = f[@"thing"][@"view"]; yes = [[NSApp windows] containsObject:w] && [w isVisible] && !blocked(w); if (yes && v && is(v, "NSView")) yes = [v window] == w && ![v isHiddenOrHasHiddenAncestor]; });
+     return yes;
+ }
+@@ -544,3 +564,28 @@
+         put(@{@"end": stopped ? @"held" : exploreLeft <= 6 ? @"as many as were asked for" : late || CFAbsoluteTimeGetCurrent() > exploreEnd ? @"time" : @"all", @"functions": @(seenThings.count)});
+     }
+ }
++
++static void behind(NSString *file) {  // on the witness's own thread, last of all: what macOS does behind a step that can't be taken here. {"road": as for explore, "leave", "leave name", "most", "seconds"}; writes behind.jsonl, so that nothing of it counts as working
++    @autoreleasepool {
++        NSDictionary *said = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:[NSString stringWithFormat:@"%s/%@", folder, file]] ?: [NSData data] options:0 error:NULL] ?: @{};
++        char path[1100]; snprintf(path, sizeof path, "%s/behind.jsonl", folder); FILE *was = explored; explored = fopen(path, "a"); stopped = nil; onlyThese = nil; doneAlready = [[NSMutableSet setWithArray:said[@"done"] ?: @[]] retain]; seenThings = [NSMutableSet new];
++        road = [NSMutableSet new]; for (NSString *o in said[@"road"]) [road addObject:withoutActions(o)]; roadOnly = YES;
++        NSRegularExpression *leaves = said[@"leave"] ? [NSRegularExpression regularExpressionWithPattern:said[@"leave"] options:0 error:NULL] : nil, *names = said[@"leave name"] ? [NSRegularExpression regularExpressionWithPattern:said[@"leave name"] options:NSRegularExpressionCaseInsensitive error:NULL] : nil;
++        NSRegularExpression *step = [NSRegularExpression regularExpressionWithPattern:@"^(?:menu (.+)|window '(.*?)' > (.+)) \\[([^\\[\\] ]+)\\](?: #\\d+)?$" options:0 error:NULL];
++        if (onFirst(6, ^{ firstThread = pthread_self(); stayInside(); })) {
++            NSDictionary *now = lookNow(); NSMutableSet *can = [NSMutableSet set], *asked = [NSMutableSet set]; NSMutableArray *todo = [NSMutableArray array]; onFirst(6, ^{ [held addObject:can];
++                for (NSDictionary *m in now[@"menus"]) if ([m[@"on"] boolValue]) [can addObject:[@"menu " stringByAppendingString:m[@"name"]]];
++                for (NSDictionary *w in now[@"windows"]) for (NSDictionary *p in possible(w)) [can addObject:withoutActions([NSString stringWithFormat:@"window '%@' > %@", shorter(w[@"title"], 50), p[@"name"]])]; });
++            for (NSString *o in said[@"road"]) {
++                NSString *first = [o componentsSeparatedByString:@" / "][0]; NSTextCheckingResult *r = [step firstMatchInString:first options:0 range:NSMakeRange(0, first.length)]; if (!r || [asked containsObject:first] || [can containsObject:withoutActions(first)]) continue; [asked addObject:first];
++                NSString *(^part)(int) = ^NSString *(int k) { NSRange n = [r rangeAtIndex:k]; return n.location == NSNotFound ? nil : [first substringWithRange:n]; }; NSString *action = part(4), *title = part(1) ?: part(3);
++                if ([leaves firstMatchInString:action options:0 range:NSMakeRange(0, action.length)] || [names firstMatchInString:title options:0 range:NSMakeRange(0, title.length)]) continue;
++                NSMutableDictionary *f = [NSMutableDictionary dictionaryWithObjectsAndKeys:first, @"name", @"by hand", @"how", title, @"title", action, @"action", nil]; if (part(2)) f[@"in"] = part(2); [todo addObject:f];
++            }
++            exploreLeft = [said[@"most"] integerValue] ?: 60; exploreEnd = CFAbsoluteTimeGetCurrent() + ([said[@"seconds"] doubleValue] ?: 15); tryAll(todo, @[], @"", 0);
++            if (!stopped) onFirst(4, ^{ goOutside(); });
++            put(@{@"end": stopped ? @"held" : exploreLeft <= 0 ? @"as many as were asked for" : CFAbsoluteTimeGetCurrent() > exploreEnd ? @"time" : @"all", @"steps": @(todo.count)});
++        } else put(@{@"end": @"the app doesn't answer"});
++        roadOnly = NO; fclose(explored); explored = was;
++    }
++}
+--- a/aurora-mac-config/darling-dev/mac-suite/suite/witness.m
++++ b/aurora-mac-config/darling-dev/mac-suite/suite/witness.m
+@@ -10,6 +10,7 @@
+ //   state           numbers that change when something happens: windows, undo, pasteboard, exceptions
+ //   settle          puts extra windows away again: sheets, panels, modal ones
+ //   explore FILE    every function of the app, once: explore.h
++//   behind FILE     last of all: what macOS does behind steps that can't be taken here, their actions sent by hand: explore.h
+ //   stay, went, free  from now on what the app wants to open outside is told, not done; what that was; as before again
+ // Without being asked it writes to the app's stderr, each once: "WITNESS hollow -[X y]" when a method of Darling is called that is there but does nothing (the list
+ // hollow.txt, from compat/hollow.py), "WITNESS exception ..." when the app's event loop swallowed one, "WITNESS stall N ms" when the first thread didn't answer,
+@@ -786,6 +787,7 @@
+         else if ([word isEqual:@"free"]) { goOutside(); answer(number, @{}); }
+         else if ([word isEqual:@"cancel"]) answer(number, @{@"panels": @(cancelPanels())});
+         else if ([word isEqual:@"explore"]) { NSString *file = [rest copy]; answer(number, @{}); [NSThread detachNewThreadWithBlock:^{ pthread_setname_np("witness explores"); explore(file); }]; }
++        else if ([word isEqual:@"behind"]) { NSString *file = [rest copy]; answer(number, @{}); [NSThread detachNewThreadWithBlock:^{ pthread_setname_np("witness explores"); behind(file); }]; }
+         else if ([word isEqual:@"press"] || [word isEqual:@"open"]) {  // these may only return when a panel is closed
+             [word isEqual:@"press"] ? press(rest) : openFile(rest);
+             answer(number, @{});
+--- a/aurora-mac-config/darling-dev/mac-suite/suite/farm_use.py
++++ b/aurora-mac-config/darling-dev/mac-suite/suite/farm_use.py
+@@ -541,6 +541,25 @@
+             out["ended"] = self.job.returncode
+         self.ask("free", 2)
+ 
++    def behind(self, seconds=float(os.environ.get("BEHIND_SECONDS", "20"))):
++        """Last of all, and only with BEHIND=1: what macOS does behind a step that can't be taken here (a menu item that is off, a button that is missing). The step's own action is sent by hand and the way goes on (explore.h: behind), so
++        that one run also shows what is wrong behind the first fault. It is kept apart, in explored["behind"]: nothing of it counts as working (parallel/behind/behind.py reads it)."""
++        out = (self.said.get("explored") or {}).setdefault("behind", {"functions": []})
++        if not self.road: return
++        file, end = self.folder / "behind.jsonl", time.monotonic() + seconds + 15
++        file.unlink(missing_ok=True)
++        (self.folder / "behind.json").write_text(json.dumps({**json.loads((self.folder / "explore.json").read_text()), "done": [], "road": self.road, "most": 80, "seconds": seconds}))
++        self.ask("behind behind.json", 8)
++        while self.job.poll() is None and time.monotonic() < end and not (file.exists() and b'{"end":' in file.read_bytes()[-400:]): time.sleep(0.15)
++        began = None
++        for line in file.read_text(errors="replace").splitlines() if file.exists() else []:
++            try: l = json.loads(line)
++            except ValueError: continue
++            if "begin" in l: began = l["begin"]
++            elif "name" in l: began = None; out["functions"].append(l)
++            elif "end" in l: out["end"], out["steps"] = l["end"], l.get("steps")
++        if began: out["functions"].append({"name": began, "ended": self.job.returncode} if self.job.poll() is not None else {"name": began, "held": "the app doesn't answer any more"})
++
+     def all(self, most=16, seconds=30):
+         """Everything, in an order in which one check doesn't spoil the next. What the app is like then is in self.said."""
+         tree = self.ask("tree", 10)
+@@ -549,7 +568,7 @@
+             return self.said
+         self.said["tree"] = tree  # everything in the windows, to be held against the same app on a genuine macOS (farm/against.py)
+         self.said["windows"] = [{"title": w["title"], "class": w["class"], "holds": len(w["in"]), "kinds": sorted({e.get("kind") or "?" for e in w["in"]})} for w in tree["windows"]]
+-        for name, check in (("commands", lambda: self.explore(only=self.only)),) if self.only else (("drawn", lambda: self.drawn(tree)), ("web", lambda: self.web("at first")), ("typing", lambda: self.typing(tree)), ("document", self.document), ("web after", lambda: self.web("with a document")), ("status", self.status), ("eye", self.by_eye), ("commands", self.explore if os.environ.get("EXPLORE", "1") == "1" else lambda: self.commands(most, seconds))):
++        for name, check in (("commands", lambda: self.explore(only=self.only)),) if self.only else (("drawn", lambda: self.drawn(tree)), ("web", lambda: self.web("at first")), ("typing", lambda: self.typing(tree)), ("document", self.document), ("web after", lambda: self.web("with a document")), ("status", self.status), ("eye", self.by_eye), ("commands", self.explore if os.environ.get("EXPLORE", "1") == "1" else lambda: self.commands(most, seconds)), *((("behind", self.behind),) if os.environ.get("BEHIND") else ())):
+             if self.job.poll() is not None:
+                 self.said["ended in"] = name
+                 break

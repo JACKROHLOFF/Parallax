@@ -1,0 +1,168 @@
+Web addresses: a string with invalid characters gets them percent-encoded instead of giving nil.
+Documented (NSURL.h) for programs of SDK 14 and later: +URLWithString: and +componentsWithString: encode them, a valid string is kept, and encodingInvalidCharacters:NO stays strict.
+Asked with dyld_get_program_sdk_version(), so an older program still gets nil. Out of fix-foundation's wip/07, which held seven causes.
+Gate, recorded calls only (light test): work +0, near +0, far +1; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/foundation/src/NSURL.m
++++ b/src/external/foundation/src/NSURL.m
+@@ -17,6 +17,10 @@
+ #import <CoreFoundation/CFURL.h>
+ #import <objc/runtime.h>
+ 
++// NSURLXMLCompletions.m
++extern NSString *DarlingEncodeInvalidURLCharacters(NSString *string);
++extern BOOL DarlingURLParsingEncodesInvalidCharacters(void);
++
+ NSString *const NSURLFileScheme = @"file";
+ 
+ // Private classes
+@@ -648,10 +652,26 @@ OBJC_PROTOCOL_IMPL_PUSH
+ - (id)initWithString:(NSString *)string relativeToURL:(NSURL *)url
+ {
+     CFURLRef cfurl = CFURLCreateWithString(kCFAllocatorDefault, (CFStringRef)string, [url _cfurl]);
++    if (cfurl == NULL && string != nil && DarlingURLParsingEncodesInvalidCharacters())
++    {
++        // Documented for programs linked on or after macOS 14: a string that is not valid gets its invalid characters
++        // percent-encoded; a valid one is kept as it is.
++        NSString *encoded = DarlingEncodeInvalidURLCharacters(string);
++        if (encoded != nil)
++        {
++            cfurl = CFURLCreateWithString(kCFAllocatorDefault, (CFStringRef)encoded, [url _cfurl]);
++        }
++    }
+     return [self _initWithOwnedCFURL:cfurl];
+ }
+ OBJC_PROTOCOL_IMPL_POP
+ 
++// The parsing without that, for -initWithString:encodingInvalidCharacters: with NO.
++- (id)_initWithValidString:(NSString *)string
++{
++    return [self _initWithOwnedCFURL:CFURLCreateWithString(kCFAllocatorDefault, (CFStringRef)string, NULL)];
++}
++
+ OBJC_PROTOCOL_IMPL_PUSH
+ - (id)initWithDataRepresentation:(NSData *)data relativeToURL:(NSURL *)url
+ {
+--- a/src/external/foundation/src/NSURLComponents.m
++++ b/src/external/foundation/src/NSURLComponents.m
+@@ -6,6 +6,10 @@
+ #import <Foundation/NSException.h>
+ #import <CoreFoundation/CFURLComponents.h>
+ 
++// NSURLXMLCompletions.m
++extern NSString *DarlingEncodeInvalidURLCharacters(NSString *string);
++extern BOOL DarlingURLParsingEncodesInvalidCharacters(void);
++
+ @implementation NSURLComponents
+ 
+ - (instancetype)init
+@@ -18,12 +22,31 @@
+     return self;
+ }
+ 
++// For programs linked on or after macOS 14 a string that is not valid gets its invalid characters percent-encoded, as
++// NSURL's parsing does (documented).
+ - (instancetype)initWithString:(NSString *)string
+ {
+     if (string == nil) { // GUESS: like a string that is no URL
+         [self release];
+         return nil;
+     }
++    if (DarlingURLParsingEncodesInvalidCharacters())
++    {
++        CFURLComponentsRef valid = _CFURLComponentsCreateWithString(kCFAllocatorDefault, (CFStringRef)string);
++        if (valid != NULL)
++        {
++            CFRelease(valid);
++        }
++        else
++        {
++            string = DarlingEncodeInvalidURLCharacters(string);
++        }
++    }
++    return [self _initWithValidString:string];
++}
++
++- (instancetype)_initWithValidString:(NSString *)string
++{
+     self = [super init];
+     if (self) {
+         _components = _CFURLComponentsCreateWithString(kCFAllocatorDefault, (CFStringRef)string);
+--- a/src/external/foundation/src/NSURLXMLCompletions.m
++++ b/src/external/foundation/src/NSURLXMLCompletions.m
+@@ -205,7 +205,7 @@ static NSString *DarlingReplaceLoneSurrogates(NSString *string)
+ // and an internationalized host name is converted to Punycode.
+ // Observed on macOS 26.7.3: '%41' becomes '%2541', an unpaired surrogate becomes U+FFFD (percent-encoded), and a
+ // host such as the German word for "books" with a u-umlaut becomes its xn-- form. Test: tests/nsurl-xml-completions.m
+-static NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
++NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
+ {
+     if (!string)
+         return nil;
+@@ -277,6 +277,21 @@ static NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
+     return out;
+ }
+ 
++extern uint32_t dyld_get_program_sdk_version(void);
++
++BOOL DarlingURLParsingEncodesInvalidCharacters(void)
++{
++    return dyld_get_program_sdk_version() >= 0x000e0000;
++}
++
++@interface NSURL (DarlingValidString)
++- (id)_initWithValidString:(NSString *)string;
++@end
++
++@interface NSURLComponents (DarlingValidString)
++- (instancetype)_initWithValidString:(NSString *)string;
++@end
++
+ @implementation NSURL (DarlingPublicCompletions)
+ 
+ + (instancetype)URLWithString:(NSString *)URLString encodingInvalidCharacters:(BOOL)encodingInvalidCharacters
+@@ -299,7 +314,7 @@ static NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
+         [self release];
+         return nil;
+     }
+-    return [self initWithString:target];
++    return [self _initWithValidString:target];
+ }
+ 
+ @end
+@@ -324,7 +339,7 @@ static NSString *DarlingEncodeInvalidURLCharacters(NSString *string)
+         [self release];
+         return nil;
+     }
+-    return [self initWithString:target];
++    return [self _initWithValidString:target];
+ }
+ 
+ // encodedHost is the host in its ASCII (Punycode) form; the setter takes that form and stores the Unicode host.
+--- /dev/null
++++ b/src/external/foundation/tests/nsurl-invalid-characters.m
+@@ -0,0 +1,23 @@
++// NSURL and NSURLComponents encode the invalid characters of a string for programs linked on or after macOS 14 (documented:
++// NSURL.h, "URLWithString:"), a valid string is kept, and -initWithString:encodingInvalidCharacters: with NO stays strict.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++extern uint32_t dyld_get_program_sdk_version(void);
++static int failures;
++#define EXPECT(c, what) do { if (!(c)) { printf("FAIL %s\n", what); failures++; } } while (0)
++static BOOL same(id a, id b) { return a == b || [a isEqual:b]; }
++int main(void)
++{
++    @autoreleasepool {
++        BOOL encodes = dyld_get_program_sdk_version() >= 0x000e0000;
++        EXPECT(same([[NSURL URLWithString:@"http://x.com/a%20b"] absoluteString], @"http://x.com/a%20b"), "a valid string is kept");
++        EXPECT(same([[NSURL URLWithString:@"http://x.com/a b"] absoluteString], encodes ? @"http://x.com/a%20b" : nil), "a space");
++        EXPECT(same([[NSURL URLWithString:@"c d" relativeToURL:[NSURL URLWithString:@"http://x.com/a/b"]] absoluteString], encodes ? @"http://x.com/a/c%20d" : nil), "a relative string");
++        EXPECT(same([[NSURLComponents componentsWithString:@"http://x.com/a b?q=c d"] percentEncodedQuery], encodes ? @"q=c%20d" : nil), "components");
++        EXPECT([NSURL URLWithString:@"http://x.com/a b" encodingInvalidCharacters:NO] == nil, "NO stays strict");
++        EXPECT([NSURLComponents componentsWithString:@"http://x.com/a b" encodingInvalidCharacters:NO] == nil, "NO stays strict for components");
++        EXPECT([NSURL URLWithString:@"http://x.com/a b" encodingInvalidCharacters:YES] != nil, "YES encodes in any program");
++    }
++    if (!failures) printf("ok\n");
++    return failures != 0;
++}

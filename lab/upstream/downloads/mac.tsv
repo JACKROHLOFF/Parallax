@@ -1,0 +1,3 @@
+# macOS 27.3 (26C62), arm64, SDK 27.3
+test	result	said
+nsurlsession-download-resume	FAIL (1)	FAIL 156: the file goes away when the handler has returned

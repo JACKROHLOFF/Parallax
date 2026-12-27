@@ -1,0 +1,316 @@
+A layer that draws itself for the first time doesn't fade in.
+
+Its picture replaced nothing, but that counted as a change of contents and faded in over a quarter of a second. On macOS the first
+drawing belongs to the transaction that shows the layer. Found without a Mac, by comparing public ways to the same picture:
+tests/quartzcore-layer-twins.m sets 31 things on 6 kinds of layer (an image, an NSImage, an IOSurface, drawInContext:, a Metal layer,
+a program's own Metal layer) and compares the pictures. 31 of 151 differed, 6 do now: contentsRect, contentsCenter and smooth edges
+when turned, for Metal layers only.
+
+diff --git a/src/external/cocotron/QuartzCore/CALayer.m b/src/external/cocotron/QuartzCore/CALayer.m
+index 9930581..a4dd687 100644
+--- a/src/external/cocotron/QuartzCore/CALayer.m
++++ b/src/external/cocotron/QuartzCore/CALayer.m
+@@ -1901,7 +1901,16 @@ static const CGFloat kLargestTexture = 16384;
+     [self drawInContext: context];
+ 
+     CGImageRef image = CGBitmapContextCreateImage(context);
++    // A layer that draws itself for the first time does it in the transaction that shows it, so there is nothing it could
++    // fade from. Here the drawing may come later than that.
++    BOOL first = NS_EXTRA(CALayer, self)->_contents == nil;
++    if (first) {
++        [CATransaction begin];
++        [CATransaction setDisableActions: YES];
++    }
+     [self setContents: (id) image];
++    if (first)
++        [CATransaction commit];
+     NS_EXTRA(CALayer, self)->_drawnContents = image;
+     NS_EXTRA(CALayer, self)->_drawnScale = scale;
+     if (image != NULL)
+diff --git a/src/external/cocotron/tests/quartzcore-layer-twins.m b/src/external/cocotron/tests/quartzcore-layer-twins.m
+new file mode 100644
+index 0000000..b2856e8
+--- /dev/null
++++ b/src/external/cocotron/tests/quartzcore-layer-twins.m
+@@ -0,0 +1,281 @@
++// twins: public ways to the same picture must give the same picture, whatever is set on the layer. No Mac is needed to judge that.
++#define GL_GLEXT_PROTOTYPES 1
++#import <AppKit/AppKit.h>
++#import <Metal/Metal.h>
++#import <OpenGL/OpenGL.h>
++#import <OpenGL/gl.h>
++#import <OpenGL/glext.h>
++#import <QuartzCore/QuartzCore.h>
++#import <IOSurface/IOSurface.h>
++#include <stdio.h>
++#include <stdlib.h>
++
++@interface CALayer (MetalFlipTestPrivate)
++- (id) _context;
++@end
++@interface NSObject (MetalFlipTestContext)
++- (CGLContextObj) glContext;
++- (void) prepareRender;
++@end
++
++static int gFailures = 0;
++static id<MTLDevice> gDevice = nil;
++static id<MTLCommandQueue> gQueue = nil;
++
++static void expect(BOOL ok, const char *what) {
++    printf("%s %s\n", ok ? "PASS" : "FAIL", what);
++    if (!ok)
++        gFailures++;
++}
++
++static void spin(NSTimeInterval seconds) {
++    [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: seconds]];
++}
++
++static id<MTLTexture> makeSourceTexture(BOOL clearOnly) {
++    MTLTextureDescriptor *desc = [MTLTextureDescriptor
++            texture2DDescriptorWithPixelFormat: MTLPixelFormatBGRA8Unorm width: 64 height: 64 mipmapped: NO];
++    desc.storageMode = MTLStorageModeShared;
++    desc.usage = MTLTextureUsageShaderRead;
++    id<MTLTexture> tex = [gDevice newTextureWithDescriptor: desc];
++    uint8_t px[64 * 64 * 4];
++    for (int y = 0; y < 64; y++) {
++        for (int x = 0; x < 64; x++) {
++            uint8_t *p = px + (y * 64 + x) * 4;
++            if (clearOnly) {
++                p[0] = p[1] = p[2] = p[3] = 0;
++            } else {
++                p[0] = (y < 32) ? 0 : 255; p[1] = (x < 32) ? 0 : 160; p[2] = (y < 32) ? 255 : 0; p[3] = 255;
++            }
++        }
++    }
++    [tex replaceRegion: MTLRegionMake2D(0, 0, 64, 64) mipmapLevel: 0 withBytes: px bytesPerRow: 64 * 4];
++    return [tex autorelease];
++}
++
++static CGImageRef makeRefImage(void) {
++    CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
++    uint8_t px[64 * 64 * 4];
++    for (int y = 0; y < 64; y++) {
++        for (int x = 0; x < 64; x++) {
++            uint8_t *p = px + (y * 64 + x) * 4;
++            p[0] = (y < 32) ? 255 : 0; p[1] = (x < 32) ? 0 : 160; p[2] = (y < 32) ? 0 : 255; p[3] = 255;
++        }
++    }
++    CGContextRef ctx = CGBitmapContextCreate(px, 64, 64, 8, 64 * 4, cs, kCGImageAlphaPremultipliedLast);
++    CGImageRef img = CGBitmapContextCreateImage(ctx);
++    CGContextRelease(ctx);
++    CGColorSpaceRelease(cs);
++    return img;
++}
++
++static void configureMetalLayer(CAMetalLayer *ml, CGRect frame) {
++    ml.device = gDevice;
++    ml.pixelFormat = MTLPixelFormatBGRA8Unorm;
++    ml.framebufferOnly = NO;
++    ml.drawableSize = CGSizeMake(64, 64);
++    ml.frame = frame;
++}
++
++static BOOL presentSource(CAMetalLayer *ml, id<MTLTexture> src) {
++    id<CAMetalDrawable> dr = [ml nextDrawable];
++    if (dr == nil)
++        return NO;
++    id<MTLCommandBuffer> cb = [gQueue commandBuffer];
++    id<MTLBlitCommandEncoder> bl = [cb blitCommandEncoder];
++    [bl copyFromTexture: src sourceSlice: 0 sourceLevel: 0 sourceOrigin: MTLOriginMake(0, 0, 0)
++             sourceSize: MTLSizeMake(64, 64, 1) toTexture: dr.texture
++       destinationSlice: 0 destinationLevel: 0 destinationOrigin: MTLOriginMake(0, 0, 0)];
++    [bl endEncoding];
++    [cb presentDrawable: dr];
++    [cb commit];
++    [cb waitUntilCompleted];
++    return YES;
++}
++
++static id gPrevForceGL = nil;
++
++static void restoreForceGLDefault(void) {
++    @autoreleasepool {
++        NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
++        if (gPrevForceGL != nil)
++            [ud setObject: gPrevForceGL forKey: @"CAMetalLayerForceOpenGL"];
++        else
++            [ud removeObjectForKey: @"CAMetalLayerForceOpenGL"];
++        [ud synchronize];
++        [gPrevForceGL release];
++        gPrevForceGL = nil;
++    }
++}
++
++static BOOL renderTreeIntoBufferExt(CALayer *root, CAMetalLayer *ml, uint8_t *outRGBA,
++                                    BOOL forceReplaceEnv, GLint *outEnvAfter) {
++    id layerCtx = [root _context];
++    if (layerCtx == nil)
++        return NO;
++    CGLContextObj glCtx = [layerCtx glContext];
++    if (glCtx == NULL)
++        return NO;
++
++    CGLContextObj prev = CGLGetCurrentContext();
++    CGLSetCurrentContext(glCtx);
++
++    if ([ml respondsToSelector: @selector(prepareRender)])
++        [ml prepareRender];
++
++    GLuint fbo = 0, rbo = 0;
++    GLint prevFBO = 0, prevViewport[4] = {0, 0, 0, 0};
++    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFBO);
++    glGetIntegerv(GL_VIEWPORT, prevViewport);
++
++    glGenFramebuffers(1, &fbo);
++    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
++    glGenRenderbuffers(1, &rbo);
++    glBindRenderbuffer(GL_RENDERBUFFER, rbo);
++    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, 128, 128);
++    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rbo);
++
++    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
++        glBindFramebuffer(GL_FRAMEBUFFER, prevFBO);
++        glDeleteRenderbuffers(1, &rbo); glDeleteFramebuffers(1, &fbo);
++        CGLSetCurrentContext(prev);
++        return NO;
++    }
++
++    glViewport(0, 0, 128, 128);
++    glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); glOrtho(0, 128, 0, 128, -1, 1);
++    glMatrixMode(GL_MODELVIEW);  glPushMatrix(); glLoadIdentity();
++
++    GLint savedEnvMode = GL_MODULATE;
++    glGetTexEnviv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, &savedEnvMode);
++    if (forceReplaceEnv)
++        glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
++
++    CARenderer *renderer = [CARenderer rendererWithCGLContext: glCtx options: nil];
++    renderer.bounds = CGRectMake(0, 0, 128, 128);
++    renderer.layer = root;
++    [renderer render];
++    glFinish();
++
++    if (outEnvAfter != NULL)
++        glGetTexEnviv(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, outEnvAfter);
++    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, savedEnvMode);
++
++    glPixelStorei(GL_PACK_ALIGNMENT, 1);
++    glReadPixels(0, 0, 128, 128, GL_RGBA, GL_UNSIGNED_BYTE, outRGBA);
++
++    glMatrixMode(GL_MODELVIEW); glPopMatrix();
++    glMatrixMode(GL_PROJECTION); glPopMatrix();
++    glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
++    glBindFramebuffer(GL_FRAMEBUFFER, prevFBO);
++    glDeleteRenderbuffers(1, &rbo); glDeleteFramebuffers(1, &fbo);
++    CGLSetCurrentContext(prev);
++    return YES;
++}
++
++static BOOL renderTreeIntoBuffer(CALayer *root, CAMetalLayer *ml, uint8_t *outRGBA) {
++    return renderTreeIntoBufferExt(root, ml, outRGBA, NO, NULL);
++}
++
++// OpenGL glReadPixels row 0 is the visual bottom; row 127 is the visual top.
++static const uint8_t *pxAt(const uint8_t *rgba, int x, int yFromVisualTop) {
++    int glY = 127 - yFromVisualTop;
++    return rgba + (glY * 128 + x) * 4;
++}
++
++
++
++@interface LayerOfAnApp : CAMetalLayer @end
++@implementation LayerOfAnApp @end
++@interface Drawn : CALayer { @public CGImageRef image; } @end
++@implementation Drawn
++- (void) drawInContext: (CGContextRef) c { CGContextDrawImage(c, self.bounds, image); }
++@end
++
++static IOSurfaceRef makeSurface(void) {
++    IOSurfaceRef s = IOSurfaceCreate((CFDictionaryRef) @{(id) kIOSurfaceWidth: @64, (id) kIOSurfaceHeight: @64, (id) kIOSurfaceBytesPerElement: @4, (id) kIOSurfacePixelFormat: @((unsigned) 'BGRA')});
++    if (s == NULL) return NULL;
++    IOSurfaceLock(s, 0, NULL); uint8_t *base = IOSurfaceGetBaseAddress(s); size_t row = IOSurfaceGetBytesPerRow(s);
++    for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) { uint8_t *p = base + y * row + x * 4; p[0] = (y < 32) ? 0 : 255; p[1] = (x < 32) ? 0 : 160; p[2] = (y < 32) ? 255 : 0; p[3] = 255; }
++    IOSurfaceUnlock(s, 0, NULL); return s;
++}
++
++typedef void (^Change)(CALayer *layer, CALayer *parent);
++
++int main(void) {
++    setvbuf(stdout, NULL, _IONBF, 0);
++    @autoreleasepool {
++        NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
++        gPrevForceGL = [[ud objectForKey: @"CAMetalLayerForceOpenGL"] retain]; atexit(restoreForceGLDefault);
++        [ud setBool: YES forKey: @"CAMetalLayerForceOpenGL"]; [ud synchronize];
++        gDevice = MTLCreateSystemDefaultDevice(); if (gDevice == nil) { printf("SKIP: no Metal device\n"); return 0; }
++        gQueue = [gDevice newCommandQueue]; [NSApplication sharedApplication];
++        NSWindow *win = [[NSWindow alloc] initWithContentRect: NSMakeRect(0, 0, 128, 128) styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO];
++        [win setReleasedWhenClosed: NO]; NSView *host = [[NSView alloc] initWithFrame: NSMakeRect(0, 0, 128, 128)]; [host setWantsLayer: YES]; [win setContentView: host]; [win orderFront: nil]; spin(0.15);
++        id<MTLTexture> source = makeSourceTexture(NO); CGImageRef image = makeRefImage(); IOSurfaceRef surface = makeSurface();
++        CGColorRef white = CGColorCreateGenericRGB(1, 1, 1, 1), green = CGColorCreateGenericRGB(0, 0.8, 0, 1), black = CGColorCreateGenericRGB(0, 0, 0, 1);
++        NSDictionary *changes = @{
++            @"nothing": ^(CALayer *l, CALayer *p) {},
++            @"opacity": ^(CALayer *l, CALayer *p) { l.opacity = 0.5; },
++            @"opacity of the parent": ^(CALayer *l, CALayer *p) { p.opacity = 0.5; },
++            @"hidden": ^(CALayer *l, CALayer *p) { l.hidden = YES; },
++            @"cornerRadius": ^(CALayer *l, CALayer *p) { l.cornerRadius = 16; },
++            @"cornerRadius, masksToBounds": ^(CALayer *l, CALayer *p) { l.cornerRadius = 16; l.masksToBounds = YES; },
++            @"maskedCorners": ^(CALayer *l, CALayer *p) { l.cornerRadius = 20; l.masksToBounds = YES; l.maskedCorners = kCALayerMinXMinYCorner; },
++            @"parent's corners": ^(CALayer *l, CALayer *p) { p.cornerRadius = 24; p.masksToBounds = YES; },
++            @"border": ^(CALayer *l, CALayer *p) { l.borderWidth = 6; l.borderColor = green; },
++            @"border and corners": ^(CALayer *l, CALayer *p) { l.borderWidth = 6; l.borderColor = green; l.cornerRadius = 16; l.masksToBounds = YES; },
++            @"background, smaller contents": ^(CALayer *l, CALayer *p) { l.backgroundColor = green; l.bounds = CGRectMake(0, 0, 90, 90); l.contentsGravity = kCAGravityCenter; },
++            @"contentsRect": ^(CALayer *l, CALayer *p) { l.contentsRect = CGRectMake(0.25, 0, 0.5, 0.75); },
++            @"contentsCenter": ^(CALayer *l, CALayer *p) { l.bounds = CGRectMake(0, 0, 100, 80); l.contentsCenter = CGRectMake(0.25, 0.25, 0.5, 0.5); },
++            @"turned": ^(CALayer *l, CALayer *p) { l.transform = CATransform3DMakeRotation(0.5, 0, 0, 1); },
++            @"scaled": ^(CALayer *l, CALayer *p) { l.transform = CATransform3DMakeScale(1.4, 0.6, 1); },
++            @"seen from behind": ^(CALayer *l, CALayer *p) { l.transform = CATransform3DMakeRotation(M_PI, 0, 1, 0); },
++            @"seen from behind, one-sided": ^(CALayer *l, CALayer *p) { l.transform = CATransform3DMakeRotation(M_PI, 0, 1, 0); l.doubleSided = NO; },
++            @"sublayerTransform": ^(CALayer *l, CALayer *p) { p.sublayerTransform = CATransform3DMakeScale(0.7, 0.7, 1); },
++            @"anchorPoint": ^(CALayer *l, CALayer *p) { l.anchorPoint = CGPointMake(0, 0); },
++            @"bounds' origin": ^(CALayer *l, CALayer *p) { l.bounds = CGRectMake(20, 10, 64, 64); },
++            @"parent's bounds' origin": ^(CALayer *l, CALayer *p) { p.bounds = CGRectMake(10, 20, 128, 128); },
++            @"flipped": ^(CALayer *l, CALayer *p) { l.geometryFlipped = YES; },
++            @"parent flipped": ^(CALayer *l, CALayer *p) { p.geometryFlipped = YES; },
++            @"sublayer": ^(CALayer *l, CALayer *p) { CALayer *s = [CALayer layer]; s.frame = CGRectMake(40, 40, 40, 40); s.backgroundColor = green; [l addSublayer: s]; },
++            @"sublayer, cut": ^(CALayer *l, CALayer *p) { CALayer *s = [CALayer layer]; s.frame = CGRectMake(40, 40, 40, 40); s.backgroundColor = green; [l addSublayer: s]; l.masksToBounds = YES; },
++            @"mask": ^(CALayer *l, CALayer *p) { CALayer *s = [CALayer layer]; s.frame = CGRectMake(10, 0, 30, 50); s.backgroundColor = black; l.mask = s; },
++            @"mask, half": ^(CALayer *l, CALayer *p) { CALayer *s = [CALayer layer]; s.frame = CGRectMake(10, 0, 30, 50); s.backgroundColor = CGColorCreateGenericRGB(0, 0, 0, 0.5); l.mask = s; },
++            @"zPosition": ^(CALayer *l, CALayer *p) { CALayer *s = [CALayer layer]; s.frame = CGRectMake(40, 40, 60, 60); s.backgroundColor = green; [p addSublayer: s]; l.zPosition = 5; },
++            @"shadow": ^(CALayer *l, CALayer *p) { l.shadowOpacity = 1; l.shadowRadius = 3; l.shadowOffset = CGSizeMake(8, -8); l.shadowColor = black; },
++            @"nearest": ^(CALayer *l, CALayer *p) { l.bounds = CGRectMake(0, 0, 100, 100); l.magnificationFilter = kCAFilterNearest; },
++            @"rasterized": ^(CALayer *l, CALayer *p) { l.shouldRasterize = YES; },
++        };
++        const char *kinds[] = {"CGImage", "NSImage", "IOSurface", "drawInContext:", "CAMetalLayer", "a class of it"};
++        static uint8_t buf[6][128 * 128 * 4]; int different = 0, asked = 0;
++        for (NSString *name in [[changes allKeys] sortedArrayUsingSelector: @selector(compare:)]) {
++            BOOL there[6] = {0};
++            for (int k = 0; k < 6; k++) @autoreleasepool {
++                // a drawn layer has a picture of its own size and no contents to place
++                if (k == 3 && ([name hasPrefix: @"contents"] || [name hasPrefix: @"background"] || [name isEqual: @"nearest"] || [name hasSuffix: @"flipped"])) continue; // (flipped, it draws the image upside down, on macOS too)
++                if (k == 2 && surface == NULL) continue;
++                CALayer *root = [CALayer layer]; root.frame = CGRectMake(0, 0, 128, 128); root.backgroundColor = white;
++                CALayer *parent = [CALayer layer]; parent.frame = CGRectMake(0, 0, 128, 128); [root addSublayer: parent];
++                CALayer *l = k == 5 ? [LayerOfAnApp layer] : k == 4 ? [CAMetalLayer layer] : k == 3 ? [Drawn layer] : [CALayer layer];
++                CAMetalLayer *metal = k >= 4 ? (CAMetalLayer *) l : nil;
++                if (metal) configureMetalLayer(metal, CGRectMake(0, 0, 64, 64));
++                l.bounds = CGRectMake(0, 0, 64, 64); l.position = CGPointMake(56, 60); l.opaque = NO;
++                if (k == 0) l.contents = (id) image; else if (k == 1) l.contents = [[[NSImage alloc] initWithCGImage: image size: NSMakeSize(64, 64)] autorelease]; else if (k == 2) l.contents = (id) surface; else if (k == 3) { ((Drawn *) l)->image = image; [l setNeedsDisplay]; }
++                [parent addSublayer: l]; ((Change) changes[name])(l, parent);
++                if (metal) metal.drawableSize = CGSizeMake(64, 64);
++                [host setLayer: root]; [CATransaction flush]; spin(0.05);
++                if (k == 3) [l displayIfNeeded];
++                there[k] = (!metal || presentSource(metal, source)) && renderTreeIntoBuffer(root, metal, buf[k]);
++            }
++            for (int k = 1; k < 6; k++) {
++                if (!there[k] || !there[0]) continue;
++                int differ = 0; asked++;
++                for (int i = 0; i < 128 * 128; i++) { const uint8_t *a = buf[0] + 4 * i, *b = buf[k] + 4 * i; if (abs(a[0] - b[0]) > 40 || abs(a[1] - b[1]) > 40 || abs(a[2] - b[2]) > 40) differ++; }
++                if (differ > 130) { different++; printf("differs\t%s\t%s\t%d pixels\n", name.UTF8String, kinds[k], differ); }
++            }
++        }
++        printf("twins: %d comparisons, %d differ\n", asked, different);
++    }
++    return 0;
++}

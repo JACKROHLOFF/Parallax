@@ -1,0 +1,197 @@
+== settings
+"App"
+  "Settings…" showPrefs: key "%2C" 100000
+  "Preferences..." a: key "" 100000
+  "Preferences" b: key "" 100000
+  "App Preferences…" c: key "" 100000
+  "Preferences…" d: key "" 100000
+  "PREFERENCES…" e: key "" 100000
+  "Preferences …" f: key "" 100000
+"Second"
+  "Preferences…" showPrefs: key "%2C" 100000
+== undo only
+"Edit"
+  "Undo" undo: key "z" 100000
+  -
+  "AutoFill" submenuAction: key "" 100000
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000
+  "Start Dictation…" startDictation: key "" 100000
+  "Start Dictation…" startDictation: key "d" 800000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 hidden
+== empty edit
+"Edit"
+  -
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 hidden
+== other name
+"Bearbeiten"
+  "Kopieren" copy: key "c" 100000
+  "Einsetzen" paste: key "v" 100000
+  -
+  "AutoFill" submenuAction: key "" 100000
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000
+  "Start Dictation…" startDictation: key "" 100000
+  "Start Dictation…" startDictation: key "d" 800000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 hidden
+== copy only
+"Things"
+  "Copy" copy: key "c" 100000
+  -
+  "AutoFill" submenuAction: key "" 100000
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000
+  "Start Dictation…" startDictation: key "" 100000
+  "Start Dictation…" startDictation: key "d" 800000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 hidden
+== paste only
+"Things"
+  "Paste" paste: key "v" 100000
+== cut only
+"Things"
+  "Cut" cut: key "x" 100000
+== select only
+"Things"
+  "Select All" selectAll: key "a" 100000
+== delete only
+"Things"
+  "Delete" delete: key "" 100000
+== two
+"One"
+  "Copy" copy: key "c" 100000
+  "Paste" paste: key "v" 100000
+"Edit"
+  "Undo" undo: key "z" 100000
+  "Copy" copy: key "c" 100000
+  "Paste" paste: key "v" 100000
+  -
+  "AutoFill" submenuAction: key "" 100000
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000
+  "Start Dictation…" startDictation: key "" 100000
+  "Start Dictation…" startDictation: key "d" 800000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 hidden
+== has palette
+"Edit"
+  "Copy" copy: key "c" 100000
+  "Special Characters…" orderFrontCharacterPalette: key "" 100000
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 hidden
+  -
+  "AutoFill" submenuAction: key "" 100000
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000
+  "Start Dictation…" startDictation: key "" 100000
+  "Start Dictation…" startDictation: key "d" 800000 hidden
+== has dictation
+"Edit"
+  "Copy" copy: key "c" 100000
+  "Dictate" startDictation: key "" 100000
+  "Start Dictation…" startDictation: key "d" 800000 hidden
+  -
+  "AutoFill" submenuAction: key "" 100000
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 hidden
+== ends with line
+"Edit"
+  "Copy" copy: key "c" 100000
+  -
+  -
+  "AutoFill" submenuAction: key "" 100000
+    "Contact…" _handleInsertFromContactsCommand: key "" 100000
+    "Passwords…" _handleInsertFromPasswordsCommand: key "" 100000
+    "Credit Card…" _handleInsertFromCreditCardsCommand: key "" 100000
+  "Start Dictation…" startDictation: key "" 100000
+  "Start Dictation…" startDictation: key "d" 800000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 100000
+  "Emoji & Symbols" orderFrontCharacterPalette: key "%20" 140000 hidden
+  "Emoji & Symbols" orderFrontCharacterPalette: key "e" 800000 hidden
+== files
+"File"
+  "Close" performClose: key "w" 100000
+  "Close All" closeAll: key "w" 180000 alternate
+  "Save" saveDocument: key "s" 100000
+== files other
+"File"
+  "Close Window" performClose: key "w" 100000
+  "Close All" closeAll: key "w" 180000 alternate
+  "Close All" closeEverything: key "" 100000
+== files no key
+"File"
+  "Close" performClose: key "" 100000
+  "Close All" closeAll: key "" 180000 alternate
+== files other key
+"File"
+  "Close" performClose: key "W" 100000
+  "Close All" closeAll: key "W" 180000 alternate
+  "X" x: key "w" 100000
+== files has
+"File"
+  "Close" performClose: key "w" 100000
+  "Close All" closeAll: key "w" 180000 alternate
+  "Close All" closeAll: key "" 100000
+== documents
+"File"
+  "New" newDocument: key "n" 100000
+  "Open…" openDocument: key "o" 100000
+  "Close" performClose: key "w" 100000
+  "Close All" closeAll: key "w" 180000 alternate
+  "Save…" saveDocument: key "s" 100000
+  "Save As…" saveDocumentAs: key "S" 100000
+  "Revert to Saved" revertDocumentToSaved: key "" 100000
+  -
+  "Page Setup…" runPageLayout: key "P" 100000
+  "Print…" printDocument: key "p" 100000
+== window
+"Window"
+  "Minimize" performMiniaturize: key "m" 100000
+  "Zoom" performZoom: key "" 100000
+  -
+  "Bring All to Front" arrangeInFront: key "" 100000
+== window empty
+"Window"
+== window zoom only
+"Window"
+  "Zoom" performZoom: key "" 100000
+== window front only
+"Window"
+  "Bring All to Front" arrangeInFront: key "" 100000
+== window not named
+"Window"
+  "Minimize" performMiniaturize: key "m" 100000
+  "Zoom" performZoom: key "" 100000
+  -
+  "Bring All to Front" arrangeInFront: key "" 100000
+== view
+"View"
+  "Show Toolbar" toggleToolbarShown: key "t" 100000
+== view full
+"View"
+  "Enter Full Screen" toggleFullScreen: key "f" 100000
+== view empty
+"View"
+== view other
+"View"
+  "Bigger" bigger: key "" 100000
+== help
+"Help"
+  "App Help" showHelp: key "%3F" 100000

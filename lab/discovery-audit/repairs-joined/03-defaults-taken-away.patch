@@ -1,0 +1,53 @@
+diff --git a/src/external/cocotron/AppKit/NSController/NSUserDefaultsControllerProxy.m b/src/external/cocotron/AppKit/NSController/NSUserDefaultsControllerProxy.m
+index 195c9c5e1..6d03a7cce 100644
+--- a/src/external/cocotron/AppKit/NSController/NSUserDefaultsControllerProxy.m
++++ b/src/external/cocotron/AppKit/NSController/NSUserDefaultsControllerProxy.m
+@@ -51,7 +51,10 @@
+ 
+ - (void) setValue: (id) value forKey: (NSString *) key {
+     [self willChangeValueForKey: key];
+-    [_cachedValues setObject: value forKey: key];
++    if (value != nil)
++        [_cachedValues setObject: value forKey: key];
++    else
++        [_cachedValues removeObjectForKey: key];
+     if ([_controller appliesImmediately])
+         [[_controller defaults] setObject: value forKey: key];
+     [self didChangeValueForKey: key];
+@@ -91,10 +94,14 @@
+     // It would be much easier if we have the key in the notification...
+     id defaults = [_controller defaults];
+ 
+-    NSArray *allKeys = [[defaults dictionaryRepresentation] allKeys];
++    // A default that was taken away is no longer among the keys, but what shows it has to go back too.
++    NSMutableSet *allKeys = [NSMutableSet setWithArray: [[defaults dictionaryRepresentation] allKeys]];
++    [allKeys addObjectsFromArray: [_cachedValues allKeys]];
+     for (NSString *key in allKeys) {
+         id val = [_cachedValues objectForKey: key];
+         id newVal = [defaults objectForKey: key];
++        if (!newVal && [val isEqual: [[_controller initialValues] objectForKey: key]])
++            continue; // shown from the initial values, never a default
+         if (![val isEqual: newVal]) {
+             [self willChangeValueForKey: key];
+ 
+diff --git a/src/external/cocotron/tests/appkit-defaults-controller-taken-away.m b/src/external/cocotron/tests/appkit-defaults-controller-taken-away.m
+new file mode 100644
+index 000000000..7edacd063
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-defaults-controller-taken-away.m
+@@ -0,0 +1,15 @@
++// A default that is taken away goes from what shows it, and choosing the old value again stores it.
++//   clang -o t appkit-defaults-controller-taken-away.m -framework Cocoa && ./t
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++static int failed;
++static void is(const char *what, int good) { printf("%s %s\n", good ? "ok" : "FAIL", what); failed += !good; }
++int main(void) { @autoreleasepool {
++    [NSApplication sharedApplication]; NSUserDefaults *d = [NSUserDefaults standardUserDefaults]; NSUserDefaultsController *c = [NSUserDefaultsController sharedUserDefaultsController]; NSString *k = @"taken-away", *path = @"values.taken-away";
++    [d removeObjectForKey: k]; NSTextField *f = [[NSTextField alloc] initWithFrame: NSMakeRect(0, 0, 100, 20)]; [f bind: @"value" toObject: c withKeyPath: path options: nil];
++    [d setObject: @"Bo" forKey: k]; is("shown", [[f stringValue] isEqual: @"Bo"]);
++    [d removeObjectForKey: k]; is("the controller has none", [c valueForKeyPath: path] == nil); is("the field is empty", [[f stringValue] length] == 0);
++    [c setValue: @"Bo" forKeyPath: path]; is("the same value again is stored", [[d objectForKey: k] isEqual: @"Bo"]);
++    @try { [c setValue: nil forKeyPath: path]; is("nil takes it away", [d objectForKey: k] == nil); } @catch (NSException *e) { is("nil raises nothing", 0); }
++    [d removeObjectForKey: k]; [f unbind: @"value"];
++} return failed != 0; }

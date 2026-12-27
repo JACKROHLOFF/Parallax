@@ -1,0 +1,225 @@
+Files: [[NSFileWrapper alloc] init] ended the program. macOS 27.3.1: it is an empty regular file, and a wrapper made from data has the attributes of a new file (its date, 0666, regular). Also the two old methods
+that add a file or a link to a folder, and which arguments raise. The attributes that are only assumed are not written to the disk. Out of fix-foundation's wip/07.
+Gate, recorded calls only (light test): work +24, near +5, far +3; lost 0.
+NOT YET RUN: Darling's own test programs through the gate (tests won and lost), nor the whole gate over all patches together.
+
+--- a/src/external/foundation/include/Foundation/NSFileWrapper.h
++++ b/src/external/foundation/include/Foundation/NSFileWrapper.h
+@@ -40,6 +40,8 @@ NS_SWIFT_NAME(FileWrapper)
+ @property (readonly, copy) NSData *serializedRepresentation;
+ - (NSString *)addFileWrapper:(NSFileWrapper *)child;
+ - (NSString *)addRegularFileWithContents:(NSData *)data preferredFilename:(NSString *)fileName;
++- (NSString *)addFileWithPath:(NSString *)path NS_DEPRECATED_MAC(10_0, 10_10);
++- (NSString *)addSymbolicLinkWithDestination:(NSString *)path preferredFilename:(NSString *)filename NS_DEPRECATED_MAC(10_0, 10_10);
+ - (void)removeFileWrapper:(NSFileWrapper *)child;
+ - (NSDictionary *)fileWrappers;
+ - (NSString *)keyForFileWrapper:(NSFileWrapper *)child NS_SWIFT_NAME(keyForChildFileWrapper(_:));
+--- a/src/external/foundation/src/NSFileWrapper.m
++++ b/src/external/foundation/src/NSFileWrapper.m
+@@ -201,6 +201,15 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	return sharedInstance;
+ }
+ 
++// A wrapper made with -init is that of an empty regular file.
++// QUIRK (compat, macOS 27.3.1): isRegularFile is YES, regularFileContents is empty data. Evidence: black-box observation (compat/calls).
++- (id) init
++{
++	if (object_getClass(self) == [NSFileWrapper class])
++		return [self initRegularFileWithContents: [NSData data]];
++	return [super init];
++}
++
+ - (BOOL) updateFromPath: (NSString*) path attributes: (NSDictionary*) attrs
+ {
+     path = [path copy];
+@@ -215,9 +224,10 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ - (BOOL) updateFromPath: (NSString*) path
+ {
+ 	if ([self needsToBeUpdatedFromPath: path]) {
++		NSDictionary* attrs = [[NSFileManager defaultManager] fileAttributesAtPath: path traverseLink: NO];
++		if (!attrs) return NO;
+ 		[_fileAttributes release];
+ 		_fileAttributes = nil;
+-		NSDictionary* attrs = [[NSFileManager defaultManager] fileAttributesAtPath: path traverseLink: NO];
+ 		return [self updateFromPath: path attributes: attrs];
+ 	}
+ 	return NO;
+@@ -414,14 +424,9 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 
+ - (void) setFilename: (NSString*) filename 
+ {
+-	if ([filename length]) {
+-		if (filename != _filename) {
+-			[_filename autorelease];
+-			_filename = [filename retain];
+-		}
+-		return;
+-	}	
+-	[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper setFilename:] filename may not be nil or empty."];
++	// Any name, also none: asked of macOS 27.3.1 (compat/calls).
++	[_filename autorelease];
++	_filename = [filename copy];
+ }
+ 
+ - (NSString*) preferredFilename
+@@ -435,11 +440,11 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	if ([preferredFilename length]) {
+ 		if (preferredFilename != _preferredFilename) {
+ 			[_preferredFilename autorelease];
+-			_preferredFilename = [preferredFilename retain];
++			_preferredFilename = [preferredFilename copy];
+ 		}
+ 		return;
+ 	}
+-	[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper setPreferredFilename:] preferredFilename may not be nil or empty."];
++	[NSException raise: NSInvalidArgumentException format: @"-[NSFileWrapper setPreferredFilename:] preferredFilename may not be nil or empty."];
+ }
+ 
+ - (void) setFileAttributes: (NSDictionary*) attributes
+@@ -456,6 +461,18 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	return _fileAttributes;
+ }
+ 
++- (NSString*) addFileWithPath: (NSString*) path
++{
++	[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper %@] sent to a non directory file wrapper.", NSStringFromSelector(_cmd)];
++	return nil;
++}
++
++- (NSString*) addSymbolicLinkWithDestination: (NSString*) path preferredFilename: (NSString*) filename
++{
++	[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper %@] sent to a non directory file wrapper.", NSStringFromSelector(_cmd)];
++	return nil;
++}
++
+ - (BOOL) isRegularFile
+ {
+ 	return NO;
+@@ -513,10 +530,12 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 
+ - (BOOL) needsToBeUpdatedFromPath: (NSString*) path
+ {
+-	NSDate* changeDateSelf = [[self fileAttributes] fileModificationDate];
+-	NSDate* changeDatePath = [[[NSFileManager defaultManager] fileAttributesAtPath: path 
+-																	  traverseLink: NO] fileModificationDate];
+-	return [changeDatePath compare: changeDateSelf] > 0;
++	// QUIRK (compat, macOS 27.3.1): a path where nothing lies needs an update, and no path raises. Evidence: black-box observation (compat/calls).
++	if (path == nil)
++		[NSException raise: NSInvalidArgumentException format: @"-[NSFileWrapper needsToBeUpdatedFromPath:] path may not be nil."];
++	NSDate* changeDatePath = [[[NSFileManager defaultManager] fileAttributesAtPath: path traverseLink: NO] fileModificationDate];
++	NSDate* changeDateSelf = [self recordedModificationDate];
++	return !changeDatePath || !changeDateSelf || [changeDatePath compare: changeDateSelf] > 0;
+ }
+ 
+ 
+@@ -612,6 +631,14 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	return madeAt;
+ }
+ 
++// A wrapper made from data has the attributes of a new file.
++// QUIRK (compat, macOS 27.3.1): its date, the permissions 0666 and the type. Evidence: black-box observation (compat/calls).
++- (NSDictionary*) fileAttributes
++{
++	if (_fileAttributes || !madeAt) return _fileAttributes;
++	return [NSDictionary dictionaryWithObjectsAndKeys: madeAt, NSFileModificationDate,
++		[NSNumber numberWithInt: 0666], NSFilePosixPermissions, NSFileTypeRegular, NSFileType, nil];
++}
+ 
+ - (BOOL) updateFromPath: (NSString*) path attributes: (NSDictionary*) attrs
+ {
+@@ -656,8 +683,8 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ {
+ 	BOOL result = [[self regularFileContents] writeToFile: path 
+ 											   atomically: atomicFlag];
+-	if ([self fileAttributes]) {
+-		[[NSFileManager defaultManager] changeFileAttributes: [self fileAttributes]
++	if (_fileAttributes) {
++		[[NSFileManager defaultManager] changeFileAttributes: _fileAttributes
+ 													  atPath: path];
+ 	}
+ 	if (updateFilenamesFlag) {
+@@ -684,7 +711,7 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	if (!result) {
+ 		NSError* cause = nil;
+ 		result = [[self regularFileContents] writeToURL: url options: atomic ? NSDataWritingAtomic : 0 error: &cause];
+-		if (result) applyRecordedAttributes([self fileAttributes], url);
++		if (result) applyRecordedAttributes(_fileAttributes, url);
+ 		else if (error) *error = cause;
+ 	}
+ 	return result;
+@@ -744,6 +771,22 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	return [self addFileWrapper: child];
+ }
+ 
++- (NSString*) addFileWithPath: (NSString*) path
++{
++	NSFileWrapper* child = [[[NSFileWrapper alloc] initWithPath: path] autorelease];
++	return child ? [self addFileWrapper: child] : nil;
++}
++
++- (NSString*) addSymbolicLinkWithDestination: (NSString*) path preferredFilename: (NSString*) filename
++{
++	if (![filename length]) {
++		[NSException raise: NSInvalidArgumentException format: @"-[NSFileWrapper %@] filename may not be nil or empty.", NSStringFromSelector(_cmd)];
++	}
++	NSFileWrapper* child = [[[NSFileWrapper alloc] initSymbolicLinkWithDestination: path] autorelease];
++	[child setPreferredFilename: filename];
++	return [self addFileWrapper: child];
++}
++
+ - (NSString*) addFileWrapper: (NSFileWrapper*) wrapper
+ {
+ 	if (!contentDictionary) {
+@@ -770,9 +813,9 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ 	NSString* key;
+ 	BOOL result = YES;
+ 	
+-	[fm createDirectoryAtPath: path attributes: [self fileAttributes]];
+-	if ([self fileAttributes]) {
+-		[[NSFileManager defaultManager] changeFileAttributes: [self fileAttributes]
++	[fm createDirectoryAtPath: path attributes: _fileAttributes];
++	if (_fileAttributes) {
++		[[NSFileManager defaultManager] changeFileAttributes: _fileAttributes
+ 													  atPath: path];
+ 	}
+ 	while ((key = [enumerator nextObject])) {
+@@ -850,7 +893,7 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+  originalContentsURL: (NSURL*) originalContentsURL error: (NSError**) outError
+ {
+ 	NSDictionary* children = contentDictionary;
+-	NSDictionary* recorded = [self fileAttributes];
++	NSDictionary* recorded = _fileAttributes;
+ 	return writeNode(self, url, options, outError, ^BOOL(NSURL* target, NSError** error) {
+ 		// The directory has to be new. Observed on macOS 26.7.3 and 10.14.4: without the atomic option, writing a
+ 		// directory where anything exists fails with NSFileWriteFileExistsError, so the directory is not written
+@@ -961,8 +1004,8 @@ static NSError* fileWrapperReadError(NSURL* url, NSString* path, NSError* cause)
+ {
+ 	BOOL result = [[NSFileManager defaultManager] createSymbolicLinkAtPath: path 
+ 															   pathContent: [self symbolicLinkDestination]];
+-	if ([self fileAttributes]) {
+-		[[NSFileManager defaultManager] changeFileAttributes: [self fileAttributes]
++	if (_fileAttributes) {
++		[[NSFileManager defaultManager] changeFileAttributes: _fileAttributes
+ 													  atPath: path];
+ 	}
+ 	if (updateFilenamesFlag) {
+--- /dev/null
++++ b/src/external/foundation/tests/nsfilewrapper-made-in-code.m
+@@ -0,0 +1,17 @@
++// A file wrapper made in code: from -init an empty regular file with a new file's attributes, and a link put into a folder. Asked of macOS 27.3.1: compat/calls.
++#import <Foundation/Foundation.h>
++#include <stdio.h>
++static int failures;
++#define EXPECT(c, what) do { if (!(c)) { printf("FAIL %s\n", what); failures++; } } while (0)
++int main(void)
++{
++    @autoreleasepool {
++        NSFileWrapper *wrapper = [[[NSFileWrapper alloc] init] autorelease];
++        EXPECT([wrapper isRegularFile] && [[wrapper regularFileContents] length] == 0, "a wrapper from init is an empty file");
++        EXPECT([[wrapper fileAttributes] filePosixPermissions] == 0666, "its permissions");
++        NSFileWrapper *folder = [[[NSFileWrapper alloc] initDirectoryWithFileWrappers:@{}] autorelease];
++        EXPECT([[folder addSymbolicLinkWithDestination:@"x" preferredFilename:@"link"] isEqual:@"link"] && [[[folder fileWrappers] objectForKey:@"link"] isSymbolicLink], "a link in a folder");
++    }
++    if (!failures) printf("ok\n");
++    return failures != 0;
++}

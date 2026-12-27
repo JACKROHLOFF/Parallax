@@ -1,0 +1,23 @@
+nothing: key (null) main (null) |
+one in front: key one main one | 'one' state 1 image NSMenuItemSelection key '' action makeKeyAndOrderFront:;
+two in front: key two main two | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 1 image NSMenuItemSelection key '' action makeKeyAndOrderFront:;
+one again: key one main one | 'one' state 1 image NSMenuItemSelection key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+a panel that takes keys: key panel main one | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+panel closed: key (null) main one | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+a tool panel in front: key (null) main one | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+a window left out of the menu: key left out main left out | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+closed: key (null) main (null) | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+a bare window: key (null) main (null) | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+one edited: key (null) main (null) | 'one' state 1 image NSMenuItemBullet key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+one edited and in front: key one main one | 'one' state 1 image NSMenuItemSelection key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+edited and minimised: key two main two | 'one' state 1 image NSMenuItemDiamond key '' action makeKeyAndOrderFront:; 'two' state 1 image NSMenuItemSelection key '' action makeKeyAndOrderFront:;
+two in front, one edited: key two main two | 'one' state 1 image NSMenuItemBullet key '' action makeKeyAndOrderFront:; 'two' state 1 image NSMenuItemSelection key '' action makeKeyAndOrderFront:;
+two minimised: key one main one | 'one' state 1 image NSMenuItemSelection key '' action makeKeyAndOrderFront:; 'two' state 1 image NSMenuItemDiamond key '' action makeKeyAndOrderFront:;
+two back: key two main two | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 1 image NSMenuItemSelection key '' action makeKeyAndOrderFront:;
+a sheet on two: key sheet main two | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+sheet gone: key (null) main two | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+during an alert: key  main two | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+after the alert: key (null) main two | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:; 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+one ordered out: key (null) main two | 'two' state 0 image (null) key '' action makeKeyAndOrderFront:;
+all out: key (null) main (null) |
+hidden or not: key one main one | 'one' state 0 image (null) key '' action makeKeyAndOrderFront:;

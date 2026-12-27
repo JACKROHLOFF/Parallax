@@ -1,0 +1,1684 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:42:36 +0000
+Subject: [PATCH] HIServices: AXUIElement reaches other programs
+
+---
+ .../HIServices/CMakeLists.txt                 |    3 +-
+ .../include/HIServices/AXAttributeConstants.h |   88 ++
+ .../HIServices/include/HIServices/AXServer.h  |   47 +
+ .../include/HIServices/AXUIElement.h          |   62 +-
+ .../HIServices/include/HIServices/AXValue.h   |   56 +
+ .../HIServices/src/AXUIElement.c              | 1023 +++++++++++++++++
+ .../HIServices/src/HIServices.c               |  204 ----
+ tests/src/hiservices_accessibility_elements.c |   60 +
+ 8 files changed, 1336 insertions(+), 207 deletions(-)
+ create mode 100644 src/frameworks/ApplicationServices/HIServices/include/HIServices/AXServer.h
+ create mode 100644 src/frameworks/ApplicationServices/HIServices/include/HIServices/AXValue.h
+ create mode 100644 src/frameworks/ApplicationServices/HIServices/src/AXUIElement.c
+ create mode 100644 tests/src/hiservices_accessibility_elements.c
+
+diff --git a/src/frameworks/ApplicationServices/HIServices/CMakeLists.txt b/src/frameworks/ApplicationServices/HIServices/CMakeLists.txt
+index 10ff0a720..5078182d3 100644
+--- a/src/frameworks/ApplicationServices/HIServices/CMakeLists.txt
++++ b/src/frameworks/ApplicationServices/HIServices/CMakeLists.txt
+@@ -24,6 +24,7 @@ add_framework(HIServices
+         src/UniversalAccess.c
+         src/AXTextMarker.c
+         src/AXTextAttributes.c
++        src/AXUIElement.c
+         src/Icons.c
+         src/IconRefs.c
+ 
+@@ -40,7 +41,7 @@ add_framework(HIServices
+ 
+ if (DARLING_PPC)
+ 	set(hiservices_ppc_sources "")
+-	foreach (source IN ITEMS HIServices.c Pasteboard.c HIShape.c Processes.cpp UniversalAccess.c AXTextMarker.c Icons.c
++	foreach (source IN ITEMS HIServices.c Pasteboard.c HIShape.c Processes.cpp UniversalAccess.c AXTextMarker.c AXUIElement.c Icons.c
+ 			IconRefs.c AXTextAttributes.c)
+ 		list(APPEND hiservices_ppc_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/${source}")
+ 	endforeach ()
+diff --git a/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXAttributeConstants.h b/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXAttributeConstants.h
+index 96f7023f4..3930a75b7 100644
+--- a/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXAttributeConstants.h
++++ b/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXAttributeConstants.h
+@@ -25,6 +25,94 @@
+ // Attribute names of the accessibility API. The parameterized text attributes
+ // have the same names as their NSAccessibility counterparts in AppKit.
+ 
++// what an element is
++#define kAXRoleAttribute                                  CFSTR("AXRole")
++#define kAXSubroleAttribute                               CFSTR("AXSubrole")
++#define kAXRoleDescriptionAttribute                       CFSTR("AXRoleDescription")
++#define kAXDescriptionAttribute                           CFSTR("AXDescription")
++#define kAXTitleAttribute                                 CFSTR("AXTitle")
++#define kAXTitleUIElementAttribute                        CFSTR("AXTitleUIElement")
++#define kAXHelpAttribute                                  CFSTR("AXHelp")
++#define kAXIdentifierAttribute                            CFSTR("AXIdentifier")
++#define kAXURLAttribute                                   CFSTR("AXURL")
++#define kAXDocumentAttribute                              CFSTR("AXDocument")
++#define kAXFilenameAttribute                              CFSTR("AXFilename")
++
++// its value
++#define kAXValueAttribute                                 CFSTR("AXValue")
++#define kAXValueDescriptionAttribute                      CFSTR("AXValueDescription")
++#define kAXMinValueAttribute                              CFSTR("AXMinValue")
++#define kAXMaxValueAttribute                              CFSTR("AXMaxValue")
++#define kAXValueIncrementAttribute                        CFSTR("AXValueIncrement")
++#define kAXAllowedValuesAttribute                         CFSTR("AXAllowedValues")
++#define kAXPlaceholderValueAttribute                      CFSTR("AXPlaceholderValue")
++#define kAXEnabledAttribute                               CFSTR("AXEnabled")
++#define kAXFocusedAttribute                               CFSTR("AXFocused")
++#define kAXSelectedAttribute                              CFSTR("AXSelected")
++#define kAXExpandedAttribute                              CFSTR("AXExpanded")
++#define kAXEditedAttribute                                CFSTR("AXEdited")
++
++// its place among others, and on the screen
++#define kAXParentAttribute                                CFSTR("AXParent")
++#define kAXChildrenAttribute                              CFSTR("AXChildren")
++#define kAXSelectedChildrenAttribute                      CFSTR("AXSelectedChildren")
++#define kAXVisibleChildrenAttribute                       CFSTR("AXVisibleChildren")
++#define kAXWindowAttribute                                CFSTR("AXWindow")
++#define kAXTopLevelUIElementAttribute                     CFSTR("AXTopLevelUIElement")
++#define kAXContentsAttribute                              CFSTR("AXContents")
++#define kAXIndexAttribute                                 CFSTR("AXIndex")
++#define kAXPositionAttribute                              CFSTR("AXPosition")
++#define kAXSizeAttribute                                  CFSTR("AXSize")
++#define kAXOrientationAttribute                           CFSTR("AXOrientation")
++
++// text
++#define kAXSelectedTextAttribute                          CFSTR("AXSelectedText")
++#define kAXSelectedTextRangeAttribute                     CFSTR("AXSelectedTextRange")
++#define kAXSelectedTextRangesAttribute                    CFSTR("AXSelectedTextRanges")
++#define kAXNumberOfCharactersAttribute                    CFSTR("AXNumberOfCharacters")
++#define kAXVisibleCharacterRangeAttribute                 CFSTR("AXVisibleCharacterRange")
++#define kAXInsertionPointLineNumberAttribute              CFSTR("AXInsertionPointLineNumber")
++
++// windows
++#define kAXMainAttribute                                  CFSTR("AXMain")
++#define kAXMinimizedAttribute                             CFSTR("AXMinimized")
++#define kAXCloseButtonAttribute                           CFSTR("AXCloseButton")
++#define kAXZoomButtonAttribute                            CFSTR("AXZoomButton")
++#define kAXMinimizeButtonAttribute                        CFSTR("AXMinimizeButton")
++#define kAXToolbarButtonAttribute                         CFSTR("AXToolbarButton")
++#define kAXFullScreenButtonAttribute                      CFSTR("AXFullScreenButton")
++#define kAXProxyAttribute                                 CFSTR("AXProxy")
++#define kAXGrowAreaAttribute                              CFSTR("AXGrowArea")
++#define kAXModalAttribute                                 CFSTR("AXModal")
++#define kAXDefaultButtonAttribute                         CFSTR("AXDefaultButton")
++#define kAXCancelButtonAttribute                          CFSTR("AXCancelButton")
++
++// apps
++#define kAXMenuBarAttribute                               CFSTR("AXMenuBar")
++#define kAXExtrasMenuBarAttribute                         CFSTR("AXExtrasMenuBar")
++#define kAXWindowsAttribute                               CFSTR("AXWindows")
++#define kAXFrontmostAttribute                             CFSTR("AXFrontmost")
++#define kAXHiddenAttribute                                CFSTR("AXHidden")
++#define kAXMainWindowAttribute                            CFSTR("AXMainWindow")
++#define kAXFocusedWindowAttribute                         CFSTR("AXFocusedWindow")
++#define kAXFocusedUIElementAttribute                      CFSTR("AXFocusedUIElement")
++#define kAXFocusedApplicationAttribute                    CFSTR("AXFocusedApplication")
++
++// tables and outlines
++#define kAXRowsAttribute                                  CFSTR("AXRows")
++#define kAXVisibleRowsAttribute                           CFSTR("AXVisibleRows")
++#define kAXSelectedRowsAttribute                          CFSTR("AXSelectedRows")
++#define kAXColumnsAttribute                               CFSTR("AXColumns")
++#define kAXVisibleColumnsAttribute                        CFSTR("AXVisibleColumns")
++#define kAXSelectedColumnsAttribute                       CFSTR("AXSelectedColumns")
++#define kAXHeaderAttribute                                CFSTR("AXHeader")
++#define kAXHorizontalScrollBarAttribute                   CFSTR("AXHorizontalScrollBar")
++#define kAXVerticalScrollBarAttribute                     CFSTR("AXVerticalScrollBar")
++#define kAXSortDirectionAttribute                         CFSTR("AXSortDirection")
++#define kAXDisclosingAttribute                            CFSTR("AXDisclosing")
++#define kAXDisclosedRowsAttribute                         CFSTR("AXDisclosedRows")
++#define kAXDisclosedByRowAttribute                        CFSTR("AXDisclosedByRow")
++
+ // parameterized text attributes
+ #define kAXLineForIndexParameterizedAttribute             CFSTR("AXLineForIndex")
+ #define kAXRangeForLineParameterizedAttribute             CFSTR("AXRangeForLine")
+diff --git a/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXServer.h b/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXServer.h
+new file mode 100644
+index 000000000..68a96d9e8
+--- /dev/null
++++ b/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXServer.h
+@@ -0,0 +1,47 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _HISERVICES_AXSERVER_H_
++#define _HISERVICES_AXSERVER_H_
++
++#include <HIServices/AXUIElement.h>
++
++// Darling's own: how AppKit answers for this application's elements. Not in Apple's HIServices.
++
++CF_EXTERN_C_BEGIN
++
++// An element of this application. AppKit gives out the numbers; 0 is the application itself.
++CF_EXPORT AXUIElementRef __nonnull _DarlingAXElementCreate(uint64_t number) CF_RETURNS_RETAINED;
++// The number of an element of this application; false for one of another.
++CF_EXPORT Boolean _DarlingAXElementGetNumber(AXUIElementRef __nonnull element, uint64_t *__nonnull number);
++
++// Answers one question about an element on the main thread. The operations are those of the public functions: "names", "value", "set",
++// "settable", "count", "parameter names", "parameter value", "actions", "action description", "perform", "hit", "window", "observe", "forget".
++// result, if set, belongs to the caller.
++typedef AXError (*_DarlingAXHandler)(CFStringRef __nonnull operation, uint64_t number, CFStringRef __nullable name,
++	CFTypeRef __nullable value, CFTypeRef __nullable *__nonnull result);
++CF_EXPORT void _DarlingAXServe(_DarlingAXHandler __nonnull handler);
++
++// Tells the observer that asked under this name (the value of "observe") about something that happened.
++CF_EXPORT Boolean _DarlingAXNotify(CFStringRef __nonnull port, CFNumberRef __nonnull ticket, uint64_t number,
++	CFStringRef __nonnull notification, CFDictionaryRef __nullable info);
++
++CF_EXTERN_C_END
++
++#endif
+diff --git a/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXUIElement.h b/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXUIElement.h
+index cd3995e19..add8da528 100644
+--- a/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXUIElement.h
++++ b/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXUIElement.h
+@@ -22,9 +22,67 @@
+ 
+ #include <CoreFoundation/CoreFoundation.h>
+ #include <HIServices/AXError.h>
++#include <HIServices/AXValue.h>
++#include <sys/types.h>
+ 
+-// An accessible element of another application. Darling has no accessibility
+-// server yet, so only the type is declared; there are no functions on it.
++CF_EXTERN_C_BEGIN
++CF_ASSUME_NONNULL_BEGIN
++
++// An accessible element of an application, this one or another.
+ typedef const struct CF_BRIDGED_TYPE(id) __AXUIElement *AXUIElementRef;
+ 
++// Whether this process may look at and steer other applications through the functions below.
++CF_EXPORT Boolean AXIsProcessTrustedWithOptions(CFDictionaryRef __nullable options);
++CF_EXPORT CFStringRef kAXTrustedCheckOptionPrompt;
++CF_EXPORT Boolean AXIsProcessTrusted(void);
++CF_EXPORT Boolean AXAPIEnabled(void);
++CF_EXPORT AXError AXMakeProcessTrusted(CFStringRef executablePath);
++
++typedef CF_OPTIONS(UInt32, AXCopyMultipleAttributeOptions) {
++	kAXCopyMultipleAttributeOptionStopOnError = 0x1,
++};
++
++CF_EXPORT CFTypeID AXUIElementGetTypeID(void);
++CF_EXPORT AXError AXUIElementCopyAttributeNames(AXUIElementRef element, CFArrayRef __nullable * __nonnull CF_RETURNS_RETAINED names);
++CF_EXPORT AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attribute,
++	CFTypeRef __nullable * __nonnull CF_RETURNS_RETAINED value);
++CF_EXPORT AXError AXUIElementGetAttributeValueCount(AXUIElementRef element, CFStringRef attribute, CFIndex *count);
++CF_EXPORT AXError AXUIElementCopyAttributeValues(AXUIElementRef element, CFStringRef attribute, CFIndex index, CFIndex maxValues,
++	CFArrayRef __nullable * __nonnull CF_RETURNS_RETAINED values);
++CF_EXPORT AXError AXUIElementIsAttributeSettable(AXUIElementRef element, CFStringRef attribute, Boolean *settable);
++CF_EXPORT AXError AXUIElementSetAttributeValue(AXUIElementRef element, CFStringRef attribute, CFTypeRef value);
++CF_EXPORT AXError AXUIElementCopyMultipleAttributeValues(AXUIElementRef element, CFArrayRef attributes,
++	AXCopyMultipleAttributeOptions options, CFArrayRef __nullable * __nonnull CF_RETURNS_RETAINED values);
++CF_EXPORT AXError AXUIElementCopyParameterizedAttributeNames(AXUIElementRef element,
++	CFArrayRef __nullable * __nonnull CF_RETURNS_RETAINED names);
++CF_EXPORT AXError AXUIElementCopyParameterizedAttributeValue(AXUIElementRef element, CFStringRef parameterizedAttribute,
++	CFTypeRef parameter, CFTypeRef __nullable * __nonnull CF_RETURNS_RETAINED result);
++CF_EXPORT AXError AXUIElementCopyActionNames(AXUIElementRef element, CFArrayRef __nullable * __nonnull CF_RETURNS_RETAINED names);
++CF_EXPORT AXError AXUIElementCopyActionDescription(AXUIElementRef element, CFStringRef action,
++	CFStringRef __nullable * __nonnull CF_RETURNS_RETAINED description);
++CF_EXPORT AXError AXUIElementPerformAction(AXUIElementRef element, CFStringRef action);
++CF_EXPORT AXError AXUIElementCopyElementAtPosition(AXUIElementRef application, float x, float y,
++	AXUIElementRef __nullable * __nonnull CF_RETURNS_RETAINED element);
++CF_EXPORT AXUIElementRef AXUIElementCreateApplication(pid_t pid) CF_RETURNS_RETAINED;
++CF_EXPORT AXUIElementRef AXUIElementCreateSystemWide(void) CF_RETURNS_RETAINED;
++CF_EXPORT AXError AXUIElementGetPid(AXUIElementRef element, pid_t *pid);
++CF_EXPORT AXError AXUIElementSetMessagingTimeout(AXUIElementRef element, float timeoutInSeconds);
++
++typedef struct CF_BRIDGED_TYPE(id) __AXObserver *AXObserverRef;
++typedef void (*AXObserverCallback)(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void * __nullable refcon);
++typedef void (*AXObserverCallbackWithInfo)(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, CFDictionaryRef info,
++	void * __nullable refcon);
++
++CF_EXPORT CFTypeID AXObserverGetTypeID(void);
++CF_EXPORT AXError AXObserverCreate(pid_t application, AXObserverCallback callback,
++	AXObserverRef __nullable * __nonnull CF_RETURNS_RETAINED outObserver);
++CF_EXPORT AXError AXObserverCreateWithInfoCallback(pid_t application, AXObserverCallbackWithInfo callback,
++	AXObserverRef __nullable * __nonnull CF_RETURNS_RETAINED outObserver);
++CF_EXPORT AXError AXObserverAddNotification(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void * __nullable refcon);
++CF_EXPORT AXError AXObserverRemoveNotification(AXObserverRef observer, AXUIElementRef element, CFStringRef notification);
++CF_EXPORT CFRunLoopSourceRef AXObserverGetRunLoopSource(AXObserverRef observer);
++
++CF_ASSUME_NONNULL_END
++CF_EXTERN_C_END
++
+ #endif
+diff --git a/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXValue.h b/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXValue.h
+new file mode 100644
+index 000000000..4c6d90454
+--- /dev/null
++++ b/src/frameworks/ApplicationServices/HIServices/include/HIServices/AXValue.h
+@@ -0,0 +1,56 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#ifndef _HISERVICES_AXVALUE_H_
++#define _HISERVICES_AXVALUE_H_
++
++#include <CoreFoundation/CoreFoundation.h>
++
++CF_EXTERN_C_BEGIN
++CF_IMPLICIT_BRIDGING_ENABLED
++
++// What a value object of the accessibility API holds: a point, a size, a rectangle, a range or an error.
++typedef CF_ENUM(UInt32, AXValueType) {
++	kAXValueTypeCGPoint = 1,
++	kAXValueTypeCGSize = 2,
++	kAXValueTypeCGRect = 3,
++	kAXValueTypeCFRange = 4,
++	kAXValueTypeAXError = 5,
++	kAXValueTypeIllegal = 0,
++};
++enum {
++	kAXValueCGPointType = kAXValueTypeCGPoint,
++	kAXValueCGSizeType = kAXValueTypeCGSize,
++	kAXValueCGRectType = kAXValueTypeCGRect,
++	kAXValueCFRangeType = kAXValueTypeCFRange,
++	kAXValueAXErrorType = kAXValueTypeAXError,
++	kAXValueIllegalType = kAXValueTypeIllegal,
++};
++
++typedef const struct CF_BRIDGED_TYPE(id) __AXValue *AXValueRef;
++
++CF_EXPORT CFTypeID AXValueGetTypeID(void);
++CF_EXPORT AXValueRef __nullable AXValueCreate(AXValueType theType, const void * __nonnull valuePtr) CF_RETURNS_RETAINED;
++CF_EXPORT AXValueType AXValueGetType(AXValueRef __nonnull value);
++CF_EXPORT Boolean AXValueGetValue(AXValueRef __nonnull value, AXValueType theType, void * __nonnull valuePtr);
++
++CF_IMPLICIT_BRIDGING_DISABLED
++CF_EXTERN_C_END
++
++#endif
+diff --git a/src/frameworks/ApplicationServices/HIServices/src/AXUIElement.c b/src/frameworks/ApplicationServices/HIServices/src/AXUIElement.c
+new file mode 100644
+index 000000000..950b522e5
+--- /dev/null
++++ b/src/frameworks/ApplicationServices/HIServices/src/AXUIElement.c
+@@ -0,0 +1,1023 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// The client side of the accessibility API: values, elements and observers. An application's elements live in that application; AppKit
++// answers for them (NSAccessibilityServer.m) through a message port that carries property lists. Written from Apple's public documentation
++// of AXUIElement.h, AXValue.h and AXObserver.h. The wire format and the port names are Darling's own.
++//
++// QUIRK (ours): macOS asks the user in System Settings before an application may use this. Darling has no such settings, and every program of a
++// prefix can reach the others' memory anyway, so an application is trusted unless `defaults write org.darlinghq.darling AccessibilityDenied -bool YES`.
++//
++// Test: tests/src/hiservices_accessibility_elements.c, src/external/cocotron/tests/appkit-accessibility-server.m
++
++#include <HIServices/AXServer.h>
++#include <HIServices/Processes.h>
++#include <CoreFoundation/CFRuntime.h>
++#include <CoreGraphics/CoreGraphics.h>
++#include <math.h>
++#include <pthread.h>
++#include <signal.h>
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
++
++#pragma mark Types
++
++struct __AXValue {
++	CFRuntimeBase base;
++	AXValueType type;
++	union {
++		CGPoint point;
++		CGSize size;
++		CGRect rect;
++		CFRange range;
++		AXError error;
++	} held;
++};
++
++struct __AXUIElement {
++	CFRuntimeBase base;
++	pid_t pid; // 0: the element that stands for the whole system
++	uint64_t number; // what the application calls it; 0: the application itself
++	float timeout;
++};
++
++struct __AXObserver {
++	CFRuntimeBase base;
++	pid_t pid;
++	AXObserverCallback callback;
++	AXObserverCallbackWithInfo callbackWithInfo;
++	CFStringRef name;
++	CFMessagePortRef port;
++	CFRunLoopSourceRef source;
++	CFMutableArrayRef asked; // of struct asked
++	int64_t next;
++	pthread_mutex_t lock;
++};
++
++struct asked {
++	int64_t ticket;
++	AXUIElementRef element;
++	CFStringRef notification;
++	void *refcon;
++};
++
++static size_t heldSize(AXValueType type)
++{
++	switch (type) {
++		case kAXValueTypeCGPoint: return sizeof(CGPoint);
++		case kAXValueTypeCGSize: return sizeof(CGSize);
++		case kAXValueTypeCGRect: return sizeof(CGRect);
++		case kAXValueTypeCFRange: return sizeof(CFRange);
++		case kAXValueTypeAXError: return sizeof(AXError);
++		default: return 0;
++	}
++}
++
++static Boolean valueEqual(CFTypeRef a, CFTypeRef b)
++{
++	AXValueRef x = a, y = b;
++	return x->type == y->type && memcmp(&x->held, &y->held, heldSize(x->type)) == 0;
++}
++
++static CFHashCode valueHash(CFTypeRef cf)
++{
++	AXValueRef value = cf;
++	const unsigned char *bytes = (const unsigned char *) &value->held;
++	CFHashCode hash = value->type;
++	for (size_t i = 0; i < heldSize(value->type); i++)
++		hash = hash * 31 + bytes[i];
++	return hash;
++}
++
++static CFStringRef valueDescription(CFTypeRef cf)
++{
++	AXValueRef v = cf;
++	switch (v->type) {
++		case kAXValueTypeCGPoint:
++			return CFStringCreateWithFormat(NULL, NULL, CFSTR("<AXValue %p> {value = x:%f y:%f type = kAXValueCGPointType}"), v, v->held.point.x, v->held.point.y);
++		case kAXValueTypeCGSize:
++			return CFStringCreateWithFormat(NULL, NULL, CFSTR("<AXValue %p> {value = w:%f h:%f type = kAXValueCGSizeType}"), v, v->held.size.width, v->held.size.height);
++		case kAXValueTypeCGRect:
++			return CFStringCreateWithFormat(NULL, NULL, CFSTR("<AXValue %p> {value = x:%f y:%f w:%f h:%f type = kAXValueCGRectType}"), v,
++				v->held.rect.origin.x, v->held.rect.origin.y, v->held.rect.size.width, v->held.rect.size.height);
++		case kAXValueTypeCFRange:
++			return CFStringCreateWithFormat(NULL, NULL, CFSTR("<AXValue %p> {value = location:%ld length:%ld type = kAXValueCFRangeType}"), v, (long) v->held.range.location, (long) v->held.range.length);
++		default:
++			return CFStringCreateWithFormat(NULL, NULL, CFSTR("<AXValue %p> {value = error:%d type = kAXValueAXErrorType}"), v, (int) v->held.error);
++	}
++}
++
++static Boolean elementEqual(CFTypeRef a, CFTypeRef b)
++{
++	AXUIElementRef x = a, y = b;
++	return x->pid == y->pid && x->number == y->number;
++}
++
++static CFHashCode elementHash(CFTypeRef cf)
++{
++	AXUIElementRef element = cf;
++	return (CFHashCode) element->pid * 65599 + (CFHashCode) element->number;
++}
++
++static CFStringRef elementDescription(CFTypeRef cf)
++{
++	AXUIElementRef element = cf;
++	if (element->pid == 0)
++		return CFStringCreateWithFormat(NULL, NULL, CFSTR("<AXUIElement System Wide %p>"), element);
++	if (element->number == 0)
++		return CFStringCreateWithFormat(NULL, NULL, CFSTR("<AXUIElement Application %p> {pid=%d}"), element, element->pid);
++	return CFStringCreateWithFormat(NULL, NULL, CFSTR("<AXUIElement %p> {pid=%d}"), element, element->pid);
++}
++
++static void observerFinalize(CFTypeRef cf)
++{
++	struct __AXObserver *observer = (struct __AXObserver *) cf;
++	if (observer->source != NULL) {
++		CFRunLoopSourceInvalidate(observer->source);
++		CFRelease(observer->source);
++	}
++	if (observer->port != NULL) {
++		CFMessagePortInvalidate(observer->port);
++		CFRelease(observer->port);
++	}
++	if (observer->name != NULL)
++		CFRelease(observer->name);
++	if (observer->asked != NULL)
++		CFRelease(observer->asked);
++	pthread_mutex_destroy(&observer->lock);
++}
++
++static const CFRuntimeClass valueClass = {0, "AXValue", NULL, NULL, NULL, valueEqual, valueHash, NULL, valueDescription};
++static const CFRuntimeClass elementClass = {0, "AXUIElement", NULL, NULL, NULL, elementEqual, elementHash, NULL, elementDescription};
++static const CFRuntimeClass observerClass = {0, "AXObserver", NULL, NULL, observerFinalize, NULL, NULL, NULL, NULL};
++static CFTypeID valueTypeID, elementTypeID, observerTypeID;
++static pthread_once_t registerOnce = PTHREAD_ONCE_INIT;
++
++static void registerClasses(void)
++{
++	valueTypeID = _CFRuntimeRegisterClass(&valueClass);
++	elementTypeID = _CFRuntimeRegisterClass(&elementClass);
++	observerTypeID = _CFRuntimeRegisterClass(&observerClass);
++}
++
++CFTypeID AXValueGetTypeID(void)
++{
++	pthread_once(&registerOnce, registerClasses);
++	return valueTypeID;
++}
++
++CFTypeID AXUIElementGetTypeID(void)
++{
++	pthread_once(&registerOnce, registerClasses);
++	return elementTypeID;
++}
++
++CFTypeID AXObserverGetTypeID(void)
++{
++	pthread_once(&registerOnce, registerClasses);
++	return observerTypeID;
++}
++
++#define NEW(type, id) ((struct type *) _CFRuntimeCreateInstance(NULL, id, sizeof(struct type) - sizeof(CFRuntimeBase), NULL))
++
++#pragma mark Values
++
++AXValueRef AXValueCreate(AXValueType theType, const void *valuePtr)
++{
++	if (heldSize(theType) == 0 || valuePtr == NULL)
++		return NULL;
++	struct __AXValue *value = NEW(__AXValue, AXValueGetTypeID());
++	if (value != NULL) {
++		value->type = theType;
++		memcpy(&value->held, valuePtr, heldSize(theType));
++	}
++	return value;
++}
++
++AXValueType AXValueGetType(AXValueRef value)
++{
++	return value != NULL && CFGetTypeID(value) == AXValueGetTypeID() ? value->type : kAXValueTypeIllegal;
++}
++
++Boolean AXValueGetValue(AXValueRef value, AXValueType theType, void *valuePtr)
++{
++	if (valuePtr == NULL || theType == kAXValueTypeIllegal || AXValueGetType(value) != theType)
++		return false;
++	memcpy(valuePtr, &value->held, heldSize(theType));
++	return true;
++}
++
++#pragma mark Elements
++
++static AXUIElementRef newElement(pid_t pid, uint64_t number, float timeout)
++{
++	struct __AXUIElement *element = NEW(__AXUIElement, AXUIElementGetTypeID());
++	if (element != NULL) {
++		element->pid = pid;
++		element->number = number;
++		element->timeout = timeout;
++	}
++	return element;
++}
++
++AXUIElementRef AXUIElementCreateApplication(pid_t pid) { return newElement(pid, 0, 0); }
++AXUIElementRef AXUIElementCreateSystemWide(void) { return newElement(0, 0, 0); }
++AXUIElementRef _DarlingAXElementCreate(uint64_t number) { return newElement(getpid(), number, 0); }
++
++static Boolean isElement(CFTypeRef cf) { return cf != NULL && CFGetTypeID(cf) == AXUIElementGetTypeID(); }
++
++Boolean _DarlingAXElementGetNumber(AXUIElementRef element, uint64_t *number)
++{
++	if (!isElement(element) || element->pid != getpid())
++		return false;
++	*number = element->number;
++	return true;
++}
++
++// 20 bytes: the process, 0, "coco" and the element's number, as open source window switchers put them together to find windows.
++AXUIElementRef _AXUIElementCreateWithRemoteToken(CFDataRef token)
++{
++	int32_t pid;
++	uint64_t number;
++	if (token == NULL || CFDataGetLength(token) < 20)
++		return NULL;
++	memcpy(&pid, CFDataGetBytePtr(token), sizeof(pid));
++	memcpy(&number, CFDataGetBytePtr(token) + 12, sizeof(number));
++	return newElement(pid, number, 0);
++}
++
++AXError AXUIElementGetPid(AXUIElementRef element, pid_t *pid)
++{
++	if (!isElement(element) || pid == NULL)
++		return kAXErrorIllegalArgument;
++	*pid = element->pid;
++	return kAXErrorSuccess;
++}
++
++static float commonTimeout = 6; // GUESS
++
++// Set on the system wide element it holds for every element of this process; 0 means the common one again.
++AXError AXUIElementSetMessagingTimeout(AXUIElementRef element, float timeoutInSeconds)
++{
++	if (!isElement(element) || !(timeoutInSeconds >= 0))
++		return kAXErrorIllegalArgument;
++	if (element->pid == 0)
++		commonTimeout = timeoutInSeconds > 0 ? timeoutInSeconds : 6;
++	else
++		((struct __AXUIElement *) element)->timeout = timeoutInSeconds;
++	return kAXErrorSuccess;
++}
++
++#pragma mark What is sent
++
++// Property lists carry strings, numbers, dates, data and arrays as they are; a dictionary with one key stands for anything else.
++static CFDictionaryRef tagged(CFStringRef tag, CFTypeRef what)
++{
++	return CFDictionaryCreate(NULL, (const void *[]){ tag }, &what, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++}
++
++static CFTypeRef encode(CFTypeRef value)
++{
++	CFTypeID type = value != NULL ? CFGetTypeID(value) : CFNullGetTypeID();
++	if (type == CFStringGetTypeID() || type == CFNumberGetTypeID() || type == CFBooleanGetTypeID() || type == CFDateGetTypeID()
++		|| type == CFDataGetTypeID())
++		return CFRetain(value);
++	if (type == CFArrayGetTypeID()) {
++		CFIndex count = CFArrayGetCount(value);
++		CFMutableArrayRef array = CFArrayCreateMutable(NULL, count, &kCFTypeArrayCallBacks);
++		for (CFIndex i = 0; i < count; i++) {
++			CFTypeRef part = encode(CFArrayGetValueAtIndex(value, i));
++			CFArrayAppendValue(array, part);
++			CFRelease(part);
++		}
++		return array;
++	}
++	CFTypeRef inner = NULL, outer;
++	CFStringRef tag = CFSTR("null");
++	if (type == CFDictionaryGetTypeID()) {
++		CFIndex count = CFDictionaryGetCount(value);
++		const void **keys = calloc(count + 1, sizeof(void *)), **values = calloc(count + 1, sizeof(void *));
++		CFMutableDictionaryRef dictionary = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++		CFDictionaryGetKeysAndValues(value, keys, values);
++		for (CFIndex i = 0; i < count; i++) {
++			if (CFGetTypeID(keys[i]) != CFStringGetTypeID())
++				continue;
++			CFTypeRef part = encode(values[i]);
++			CFDictionarySetValue(dictionary, keys[i], part);
++			CFRelease(part);
++		}
++		free(keys);
++		free(values);
++		tag = CFSTR("dictionary");
++		inner = dictionary;
++	} else if (type == AXUIElementGetTypeID()) {
++		AXUIElementRef element = value;
++		int64_t both[2] = { element->pid, (int64_t) element->number };
++		tag = CFSTR("element");
++		inner = CFDataCreate(NULL, (const UInt8 *) both, sizeof(both));
++	} else if (type == AXValueGetTypeID()) {
++		AXValueRef held = value;
++		CFMutableDataRef data = CFDataCreateMutable(NULL, 0);
++		CFDataAppendBytes(data, (const UInt8 *) &held->type, sizeof(held->type));
++		CFDataAppendBytes(data, (const UInt8 *) &held->held, heldSize(held->type));
++		tag = CFSTR("value");
++		inner = data;
++	} else if (type == CFURLGetTypeID()) {
++		CFURLRef absolute = CFURLCopyAbsoluteURL(value);
++		tag = CFSTR("url");
++		inner = CFRetain(CFURLGetString(absolute));
++		CFRelease(absolute);
++	} else if (type == CFAttributedStringGetTypeID()) { // its attributes stay behind
++		tag = CFSTR("attributed");
++		inner = CFRetain(CFAttributedStringGetString(value));
++	}
++	if (inner == NULL)
++		inner = CFRetain(CFSTR(""));
++	outer = tagged(tag, inner);
++	CFRelease(inner);
++	return outer;
++}
++
++static CFTypeRef decode(CFTypeRef sent)
++{
++	if (sent == NULL)
++		return NULL;
++	if (CFGetTypeID(sent) == CFArrayGetTypeID()) {
++		CFIndex count = CFArrayGetCount(sent);
++		CFMutableArrayRef array = CFArrayCreateMutable(NULL, count, &kCFTypeArrayCallBacks);
++		for (CFIndex i = 0; i < count; i++) {
++			CFTypeRef part = decode(CFArrayGetValueAtIndex(sent, i));
++			CFArrayAppendValue(array, part != NULL ? part : kCFNull);
++			if (part != NULL)
++				CFRelease(part);
++		}
++		return array;
++	}
++	if (CFGetTypeID(sent) != CFDictionaryGetTypeID())
++		return CFRetain(sent);
++	CFTypeRef inner;
++	if ((inner = CFDictionaryGetValue(sent, CFSTR("element"))) != NULL && CFGetTypeID(inner) == CFDataGetTypeID()
++		&& CFDataGetLength(inner) == 16) {
++		int64_t both[2];
++		memcpy(both, CFDataGetBytePtr(inner), sizeof(both));
++		return newElement((pid_t) both[0], (uint64_t) both[1], 0);
++	}
++	if ((inner = CFDictionaryGetValue(sent, CFSTR("value"))) != NULL && CFGetTypeID(inner) == CFDataGetTypeID()
++		&& CFDataGetLength(inner) > (CFIndex) sizeof(AXValueType)) {
++		AXValueType type;
++		CGRect held; // the largest there is
++		size_t length = CFDataGetLength(inner) - sizeof(type);
++		memcpy(&type, CFDataGetBytePtr(inner), sizeof(type));
++		if (heldSize(type) != length)
++			return NULL;
++		memcpy(&held, CFDataGetBytePtr(inner) + sizeof(type), length);
++		return AXValueCreate(type, &held);
++	}
++	if ((inner = CFDictionaryGetValue(sent, CFSTR("url"))) != NULL && CFGetTypeID(inner) == CFStringGetTypeID())
++		return CFURLCreateWithString(NULL, inner, NULL);
++	if ((inner = CFDictionaryGetValue(sent, CFSTR("attributed"))) != NULL && CFGetTypeID(inner) == CFStringGetTypeID())
++		return CFAttributedStringCreate(NULL, inner, NULL);
++	if ((inner = CFDictionaryGetValue(sent, CFSTR("dictionary"))) != NULL && CFGetTypeID(inner) == CFDictionaryGetTypeID()) {
++		CFIndex count = CFDictionaryGetCount(inner);
++		const void **keys = calloc(count + 1, sizeof(void *)), **values = calloc(count + 1, sizeof(void *));
++		CFMutableDictionaryRef dictionary = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++		CFDictionaryGetKeysAndValues(inner, keys, values);
++		for (CFIndex i = 0; i < count; i++) {
++			CFTypeRef part = decode(values[i]);
++			if (part != NULL) {
++				CFDictionarySetValue(dictionary, keys[i], part);
++				CFRelease(part);
++			}
++		}
++		free(keys);
++		free(values);
++		return dictionary;
++	}
++	return NULL;
++}
++
++static CFDataRef pack(CFDictionaryRef message)
++{
++	return CFPropertyListCreateData(NULL, message, kCFPropertyListBinaryFormat_v1_0, 0, NULL);
++}
++
++static CFDictionaryRef unpack(CFDataRef data)
++{
++	CFTypeRef message = data != NULL ? CFPropertyListCreateWithData(NULL, data, kCFPropertyListImmutable, NULL, NULL) : NULL;
++	if (message != NULL && CFGetTypeID(message) != CFDictionaryGetTypeID()) {
++		CFRelease(message);
++		return NULL;
++	}
++	return message;
++}
++
++static void put(CFMutableDictionaryRef message, CFStringRef key, CFTypeRef value)
++{
++	if (value == NULL)
++		return;
++	CFTypeRef sent = encode(value);
++	CFDictionarySetValue(message, key, sent);
++	CFRelease(sent);
++}
++
++static void putNumber(CFMutableDictionaryRef message, CFStringRef key, int64_t value)
++{
++	CFNumberRef number = CFNumberCreate(NULL, kCFNumberSInt64Type, &value);
++	CFDictionarySetValue(message, key, number);
++	CFRelease(number);
++}
++
++static int64_t getNumber(CFDictionaryRef message, CFStringRef key)
++{
++	CFTypeRef number = CFDictionaryGetValue(message, key);
++	int64_t value = 0;
++	if (number != NULL && CFGetTypeID(number) == CFNumberGetTypeID())
++		CFNumberGetValue(number, kCFNumberSInt64Type, &value);
++	return value;
++}
++
++static CFStringRef getString(CFDictionaryRef message, CFStringRef key)
++{
++	CFTypeRef string = CFDictionaryGetValue(message, key);
++	return string != NULL && CFGetTypeID(string) == CFStringGetTypeID() ? string : NULL;
++}
++
++#pragma mark Ports
++
++// A message port's answers arrive on the thread that made it, so every thread has its own.
++static pthread_key_t portsKey;
++static pthread_once_t portsOnce = PTHREAD_ONCE_INIT;
++
++static void releasePorts(void *ports) { CFRelease(ports); }
++static void makePortsKey(void) { pthread_key_create(&portsKey, releasePorts); }
++
++static CFMutableDictionaryRef ports(void)
++{
++	pthread_once(&portsOnce, makePortsKey);
++	CFMutableDictionaryRef mine = pthread_getspecific(portsKey);
++	if (mine == NULL) {
++		mine = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++		pthread_setspecific(portsKey, mine);
++	}
++	return mine;
++}
++
++static CFMessagePortRef portNamed(CFStringRef name)
++{
++	CFMessagePortRef port = (CFMessagePortRef) CFDictionaryGetValue(ports(), name);
++	if (port != NULL && CFMessagePortIsValid(port))
++		return port;
++	port = CFMessagePortCreateRemote(NULL, name);
++	if (port == NULL) {
++		CFDictionaryRemoveValue(ports(), name);
++		return NULL;
++	}
++	CFDictionarySetValue(ports(), name, port);
++	CFRelease(port);
++	return port;
++}
++
++static CFStringRef serverName(pid_t pid) { return CFStringCreateWithFormat(NULL, NULL, CFSTR("org.darlinghq.accessibility.%d"), pid); }
++
++static _DarlingAXHandler answer;
++
++// Several attributes at once are one message: a list of values, an error value in the place of each that there is none of.
++static AXError serve(CFStringRef operation, uint64_t number, CFStringRef name, CFTypeRef value, CFTypeRef *result)
++{
++	if (!CFEqual(operation, CFSTR("values")))
++		return answer(operation, number, name, value, result);
++	if (value == NULL || CFGetTypeID(value) != CFArrayGetTypeID())
++		return kAXErrorIllegalArgument;
++	CFMutableArrayRef all = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
++	for (CFIndex i = 0; i < CFArrayGetCount(value); i++) {
++		CFTypeRef one = NULL, each = CFArrayGetValueAtIndex(value, i);
++		AXError error = CFGetTypeID(each) == CFStringGetTypeID() ? answer(CFSTR("value"), number, each, NULL, &one) : kAXErrorIllegalArgument;
++		if (error == kAXErrorInvalidUIElement) {
++			CFRelease(all);
++			return error;
++		}
++		if (error != kAXErrorSuccess || one == NULL)
++			one = AXValueCreate(kAXValueTypeAXError, &(AXError){ error != kAXErrorSuccess ? error : kAXErrorNoValue });
++		CFArrayAppendValue(all, one);
++		CFRelease(one);
++	}
++	*result = all;
++	return kAXErrorSuccess;
++}
++
++static CFDataRef asked(CFMessagePortRef port, SInt32 id, CFDataRef data, void *info)
++{
++	CFDictionaryRef message = unpack(data);
++	CFMutableDictionaryRef reply = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++	AXError error = kAXErrorIllegalArgument;
++	CFTypeRef result = NULL;
++	CFStringRef operation = message != NULL ? getString(message, CFSTR("operation")) : NULL;
++	if (operation != NULL) {
++		CFTypeRef value = decode(CFDictionaryGetValue(message, CFSTR("value")));
++		error = serve(operation, (uint64_t) getNumber(message, CFSTR("element")), getString(message, CFSTR("name")), value, &result);
++		if (value != NULL)
++			CFRelease(value);
++	}
++	putNumber(reply, CFSTR("error"), error);
++	put(reply, CFSTR("result"), result);
++	if (result != NULL)
++		CFRelease(result);
++	if (message != NULL)
++		CFRelease(message);
++	CFDataRef packed = pack(reply);
++	CFRelease(reply);
++	return packed;
++}
++
++void _DarlingAXServe(_DarlingAXHandler handler)
++{
++	if (answer != NULL)
++		return;
++	answer = handler;
++	CFStringRef name = serverName(getpid());
++	CFMessagePortRef port = CFMessagePortCreateLocal(NULL, name, asked, NULL, NULL);
++	CFRelease(name);
++	if (port == NULL)
++		return;
++	CFRunLoopSourceRef source = CFMessagePortCreateRunLoopSource(NULL, port, 0);
++	CFRunLoopAddSource(CFRunLoopGetMain(), source, kCFRunLoopCommonModes);
++	CFRelease(source); // the port stays for as long as the application runs
++}
++
++static AXError ask(AXUIElementRef element, CFStringRef operation, CFStringRef name, CFTypeRef value, CFTypeRef *result)
++{
++	CFTypeRef unused = NULL;
++	if (result == NULL)
++		result = &unused;
++	*result = NULL;
++	AXError error;
++	if (element->pid == getpid() && answer != NULL && pthread_main_np()) {
++		error = serve(operation, element->number, name, value, result);
++	} else if (element->pid != getpid() && !AXIsProcessTrusted()) {
++		return kAXErrorAPIDisabled;
++	} else {
++		CFStringRef server = serverName(element->pid);
++		CFMessagePortRef port = portNamed(server);
++		CFRelease(server);
++		if (port == NULL) // GUESS: which of the two errors
++			return kill(element->pid, 0) == 0 ? kAXErrorCannotComplete : kAXErrorInvalidUIElement;
++		CFMutableDictionaryRef message = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++		put(message, CFSTR("operation"), operation);
++		putNumber(message, CFSTR("element"), (int64_t) element->number);
++		put(message, CFSTR("name"), name);
++		put(message, CFSTR("value"), value);
++		CFDataRef data = pack(message), reply = NULL;
++		CFRelease(message);
++		if (data == NULL)
++			return kAXErrorIllegalArgument;
++		float timeout = element->timeout > 0 ? element->timeout : commonTimeout;
++		// In a mode of its own, so that nothing else of the caller's runs in the middle of the call.
++		SInt32 sent = CFMessagePortSendRequest(port, 0, data, timeout, timeout, CFSTR("org.darlinghq.accessibility.reply"), &reply);
++		CFRelease(data);
++		CFDictionaryRef unpacked = sent == kCFMessagePortSuccess ? unpack(reply) : NULL;
++		if (reply != NULL)
++			CFRelease(reply);
++		if (unpacked == NULL)
++			return kAXErrorCannotComplete;
++		error = (AXError) getNumber(unpacked, CFSTR("error"));
++		*result = decode(CFDictionaryGetValue(unpacked, CFSTR("result")));
++		CFRelease(unpacked);
++	}
++	if (unused != NULL)
++		CFRelease(unused);
++	return error;
++}
++
++#pragma mark The whole system
++
++static pid_t frontProcess(void)
++{
++	ProcessSerialNumber psn;
++	pid_t pid = 0;
++	return GetFrontProcess(&psn) == noErr && GetProcessPID(&psn, &pid) == noErr ? pid : 0;
++}
++
++static AXError systemWideValue(CFStringRef attribute, CFTypeRef *value)
++{
++	*value = NULL;
++	if (CFEqual(attribute, CFSTR("AXRole")))
++		*value = CFRetain(CFSTR("AXSystemWide"));
++	else if (CFEqual(attribute, CFSTR("AXRoleDescription")))
++		*value = CFRetain(CFSTR("system wide element"));
++	if (*value != NULL)
++		return kAXErrorSuccess;
++	Boolean application = CFEqual(attribute, CFSTR("AXFocusedApplication"));
++	if (!application && !CFEqual(attribute, CFSTR("AXFocusedUIElement")) && !CFEqual(attribute, CFSTR("AXFocusedWindow")))
++		return kAXErrorAttributeUnsupported;
++	pid_t pid = frontProcess();
++	if (pid == 0)
++		return kAXErrorNoValue;
++	AXUIElementRef front = AXUIElementCreateApplication(pid);
++	if (application) {
++		*value = front;
++		return kAXErrorSuccess;
++	}
++	AXError error = ask(front, CFSTR("value"), attribute, NULL, value);
++	CFRelease(front);
++	return error;
++}
++
++static pid_t processAt(CGPoint point)
++{
++	CFArrayRef windows = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
++	pid_t pid = 0;
++	for (CFIndex i = 0; windows != NULL && pid == 0 && i < CFArrayGetCount(windows); i++) {
++		CFDictionaryRef window = CFArrayGetValueAtIndex(windows, i), bounds = CFDictionaryGetValue(window, kCGWindowBounds);
++		CFNumberRef owner = CFDictionaryGetValue(window, kCGWindowOwnerPID);
++		CGRect rect;
++		if (bounds != NULL && owner != NULL && CGRectMakeWithDictionaryRepresentation(bounds, &rect) && CGRectContainsPoint(rect, point))
++			CFNumberGetValue(owner, kCFNumberIntType, &pid);
++	}
++	if (windows != NULL)
++		CFRelease(windows);
++	return pid;
++}
++
++#pragma mark Questions
++
++static AXError copyValue(AXUIElementRef element, CFStringRef attribute, CFTypeRef *value)
++{
++	AXError error = element->pid == 0 ? systemWideValue(attribute, value) : ask(element, CFSTR("value"), attribute, NULL, value);
++	return error == kAXErrorSuccess && *value == NULL ? kAXErrorNoValue : error;
++}
++
++static CFTypeRef none(CFTypeRef *result) { return *result = NULL; }
++#define ARGUMENTS(condition) do { if (!isElement(element) || !(condition)) return kAXErrorIllegalArgument; } while (0)
++
++AXError AXUIElementCopyAttributeNames(AXUIElementRef element, CFArrayRef *names)
++{
++	ARGUMENTS(names != NULL);
++	none((CFTypeRef *) names);
++	if (element->pid != 0)
++		return ask(element, CFSTR("names"), NULL, NULL, (CFTypeRef *) names);
++	*names = CFArrayCreate(NULL, (const void *[]){ CFSTR("AXRole"), CFSTR("AXRoleDescription"), CFSTR("AXFocusedApplication"), CFSTR("AXFocusedUIElement") }, 4,
++		&kCFTypeArrayCallBacks);
++	return kAXErrorSuccess;
++}
++
++AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attribute, CFTypeRef *value)
++{
++	ARGUMENTS(attribute != NULL && value != NULL);
++	return copyValue(element, attribute, value);
++}
++
++AXError AXUIElementCopyAttributeValues(AXUIElementRef element, CFStringRef attribute, CFIndex index, CFIndex maxValues, CFArrayRef *values)
++{
++	ARGUMENTS(attribute != NULL && values != NULL && index >= 0 && maxValues >= 0);
++	*values = NULL;
++	CFTypeRef all;
++	AXError error = copyValue(element, attribute, &all);
++	if (error != kAXErrorSuccess)
++		return error;
++	CFIndex count = CFGetTypeID(all) == CFArrayGetTypeID() ? CFArrayGetCount(all) : -1;
++	if (count >= 0 && index < count) {
++		CFMutableArrayRef part = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
++		CFArrayAppendArray(part, all, CFRangeMake(index, maxValues < count - index ? maxValues : count - index));
++		*values = part;
++	}
++	CFRelease(all);
++	return count < 0 ? kAXErrorIllegalArgument : *values != NULL ? kAXErrorSuccess : kAXErrorNoValue;
++}
++
++AXError AXUIElementGetAttributeValueCount(AXUIElementRef element, CFStringRef attribute, CFIndex *count)
++{
++	ARGUMENTS(attribute != NULL && count != NULL);
++	*count = 0;
++	CFTypeRef all;
++	AXError error = copyValue(element, attribute, &all);
++	if (error != kAXErrorSuccess)
++		return error;
++	if (CFGetTypeID(all) == CFArrayGetTypeID())
++		*count = CFArrayGetCount(all);
++	else
++		error = kAXErrorIllegalArgument;
++	CFRelease(all);
++	return error;
++}
++
++AXError AXUIElementCopyMultipleAttributeValues(AXUIElementRef element, CFArrayRef attributes, AXCopyMultipleAttributeOptions options,
++	CFArrayRef *values)
++{
++	ARGUMENTS(attributes != NULL && values != NULL);
++	*values = NULL;
++	AXError error = kAXErrorSuccess;
++	CFTypeRef all = NULL;
++	if (element->pid != 0) {
++		error = ask(element, CFSTR("values"), NULL, attributes, &all);
++	} else {
++		all = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
++		for (CFIndex i = 0; i < CFArrayGetCount(attributes); i++) {
++			CFTypeRef one;
++			AXError each = copyValue(element, CFArrayGetValueAtIndex(attributes, i), &one);
++			if (each != kAXErrorSuccess)
++				one = AXValueCreate(kAXValueTypeAXError, &each);
++			CFArrayAppendValue((CFMutableArrayRef) all, one);
++			CFRelease(one);
++		}
++	}
++	if (error == kAXErrorSuccess && (options & kAXCopyMultipleAttributeOptionStopOnError) != 0) {
++		for (CFIndex i = 0; all != NULL && i < CFArrayGetCount(all); i++) {
++			if (AXValueGetValue(CFArrayGetValueAtIndex(all, i), kAXValueTypeAXError, &error)) {
++				CFRelease(all);
++				return error;
++			}
++		}
++	}
++	*values = all;
++	return error;
++}
++
++AXError AXUIElementIsAttributeSettable(AXUIElementRef element, CFStringRef attribute, Boolean *settable)
++{
++	ARGUMENTS(attribute != NULL && settable != NULL);
++	*settable = false;
++	if (element->pid == 0)
++		return kAXErrorSuccess;
++	CFTypeRef yes = NULL;
++	AXError error = ask(element, CFSTR("settable"), attribute, NULL, &yes);
++	*settable = yes != NULL && CFEqual(yes, kCFBooleanTrue);
++	if (yes != NULL)
++		CFRelease(yes);
++	return error;
++}
++
++AXError AXUIElementSetAttributeValue(AXUIElementRef element, CFStringRef attribute, CFTypeRef value)
++{
++	ARGUMENTS(attribute != NULL && value != NULL);
++	return element->pid == 0 ? kAXErrorAttributeUnsupported : ask(element, CFSTR("set"), attribute, value, NULL);
++}
++
++AXError AXUIElementCopyParameterizedAttributeNames(AXUIElementRef element, CFArrayRef *names)
++{
++	ARGUMENTS(names != NULL);
++	none((CFTypeRef *) names);
++	if (element->pid == 0) {
++		*names = CFArrayCreate(NULL, NULL, 0, &kCFTypeArrayCallBacks);
++		return kAXErrorSuccess;
++	}
++	return ask(element, CFSTR("parameter names"), NULL, NULL, (CFTypeRef *) names);
++}
++
++AXError AXUIElementCopyParameterizedAttributeValue(AXUIElementRef element, CFStringRef parameterizedAttribute, CFTypeRef parameter,
++	CFTypeRef *result)
++{
++	ARGUMENTS(parameterizedAttribute != NULL && parameter != NULL && result != NULL);
++	none(result);
++	if (element->pid == 0)
++		return kAXErrorParameterizedAttributeUnsupported;
++	AXError error = ask(element, CFSTR("parameter value"), parameterizedAttribute, parameter, result);
++	return error == kAXErrorSuccess && *result == NULL ? kAXErrorNoValue : error;
++}
++
++AXError AXUIElementCopyActionNames(AXUIElementRef element, CFArrayRef *names)
++{
++	ARGUMENTS(names != NULL);
++	none((CFTypeRef *) names);
++	if (element->pid == 0) {
++		*names = CFArrayCreate(NULL, NULL, 0, &kCFTypeArrayCallBacks);
++		return kAXErrorSuccess;
++	}
++	return ask(element, CFSTR("actions"), NULL, NULL, (CFTypeRef *) names);
++}
++
++AXError AXUIElementCopyActionDescription(AXUIElementRef element, CFStringRef action, CFStringRef *description)
++{
++	ARGUMENTS(action != NULL && description != NULL);
++	none((CFTypeRef *) description);
++	return element->pid == 0 ? kAXErrorActionUnsupported : ask(element, CFSTR("action description"), action, NULL, (CFTypeRef *) description);
++}
++
++AXError AXUIElementPerformAction(AXUIElementRef element, CFStringRef action)
++{
++	ARGUMENTS(action != NULL);
++	return element->pid == 0 ? kAXErrorActionUnsupported : ask(element, CFSTR("perform"), action, NULL, NULL);
++}
++
++// The point is counted from the top left corner of the main screen.
++AXError AXUIElementCopyElementAtPosition(AXUIElementRef element, float x, float y, AXUIElementRef *found)
++{
++	ARGUMENTS(found != NULL);
++	none((CFTypeRef *) found);
++	CGPoint point = CGPointMake(x, y);
++	pid_t pid = element->pid != 0 ? element->pid : processAt(point);
++	if (pid == 0)
++		return kAXErrorNoValue;
++	AXUIElementRef application = AXUIElementCreateApplication(pid);
++	AXValueRef at = AXValueCreate(kAXValueTypeCGPoint, &point);
++	AXError error = ask(application, CFSTR("hit"), NULL, at, (CFTypeRef *) found);
++	CFRelease(at);
++	CFRelease(application);
++	return error == kAXErrorSuccess && *found == NULL ? kAXErrorNoValue : error;
++}
++
++// Private; window switchers use it to match an element with the windows of CGWindowListCopyWindowInfo.
++AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *window)
++{
++	ARGUMENTS(window != NULL && element->pid != 0);
++	CFTypeRef number = NULL;
++	AXError error = ask(element, CFSTR("window"), NULL, NULL, &number);
++	if (number != NULL) {
++		if (CFGetTypeID(number) == CFNumberGetTypeID())
++			CFNumberGetValue(number, kCFNumberSInt32Type, window);
++		CFRelease(number);
++	}
++	return error;
++}
++
++#pragma mark Observers
++
++static const void *retainAsked(CFAllocatorRef allocator, const void *value) { return value; }
++static void releaseAsked(CFAllocatorRef allocator, const void *value)
++{
++	struct asked *one = (struct asked *) value;
++	CFRelease(one->element);
++	CFRelease(one->notification);
++	free(one);
++}
++
++static struct asked *findAsked(AXObserverRef observer, int64_t ticket, AXUIElementRef element, CFStringRef notification)
++{
++	for (CFIndex i = 0; i < CFArrayGetCount(observer->asked); i++) {
++		struct asked *one = (struct asked *) CFArrayGetValueAtIndex(observer->asked, i);
++		if (element != NULL ? CFEqual(one->element, element) && CFEqual(one->notification, notification) : one->ticket == ticket)
++			return one;
++	}
++	return NULL;
++}
++
++static CFDataRef told(CFMessagePortRef port, SInt32 id, CFDataRef data, void *info)
++{
++	AXObserverRef observer = info;
++	CFDictionaryRef message = unpack(data);
++	if (message == NULL)
++		return NULL;
++	CFRetain(observer);
++	pthread_mutex_lock(&observer->lock);
++	struct asked *one = findAsked(observer, getNumber(message, CFSTR("ticket")), NULL, NULL);
++	void *refcon = one != NULL ? one->refcon : NULL;
++	pthread_mutex_unlock(&observer->lock);
++	CFStringRef notification = getString(message, CFSTR("name"));
++	if (one != NULL && notification != NULL) {
++		AXUIElementRef element = newElement(observer->pid, (uint64_t) getNumber(message, CFSTR("element")), 0);
++		CFTypeRef details = decode(CFDictionaryGetValue(message, CFSTR("info")));
++		if (details == NULL)
++			details = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++		if (observer->callback != NULL)
++			observer->callback(observer, element, notification, refcon);
++		if (observer->callbackWithInfo != NULL)
++			observer->callbackWithInfo(observer, element, notification, details, refcon);
++		CFRelease(details);
++		CFRelease(element);
++	}
++	CFRelease(message);
++	CFRelease(observer);
++	return NULL;
++}
++
++static AXError createObserver(pid_t application, AXObserverCallback callback, AXObserverCallbackWithInfo withInfo, AXObserverRef *outObserver)
++{
++	static int count;
++	if (outObserver == NULL || (callback == NULL && withInfo == NULL))
++		return kAXErrorIllegalArgument;
++	*outObserver = NULL;
++	struct __AXObserver *observer = NEW(__AXObserver, AXObserverGetTypeID());
++	if (observer == NULL)
++		return kAXErrorFailure;
++	CFArrayCallBacks callbacks = {0, retainAsked, releaseAsked, NULL, NULL};
++	pthread_mutex_init(&observer->lock, NULL);
++	observer->pid = application;
++	observer->callback = callback;
++	observer->callbackWithInfo = withInfo;
++	observer->asked = CFArrayCreateMutable(NULL, 0, &callbacks);
++	observer->name = CFStringCreateWithFormat(NULL, NULL, CFSTR("org.darlinghq.accessibility.observer.%d.%d"), getpid(), __sync_add_and_fetch(&count, 1));
++	CFMessagePortContext context = {0, observer, NULL, NULL, NULL};
++	observer->port = CFMessagePortCreateLocal(NULL, observer->name, told, &context, NULL);
++	if (observer->port != NULL)
++		observer->source = CFMessagePortCreateRunLoopSource(NULL, observer->port, 0);
++	if (observer->source == NULL) {
++		CFRelease(observer);
++		return kAXErrorFailure;
++	}
++	*outObserver = observer;
++	return kAXErrorSuccess;
++}
++
++AXError AXObserverCreate(pid_t application, AXObserverCallback callback, AXObserverRef *outObserver)
++{
++	return createObserver(application, callback, NULL, outObserver);
++}
++
++AXError AXObserverCreateWithInfoCallback(pid_t application, AXObserverCallbackWithInfo callback, AXObserverRef *outObserver)
++{
++	return createObserver(application, NULL, callback, outObserver);
++}
++
++CFRunLoopSourceRef AXObserverGetRunLoopSource(AXObserverRef observer) { return observer != NULL ? observer->source : NULL; }
++
++static AXError tell(AXObserverRef observer, AXUIElementRef element, CFStringRef operation, CFStringRef notification, int64_t ticket)
++{
++	CFNumberRef number = CFNumberCreate(NULL, kCFNumberSInt64Type, &ticket);
++	CFArrayRef where = CFArrayCreate(NULL, (const void *[]){ observer->name, number }, 2, &kCFTypeArrayCallBacks);
++	AXError error = ask(element, operation, notification, where, NULL);
++	CFRelease(where);
++	CFRelease(number);
++	return error;
++}
++
++AXError AXObserverAddNotification(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void *refcon)
++{
++	if (observer == NULL || CFGetTypeID(observer) != AXObserverGetTypeID())
++		return kAXErrorInvalidUIElementObserver;
++	ARGUMENTS(notification != NULL && element->pid == observer->pid);
++	pthread_mutex_lock(&observer->lock);
++	Boolean already = findAsked(observer, 0, element, notification) != NULL;
++	struct asked *one = already ? NULL : calloc(1, sizeof(*one));
++	if (one != NULL) {
++		one->ticket = ++observer->next;
++		one->element = CFRetain(element);
++		one->notification = CFStringCreateCopy(NULL, notification);
++		one->refcon = refcon;
++		CFArrayAppendValue(observer->asked, one);
++	}
++	int64_t ticket = observer->next;
++	pthread_mutex_unlock(&observer->lock);
++	if (one == NULL)
++		return already ? kAXErrorNotificationAlreadyRegistered : kAXErrorFailure;
++	AXError error = tell(observer, element, CFSTR("observe"), notification, ticket);
++	if (error != kAXErrorSuccess) {
++		pthread_mutex_lock(&observer->lock);
++		CFIndex at = CFArrayGetFirstIndexOfValue(observer->asked, CFRangeMake(0, CFArrayGetCount(observer->asked)), one);
++		if (at != kCFNotFound)
++			CFArrayRemoveValueAtIndex(observer->asked, at);
++		pthread_mutex_unlock(&observer->lock);
++	}
++	return error;
++}
++
++AXError AXObserverRemoveNotification(AXObserverRef observer, AXUIElementRef element, CFStringRef notification)
++{
++	if (observer == NULL || CFGetTypeID(observer) != AXObserverGetTypeID())
++		return kAXErrorInvalidUIElementObserver;
++	ARGUMENTS(notification != NULL);
++	int64_t ticket = 0;
++	pthread_mutex_lock(&observer->lock);
++	struct asked *one = findAsked(observer, 0, element, notification);
++	if (one != NULL) {
++		ticket = one->ticket;
++		CFArrayRemoveValueAtIndex(observer->asked, CFArrayGetFirstIndexOfValue(observer->asked, CFRangeMake(0, CFArrayGetCount(observer->asked)), one));
++	}
++	pthread_mutex_unlock(&observer->lock);
++	return ticket == 0 ? kAXErrorNotificationNotRegistered : tell(observer, element, CFSTR("forget"), notification, ticket);
++}
++
++Boolean _DarlingAXNotify(CFStringRef port, CFNumberRef ticket, uint64_t number, CFStringRef notification, CFDictionaryRef info)
++{
++	CFMessagePortRef observer = portNamed(port);
++	if (observer == NULL)
++		return false;
++	CFMutableDictionaryRef message = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++	put(message, CFSTR("ticket"), ticket);
++	putNumber(message, CFSTR("element"), (int64_t) number);
++	put(message, CFSTR("name"), notification);
++	put(message, CFSTR("info"), info);
++	CFDataRef data = pack(message);
++	CFRelease(message);
++	if (data == NULL)
++		return true;
++	SInt32 sent = CFMessagePortSendRequest(observer, 0, data, 0.1, 0, NULL, NULL);
++	CFRelease(data);
++	return sent == kCFMessagePortSuccess || sent == kCFMessagePortSendTimeout; // a busy one is still there
++}
++
++#pragma mark Permission
++
++Boolean AXIsProcessTrustedWithOptions(CFDictionaryRef options)
++{
++	return !CFPreferencesGetAppBooleanValue(CFSTR("AccessibilityDenied"), CFSTR("org.darlinghq.darling"), NULL);
++}
++
++Boolean AXIsProcessTrusted(void) { return AXIsProcessTrustedWithOptions(NULL); }
++Boolean AXAPIEnabled(void) { return AXIsProcessTrusted(); }
++AXError AXMakeProcessTrusted(CFStringRef executablePath) { return AXIsProcessTrusted() ? kAXErrorSuccess : kAXErrorFailure; }
+diff --git a/src/frameworks/ApplicationServices/HIServices/src/HIServices.c b/src/frameworks/ApplicationServices/HIServices/src/HIServices.c
+index 6de15944f..2a4b25c4e 100644
+--- a/src/frameworks/ApplicationServices/HIServices/src/HIServices.c
++++ b/src/frameworks/ApplicationServices/HIServices/src/HIServices.c
+@@ -67,72 +67,12 @@ Boolean GetApplicationIsDaemon(void)
+     return g_isDaemon;
+ }
+ 
+-void* AXAPIEnabled(void)
+-{
+-    if (verbose) puts("STUB: AXAPIEnabled called");
+-    return NULL;
+-}
+-
+-void* AXIsProcessTrusted(void)
+-{
+-    if (verbose) puts("STUB: AXIsProcessTrusted called");
+-    return NULL;
+-}
+-
+-void* AXIsProcessTrustedWithOptions(void)
+-{
+-    if (verbose) puts("STUB: AXIsProcessTrustedWithOptions called");
+-    return NULL;
+-}
+-
+-void* AXMakeProcessTrusted(void)
+-{
+-    if (verbose) puts("STUB: AXMakeProcessTrusted called");
+-    return NULL;
+-}
+-
+-void* AXObserverAddNotification(void)
+-{
+-    if (verbose) puts("STUB: AXObserverAddNotification called");
+-    return NULL;
+-}
+-
+ void* AXObserverAddNotificationAsync(void)
+ {
+     if (verbose) puts("STUB: AXObserverAddNotificationAsync called");
+     return NULL;
+ }
+ 
+-void* AXObserverCreate(void)
+-{
+-    if (verbose) puts("STUB: AXObserverCreate called");
+-    return NULL;
+-}
+-
+-void* AXObserverCreateWithInfoCallback(void)
+-{
+-    if (verbose) puts("STUB: AXObserverCreateWithInfoCallback called");
+-    return NULL;
+-}
+-
+-void* AXObserverGetRunLoopSource(void)
+-{
+-    if (verbose) puts("STUB: AXObserverGetRunLoopSource called");
+-    return NULL;
+-}
+-
+-void* AXObserverGetTypeID(void)
+-{
+-    if (verbose) puts("STUB: AXObserverGetTypeID called");
+-    return NULL;
+-}
+-
+-void* AXObserverRemoveNotification(void)
+-{
+-    if (verbose) puts("STUB: AXObserverRemoveNotification called");
+-    return NULL;
+-}
+-
+ void* AXObserverRemoveNotificationAsync(void)
+ {
+     if (verbose) puts("STUB: AXObserverRemoveNotificationAsync called");
+@@ -151,156 +91,24 @@ void* AXTextMarkerRangeCreateWithBytes(void)
+     return NULL;
+ }
+ 
+-void* AXUIElementCopyActionDescription(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCopyActionDescription called");
+-    return NULL;
+-}
+-
+-void* AXUIElementCopyActionNames(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCopyActionNames called");
+-    return NULL;
+-}
+-
+-void* AXUIElementCopyAttributeNames(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCopyAttributeNames called");
+-    return NULL;
+-}
+-
+-void* AXUIElementCopyAttributeValue(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCopyAttributeValue called");
+-    return NULL;
+-}
+-
+-void* AXUIElementCopyAttributeValues(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCopyAttributeValues called");
+-    return NULL;
+-}
+-
+-void* AXUIElementCopyElementAtPosition(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCopyElementAtPosition called");
+-    return NULL;
+-}
+-
+ void* AXUIElementCopyHierarchy(void)
+ {
+     if (verbose) puts("STUB: AXUIElementCopyHierarchy called");
+     return NULL;
+ }
+ 
+-void* AXUIElementCopyMultipleAttributeValues(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCopyMultipleAttributeValues called");
+-    return NULL;
+-}
+-
+-void* AXUIElementCopyParameterizedAttributeNames(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCopyParameterizedAttributeNames called");
+-    return NULL;
+-}
+-
+-void* AXUIElementCopyParameterizedAttributeValue(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCopyParameterizedAttributeValue called");
+-    return NULL;
+-}
+-
+-void* AXUIElementCreateApplication(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCreateApplication called");
+-    return NULL;
+-}
+-
+-void* AXUIElementCreateSystemWide(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementCreateSystemWide called");
+-    return NULL;
+-}
+-
+-void* AXUIElementGetAttributeValueCount(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementGetAttributeValueCount called");
+-    return NULL;
+-}
+-
+-void* AXUIElementGetPid(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementGetPid called");
+-    return NULL;
+-}
+-
+-void* AXUIElementGetTypeID(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementGetTypeID called");
+-    return NULL;
+-}
+-
+-void* AXUIElementIsAttributeSettable(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementIsAttributeSettable called");
+-    return NULL;
+-}
+-
+-void* AXUIElementPerformAction(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementPerformAction called");
+-    return NULL;
+-}
+-
+ void* AXUIElementPostKeyboardEvent(void)
+ {
+     if (verbose) puts("STUB: AXUIElementPostKeyboardEvent called");
+     return NULL;
+ }
+ 
+-void* AXUIElementSetAttributeValue(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementSetAttributeValue called");
+-    return NULL;
+-}
+-
+-void* AXUIElementSetMessagingTimeout(void)
+-{
+-    if (verbose) puts("STUB: AXUIElementSetMessagingTimeout called");
+-    return NULL;
+-}
+-
+ void* AXUnserializeCFType(void)
+ {
+     if (verbose) puts("STUB: AXUnserializeCFType called");
+     return NULL;
+ }
+ 
+-void* AXValueCreate(void)
+-{
+-    if (verbose) puts("STUB: AXValueCreate called");
+-    return NULL;
+-}
+-
+-void* AXValueGetType(void)
+-{
+-    if (verbose) puts("STUB: AXValueGetType called");
+-    return NULL;
+-}
+-
+-void* AXValueGetTypeID(void)
+-{
+-    if (verbose) puts("STUB: AXValueGetTypeID called");
+-    return NULL;
+-}
+-
+-void* AXValueGetValue(void)
+-{
+-    if (verbose) puts("STUB: AXValueGetValue called");
+-    return NULL;
+-}
+-
+ void* ApplicationTypeGet(void)
+ {
+     if (verbose) puts("STUB: ApplicationTypeGet called");
+@@ -2185,12 +1993,6 @@ void* _AXUIElementCreateWithPtr(void)
+     return NULL;
+ }
+ 
+-void* _AXUIElementCreateWithRemoteToken(void)
+-{
+-    if (verbose) puts("STUB: _AXUIElementCreateWithRemoteToken called");
+-    return NULL;
+-}
+-
+ void* _AXUIElementGetActualPid(void)
+ {
+     if (verbose) puts("STUB: _AXUIElementGetActualPid called");
+@@ -2209,12 +2011,6 @@ void* _AXUIElementGetIsProcessSuspended(void)
+     return NULL;
+ }
+ 
+-void* _AXUIElementGetWindow(void)
+-{
+-    if (verbose) puts("STUB: _AXUIElementGetWindow called");
+-    return NULL;
+-}
+-
+ void* _AXUIElementNotifyProcessSuspendStatus(void)
+ {
+     if (verbose) puts("STUB: _AXUIElementNotifyProcessSuspendStatus called");
+diff --git a/tests/src/hiservices_accessibility_elements.c b/tests/src/hiservices_accessibility_elements.c
+new file mode 100644
+index 000000000..6f74a03cb
+--- /dev/null
++++ b/tests/src/hiservices_accessibility_elements.c
+@@ -0,0 +1,60 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// guest test: values and elements that screen readers and window managers handle, without another program: a point, size, rectangle and range go in
++// and come out; two elements for the same program are equal; an element for a program that isn't there says so instead of answering.
++// Source: Apple's documentation of AXValue and AXUIElement.
++// Build: clang -framework ApplicationServices -framework CoreFoundation hiservices_accessibility_elements.c
++
++#include <ApplicationServices/ApplicationServices.h>
++#include <stdio.h>
++#include <unistd.h>
++
++static int failures;
++#define CHECK(condition) do { if (!(condition)) { failures++; printf("FAIL line %d: %s\n", __LINE__, #condition); } } while (0)
++
++int main(void)
++{
++	CGPoint point = {3, 4}, pointBack = {0, 0};
++	CGSize size = {5, 6}, sizeBack = {0, 0};
++	CGRect rect = {{1, 2}, {3, 4}}, rectBack = {{0, 0}, {0, 0}};
++	CFRange range = {7, 8}, rangeBack = {0, 0};
++	AXValueRef a = AXValueCreate(kAXValueCGPointType, &point), b = AXValueCreate(kAXValueCGPointType, &point);
++	AXValueRef s = AXValueCreate(kAXValueCGSizeType, &size), r = AXValueCreate(kAXValueCGRectType, &rect), c = AXValueCreate(kAXValueCFRangeType, &range);
++	CHECK(a != NULL && CFGetTypeID(a) == AXValueGetTypeID() && AXValueGetType(a) == kAXValueCGPointType);
++	CHECK(AXValueGetValue(a, kAXValueCGPointType, &pointBack) && pointBack.x == 3 && pointBack.y == 4);
++	CHECK(AXValueGetValue(s, kAXValueCGSizeType, &sizeBack) && sizeBack.width == 5 && sizeBack.height == 6);
++	CHECK(AXValueGetValue(r, kAXValueCGRectType, &rectBack) && CGRectEqualToRect(rect, rectBack));
++	CHECK(AXValueGetValue(c, kAXValueCFRangeType, &rangeBack) && rangeBack.location == 7 && rangeBack.length == 8);
++	CHECK(!AXValueGetValue(a, kAXValueCGSizeType, &sizeBack));
++	CHECK(CFEqual(a, b) && !CFEqual(a, s));
++
++	AXUIElementRef self = AXUIElementCreateApplication(getpid()), again = AXUIElementCreateApplication(getpid());
++	AXUIElementRef everything = AXUIElementCreateSystemWide(), nobody = AXUIElementCreateApplication(99999);
++	pid_t pid = 0;
++	CFTypeRef value = NULL;
++	CHECK(self != NULL && CFGetTypeID(self) == AXUIElementGetTypeID() && CFEqual(self, again) && CFHash(self) == CFHash(again));
++	CHECK(!CFEqual(self, everything) && !CFEqual(self, nobody));
++	CHECK(AXUIElementGetPid(self, &pid) == kAXErrorSuccess && pid == getpid());
++	CHECK(AXUIElementSetMessagingTimeout(nobody, 1) == kAXErrorSuccess);
++	CHECK(AXUIElementCopyAttributeValue(nobody, kAXRoleAttribute, &value) != kAXErrorSuccess && value == NULL);
++	CHECK(AXUIElementCopyAttributeValue(self, kAXRoleAttribute, NULL) != kAXErrorSuccess);
++	puts(failures == 0 ? "PASS" : "FAIL");
++	return failures;
++}

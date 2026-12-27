@@ -1,0 +1,83 @@
+diff --git a/src/external/cocotron/tests/appkit-apple-event-handler-raises.m b/src/external/cocotron/tests/appkit-apple-event-handler-raises.m
+index c6a6658..f082d3c 100644
+--- a/src/external/cocotron/tests/appkit-apple-event-handler-raises.m
++++ b/src/external/cocotron/tests/appkit-apple-event-handler-raises.m
+@@ -1,5 +1,5 @@
+-// Standalone AppKit regression: an exception in the handler of an Apple event is reported (-[NSApplication reportException:]) and the
+-// application goes on. GUESS from how NSApplication treats exceptions in other events: not yet asked of macOS.
++// Standalone AppKit regression: -dispatchRawAppleEvent:withRawReply:handlerRefCon: lets an exception of the handler through to its caller and asks nobody to
++// report it (macOS 27.3, arm64, mac-host/probes/apple-event-raises-in-run-loop.m). That a delivered event is reported instead needs a second process.
+ #import <AppKit/AppKit.h>
+ #include <stdio.h>
+ 
+@@ -30,7 +30,7 @@ int main(void) {
+     } @catch (id e) {
+         raised = YES;
+     }
+-    BOOL ok = !raised && reported == 1 && answer != noErr && [manager currentAppleEvent] == nil;
++    BOOL ok = raised && reported == 0 && [manager currentAppleEvent] == nil;
+     printf(ok ? "OK\n" : "FAIL: raised %d, reported %d, answer %d\n", raised, reported, answer);
+     [pool drain];
+     return !ok;
+diff --git a/src/external/foundation/src/NSAppleEventManagerHandlers.m b/src/external/foundation/src/NSAppleEventManagerHandlers.m
+index 0f0dc26..0af3e5b 100644
+--- a/src/external/foundation/src/NSAppleEventManagerHandlers.m
++++ b/src/external/foundation/src/NSAppleEventManagerHandlers.m
+@@ -122,16 +122,6 @@ static OSErr handleAppleEvent(const AppleEvent *event, AppleEvent *reply, SRefCo
+         [threadInfo setObject: replyDescriptor forKey: kCurrentReplyKey];
+         @try {
+             [record->target performSelector: record->selector withObject: eventDescriptor withObject: replyDescriptor];
+-        } @catch (NSException *exception) {
+-            // GUESS, not observed on macOS: in an application the event has failed and the application goes on, as -[NSApplication run] does with
+-            // any other event (-reportException:). A program without NSApplication gets the exception as before.
+-            // Test: cocotron/tests/appkit-apple-event-handler-raises.m
+-            Class application = NSClassFromString(@"NSApplication");
+-            id shared = [application respondsToSelector: @selector(sharedApplication)] ? [application performSelector: @selector(sharedApplication)] : nil;
+-            if (![shared respondsToSelector: @selector(reportException:)])
+-                @throw;
+-            [shared performSelector: @selector(reportException:) withObject: exception];
+-            err = errAEEventFailed;
+         } @finally {
+             if (previousEvent) [threadInfo setObject: previousEvent forKey: kCurrentEventKey];
+             else [threadInfo removeObjectForKey: kCurrentEventKey];
+@@ -148,6 +138,22 @@ static OSErr handleAppleEvent(const AppleEvent *event, AppleEvent *reply, SRefCo
+     return err;
+ }
+ 
++// An event that arrives by itself: an exception of its handler is reported and the application goes on; the event has failed. macOS 27.3 (arm64):
++// in a running application -reportException: is asked and it goes on, while -dispatchRawAppleEvent:withRawReply:handlerRefCon: lets the exception through
++// to its caller (mac-host/probes/apple-event-raises-in-run-loop.m). A program without NSApplication gets the exception here too.
++static OSErr handleDeliveredAppleEvent(const AppleEvent *event, AppleEvent *reply, SRefCon refcon) {
++    @try {
++        return handleAppleEvent(event, reply, refcon);
++    } @catch (NSException *exception) {
++        Class application = NSClassFromString(@"NSApplication");
++        id shared = [application respondsToSelector: @selector(sharedApplication)] ? [application performSelector: @selector(sharedApplication)] : nil;
++        if (![shared respondsToSelector: @selector(reportException:)])
++            @throw;
++        [shared performSelector: @selector(reportException:) withObject: exception];
++        return errAEEventFailed;
++    }
++}
++
+ @implementation NSAppleEventManager (EventHandlers)
+ 
+ - (void) setEventHandler: (id) handler
+@@ -170,7 +176,7 @@ static OSErr handleAppleEvent(const AppleEvent *event, AppleEvent *reply, SRefCo
+     [handlerLock lock];
+     [handlerRecords setObject: record forKey: handlerKey(eventClass, eventID)];
+     [handlerLock unlock];
+-    ae.installHandler(eventClass, eventID, handleAppleEvent, 0, false);
++    ae.installHandler(eventClass, eventID, handleDeliveredAppleEvent, 0, false);
+ }
+ 
+ - (void) removeEventHandlerForEventClass: (AEEventClass) eventClass andEventID: (AEEventID) eventID {
+@@ -179,7 +185,7 @@ static OSErr handleAppleEvent(const AppleEvent *event, AppleEvent *reply, SRefCo
+     [handlerLock lock];
+     [handlerRecords removeObjectForKey: handlerKey(eventClass, eventID)];
+     [handlerLock unlock];
+-    ae.removeHandler(eventClass, eventID, handleAppleEvent, false);
++    ae.removeHandler(eventClass, eventID, handleDeliveredAppleEvent, false);
+ }
+ 
+ // Dispatches an Apple event to the handler registered with this manager for its class and ID, in the calling

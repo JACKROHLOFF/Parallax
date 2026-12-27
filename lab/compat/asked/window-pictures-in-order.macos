@@ -1,0 +1,14 @@
+macOS Version 27.3 (Build 26C62)
+may record the screen: 1
+on the screen from below: red, green, blue
+array: red green blue -> red (255 0 0 255), 240 x 160
+array: blue green red -> blue (0 0 255 255), 240 x 160
+array: green red blue -> green (3 255 0 255), 240 x 160
+array: green blue red -> green (3 255 0 255), 240 x 160
+array: red -> red (255 0 0 255), 240 x 160
+array: red green -> red (255 0 0 255), 240 x 160
+array: green red -> green (3 255 0 255), 240 x 160
+including the green window only -> green (3 255 0 255), 240 x 160
+on screen above the green window -> blue (0 0 254 255), 40 x 40
+above it and itself -> blue (0 0 254 255), 40 x 40
+only itself and what is below, within its place -> green (0 255 0 255), 40 x 40

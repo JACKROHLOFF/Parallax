@@ -1,0 +1,129 @@
+From 68c082b7281b71b7c7dd860aad39e9cfb9e5ae80 Mon Sep 17 00:00:00 2001
+From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 02:09:18 +0000
+Subject: [PATCH] sigexc: do not take a reference to the thread port for each
+ signal
+
+sigexc_handler() and the suspend branch of sigrt_handler() called
+mach_thread_self() and did not use the result. mach_thread_self() adds a
+user reference that the caller has to release, so each signal left one
+behind, and the port name stayed in the task after the thread had ended.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../src/linux_premigration/signal/sigexc.c    |  3 -
+ darling/tests/signal-thread-port.c            | 81 +++++++++++++++++++
+ 2 files changed, 81 insertions(+), 3 deletions(-)
+ create mode 100644 darling/tests/signal-thread-port.c
+
+diff --git a/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c b/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
+index f802c1a6..ec7b1136 100644
+--- a/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
++++ b/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
+@@ -581,7 +581,6 @@ void sigrt_handler(int signum, struct linux_siginfo* info, struct linux_ucontext
+ 
+ 	kern_printf("sigexc: sigrt_handler SUSPEND\n");
+ 
+-	thread_t thread = mach_thread_self();
+ 	state_to_kernel(ctxt, &tstate, &fstate);
+ 
+ 	int ret = dserver_rpc_thread_suspended(&tstate, &fstate);
+@@ -1093,8 +1092,6 @@ void sigexc_handler(int linux_signum, struct linux_siginfo* info, struct linux_u
+ 			(unsigned long long)ctxt->uc_mcontext.gregs.sp);
+ #endif
+ 
+-	thread_t thread = mach_thread_self();
+-
+ #if defined(__x86_64__)
+ 	x86_thread_state64_t tstate;
+ 	x86_float_state64_t fstate;
+diff --git a/darling/tests/signal-thread-port.c b/darling/tests/signal-thread-port.c
+new file mode 100644
+index 00000000..ef89fa19
+--- /dev/null
++++ b/darling/tests/signal-thread-port.c
+@@ -0,0 +1,81 @@
++/* A signal must not change how many references the task has to the port of the thread that takes it.
++ *
++ * Only mach_thread_self() adds a reference, and its caller gives it back with mach_port_deallocate()
++ * (mach_init.h, mach_port_deallocate()). A reference that a signal leaves behind keeps the name of
++ * the port in the task after the thread has ended.
++ *
++ * clang -o signal-thread-port signal-thread-port.c && ./signal-thread-port
++ */
++#include <mach/mach.h>
++#include <pthread.h>
++#include <signal.h>
++#include <stdio.h>
++#include <unistd.h>
++
++#define TIMES 500
++
++static int failures;
++static volatile sig_atomic_t handled;
++static volatile int stop;
++
++static int references(mach_port_t thread)
++{
++	mach_port_urefs_t count = 0;
++	kern_return_t kr = mach_port_get_refs(mach_task_self(), thread, MACH_PORT_RIGHT_SEND, &count);
++
++	return kr == KERN_SUCCESS ? (int) count : -1;
++}
++
++static void check(const char* name, int before, int after)
++{
++	int ok = before > 0 && after == before;
++
++	printf("%s %s: %d references before, %d after\n", ok ? "PASS" : "FAIL", name, before, after);
++	failures += !ok;
++}
++
++static void handler(int signal)
++{
++	(void) signal;
++	handled++;
++}
++
++static void* spin(void* arg)
++{
++	while (!stop)
++		usleep(1000);
++	return arg;
++}
++
++int main(void)
++{
++	mach_port_t self = pthread_mach_thread_np(pthread_self());
++	int before = references(self);
++
++	signal(SIGUSR1, handler);
++	for (int i = 0; i < TIMES; i++)
++		raise(SIGUSR1);
++	check("handled signals", before, references(self));
++	if (handled != TIMES) {
++		printf("FAIL %d of %d signals were handled\n", (int) handled, TIMES);
++		failures++;
++	}
++
++	pthread_t other;
++	pthread_create(&other, NULL, spin, NULL);
++	mach_port_t port = pthread_mach_thread_np(other);
++	before = references(port);
++	for (int i = 0; i < TIMES; i++) {
++		if (thread_suspend(port) != KERN_SUCCESS || thread_resume(port) != KERN_SUCCESS) {
++			printf("FAIL the thread could not be suspended and resumed\n");
++			failures++;
++			break;
++		}
++	}
++	check("suspensions", before, references(port));
++	stop = 1;
++	pthread_join(other, NULL);
++
++	printf(failures ? "FAILED\n" : "OK\n");
++	return failures != 0;
++}
+-- 
+2.43.0
+

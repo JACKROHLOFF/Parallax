@@ -1,0 +1,20 @@
+NSNumberFormatter: a format of one part gives the negative numbers the same pattern with a minus sign before it.
+
+What broke tests/number-formatter-format.m in the joined tree: no lane's patch, but tools/clashes.patch. It joins upstream's -setFormat: (one part: no negative pattern) with our
+-negativeFormat (no negative pattern: the positive one is named). Each half is right with its own other half; together -format said "0.00;0.00;0.00".
+macOS 27.3.1 (compat/calls, -[NSNumberFormatter format] and setFormat:): "0.00;0.00;-0.00". The zero part as zero symbol (repairs/number-format-zero) stays as it is.
+
+diff --git a/src/external/foundation/src/NSNumberFormatter.m b/src/external/foundation/src/NSNumberFormatter.m
+index 21bba7e9c..5eae243d4 100644
+--- a/src/external/foundation/src/NSNumberFormatter.m
++++ b/src/external/foundation/src/NSNumberFormatter.m
+@@ -547,7 +547,8 @@ static NSNumberFormatterBehavior defaultBehavior = NSNumberFormatterBehaviorDefa
+     }
+     [self _setAttribute:@"positiveFormat" toPattern:[segments objectAtIndex:0]];
+     [self setZeroSymbol:count == 3 ? [segments objectAtIndex:1] : nil];
+-    [self _setAttribute:@"negativeFormat" toPattern:count > 1 ? [segments objectAtIndex:count - 1] : nil];
++    // from one part alone the negative numbers get the minus sign before it
++    [self _setAttribute:@"negativeFormat" toPattern:count > 1 ? [segments objectAtIndex:count - 1] : [@"-" stringByAppendingString:[segments objectAtIndex:0]]];
+ }
+ 
+ - (NSString *)negativeFormat

@@ -1,0 +1,522 @@
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+index 5ee404a9b..7cfae53b7 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+@@ -63,6 +63,7 @@
+ #import "../NSKeyValueBinding/NSTextFieldBinder.h"
+ #import <AppKit/NSTextView+Placeholder.h>
+ #import "NSUndoTextOperation.h"
++#import <objc/runtime.h>
+ #import "NSKillRing-Private.h"
+ #import <AppKit/NSPrivateConstants.h>
+ 
+@@ -135,8 +136,28 @@ NSString *const NSTouchBarItemIdentifierTextFormat =
+ - (void) _continuousSpellCheckWithInvalidatedRange: (NSRange) range;
+ - (void) _continuousSpellCheck;
+ - (void) _registerAttributesUndoForRange: (NSRange) range;
++- (void) _announceChangeInRanges: (NSArray *) ranges replacementStrings: (NSArray *) strings;
++- (void) _replaceWithoutUndoInRange: (NSRange) range withString: (id) string useTypingAttributes: (BOOL) flag;
++- (void) _registerAnnouncedChange;
+ @end
+ 
++// A change that shouldChangeTextInRange(s):replacementString(s): allowed and nothing has recorded for Undo yet: what was there before. A program that
++// changes the text storage itself says so with these methods, and -didChangeText records it; the view's own commands record theirs and drop this one.
++// While a composition of an input method goes on, it is the text from before the composition.
++@interface _NSAnnouncedTextChange : NSObject {
++  @public
++    NSMutableArray *_changes; // @[location, old text, new length or -1 for attributes only], in the order of the ranges
++    BOOL _composing;
++}
++@end
++@implementation _NSAnnouncedTextChange
++- (void) dealloc {
++    [_changes release];
++    [super dealloc];
++}
++@end
++static char announcedChangeKey, noUndoKey;
++
+ // NSTextInput.m: is it a text that a key types, and not a control character or a function key?
+ extern BOOL NSTextInputIsText(NSString *text) __attribute__((visibility("hidden")));
+ 
+@@ -1162,8 +1183,8 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     if (![self isEditable])
+         return NO;
+ 
+-    return [self _delegateChangeTextInRange: changeInRange
+-                          replacementString: replacementString];
++    return [self shouldChangeTextInRanges: [NSArray arrayWithObject: [NSValue valueWithRange: changeInRange]]
++                       replacementStrings: replacementString != nil ? [NSArray arrayWithObject: replacementString] : nil];
+ }
+ 
+ // The ranges are nil when the matching single-range method gives
+@@ -1195,11 +1216,66 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     if (![self isEditable])
+         return NO;
+ 
+-    return [self _delegateChangeTextInRanges: affectedRanges
+-                          replacementStrings: replacementStrings];
++    if (![self _delegateChangeTextInRanges: affectedRanges
++                        replacementStrings: replacementStrings])
++        return NO;
++    [self _announceChangeInRanges: affectedRanges replacementStrings: replacementStrings];
++    return YES;
++}
++
++- (void) _announceChangeInRanges: (NSArray *) ranges replacementStrings: (NSArray *) strings {
++    if (!NS_EXTRA(NSTextView, self)->_allowsUndo || NS_EXTRA(NSTextView, self)->_hasMarkedText)
++        return;
++
++    NSTextStorage *storage = NS_EXTRA(NSTextView, self)->_textStorage;
++    NSRange all = NSMakeRange(0, [storage length]);
++    _NSAnnouncedTextChange *change = [[_NSAnnouncedTextChange new] autorelease];
++    change->_changes = [NSMutableArray new];
++    for (NSUInteger i = 0; i < [ranges count]; i++) {
++        NSRange range = [[ranges objectAtIndex: i] rangeValue];
++        if (range.location > all.length || range.length > all.length - range.location)
++            return;
++        id string = i < [strings count] ? [strings objectAtIndex: i] : nil;
++        NSInteger length = [string isKindOfClass: [NSString class]] ? (NSInteger) [string length] : -1;
++        [change->_changes addObject: [NSArray arrayWithObjects: [NSNumber numberWithUnsignedInteger: range.location],
++                                                                [storage attributedSubstringFromRange: range] ?: [[NSAttributedString new] autorelease], [NSNumber numberWithInteger: length], nil]];
++    }
++    objc_setAssociatedObject(self, &announcedChangeKey, change, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++- (void) _registerAnnouncedChange {
++    _NSAnnouncedTextChange *change = [[objc_getAssociatedObject(self, &announcedChangeKey) retain] autorelease];
++    objc_setAssociatedObject(self, &announcedChangeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++    if (change == nil || !NS_EXTRA(NSTextView, self)->_allowsUndo || [self undoManager] == nil)
++        return;
++
++    NSUInteger length = [NS_EXTRA(NSTextView, self)->_textStorage length];
++    NSInteger moved = 0;
++    [self breakUndoCoalescing];
++    // The ranges are those from before the change and ascend, so each stands further on by what the ones before it added. Undoing goes from the last
++    // to the first, where the earlier ones are still in their new form: that is the place reckoned here.
++    for (NSArray *one in change->_changes) {
++        NSUInteger location = [[one objectAtIndex: 0] unsignedIntegerValue] + moved;
++        NSAttributedString *old = [one objectAtIndex: 1];
++        NSInteger added = [[one objectAtIndex: 2] integerValue];
++        if (added < 0)
++            added = [old length];
++        moved += added - (NSInteger) [old length];
++        if (location > length || (NSUInteger) added > length - location || ([old length] == 0 && added == 0))
++            continue;
++        NSUndoReplaceCharacters *replace = [[[NSUndoReplaceCharacters alloc]
++                initWithAffectedRange: NSMakeRange(location, [old length])
++                          oldContents: old
++                        layoutManager: [self layoutManager]
++                          undoManager: [self undoManager]
++                     replacementRange: NSMakeRange(location, added)] autorelease];
++        [[[self undoManager] prepareWithInvocationTarget: replace] undoRedo: NS_EXTRA(NSTextView, self)->_textStorage];
++    }
+ }
+ 
+ - (void) didChangeText {
++    if (!NS_EXTRA(NSTextView, self)->_hasMarkedText)
++        [self _registerAnnouncedChange];
+     // The placeholder comes and goes with the whole text, so all of it is drawn again.
+     if (NS_EXTRA(NSTextView, self)->_placeholderForEmptyText != nil)
+         [self setNeedsDisplay: YES];
+@@ -1441,6 +1517,17 @@ BOOL _NSFindPanelSearch(NSString *fullText, NSRange currentRange, BOOL backwards
+     }
+ }
+ 
++// "Delete" in the Edit menu: as Cut, and the clipboard keeps what it has. Test: appkit-edit-commands-undone
++- (void) delete: sender {
++    NSRange range = [self selectedRange];
++
++    if (![self isEditable] || range.length == 0 || ![self _delegateChangeTextInRange: range replacementString: @""])
++        return;
++
++    [self _replaceCharactersInRange: range withString: @""];
++    [self didChangeText];
++}
++
+ - (void) copy: sender {
+     if ([self selectedRange].length > 0) {
+         [self writeSelectionToPasteboard: [NSPasteboard generalPasteboard]
+@@ -2519,15 +2606,13 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+ }
+ 
+ // ??? unclear as to how this works, seems to only make sense to me when on
+-// whitespace should ask _delegateChangeTextInRange:replacementString: and use
+-// _replaceCharactersInRange:withString:
++// whitespace
+ - (void) transposeWords: sender {
+-    NSString *string = [NS_EXTRA(NSTextView, self)->_textStorage string];
++    NSTextStorage *storage = NS_EXTRA(NSTextView, self)->_textStorage;
++    NSString *string = [storage string];
+     NSRange range = [self selectedRange];
+-    NSUInteger nextWord, previousWord;
+-    NSString *a, *b, *space;
+ 
+-    if (range.length > 0 || range.location == [string length])
++    if (range.length > 0 || range.location >= [string length])
+         return;
+ 
+     if ([[NSCharacterSet whitespaceCharacterSet]
+@@ -2535,29 +2620,20 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+         NO)
+         return;
+ 
+-    space = [string substringWithRange: NSMakeRange(range.location, 1)];
+-    [self replaceCharactersInRange: NSMakeRange(range.location, 1)
+-                        withString: @""];
+-
+-    nextWord = [NS_EXTRA(NSTextView, self)->_textStorage nextWordFromIndex: range.location forward: YES];
+-    previousWord = [NS_EXTRA(NSTextView, self)->_textStorage nextWordFromIndex: range.location forward: NO];
++    // One change, which one Undo takes back. Test: appkit-edit-commands-undone
++    NSUInteger nextWord = [storage nextWordFromIndex: range.location + 1 forward: YES];
++    NSUInteger previousWord = [storage nextWordFromIndex: range.location forward: NO];
++    NSString *a = [string substringWithRange: NSMakeRange(previousWord, range.location - previousWord)];
++    NSString *space = [string substringWithRange: NSMakeRange(range.location, 1)];
++    NSString *b = [string substringWithRange: NSMakeRange(range.location + 1, nextWord - range.location - 1)];
++    NSRange words = NSMakeRange(previousWord, nextWord - previousWord);
++    NSString *swapped = [NSString stringWithFormat: @"%@%@%@", b, space, a];
+ 
+-    a = [string substringWithRange: NSMakeRange(previousWord,
+-                                                range.location - previousWord)];
+-    b = [string substringWithRange: NSMakeRange(range.location,
+-                                                nextWord - range.location)];
+-    [self replaceCharactersInRange: NSMakeRange(previousWord,
+-                                                nextWord - previousWord)
+-                        withString: @""];
+-
+-    [self replaceCharactersInRange: NSMakeRange(previousWord, 0) withString: b];
+-    [self replaceCharactersInRange: NSMakeRange(previousWord + [b length], 0)
+-                        withString: space];
+-    [self replaceCharactersInRange: NSMakeRange(previousWord + [b length] + 1,
+-                                                0)
+-                        withString: a];
+-
+-    [self _setAndScrollToRange: NSMakeRange(nextWord + 1, 0)];
++    if (![self _delegateChangeTextInRange: words replacementString: swapped])
++        return;
++    [self _replaceCharactersInRange: words withString: swapped];
++    [self didChangeText];
++    [self _setAndScrollToRange: NSMakeRange(nextWord, 0)];
+ }
+ 
+ - (void) complete: sender {
+@@ -2767,8 +2843,9 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+         [NS_EXTRA(NSTextView, self)->_typingAttributes release];
+         NS_EXTRA(NSTextView, self)->_typingAttributes = [reset retain];
+     }
+-    [self _replaceCharactersInRange: NSMakeRange(0, [NS_EXTRA(NSTextView, self)->_textStorage length])
+-                         withString: string];
++    [self _replaceWithoutUndoInRange: NSMakeRange(0, [NS_EXTRA(NSTextView, self)->_textStorage length])
++                          withString: string
++                 useTypingAttributes: YES];
+     // this does not didChangeText
+ }
+ 
+@@ -2916,6 +2993,7 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+ // so there is nothing to record (recording asks the storage for attributes at the start of the range, which an empty storage
+ // does not have).
+ - (void) _registerAttributesUndoForRange: (NSRange) range {
++    objc_setAssociatedObject(self, &announcedChangeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+     if (NS_EXTRA(NSTextView, self)->_allowsUndo && self.undoManager && range.length > 0) {
+         [self breakUndoCoalescing];
+ 
+@@ -2960,9 +3038,25 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+                        withString: (NSString *) string
+ {
+     [self _refuseRangeBeyondText: range in: _cmd];
+-    [self _replaceCharactersInRange: range
+-                         withString: string
+-                useTypingAttributes: NO];
++    [self _replaceWithoutUndoInRange: range
++                          withString: string
++                 useTypingAttributes: NO];
++}
++
++// A change by the program that nobody announced isn't recorded for Undo: it is no act of the person's, and one that is is announced with
++// -shouldChangeTextInRange:replacementString:. An announcement that waits for its -didChangeText stays, an unfinished composition is over.
++// Test: appkit-text-the-program-sets.m
++- (void) _replaceWithoutUndoInRange: (NSRange) range withString: (id) string useTypingAttributes: (BOOL) flag {
++    _NSAnnouncedTextChange *change = [[objc_getAssociatedObject(self, &announcedChangeKey) retain] autorelease];
++
++    [self breakUndoCoalescing];
++    objc_setAssociatedObject(self, &noUndoKey, self, OBJC_ASSOCIATION_ASSIGN);
++    @try {
++        [self _replaceCharactersInRange: range withString: string useTypingAttributes: flag];
++    } @finally {
++        objc_setAssociatedObject(self, &noUndoKey, nil, OBJC_ASSOCIATION_ASSIGN);
++    }
++    objc_setAssociatedObject(self, &announcedChangeKey, change != nil && change->_composing ? nil : change, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+ }
+ 
+ // Replace characters with undo support (and with coalescing typing events if
+@@ -3000,7 +3094,17 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+         NS_EXTRA(NSTextView, self)->_firstResponderButNotEditingYet = NO;
+     }
+ 
+-    if (NS_EXTRA(NSTextView, self)->_allowsUndo) {
++    // What the view records itself needs no announcement, but the end of a composition: that is recorded with the text from before it.
++    _NSAnnouncedTextChange *announced = objc_getAssociatedObject(self, &announcedChangeKey);
++    BOOL composed = announced != nil && announced->_composing;
++    if (composed) {
++        NSArray *one = [announced->_changes objectAtIndex: 0];
++        [announced->_changes replaceObjectAtIndex: 0 withObject: [NSArray arrayWithObjects: [one objectAtIndex: 0], [one objectAtIndex: 1],
++                                                                                            [NSNumber numberWithInteger: [string length]], nil]];
++    } else {
++        objc_setAssociatedObject(self, &announcedChangeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++    }
++    if (NS_EXTRA(NSTextView, self)->_allowsUndo && !composed && objc_getAssociatedObject(self, &noUndoKey) == nil) {
+         if (NS_EXTRA(NSTextView, self)->_processingKeyEvent && allowsTypingCoalescing) {
+             if (NS_EXTRA(NSTextView, self)->_undoTyping) {
+                 // Try first to coaelesce with current undo typing object
+@@ -3131,9 +3235,9 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+                         replacementString: [astring string]])
+         return;
+ 
+-    [self _replaceCharactersInRange: range
+-                         withString: astring
+-                useTypingAttributes: NO];
++    [self _replaceWithoutUndoInRange: range
++                          withString: astring
++                 useTypingAttributes: NO];
+     [self setSelectedRange: NSMakeRange(range.location + [astring length], 0)];
+ }
+ 
+@@ -3147,9 +3251,9 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+                         replacementString: [astring string]])
+         return;
+ 
+-    [self _replaceCharactersInRange: range
+-                         withString: astring
+-                useTypingAttributes: NO];
++    [self _replaceWithoutUndoInRange: range
++                          withString: astring
++                 useTypingAttributes: NO];
+     [self setSelectedRange: NSMakeRange(range.location + [astring length], 0)];
+ }
+ 
+@@ -3805,6 +3909,14 @@ typedef NS_ENUM(NSInteger, NSTextViewKillKind) {
+     if (![self shouldChangeTextInRange: target replacementString: plain])
+         return;
+ 
++    _NSAnnouncedTextChange *announced = objc_getAssociatedObject(self, &announcedChangeKey);
++    if (announced != nil && [announced->_changes count] == 1) {
++        NSArray *one = [announced->_changes objectAtIndex: 0];
++        announced->_composing = YES;
++        [announced->_changes replaceObjectAtIndex: 0 withObject: [NSArray arrayWithObjects: [one objectAtIndex: 0], [one objectAtIndex: 1],
++                                                                                            [NSNumber numberWithInteger: [plain length]], nil]];
++    }
++
+     NS_EXTRA(NSTextView, self)->_updatingMarkedText = YES;
+     [self _clearMarkedText];
+ 
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.h b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.h
+index 2b57542fc..1cce526d9 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.h
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.h
+@@ -99,6 +99,12 @@
+                layoutManager: (NSLayoutManager *) layoutManager
+                  undoManager: (NSUndoManager *) undoManager
+             replacementRange: (NSRange) replacementRange;
++// For a change that was made already: the text that was there is given.
++- (id) initWithAffectedRange: (NSRange) affectedRange
++                 oldContents: (NSAttributedString *) contents
++               layoutManager: (NSLayoutManager *) layoutManager
++                 undoManager: (NSUndoManager *) undoManager
++            replacementRange: (NSRange) replacementRange;
+ - (void) dealloc;
+ - (void) undoRedo: (NSTextStorage *) textStorage;
+ 
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m
+index 4899ce4a7..246929685 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSUndoTextOperation.m
+@@ -306,6 +306,21 @@
+     return self;
+ }
+ 
++- (id) initWithAffectedRange: (NSRange) affectedRange
++                 oldContents: (NSAttributedString *) contents
++               layoutManager: (NSLayoutManager *) layoutManager
++                 undoManager: (NSUndoManager *) undoManager
++            replacementRange: (NSRange) replacementRange
++{
++    if ((self = [super initWithAffectedRange: affectedRange
++                               layoutManager: layoutManager
++                                 undoManager: undoManager])) {
++        _replacementRange = replacementRange;
++        _attributedString = [contents copy];
++    }
++    return self;
++}
++
+ - (void) dealloc {
+     [_attributedString release];
+ 
+diff --git a/src/external/cocotron/tests/appkit-edit-type-and-undo.m b/src/external/cocotron/tests/appkit-edit-type-and-undo.m
+new file mode 100644
+index 000000000..931196891
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-edit-type-and-undo.m
+@@ -0,0 +1,77 @@
++// edit-type-and-undo.m: a person types, makes mistakes and takes them back. Judged is the text that is left, never whether a call succeeded. Keys go through the window as real key events, Undo through the menu's action.
++//   clang -o t edit-type-and-undo.m -framework Cocoa && ./t
++// ---- person.h
++// person.h: a person at the desk: a window, keys and mouse as real events through NSApplication, menu commands through the responder chain. Nothing here calls a view's own methods to do the work, so what passes would have worked by hand.
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++#import <Cocoa/Cocoa.h>
++static inline void is(const char *name, NSString *got, NSString *want) { expect(got == want || [got isEqual: want], name, "got \"%s\", expected \"%s\"", [[got stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String] ?: "nil", [[want stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String]); }
++@interface Desk : NSObject <NSWindowDelegate> { @public NSWindow *window; NSUndoManager *undo; NSTextView *text; }
+++ (Desk *) desk; - (NSTextView *) textWithUndo: (BOOL) yes; - (void) begin: (NSString *) s; - (void) type: (NSString *) s; - (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags;
++- (BOOL) menu: (SEL) action; - (void) undoAll; - (void) redoAll; - (void) rest; - (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags; - (void) drag: (NSPoint) from to: (NSPoint) to; - (NSPoint) placeOf: (NSUInteger) character;
++@end
++@implementation Desk
+++ (Desk *) desk {
++  Desk *d = [Desk new]; [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; d->undo = [NSUndoManager new];
++  d->window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 200, 500, 300) styleMask: NSTitledWindowMask | NSResizableWindowMask backing: NSBackingStoreBuffered defer: NO]; [d->window setReleasedWhenClosed: NO]; [d->window setDelegate: d]; [d->window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [d rest]; return d;
++}
++- (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) w { return undo; }
++- (NSTextView *) textWithUndo: (BOOL) yes { NSScrollView *s = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 500, 300)]; text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 480, 300)]; [text setAllowsUndo: yes]; [text setRichText: NO]; [text setFont: [NSFont fontWithName: @"Helvetica" size: 14]]; [s setDocumentView: text]; [[window contentView] addSubview: s]; [window makeFirstResponder: text]; [self rest]; return text; }
++- (void) rest { for (int i = 0; i < 50; i++) { NSEvent *e = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: [NSDate dateWithTimeIntervalSinceNow: i ? 0 : 0.005] inMode: NSDefaultRunLoopMode dequeue: YES]; if (!e) break; [NSApp sendEvent: e]; } }
++- (void) begin: (NSString *) s { [text setString: s]; [self rest]; [undo removeAllActions]; [text setSelectedRange: NSMakeRange([s length], 0)]; }
++- (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags {
++  for (int up = 0; up < 2; up++) [NSApp postEvent: [NSEvent keyEventWithType: up ? NSKeyUp : NSKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code] atStart: NO]; [self rest];
++}
++- (void) type: (NSString *) s { [s enumerateSubstringsInRange: NSMakeRange(0, [s length]) options: NSStringEnumerationByComposedCharacterSequences usingBlock: ^(NSString *c, NSRange r, NSRange e, BOOL *stop) { [self key: 0 text: c with: 0]; }]; }
++// As a menu item does: it finds who answers, asks whether it may, and does nothing when it is grey. The window answers undo: and redo:.
++- (BOOL) menu: (SEL) action { NSMenuItem *m = [[[NSMenuItem alloc] initWithTitle: @"-" action: action keyEquivalent: @""] autorelease]; id who = [NSApp targetForAction: action to: nil from: m]; BOOL y = who && !([who respondsToSelector: @selector(validateMenuItem:)] && ![who validateMenuItem: m]) && !([who respondsToSelector: @selector(validateUserInterfaceItem:)] && ![who respondsToSelector: @selector(validateMenuItem:)] && ![who validateUserInterfaceItem: m]); if (y) y = [NSApp sendAction: action to: who from: m]; [self rest]; return y; }
++- (void) undoAll { for (int i = 0; i < 30 && [undo canUndo]; i++) [self menu: @selector(undo:)]; }
++- (void) redoAll { for (int i = 0; i < 30 && [undo canRedo]; i++) [self menu: @selector(redo:)]; }
++- (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags { [NSApp postEvent: [NSEvent mouseEventWithType: type location: p modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil eventNumber: 0 clickCount: n pressure: type == NSLeftMouseUp ? 0 : 1] atStart: NO]; }
++- (void) drag: (NSPoint) from to: (NSPoint) to { [self mouse: NSLeftMouseDown at: from clicks: 1 with: 0]; for (int i = 1; i <= 8; i++) [self mouse: NSLeftMouseDragged at: NSMakePoint(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8) clicks: 1 with: 0]; [self mouse: NSLeftMouseUp at: to clicks: 1 with: 0]; [self rest]; }
++- (NSPoint) placeOf: (NSUInteger) character { // in the window, the left edge of a character, at half its height
++  NSLayoutManager *l = [text layoutManager]; NSUInteger g = [l glyphIndexForCharacterAtIndex: character]; NSRect line = [l lineFragmentRectForGlyphAtIndex: g effectiveRange: NULL]; NSPoint p = [l locationForGlyphAtIndex: g], o = [text textContainerOrigin]; return [text convertPoint: NSMakePoint(o.x + NSMinX(line) + p.x, o.y + NSMidY(line)) toView: nil];
++}
++@end
++// ----
++int main(void) { @autoreleasepool {
++  Desk *d = [Desk desk]; NSTextView *t = [d textWithUndo: YES];
++#define IS(what, want) is(what, [t string], want)
++  [d begin: @""]; [d type: @"Hello world"]; IS("typing", @"Hello world");
++  [d menu: @selector(undo:)]; expect([[t string] length] < 11, "undo takes something away", "still %s", [[t string] UTF8String]); [d menu: @selector(redo:)]; IS("redo brings it back", @"Hello world");
++  [d begin: @"The first line.\nThe second line.\n"]; [t setSelectedRange: NSMakeRange(4, 0)]; [d type: @"very "]; IS("typing in the middle", @"The very first line.\nThe second line.\n"); [d undoAll]; IS("undone, the text that was there is all there", @"The first line.\nThe second line.\n"); [d redoAll]; IS("and redone", @"The very first line.\nThe second line.\n");
++  [d begin: @"one two three"]; [t setSelectedRange: NSMakeRange(4, 3)]; [d type: @"2"]; IS("typing over a selection", @"one 2 three"); [d undoAll]; IS("undone, the selection's words are back", @"one two three");
++  [d begin: @"one two three"]; [t setSelectedRange: NSMakeRange(8, 0)]; [d key: 51 text: @"\x7f" with: 0]; [d key: 51 text: @"\x7f" with: 0]; [d key: 51 text: @"\x7f" with: 0]; IS("three times backspace", @"one tthree"); [d undoAll]; IS("undone", @"one two three");
++  [d begin: @"abc"]; [t setSelectedRange: NSMakeRange(3, 0)]; [d type: @"d"]; [t setSelectedRange: NSMakeRange(0, 0)]; [d type: @"X"]; IS("two places", @"Xabcd"); [d menu: @selector(undo:)]; IS("the last place first", @"abcd"); [d menu: @selector(undo:)]; IS("then the first", @"abc"); [d menu: @selector(redo:)]; [d menu: @selector(redo:)]; IS("both again", @"Xabcd");
++  [d begin: @"keep this"]; [t setSelectedRange: NSMakeRange(5, 4)]; [d menu: @selector(cut:)]; IS("cut", @"keep "); [d menu: @selector(paste:)]; [d menu: @selector(paste:)]; IS("pasted twice", @"keep thisthis"); [d undoAll]; IS("cut and paste undone", @"keep this");
++  [d begin: @"a\nb"]; [t setSelectedRange: NSMakeRange(1, 0)]; [d key: 36 text: @"\r" with: 0]; [d type: @"new"]; IS("return and a word", @"a\nnew\nb"); [d undoAll]; IS("undone too", @"a\nb");
++  [d begin: @"start"]; [t selectAll: nil]; [d type: @"x"]; [d menu: @selector(undo:)]; IS("everything replaced by a slip, taken back", @"start"); is("and selected again", NSStringFromRange([t selectedRange]), @"{0, 5}");
++  // a word made by an input method, which only the program that has the text can stand in for: marked text, one step an event, then the word
++#define MARK(s) [t setMarkedText: s selectedRange: NSMakeRange([s length], 0) replacementRange: NSMakeRange(NSNotFound, 0)]; [d rest]
++  [d begin: @"ab"]; [t setSelectedRange: NSMakeRange(1, 0)]; MARK(@"n"); MARK(@"ni"); [t insertText: @"\u4F60" replacementRange: NSMakeRange(NSNotFound, 0)]; [d rest]; IS("a composed word", @"a\u4F60b"); [d undoAll]; IS("undone with nothing of the composition left", @"ab");
++  [d begin: @"a old b"]; [t setSelectedRange: NSMakeRange(2, 3)]; MARK(@"ni"); [t insertText: @"\u4F60" replacementRange: NSMakeRange(NSNotFound, 0)]; [d rest]; [d undoAll]; IS("a composition over a selection undone", @"a old b");
++} return finish(); }
+diff --git a/src/external/cocotron/tests/appkit-text-the-program-sets.m b/src/external/cocotron/tests/appkit-text-the-program-sets.m
+new file mode 100644
+index 000000000..d4f1d3304
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-text-the-program-sets.m
+@@ -0,0 +1,79 @@
++// text-the-program-sets.m: a program puts text in a view (opening a file, showing the next note, "revert"). That is no act of the person's: Undo must not take it out, and the document must not count as changed.
++//   clang -o t text-the-program-sets.m -framework Cocoa && ./t
++// ---- person.h
++// person.h: a person at the desk: a window, keys and mouse as real events through NSApplication, menu commands through the responder chain. Nothing here calls a view's own methods to do the work, so what passes would have worked by hand.
++// ---- check.h
++// check.h: how every test here speaks. "ok NAME" or "FAIL NAME: got ..., expected ..." a line, "note ..." for what is only told; the program ends with 0 if nothing failed, else 1.
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <unistd.h>
++static int failed;
++static inline void expect(int good, const char *name, const char *format, ...) {
++  if (good) { printf("ok %s\n", name); fflush(stdout); return; }
++  va_list a; va_start(a, format); printf("FAIL %s: ", name); vprintf(format, a); va_end(a); printf("\n"); fflush(stdout); failed++;
++}
++static inline int finish(void) { printf(failed ? "FAILED %d\n" : "passed\n", failed); return failed != 0; }
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++static inline NSString *scratch(void) { // a folder of this run's own
++  static NSString *folder; if (folder) return folder;
++  char t[] = "/tmp/fmf-XXXXXX"; if (!mkdtemp(t)) { perror("mkdtemp"); exit(2); }
++  return folder = [[NSString stringWithUTF8String: t] retain];
++}
++static inline BOOL waitFor(NSTimeInterval seconds, BOOL (^over)(void)) { // turns the run loop until it is over
++  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: seconds];
++  while (!over() && [end timeIntervalSinceNow] > 0) @autoreleasepool { [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]]; }
++  return over();
++}
++#endif
++// ----
++#import <Cocoa/Cocoa.h>
++static inline void is(const char *name, NSString *got, NSString *want) { expect(got == want || [got isEqual: want], name, "got \"%s\", expected \"%s\"", [[got stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String] ?: "nil", [[want stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String]); }
++@interface Desk : NSObject <NSWindowDelegate> { @public NSWindow *window; NSUndoManager *undo; NSTextView *text; }
+++ (Desk *) desk; - (NSTextView *) textWithUndo: (BOOL) yes; - (void) begin: (NSString *) s; - (void) type: (NSString *) s; - (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags;
++- (BOOL) menu: (SEL) action; - (void) undoAll; - (void) redoAll; - (void) rest; - (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags; - (void) drag: (NSPoint) from to: (NSPoint) to; - (NSPoint) placeOf: (NSUInteger) character;
++@end
++@implementation Desk
+++ (Desk *) desk {
++  Desk *d = [Desk new]; [NSApplication sharedApplication]; [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; d->undo = [NSUndoManager new];
++  d->window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 200, 500, 300) styleMask: NSTitledWindowMask | NSResizableWindowMask backing: NSBackingStoreBuffered defer: NO]; [d->window setReleasedWhenClosed: NO]; [d->window setDelegate: d]; [d->window makeKeyAndOrderFront: nil]; [NSApp activateIgnoringOtherApps: YES]; [d rest]; return d;
++}
++- (NSUndoManager *) windowWillReturnUndoManager: (NSWindow *) w { return undo; }
++- (NSTextView *) textWithUndo: (BOOL) yes { NSScrollView *s = [[NSScrollView alloc] initWithFrame: NSMakeRect(0, 0, 500, 300)]; text = [[NSTextView alloc] initWithFrame: NSMakeRect(0, 0, 480, 300)]; [text setAllowsUndo: yes]; [text setRichText: NO]; [text setFont: [NSFont fontWithName: @"Helvetica" size: 14]]; [s setDocumentView: text]; [[window contentView] addSubview: s]; [window makeFirstResponder: text]; [self rest]; return text; }
++- (void) rest { for (int i = 0; i < 50; i++) { NSEvent *e = [NSApp nextEventMatchingMask: NSAnyEventMask untilDate: [NSDate dateWithTimeIntervalSinceNow: i ? 0 : 0.005] inMode: NSDefaultRunLoopMode dequeue: YES]; if (!e) break; [NSApp sendEvent: e]; } }
++- (void) begin: (NSString *) s { [text setString: s]; [self rest]; [undo removeAllActions]; [text setSelectedRange: NSMakeRange([s length], 0)]; }
++- (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags {
++  for (int up = 0; up < 2; up++) [NSApp postEvent: [NSEvent keyEventWithType: up ? NSKeyUp : NSKeyDown location: NSZeroPoint modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil characters: s charactersIgnoringModifiers: s isARepeat: NO keyCode: code] atStart: NO]; [self rest];
++}
++- (void) type: (NSString *) s { [s enumerateSubstringsInRange: NSMakeRange(0, [s length]) options: NSStringEnumerationByComposedCharacterSequences usingBlock: ^(NSString *c, NSRange r, NSRange e, BOOL *stop) { [self key: 0 text: c with: 0]; }]; }
++// As a menu item does: it finds who answers, asks whether it may, and does nothing when it is grey. The window answers undo: and redo:.
++- (BOOL) menu: (SEL) action { NSMenuItem *m = [[[NSMenuItem alloc] initWithTitle: @"-" action: action keyEquivalent: @""] autorelease]; id who = [NSApp targetForAction: action to: nil from: m]; BOOL y = who && !([who respondsToSelector: @selector(validateMenuItem:)] && ![who validateMenuItem: m]) && !([who respondsToSelector: @selector(validateUserInterfaceItem:)] && ![who respondsToSelector: @selector(validateMenuItem:)] && ![who validateUserInterfaceItem: m]); if (y) y = [NSApp sendAction: action to: who from: m]; [self rest]; return y; }
++- (void) undoAll { for (int i = 0; i < 30 && [undo canUndo]; i++) [self menu: @selector(undo:)]; }
++- (void) redoAll { for (int i = 0; i < 30 && [undo canRedo]; i++) [self menu: @selector(redo:)]; }
++- (void) mouse: (NSEventType) type at: (NSPoint) p clicks: (int) n with: (NSUInteger) flags { [NSApp postEvent: [NSEvent mouseEventWithType: type location: p modifierFlags: flags timestamp: [[NSProcessInfo processInfo] systemUptime] windowNumber: [window windowNumber] context: nil eventNumber: 0 clickCount: n pressure: type == NSLeftMouseUp ? 0 : 1] atStart: NO]; }
++- (void) drag: (NSPoint) from to: (NSPoint) to { [self mouse: NSLeftMouseDown at: from clicks: 1 with: 0]; for (int i = 1; i <= 8; i++) [self mouse: NSLeftMouseDragged at: NSMakePoint(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8) clicks: 1 with: 0]; [self mouse: NSLeftMouseUp at: to clicks: 1 with: 0]; [self rest]; }
++- (NSPoint) placeOf: (NSUInteger) character { // in the window, the left edge of a character, at half its height
++  NSLayoutManager *l = [text layoutManager]; NSUInteger g = [l glyphIndexForCharacterAtIndex: character]; NSRect line = [l lineFragmentRectForGlyphAtIndex: g effectiveRange: NULL]; NSPoint p = [l locationForGlyphAtIndex: g], o = [text textContainerOrigin]; return [text convertPoint: NSMakePoint(o.x + NSMinX(line) + p.x, o.y + NSMidY(line)) toView: nil];
++}
++@end
++// ----
++@interface Paper : NSDocument @end
++@implementation Paper
++- (NSData *) dataOfType: (NSString *) t error: (NSError **) e { return [NSData data]; } - (BOOL) readFromData: (NSData *) d ofType: (NSString *) t error: (NSError **) e { return YES; } - (void) makeWindowControllers { }
++@end
++int main(void) { @autoreleasepool {
++  Desk *d = [Desk desk]; NSTextView *t = [d textWithUndo: YES]; NSUndoManager *u = [t undoManager];
++  // CONTROL: what the person types can be undone
++  [d begin: @""]; [d rest]; [u removeAllActions]; [d type: @"ab"]; expect([u canUndo], "CONTROL typing can be undone", "no"); [d undoAll]; is("CONTROL and is", [t string], @"");
++  [u removeAllActions]; [t setString: @"the opened file"]; [d rest]; expect(![u canUndo], "setString: leaves nothing to undo", "Undo is offered"); [d menu: @selector(undo:)]; is("Undo after opening leaves the text", [t string], @"the opened file");
++  [t setString: @"the opened file"]; [d rest]; [u removeAllActions]; [t replaceCharactersInRange: NSMakeRange(0, 3) withString: @"an"]; [d rest]; expect(![u canUndo], "replaceCharactersInRange:withString: leaves nothing to undo", "Undo is offered");
++  [t setString: @"one"]; [d rest]; [u removeAllActions]; [t replaceCharactersInRange: NSMakeRange(0, 1) withRTF: [@"{\\rtf1 x}" dataUsingEncoding: NSUTF8StringEncoding]]; [d rest]; expect(![u canUndo], "replaceCharactersInRange:withRTF: neither", "Undo is offered");
++  [t setString: @"one"]; [d rest]; [u removeAllActions]; [[t textStorage] replaceCharactersInRange: NSMakeRange(0, 1) withString: @"x"]; [d rest]; expect(![u canUndo], "CONTROL nor a change of the storage", "Undo is offered");
++  [t setString: @"file"]; [d rest]; [u removeAllActions]; [t setSelectedRange: NSMakeRange(4, 0)]; [d type: @"s!"]; [d undoAll]; is("typing after it, undone, gives the file again", [t string], @"file"); [d redoAll]; is("and redone", [t string], @"files!");
++  // the other half: a command of the program's own ("sort lines", "comment out") asks shouldChangeTextInRange:, changes the storage and says didChangeText. That one the person can undo.
++  [t setString: @"b\na"]; [d rest]; [u removeAllActions]; if ([t shouldChangeTextInRange: NSMakeRange(0, 3) replacementString: @"a\nb"]) { [[t textStorage] replaceCharactersInRange: NSMakeRange(0, 3) withString: @"a\nb"]; [t didChangeText]; } [d rest]; expect([u canUndo], "an announced change can be undone", "Undo is grey"); [d undoAll]; is("and is", [t string], @"b\na"); [d redoAll]; is("and redone", [t string], @"a\nb");
++  NSArray *two = @[[NSValue valueWithRange: NSMakeRange(0, 1)], [NSValue valueWithRange: NSMakeRange(4, 1)]]; [t setString: @"a b a"]; [d rest]; [u removeAllActions]; if ([t shouldChangeTextInRanges: two replacementStrings: @[@"long", @""]]) { NSTextStorage *s = [t textStorage]; [s beginEditing]; [s replaceCharactersInRange: NSMakeRange(4, 1) withString: @""]; [s replaceCharactersInRange: NSMakeRange(0, 1) withString: @"long"]; [s endEditing]; [t didChangeText]; } [d rest]; [d undoAll]; is("a change in two places at once, undone", [t string], @"a b a"); [d redoAll]; is("and redone", [t string], @"long b ");
++  Paper *p = [Paper new]; [p setUndoManager: u]; [u removeAllActions]; [t setString: @"loaded"]; [d rest]; expect(![p isDocumentEdited], "a document just loaded isn't changed", "it is, so closing asks to save");
++  [u removeAllActions]; [p updateChangeCount: NSChangeCleared]; [t setSelectedRange: NSMakeRange(6, 0)]; [d type: @"."]; expect([p isDocumentEdited], "CONTROL typing changes it", "not");
++} return finish(); }

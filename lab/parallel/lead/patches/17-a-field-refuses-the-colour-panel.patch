@@ -1,0 +1,82 @@
+The editor of a text field takes font and colour from the panels only if the field allows it (allowsEditingTextAttributes), and changeColor: heeds what a text view allows.
+A field of the Color panel itself answered the panel's changeColor:, the panel took that for a new choice and told again, without end: jandi-statusbar and ToolReleases ended by their stack. Evidence: Apple's documentation of allowsEditingTextAttributes and rangeForUserCharacterAttributeChange; the circle was read from the stacks of both ends.
+Found by hand after the machine had named the place; no repair loop took part.
+
+diff --git a/src/external/cocotron/AppKit/NSCell.m b/src/external/cocotron/AppKit/NSCell.m
+index 708dc0a..b2d3e82 100644
+--- a/src/external/cocotron/AppKit/NSCell.m
++++ b/src/external/cocotron/AppKit/NSCell.m
+@@ -1562,6 +1562,10 @@ static BOOL bindingValueIsTrue(id value) {
+         strValue = [self stringValue];
+     }
+     [editor setRichText: NS_EXTRA(NSCell, self)->_isRichText];
++    // Apple's documentation of allowsEditingTextAttributes: without it the user can't change font or colour of the field's text, so the Font and the Color panel don't
++    // reach it. Otherwise a field of the Color panel itself answers the panel's changeColor:, which the panel takes for a new choice, without end.
++    // Test: tests/appkit-field-editor-color-panel.m
++    [editor setUsesFontPanel: [self allowsEditingTextAttributes]];
+     [editor setString: strValue];
+     [editor setFont: [self font]];
+     [editor setAlignment: [self alignment]];
+diff --git a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextViewCommands.m b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextViewCommands.m
+index 4175db8..5da0c9a 100644
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextViewCommands.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextViewCommands.m
+@@ -277,7 +277,7 @@ static id _NSTextViewToggleOutline(id old, NSFont *font, void *context) {
+ // panel); a plain text view takes the colour for all its text.
+ - (void) changeColor: (id) sender {
+     NSColor *color = [sender color];
+-    if (color == nil)
++    if (color == nil || [self rangesForUserCharacterAttributeChange] == nil)
+         return;
+     [self _changeCharacterAttribute: NSForegroundColorAttributeName with: _NSTextViewChangeToValue context: color];
+     if (![self isRichText] && [self isEditable])
+diff --git a/src/external/cocotron/tests/appkit-field-editor-color-panel.m b/src/external/cocotron/tests/appkit-field-editor-color-panel.m
+new file mode 100644
+index 0000000..6a54bc6
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-field-editor-color-panel.m
+@@ -0,0 +1,44 @@
++// Copyright (C) 2026 Darling Developers
++//
++// Apple's documentation of allowsEditingTextAttributes: only with it can the user change font and colour of a field's text. So changeColor: from the Color panel leaves
++// the editor of any other field alone; a field of the panel itself answered it, which the panel took for a new choice, and so on without end.
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++@interface Sender : NSObject
++@end
++@implementation Sender
++- (NSColor *) color { return [NSColor redColor]; }
++@end
++
++static NSColor *colourAfter(BOOL allows) {
++    NSWindow *window = [[[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 200, 100) styleMask: NSTitledWindowMask backing: NSBackingStoreBuffered defer: NO] autorelease];
++    NSTextField *field = [[[NSTextField alloc] initWithFrame: NSMakeRect(10, 10, 150, 24)] autorelease];
++    [window setReleasedWhenClosed: NO];
++    [field setAllowsEditingTextAttributes: allows];
++    [field setStringValue: @"text"];
++    [[window contentView] addSubview: field];
++    [window makeKeyAndOrderFront: nil];
++    [window makeFirstResponder: field];
++    NSTextView *editor = (NSTextView *) [field currentEditor];
++    EXPECT([editor isKindOfClass: [NSTextView class]]);
++    EXPECT([editor usesFontPanel] == allows);
++    [editor setSelectedRange: NSMakeRange(0, 4)];
++    [editor changeColor: [[[Sender alloc] init] autorelease]];
++    NSColor *now = [[editor textStorage] attribute: NSForegroundColorAttributeName atIndex: 0 effectiveRange: NULL];
++    [window orderOut: nil];
++    return now;
++}
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        EXPECT(![colourAfter(NO) isEqual: [NSColor redColor]]);
++        EXPECT([colourAfter(YES) isEqual: [NSColor redColor]]);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}

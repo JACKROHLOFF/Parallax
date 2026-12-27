@@ -1,0 +1,110 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 02:37:39 +0000
+Subject: [PATCH 2/2] CoreText: text without a font is set in Helvetica 12
+
+---
+ CoreText/CTLine.m             | 35 ++++++++++++++++++++---------------
+ tests/coretext-default-font.m | 31 +++++++++++++++++++++++++++++++
+ 2 files changed, 51 insertions(+), 15 deletions(-)
+ create mode 100644 tests/coretext-default-font.m
+
+diff --git a/CoreText/CTLine.m b/CoreText/CTLine.m
+index e666af15..3902c7ac 100644
+--- a/CoreText/CTLine.m
++++ b/CoreText/CTLine.m
+@@ -1,3 +1,4 @@
++#include <dispatch/dispatch.h>
+ #import <CoreText/CTLine.h>
+ #import <CoreText/CTRun.h>
+ #import <CoreText/CTStringAttributes.h>
+@@ -162,16 +163,30 @@ static bool separatorTakesOwnRunWithoutGlyph(UniChar character)
+     return (character == 0x2028 || character == 0x2029) && lineSeparatorsHaveMojaveMetrics();
+ }
+ 
++// Text that names no font is in Helvetica 12: https://developer.apple.com/documentation/coretext/kctfontattributename
++// ("The value associated with this attribute must be a CTFont object. Default is Helvetica 12.") Test: tests/coretext-default-font.m
++static CTFontRef fontForAttributes(CFDictionaryRef attributes)
++{
++    CTFontRef font = attributes ? (CTFontRef)CFDictionaryGetValue(attributes, kCTFontAttributeName) : NULL;
++    if (font == NULL && attributes != NULL)
++        font = (CTFontRef)CFDictionaryGetValue(attributes, CFSTR("NSFontAttributeName"));
++    if (font == NULL) {
++        static CTFontRef standard;
++        static dispatch_once_t once;
++        dispatch_once(&once, ^{
++            standard = CTFontCreateWithName(CFSTR("Helvetica"), 12, NULL);
++        });
++        font = standard;
++    }
++    return font;
++}
++
+ static CFDictionaryRef createRun(CFAttributedStringRef attributedString,
+                                  CFRange range, CGFloat *linePosition)
+ {
+     CFDictionaryRef attributes = CFAttributedStringGetAttributes(
+             attributedString, range.location, NULL);
+-    CTFontRef font = (CTFontRef)CFDictionaryGetValue(attributes,
+-                                                     kCTFontAttributeName);
+-    if (font == NULL)
+-        font = (CTFontRef)CFDictionaryGetValue(attributes,
+-                                               CFSTR("NSFontAttributeName"));
++    CTFontRef font = fontForAttributes(attributes);
+     if (font == NULL || range.length <= 0)
+         return NULL;
+ 
+@@ -310,16 +325,6 @@ static CFDictionaryRef createRun(CFAttributedStringRef attributedString,
+     return run;
+ }
+ 
+-static CTFontRef fontForAttributes(CFDictionaryRef attributes)
+-{
+-    CTFontRef font = (CTFontRef)CFDictionaryGetValue(attributes,
+-                                                     kCTFontAttributeName);
+-    if (font == NULL)
+-        font = (CTFontRef)CFDictionaryGetValue(attributes,
+-                                               CFSTR("NSFontAttributeName"));
+-    return font;
+-}
+-
+ enum {
+     kRunFlagNone = 0,
+     kRunFlagCluster = 1,   // a composed character sequence the font lacks a glyph for: a cluster run with a fallback font
+diff --git a/tests/coretext-default-font.m b/tests/coretext-default-font.m
+new file mode 100644
+index 00000000..092acf8b
+--- /dev/null
++++ b/tests/coretext-default-font.m
+@@ -0,0 +1,31 @@
++// CFLAGS: -framework Foundation -framework CoreText -framework CoreGraphics
++// Text without a font attribute is laid out in Helvetica 12, as documented for kCTFontAttributeName.
++#import <CoreText/CoreText.h>
++#import <Foundation/Foundation.h>
++#include <math.h>
++#include <stdio.h>
++
++int main(void) {
++    NSAutoreleasePool *pool = [NSAutoreleasePool new];
++    int failures = 0;
++#define CHECK(c, what) do { if (c) printf("ok: %s\n", what); else { printf("FAIL %d: %s\n", __LINE__, what); failures++; } } while (0)
++    CTFontRef helvetica = CTFontCreateWithName(CFSTR("Helvetica"), 12, NULL);
++    NSAttributedString *plain = [[[NSAttributedString alloc] initWithString: @"Plain text"] autorelease];
++    NSAttributedString *named = [[[NSAttributedString alloc] initWithString: @"Plain text" attributes: @{(id) kCTFontAttributeName: (id) helvetica}] autorelease];
++    CTLineRef one = CTLineCreateWithAttributedString((CFAttributedStringRef) plain), two = CTLineCreateWithAttributedString((CFAttributedStringRef) named);
++    CHECK(one != NULL && two != NULL, "a line");
++    double width = one ? CTLineGetTypographicBounds(one, NULL, NULL, NULL) : 0, expected = two ? CTLineGetTypographicBounds(two, NULL, NULL, NULL) : -1;
++    printf("%g %g\n", width, expected);
++    CHECK(width > 40 && fabs(width - expected) < 1e-6, "as wide as in Helvetica 12");
++    NSMutableAttributedString *half = [[plain mutableCopy] autorelease];
++    [half addAttribute: (id) kCTFontAttributeName value: (id) helvetica range: NSMakeRange(0, 5)];
++    CTLineRef three = CTLineCreateWithAttributedString((CFAttributedStringRef) half);
++    CHECK(three && fabs(CTLineGetTypographicBounds(three, NULL, NULL, NULL) - expected) < 0.5, "a font for half of it");
++    CTFramesetterRef setter = CTFramesetterCreateWithAttributedString((CFAttributedStringRef) plain);
++    CHECK(setter != NULL, "a framesetter");
++    CGSize size = CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRangeMake(0, 0), NULL, CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX), NULL);
++    CHECK(fabs(size.width - expected) < 1 && size.height > 10 && size.height < 20, "and its size");
++    printf(failures ? "%d FAILED\n" : "PASS\n", failures);
++    [pool release];
++    return failures != 0;
++}

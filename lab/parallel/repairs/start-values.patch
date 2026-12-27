@@ -1,0 +1,325 @@
+Start values and empty answers, as macOS 27.3.1 gives them (compat/calls). Found, written and tried by
+parallel/bare/repair.py, then read: changes that only fitted the recorded situation were taken out. 104 more of AppKit's
+and Foundation's recorded answers are right. A table's metrics go by the age of the app: macOS 10.14.4 gave the older ones.
+NSTextView's three switches (grammar, quotes, dashes) follow a setting of the user on macOS; the recording holds what the
+recording Mac had. Quotes and dashes are on in a new Mac too, grammar isn't certain: check it before you rely on it.
+
+--- a/src/external/cfnetwork/src/URL/NSURLResponse.m
++++ b/src/external/cfnetwork/src/URL/NSURLResponse.m
+@@ -298,7 +298,7 @@
+ 
+ - (NSString *)suggestedFilename
+ {
+-    return [(NSString *)CFURLResponseCopySuggestedFilename([self _CFURLResponse]) autorelease];
++    return [(NSString *)CFURLResponseCopySuggestedFilename([self _CFURLResponse]) autorelease] ?: @"Unknown";
+ }
+ 
+ - (long long)expectedContentLength
+--- a/src/external/cocotron/AppKit/NSAppearance.m
++++ b/src/external/cocotron/AppKit/NSAppearance.m
+@@ -139,7 +139,7 @@
+ }
+ 
+ - (NSAppearanceName) name {
+-    return _name;
++    return _name ?: @"";
+ }
+ 
+ // SPI. Whether controls are laid out with the current (macOS 26) metrics. Observed on macOS
+--- a/src/external/cocotron/AppKit/NSBrowser.m
++++ b/src/external/cocotron/AppKit/NSBrowser.m
+@@ -163,6 +163,7 @@
+ 
+ - initWithFrame: (NSRect) frame {
+     [super initWithFrame: frame];
++        NS_EXTRA(NSBrowser, self)->_columnResizingType = 1;
+     NS_EXTRA(NSBrowser, self)->_minColumnWidth = 100;
+     NS_EXTRA(NSBrowser, self)->_defaultColumnWidth = -1;
+ 
+@@ -183,7 +184,7 @@
+     NS_EXTRA(NSBrowser, self)->_clickedColumn = -1;
+     NS_EXTRA(NSBrowser, self)->_clickedRow = -1;
+     NS_EXTRA(NSBrowser, self)->_allowsMultipleSelection = NO;
+-    NS_EXTRA(NSBrowser, self)->_allowsEmptySelection = NO;
++    NS_EXTRA(NSBrowser, self)->_allowsEmptySelection = YES;
+     NS_EXTRA(NSBrowser, self)->_allowsBranchSelection = NO;
+     NS_EXTRA(NSBrowser, self)->_separatesColumns = NO;
+     NS_EXTRA(NSBrowser, self)->_isTitled = YES;
+@@ -342,7 +343,7 @@
+ }
+ 
+ - (NSArray *) selectedCells {
+-    return [[self matrixInColumn: NS_EXTRA(NSBrowser, self)->_selectedColumn] selectedCells];
++    return [[self matrixInColumn: NS_EXTRA(NSBrowser, self)->_selectedColumn] selectedCells] ?: [NSArray array];
+ }
+ 
+ - selectedCell {
+@@ -506,7 +507,7 @@
+ }
+ 
+ - (NSString *) columnsAutosaveName {
+-    return NS_EXTRA(NSBrowser, self)->_columnsAutosaveName;
++    return NS_EXTRA(NSBrowser, self)->_columnsAutosaveName ?: @"";
+ }
+ 
+ - (void) setColumnsAutosaveName: (NSString *) name {
+--- a/src/external/cocotron/AppKit/NSButtonTouchBarItem.m
++++ b/src/external/cocotron/AppKit/NSButtonTouchBarItem.m
+@@ -101,7 +101,7 @@
+ }
+ 
+ - (NSString *) customizationLabel {
+-    return _customizationLabel;
++    return _customizationLabel ?: @"";
+ }
+ 
+ - (void) setCustomizationLabel: (NSString *) label {
+--- a/src/external/cocotron/AppKit/NSCollectionView/NSCollectionView.m
++++ b/src/external/cocotron/AppKit/NSCollectionView/NSCollectionView.m
+@@ -795,7 +795,7 @@
+ }
+ 
+ - (NSArray *) visibleItems {
+-    return [_loadedItems allValues];
++    return [_loadedItems allValues] ?: [NSArray array];
+ }
+ 
+ - (NSSet *) indexPathsForVisibleItems {
+--- a/src/external/cocotron/AppKit/NSMatrix.m
++++ b/src/external/cocotron/AppKit/NSMatrix.m
+@@ -137,15 +137,15 @@
+     _font = [[NSFont userFontOfSize: 0] retain];
+     _cells = [NSMutableArray new];
+     _numberOfRows = 0;
+-    _numberOfColumns = 1;
++    _numberOfColumns = 0;
+     NS_EXTRA(NSMatrix, self)->_selectedIndex = -1;
+     NS_EXTRA(NSMatrix, self)->_keyCellIndex = -1;
+-    _cellSize = NSMakeSize(frame.size.width, 20);
++    _cellSize = NSMakeSize(100, 15);
+     _intercellSpacing = NSMakeSize(1, 1);
+     _protoCell = nil;
+     _cellClass = [NSCell class];
+-    NS_EXTRA(NSMatrix, self)->_mode = NSListModeMatrix;
+-    NS_EXTRA(NSMatrix, self)->_tabKeyTraversesCells = YES;
++    NS_EXTRA(NSMatrix, self)->_mode = 0;
++    NS_EXTRA(NSMatrix, self)->_tabKeyTraversesCells = NO;
+     // A matrix selects by rectangle unless told otherwise (isSelectionByRect is documented as YES by default).
+     NS_EXTRA(NSMatrix, self)->_selectionByRect = YES;
+ 
+--- a/src/external/cocotron/AppKit/NSProgressIndicator.m
++++ b/src/external/cocotron/AppKit/NSProgressIndicator.m
+@@ -102,7 +102,7 @@
+     _value = 0;
+     _minValue = 0;
+     _maxValue = 100;
+-    _animationDelay = 5.0 / 60.0;
++    _animationDelay = 0.03;
+     _animationTimer = nil;
+     _animationValue = 0;
+     _style = NSProgressIndicatorBarStyle;
+--- a/src/external/cocotron/AppKit/NSSliderCell.m
++++ b/src/external/cocotron/AppKit/NSSliderCell.m
+@@ -155,6 +155,7 @@
+ // Like -[NSCell init], this does not go through -initImageCell: or -initTextCell:.
+ - init {
+     [super init];
++        [self setTitle: @""];
+     NS_EXTRA(NSCell, self)->_image = nil;
+     initSliderCellState(self);
+     return self;
+@@ -162,6 +163,7 @@
+ 
+ - initTextCell: (NSString *) string {
+     [super initTextCell: string];
++        [self setTitle: @""];
+     NS_EXTRA(NSCell, self)->_image = nil;
+     initSliderCellState(self);
+     return self;
+@@ -169,6 +171,7 @@
+ 
+ - initImageCell: (NSImage *) image {
+     [super initImageCell: image];
++        [self setTitle: @""];
+     NS_EXTRA(NSCell, self)->_image = nil;
+     initSliderCellState(self);
+     return self;
+--- a/src/external/cocotron/AppKit/NSStatusItem.m
++++ b/src/external/cocotron/AppKit/NSStatusItem.m
+@@ -304,7 +304,7 @@
+ }
+ 
+ - (NSString *) title {
+-    return [_button title];
++    return [[_button title] length] != 0 ? [_button title] : nil;
+ }
+ - (void) setTitle: (NSString *) title {
+     [_button setTitle: title];
+--- a/src/external/cocotron/AppKit/NSTableView.m
++++ b/src/external/cocotron/AppKit/NSTableView.m
+@@ -139,6 +139,7 @@
+ #import <AppKit/NSAccessibilityProtocols.h>
+ #import <AppKit/NSText.h>
+ #import <AppKit/NSTextView.h>
++#import <AppKit/NSLinkedOnOrAfter.h>
+ // As on macOS (compat/shape/claims.py); programs ask for it with conformsToProtocol: and in Swift's casts.
+ @interface NSTableView () <NSAccessibilityGroup, NSTextDelegate, NSTextViewDelegate>
+ @end
+@@ -403,8 +404,13 @@
+     forgetClickedCell(self);
+     NS_EXTRA(NSTableView, self)->_rowHeightsCount = 0;
+     NS_EXTRA(NSTableView, self)->_rowHeights = NULL;
+-    _standardRowHeight = NSTableViewDefaultRowHeight;
+-    _intercellSpacing = NSMakeSize(3.0, 2.0);
++    if (NSProgramLinkedOnOrAfterSDK(NS_SDK_VERSION_MACOSX_11_0)) { // observed on macOS 27.3.1
++        _standardRowHeight = 24;
++        _intercellSpacing = NSMakeSize(17, 0);
++    } else { // observed on macOS 10.14.4
++        _standardRowHeight = NSTableViewDefaultRowHeight;
++        _intercellSpacing = NSMakeSize(3.0, 2.0);
++    }
+     NS_EXTRA(NSTableView, self)->_selectedRowIndexes = [[NSIndexSet alloc] init];
+     NS_EXTRA(NSTableView, self)->_selectedColumns = [[NSMutableArray alloc] init];
+     NS_EXTRA(NSTableView, self)->_registeredNibs = [[NSMutableDictionary alloc] init];
+--- a/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
++++ b/src/external/cocotron/AppKit/NSTextView.subproj/NSTextView.m
+@@ -530,6 +530,9 @@
+ 
+ - initWithFrame: (NSRect) frame textContainer: (NSTextContainer *) container {
+     [super initWithFrame: frame];
++        NS_EXTRA(NSTextView, self)->_grammarCheckingEnabled = YES;
++        NS_EXTRA(NSTextView, self)->_automaticQuoteSubstitutionEnabled = YES;
++        NS_EXTRA(NSTextView, self)->_automaticDashSubstitutionEnabled = YES;
+     NS_EXTRA(NSTextView, self)->_acceptsGlyphInfo = YES;
+ 
+     NS_EXTRA(NSTextView, self)->_textContainer = [container retain];
+--- a/src/external/cocotron/AppKit/NSView.m
++++ b/src/external/cocotron/AppKit/NSView.m
+@@ -3341,7 +3341,7 @@
+ }
+ 
+ - (NSArray *) registeredDraggedTypes {
+-    return NS_EXTRA(NSView, self)->_draggedTypes;
++    return NS_EXTRA(NSView, self)->_draggedTypes ?: [NSArray array];
+ }
+ 
+ - (void) _deepResignFirstResponder {
+--- a/src/external/foundation/src/NSLocale.m
++++ b/src/external/foundation/src/NSLocale.m
+@@ -71,7 +71,7 @@
+ }
+ 
+ - (NSString *)collationIdentifier {
+-    return [self objectForKey: NSLocaleCollationIdentifier];
++    return [self objectForKey: NSLocaleCollationIdentifier] ?: @"standard";
+ }
+ 
+ - (BOOL)usesMetricSystem {
+--- a/src/external/foundation/src/NSUndoManager.m
++++ b/src/external/foundation/src/NSUndoManager.m
+@@ -500,7 +500,7 @@
+ }
+ 
+ - (NSString *) undoMenuItemTitle {
+-    return [self undoMenuTitleForUndoActionName: [self undoActionName]];
++    return [self undoMenuTitleForUndoActionName: [self undoActionName]] ?: @"Undo";
+ }
+ 
+ // needs localization
+@@ -523,7 +523,7 @@
+ }
+ 
+ - (NSString *) redoMenuItemTitle {
+-    return [self redoMenuTitleForUndoActionName: [self redoActionName]];
++    return [self redoMenuTitleForUndoActionName: [self redoActionName]] ?: @"Redo";
+ }
+ 
+ - (NSString *) redoMenuTitleForUndoActionName: (NSString *) name {
+--- a/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m
++++ b/src/private-frameworks/UIFoundation/src/NSParagraphStyle.m
+@@ -316,11 +316,11 @@
+ }
+ 
+ - (NSArray *) textBlocks {
+-    return UIF_EXTRA_NSParagraphStyle(self)->_textBlocks;
++    return UIF_EXTRA_NSParagraphStyle(self)->_textBlocks ?: [NSArray array];
+ }
+ 
+ - (NSArray *) textLists {
+-    return UIF_EXTRA_NSParagraphStyle(self)->_textLists;
++    return UIF_EXTRA_NSParagraphStyle(self)->_textLists ?: [NSArray array];
+ }
+ 
+ - (NSInteger) headerLevel {
+@@ -447,9 +447,9 @@
+             UIF_EXTRA_NSParagraphStyle(self)->_spansAllLines == UIF_EXTRA_NSParagraphStyle(other)->_spansAllLines &&
+             (UIF_EXTRA_NSParagraphStyle(self)->_tabStops == UIF_EXTRA_NSParagraphStyle(other)->_tabStops ||
+              [UIF_EXTRA_NSParagraphStyle(self)->_tabStops isEqual: UIF_EXTRA_NSParagraphStyle(other)->_tabStops]) &&
+-            (UIF_EXTRA_NSParagraphStyle(self)->_textBlocks == UIF_EXTRA_NSParagraphStyle(other)->_textBlocks ||
++            ([UIF_EXTRA_NSParagraphStyle(self)->_textBlocks count] + [UIF_EXTRA_NSParagraphStyle(other)->_textBlocks count] == 0 || // none and an empty list are the same
+              [UIF_EXTRA_NSParagraphStyle(self)->_textBlocks isEqual: UIF_EXTRA_NSParagraphStyle(other)->_textBlocks]) &&
+-            (UIF_EXTRA_NSParagraphStyle(self)->_textLists == UIF_EXTRA_NSParagraphStyle(other)->_textLists ||
++            ([UIF_EXTRA_NSParagraphStyle(self)->_textLists count] + [UIF_EXTRA_NSParagraphStyle(other)->_textLists count] == 0 || // none and an empty list are the same
+              [UIF_EXTRA_NSParagraphStyle(self)->_textLists isEqual: UIF_EXTRA_NSParagraphStyle(other)->_textLists]));
+ }
+ 
+--- a/src/private-frameworks/UIFoundation/src/NSTextAlternatives.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextAlternatives.m
+@@ -55,11 +55,11 @@
+ }
+ 
+ - (NSString *) primaryString {
+-    return EXTRA->_primaryString;
++    return [EXTRA->_primaryString length] != 0 ? EXTRA->_primaryString : nil;
+ }
+ 
+ - (NSArray<NSString *> *) alternativeStrings {
+-    return EXTRA->_alternativeStrings;
++    return [EXTRA->_alternativeStrings count] != 0 ? EXTRA->_alternativeStrings : nil;
+ }
+ 
+ - (void) noteSelectedAlternativeString: (NSString *) alternativeString {
+--- a/src/private-frameworks/UIFoundation/src/NSTextKit2.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextKit2.m
+@@ -287,7 +287,7 @@
+     if (self != nil) {
+         _textLayoutManagers = [[NSMutableArray alloc] init];
+         _automaticallySynchronizesTextLayoutManagers = YES;
+-        _automaticallySynchronizesToBackingStore = YES;
++        _automaticallySynchronizesToBackingStore = NO;
+     }
+     return self;
+ }
+--- a/src/private-frameworks/UIFoundation/src/NSTextKit2Additions.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextKit2Additions.m
+@@ -190,7 +190,7 @@
+ }
+ 
+ - (NSArray *) textSelections {
+-    return optionsOf(self)->_selections ?: [NSArray array];
++    return [optionsOf(self)->_selections count] != 0 ? optionsOf(self)->_selections : nil;
+ }
+ 
+ - (void) setTextSelections: (NSArray *) selections {
+--- a/src/private-frameworks/UIFoundation/src/NSTextList.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextList.m
+@@ -142,7 +142,7 @@
+ }
+ 
+ - (NSString *) markerFormat {
+-    return _markerFormat;
++    return _markerFormat ?: @"";
+ }
+ 
+ - (NSUInteger) listOptions {
+--- a/src/private-frameworks/UIFoundation/src/NSTextListElement.m
++++ b/src/private-frameworks/UIFoundation/src/NSTextListElement.m
+@@ -97,7 +97,7 @@
+ }
+ 
+ - (NSArray *) childElements {
+-    return _childElements ?: [NSArray array];
++    return [_childElements count] != 0 ? _childElements : nil;
+ }
+ 
+ - (NSTextListElement *) parentElement {
