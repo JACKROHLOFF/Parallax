@@ -35,7 +35,7 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 | [Text files with a byte order mark open garbled](patches/text-file-kinds) | AppKit | proven | wanted |
 | [Text storages and paragraph styles start with the wrong values](patches/text-storage-answers) | AppKit, text | proven | wanted |
 | [A text view keeps showing a text that is gone](patches/text-view-new-text) | AppKit, text | proven | wanted |
-| [An ending thread leaves memory and a port name behind](patches/thread-exit) | kernel interface | proven in a whole Darling | wanted |
+| [An ending thread leaves memory and a port name behind](patches/thread-exit) | kernel interface | still fails | wanted |
 | [A toolbar tells its delegate the wrong thing](patches/toolbar-insertion-flag) | AppKit | proven | wanted |
 | [Replacing with an unreadable pattern raises](patches/unreadable-pattern) | Foundation | proven | wanted |
 | [Core Data refuses a model with more than one version](patches/versioned-model) | Core Data | proven in a whole Darling | wanted |
@@ -48,6 +48,8 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 - *proven in a whole Darling*: the same, by hand, with a Darling that was built and started, because the change or its test needs more than the fast lab has.
 - *proven by a test on Linux*: the changed code was tried outside of Darling.
 - It doesn't say that the change is right, only that it does what its test asks. The test was written together with the patch.
+
+- *still fails*: its test fails with the patch, too, always or in some runs. The page says what is known.
 
 **State**: *wanted* (looking for somebody), *adopted*, *offered* to Darling, *merged*, or *withdrawn*.
 
