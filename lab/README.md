@@ -45,7 +45,7 @@ python3 -m parallax fast run some-test.m            # compiles what changed in D
 python3 -m parallax fast calls foundation           # 15,554 calls, compared with the answers of macOS
 ```
 
-**What it said about unmodified Darling on that day:** of 12,975 comparable answers of Foundation 7,534 were those of macOS (58 %). The calls are generated, so many are odd ones that no application makes; a list of leads, not a mark.
+**What it said about unmodified Darling on that day:** of 12,975 comparable answers of Foundation 10,475 were those of macOS (80.7 %, Darling `5afc94668`). The calls are generated, so many are odd ones that no application makes; a list of leads, not a mark. *Corrected on 27 December 2026: this page said 7,534 (58 %) at first. That was our mistake, not Darling's: two groups of calls ran at the same time and spoiled each other's files. They take turns now.*
 
 **An example.** Parallax saw TextEdit crash after its Print panel. `workflows/tests/print-with-another-text.m` ends the same way here, and passes with `workflows/repairs/11-text-view-follows-its-text.patch`: about ten seconds of compiling, no build of Darling. Whether that also repairs TextEdit in a whole Darling is still to be seen.
 
