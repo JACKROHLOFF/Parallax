@@ -6,6 +6,7 @@
 | `before.jsonl`, `after.jsonl` | recorded runs of 73 real applications on two versions of Darling |
 | `planted/` | a calibration with `garden.m`: `0` nothing planted, `1` `-[NSWindow setTitle:]`, `2` `-[NSControl setStringValue:]`, `3` `-[NSAlert runModal]`, each before and after |
 | `rates.py` | the error rates of the judge, simulated |
+| `search_rates.py` | how often `bisect` names the right change, and how often `git bisect` does, simulated |
 | `check.py` | do the recordings still give the numbers that the documents name? |
 
 ## The 73 applications
@@ -25,3 +26,5 @@ What they say, with `python3 -m parallax compare examples/before.jsonl examples/
 - 17 of them worked at least once before, 36 after; in every run, 15 and 26
 - For no single application is that proven: three runs aren't enough, and the judge says "perhaps better" and "open". For all of them together it says "better": 19 lean one way and 3 the other. That is just inside of the limit (a chance of 0.09 %, the limit is 0.1 %).
 - Half of them still don't work. `python3 -m parallax case examples/after.jsonl` lists why.
+
+![The first lines of compare in a terminal](../docs/compare.png)

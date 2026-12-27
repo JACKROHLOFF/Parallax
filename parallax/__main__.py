@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 from . import __doc__ as purpose
-from . import build, case, repair, runner, runs, survey, trial, verdict
+from . import bisect, build, case, repair, report, runner, runs, screen, survey, trial, verdict
 from .runner import Layer
 
 CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
@@ -32,7 +33,7 @@ def cmd_survey(args) -> int:
 
 def how(args) -> dict:
     """What run, trial and calibrate have in common."""
-    if missing := runner.Display().missing:
+    if missing := screen.Display().missing:
         print(f"windows can't be looked at from outside: {missing} not found", file=sys.stderr)
     seconds = args.seconds or (600 if args.explore else 30)
     return {"seconds": seconds, "explorer": build.explorer(args.arch) if args.explore else None, "functions": args.functions, "keep_home": args.keep_home}
@@ -45,7 +46,10 @@ def cmd_run(args) -> int:
             log = args.logs / f"{app.stem}-{args.version}-{time.strftime('%Y%m%dT%H%M%S')}.log" if args.logs else None
             if log:
                 log.parent.mkdir(parents=True, exist_ok=True)
-            result = runner.run(app, args.version, layer, log_to=log, damage=args.damage, **common)
+            picture = args.pictures / f"{app.stem}-{args.version}.png" if args.pictures else None
+            if picture:
+                picture.parent.mkdir(parents=True, exist_ok=True)
+            result = runner.run(app, args.version, layer, log_to=log, picture_to=picture, damage=args.damage, **common)
             runs.append(args.record, result)
             held = [name for name, held in result.facts.items() if held]
             print(f"{result.app} {number + 1}/{args.times}: " + (f"not measured: {result.trouble}" if result.trouble else f"{len(held)} of {len(result.facts)} facts hold" if args.explore else ", ".join(held) or "nothing held"))
@@ -126,6 +130,53 @@ def cmd_repair(args) -> int:
     return CODES.get(outcome, 0 if outcome in ("better", "no difference proven") else 3)
 
 
+def cmd_bisect(args) -> int:
+    commits, common = bisect.commits(args.source, args.good, args.bad), how(args)
+    if len(commits) < 2:
+        raise ValueError("there is no change between the two")
+    args.folder.mkdir(parents=True, exist_ok=True)
+    before = subprocess.run(["git", "-C", str(args.source), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True).stdout.strip()
+    before = commits[0] if before == "HEAD" else before
+    history = bisect.History(args.source, commits, args.build, args.layer, args.folder)
+    file = lambda version: args.folder / f"{commits[version][:12]}.jsonl"
+    ask = lambda run: bisect.holds(run, args.fact, args.cause)
+    print(f"{len(commits) - 1} changes; the question: " + (f'no cause with "{args.cause}"' if args.cause else args.fact))
+
+    def look(version: int) -> bool | None:
+        layer = history.make(version)
+        if layer is None:
+            print(f"  {commits[version][:12]} can't be built: {args.folder}/build-{commits[version][:12]}.log")
+            return None
+        result = runner.run(args.app, commits[version], Layer.named(layer, args.prefix), **common)
+        runs.append(file(version), result)
+        if ask(result) is None:
+            print(f"  {commits[version][:12]}: not measured: {result.trouble or 'the run was cut short before that'}")
+        return ask(result)
+
+    known = lambda version: [held for run in runs.load(file(version)) if run.app == args.app.stem and (held := ask(run)) is not None] if file(version).exists() else []
+    try:
+        found = bisect.bisect(len(commits), look, known, lambda: frozenset(history.made), most=args.most)
+    finally:
+        subprocess.run(["git", "-C", str(args.source), "checkout", "--quiet", before])
+    if found.kind == "open":
+        print(f"open: after {found.count} runs the first and the last version don't surely differ in this")
+        return CODES["open"]
+    print(f"{found.kind} by one of these, after {found.count} runs:")
+    for change, chance in found.suspects[: args.limit]:
+        print(f"  {chance:4.0%}  {history.subject(change)}")
+    if found.skipped:
+        print(f"  {len(found.skipped)} versions couldn't be built or measured")
+    return 0 if found.suspects[0][1] >= bisect.SURE else CODES["open"]
+
+
+def cmd_report(args) -> int:
+    sides = [runs.load(args.before)] + ([runs.load(args.after)] if args.after else [])
+    page = report.page(sides, args.pictures or [], args.title)
+    args.out.write_text(page)
+    print(f"{args.out}: {len({run.app for side in sides for run in side})} applications, {len(page) // 1024} KB, one file that opens without a network")
+    return 0
+
+
 def cmd_build(args) -> int:
     out = build.build(args.source, args.out or args.source.with_suffix(""), args.arch) if args.source else build.explorer(args.arch)
     print(out)
@@ -176,6 +227,7 @@ def main(argv=None) -> int:
     one.add_argument("--version", required=True, help="your name for this version of the layer")
     one.add_argument("--times", type=int, default=3, help="applications don't behave the same every time (default: %(default)s)")
     one.add_argument("--logs", type=Path, metavar="FOLDER", help="keep all that the applications write")
+    one.add_argument("--pictures", type=Path, metavar="FOLDER", help="keep a picture of each application's windows, for report")
     one.add_argument("--damage", metavar="METHOD", help='this method does nothing, e.g. "-[NSAlert runModal]": an experiment')
     one.add_argument("--verbose", action="store_true", help="every fact")
     layer(one)
@@ -206,6 +258,28 @@ def main(argv=None) -> int:
     one.add_argument("--cause", metavar="WORDS", help="write up the most shared cause with these words in it")
     one.add_argument("--logs", type=Path, metavar="FOLDER", help="where run or trial kept the logs")
     one.add_argument("--limit", type=int, default=40)
+
+    one = command("report", cmd_report, "One page to look at: what works, what changed, what stops the rest.")
+    one.add_argument("before", type=Path, help="the only version, or the first of two")
+    one.add_argument("after", type=Path, nargs="?")
+    one.add_argument("--pictures", type=Path, action="append", metavar="FOLDER", help="what run --pictures or trial kept; several times")
+    one.add_argument("--title", default="What works on this version")
+    one.add_argument("--out", type=Path, default=Path("report.html"))
+
+    one = command("bisect", cmd_bisect, "Which change did it? Also for what doesn't happen every time.")
+    one.add_argument("app", type=Path, help="an application, or any program: by default the question is whether it ends without an error")
+    one.add_argument("--source", type=Path, required=True, help="git checkout of the layer's source, without uncommitted changes")
+    one.add_argument("--good", required=True, metavar="REVISION", help="the older version")
+    one.add_argument("--bad", default="HEAD", metavar="REVISION", help="the newer version (default: HEAD). Works the other way round, too: what repaired it?")
+    one.add_argument("--build", required=True, metavar="COMMAND", help="builds what is checked out; runs in the source, with the commit in $PARALLAX_COMMIT. If it fails, that version is left out")
+    one.add_argument("--layer", required=True, metavar="LAYER", help="as --layer of run: what the build made. With {commit} in it, every build is kept")
+    one.add_argument("--prefix", type=Path, metavar="FOLDER", help="Darling's folder for the state of its Mac (DPREFIX)")
+    one.add_argument("--fact", default="goes on or ends by itself without an error", help="what to ask, in the words of run --verbose (default: %(default)s)")
+    one.add_argument("--cause", metavar="WORDS", help="ask instead whether a cause with these words is absent")
+    one.add_argument("--folder", type=Path, required=True, help="for the runs and logs; an interrupted search goes on from there")
+    one.add_argument("--most", type=int, default=120, help="runs in all (default: %(default)s)")
+    one.add_argument("--limit", type=int, default=10)
+    looks(one, explore=False)
 
     one = command("repair", cmd_repair, "EXPERIMENT: let a coding agent write a repair, then screen, build and try it. Nothing is merged.")
     one.add_argument("case", type=Path, help="what parallax case wrote")

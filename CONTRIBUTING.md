@@ -22,7 +22,8 @@ There is nothing to install. The tests make their own Mach-O files, and a stand-
 **A weekend**
 - The explorer: context menus, drag and drop, text typed as key events, a second level of windows.
 - Real mouse and key events from outside (XTest) as another way to press things, and a list of what differs.
-- Is a window more than one color? Does it say that the application can't run? Both need a picture or a rule, and would close real holes.
+- Does a window say that the application can't run? That needs a rule, and would close a real hole.
+- `bisect` for two guilty changes instead of one.
 - Wayland.
 
 **Research**

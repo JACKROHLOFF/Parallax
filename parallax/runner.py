@@ -12,8 +12,6 @@ compatibility layer, not a sandbox.
 
 from __future__ import annotations
 
-import ctypes
-import ctypes.util
 import os
 import platform
 import plistlib
@@ -29,9 +27,12 @@ from pathlib import Path
 from . import causes
 from .explorer import Exploration
 from .runs import Run
+from .screen import Display
 
 LOADS = 120  # seconds until the explorer, which comes before everything else, must have said a word
 STARTS = 12  # so often an application is started again after it died, before the rest is left open
+DRAWN = 0.01  # of its pixels must differ from the rest, or a window counts as empty
+LOOKS = 1.0  # seconds between two pictures
 
 
 @dataclass(frozen=True)
@@ -96,87 +97,17 @@ def executable(app: Path) -> Path:
     return file
 
 
-class Display:
-    """A private X server, so that only this application's windows are on it. ``missing`` says why windows can't be seen."""
-
-    def __init__(self):
-        self.process = self.name = None
-        self.missing = " and ".join(name for name, there in (("Xvfb", shutil.which("Xvfb")), ("libX11", ctypes.util.find_library("X11"))) if not there)
-
-    def __enter__(self) -> "Display":
-        if not self.missing:
-            reader, writer = os.pipe()
-            command = ["Xvfb", "-displayfd", str(writer), "-screen", "0", "1280x800x24", "-nolisten", "tcp"]
-            self.process = subprocess.Popen(command, pass_fds=[writer], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            os.close(writer)
-            with os.fdopen(reader) as file:
-                number = file.readline().strip()
-            self.name = f":{number}" if number else None
-        return self
-
-    def __exit__(self, *_):
-        if self.process:
-            self.process.terminate()
-            self.process.wait()
-
-    def windows(self) -> list[tuple[int, int]] | None:
-        """The sizes of the visible windows of at least 50 by 50 pixels, or None if they can't be seen."""
-        if not self.name:
-            return None
-        x = ctypes.CDLL(ctypes.util.find_library("X11"))
-        x.XOpenDisplay.restype = ctypes.c_void_p
-        display = x.XOpenDisplay(self.name.encode())
-        if not display:
-            return None
-        display = ctypes.c_void_p(display)
-        ignore = _ERROR_HANDLER(lambda *_: 0)  # a window may be gone before it is asked for its size
-        x.XSetErrorHandler(ignore)
-        x.XDefaultRootWindow.restype = ctypes.c_ulong
-        parent, children, count = ctypes.c_ulong(), ctypes.POINTER(ctypes.c_ulong)(), ctypes.c_uint()
-        root = ctypes.c_ulong(x.XDefaultRootWindow(display))
-        x.XQueryTree(display, root, ctypes.byref(parent), ctypes.byref(parent), ctypes.byref(children), ctypes.byref(count))
-        sizes = []
-        for i in range(count.value):
-            about = _WindowAttributes()
-            if x.XGetWindowAttributes(display, ctypes.c_ulong(children[i]), ctypes.byref(about)) and about.map_state == 2:
-                if about.width >= 50 and about.height >= 50:
-                    sizes.append((about.width, about.height))
-        if children:
-            x.XFree(children)
-        x.XCloseDisplay(display)
-        return sizes
-
-
-_ERROR_HANDLER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
-
-
-class _WindowAttributes(ctypes.Structure):
-    """XWindowAttributes of Xlib.h"""
-
-    _fields_ = [
-        *((name, ctypes.c_int) for name in ("x", "y", "width", "height", "border_width", "depth")),
-        *((name, ctypes.c_void_p) for name in ("visual", "root")),
-        *((name, ctypes.c_int) for name in ("class_", "bit_gravity", "win_gravity", "backing_store")),
-        *((name, ctypes.c_ulong) for name in ("backing_planes", "backing_pixel")),
-        ("save_under", ctypes.c_int),
-        ("colormap", ctypes.c_ulong),
-        *((name, ctypes.c_int) for name in ("map_installed", "map_state")),
-        *((name, ctypes.c_long) for name in ("all_event_masks", "your_event_mask", "do_not_propagate_mask")),
-        ("override_redirect", ctypes.c_int),
-        ("screen", ctypes.c_void_p),
-    ]
-
-
-def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30, name: str | None = None, log_to: Path | None = None, explorer: Path | None = None, damage: str | None = None, functions: int = 200, keep_home: bool = False) -> Run:
+def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30, name: str | None = None, log_to: Path | None = None, explorer: Path | None = None, damage: str | None = None, functions: int = 200, keep_home: bool = False, picture_to: Path | None = None) -> Run:
     """Start the application, watch it for a while, end it.
 
-    LOG_TO: a file for all that it wrote. EXPLORER: the library that tries its functions (``build.explorer``), at most FUNCTIONS of them. DAMAGE: a method that is to do nothing, to see whether that is noticed.
+    LOG_TO: a file for all that it wrote. PICTURE_TO: a PNG file for its windows, at the moment when they showed the most. EXPLORER: the library that tries its functions (``build.explorer``), at most FUNCTIONS of them. DAMAGE: a method that is to do nothing, to see whether that is noticed.
     An application remembers its settings, and a run must not depend on the one before. So each run gets an empty home folder, unless KEEP_HOME.
     """
     if damage and not explorer:
         raise ValueError("damage is planted by the explorer: it can't be left out")
     name, layer = name or Path(app).stem, layer or Layer.named(None)
     windows, log, tried, code, broken = None, "", Exploration(), None, None
+    best, detail, looked = None, 0, 0.0
     end = time.monotonic() + seconds
     with Display() as display, tempfile.TemporaryDirectory(prefix="parallax-") as folder:
         os.chmod(folder, 0o755)
@@ -203,8 +134,12 @@ def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30
             said, last = "", time.monotonic() + min(LOADS, seconds / 2)
             while process.poll() is None and time.monotonic() < end:
                 time.sleep(min(0.25, seconds / 20))
-                if (seen := display.windows()) is not None:
+                if (seen := display.places()) is not None:
                     windows = max(windows or 0, len(seen))
+                if seen and time.monotonic() - looked >= LOOKS:
+                    if (picture := display.picture()) and (more := picture.detail()) > detail:
+                        best, detail = picture, more
+                    looked = time.monotonic()
                 said = answers.read_text(errors="replace") if explorer else ""
                 if explorer and not said and (time.monotonic() > last or _REFUSED in output.read_text(errors="replace")):
                     break
@@ -224,6 +159,8 @@ def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30
                 break
     if log_to:
         Path(log_to).write_text(log)
+    if picture_to and best:
+        Path(picture_to).write_bytes(best.png())
     if explorer and not tried.loaded and (code in (None, 0) or _REFUSED in log):  # one that died before that may well have died of a missing library
         return Run(name, version, trouble="the explorer couldn't get into the application: it is protected against that, or doesn't see the folder for temporary files")
     if broken:
@@ -233,6 +170,8 @@ def run(app: Path, version: str, layer: Layer | None = None, seconds: float = 30
     facts = {"goes on or ends by itself without an error": code in (None, 0) and not tried.ended}
     if windows is not None or tried.started:
         facts["opens a window"] = bool(windows) or tried.window
+    if best:
+        facts["draws something in its windows"] = best.drawn() >= DRAWN
     if explorer:
         facts |= tried.facts()
     # Whether what isn't mentioned wasn't there, or wasn't reached. An application that never got to its event loop has shown all that it does.

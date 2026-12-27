@@ -46,7 +46,7 @@ def trial(apps: list[Path], before: Side, after: Side, folder: Path, least: int 
         for app in at_work:
             order = ("before", "after") if len(of("before", app)) % 2 == 0 else ("after", "before")
             for side in sorted(order, key=lambda name: len(of(name, app))):  # sorted is stable: the turns stay unless one side is behind
-                run = runner.run(app, side, sides[side].layer, damage=sides[side].damage, log_to=folder / f"{app.stem}-{side}-{len(of(side, app)) + 1}.log", **how)
+                run = runner.run(app, side, sides[side].layer, damage=sides[side].damage, log_to=folder / f"{app.stem}-{side}-{len(of(side, app)) + 1}.log", picture_to=folder / f"{app.stem}-{side}.png", **how)
                 runs.append(files[side], run)
                 known[side].append(run)
                 if run.trouble:

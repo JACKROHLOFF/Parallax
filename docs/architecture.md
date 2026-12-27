@@ -13,7 +13,8 @@ applications ─┬─► survey ──► missing names, ranked by how many app
 |---|---|---|
 | `macho.py` | reads which symbols a binary needs and offers | the file format |
 | `survey.py` | holds what applications need against what an installation offers | the folders that libraries lie in |
-| `runner.py` | starts an application, watches it, ends it, goes on after a death | a command, a private X server |
+| `runner.py` | starts an application, watches it, ends it, goes on after a death | a command |
+| `screen.py` | a private X server: which windows there are, and a picture of them | libX11 |
 | `inside/explore.m` | loaded into the application: tries its functions, says what changed | public AppKit methods |
 | `explorer.py` | turns the explorer's answers into facts and causes | the answers |
 | `build.py` | builds the explorer with a stock clang and lld | the names of four libraries |
@@ -21,6 +22,8 @@ applications ─┬─► survey ──► missing names, ranked by how many app
 | `runs.py` | the format between running and judging | nothing |
 | `verdict.py` | judges two sets of runs | nothing |
 | `trial.py` | runs two versions in turns; plants damage | runner and verdict |
+| `bisect.py` | finds the change that made a difference, also one that shows only sometimes | runs and git |
+| `report.py` | one HTML page of everything, with pictures | runs and verdict |
 | `case.py` | writes up one cause | runs |
 | `repair.py` | lets an agent try, screens and judges the result | git |
 
@@ -59,6 +62,10 @@ A few things follow from this design, and you should know them when you read a r
 - SwiftUI shows as the AppKit controls that it is made of, where it is made of any.
 
 `cocoa.h` declares only what is used, from public documentation, so no Apple SDK is needed or included.
+
+## Pictures
+
+With `--pictures`, `run` keeps a picture of each application's windows, and `trial` always does. It is taken from the private X server once a second, and the one with the most to see is kept (the one that compresses worst). From it comes one fact, "draws something in its windows": at least one window in which more than one pixel in a hundred differs from the rest. An empty window is a common way to fail, and "opens a window" doesn't notice it.
 
 ## A Mac as the reference
 
