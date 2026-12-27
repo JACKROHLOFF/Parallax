@@ -1,0 +1,12 @@
+ok UTF-16, small end first
+ok   UTF-16, small end first: saved the same way and read again
+ok UTF-16, big end first
+ok   UTF-16, big end first: saved the same way and read again
+ok UTF-8 with a mark
+ok   UTF-8 with a mark: saved the same way and read again
+ok CONTROL UTF-8
+ok   CONTROL UTF-8: saved the same way and read again
+ok rich text with pictures, a folder
+ok   and its kind
+ok a folder without a text is refused, with a reason
+ok a file that isn't there is refused, with a reason

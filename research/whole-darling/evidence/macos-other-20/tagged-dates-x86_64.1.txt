@@ -1,0 +1,3 @@
+wrong: -0x0p+0 became -0x1.fffffffffffffp-17
+wrong: -0x0p+0 became -0x1.fffffffffffffp-17 for CoreFoundation
+2 wrong

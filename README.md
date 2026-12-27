@@ -10,7 +10,7 @@ Status: Active, version 0.3.0. [STATUS.md](STATUS.md) lists what works, what is 
 |---|---|
 | find out why a Mac app doesn't run on Linux | [Run locally](#run-locally) |
 | change Darling and see the effect in seconds | [The fast lab](docs/fast.md) |
-| adopt a ready patch for Darling | [Research: 30 patches](research/README.md) |
+| check or adopt a patch for Darling | [Research: 30 patches](research/README.md) |
 | help for an hour, with or without a Mac | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ![A report on two versions of Darling across 73 apps, shortened](docs/report.png)

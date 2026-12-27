@@ -23,9 +23,13 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/calendar-search/change.patch
 ```
 
+### On macOS
+
+macOS 27.3: the test passes (one run, arm64).
+
 ## Not checked
 
-The test was not run on macOS, and the change was not tried alone in a Darling that was built and started. Only its own test was run here, not the rest of Darling's.
+The change was not tried in a Darling that was built and started. Only its own test was run here, not the rest of Darling's.
 
 ## Where it comes from
 

@@ -9,38 +9,38 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 ## The list
 
 <!-- list: written by index.py -->
-| Patch | Part of Darling | Result | State |
-|---|---|---|---|
-| [A bitmap context counts too few bits](patches/bits-per-pixel) | Core Graphics | proven | wanted |
-| [Searching a calendar can end the program](patches/calendar-search) | Foundation | proven | wanted |
-| [NSDocument goes on with a freed document](patches/document-init) | AppKit | proven | wanted |
-| [A document window made in code has no title](patches/document-window-title) | AppKit | proven | wanted |
-| [Applications made with Tauri end before their first window](patches/effect-view-corner-radius) | AppKit | proven | wanted |
-| [Calendars are equal although they differ](patches/equal-calendars) | Foundation | proven | wanted |
-| [After Return a text field takes no more keys](patches/field-after-return) | AppKit | proven | wanted |
-| [Tab doesn't reach the replace field](patches/find-bar-tab) | AppKit | proven | wanted |
-| [Undo doesn't bring back what Replace All changed](patches/find-bar-undo) | AppKit | proven | wanted |
-| [Bold is wrong in the menu after an undo](patches/font-menu-after-undo) | AppKit | proven | wanted |
-| [The ISO 8601 calendar has no names for months](patches/iso8601-names) | Foundation | proven | wanted |
-| [A menu can be freed while its item acts](patches/menu-during-action) | AppKit | proven | wanted |
-| [Ending a modal session below the top raises](patches/modal-session-order) | AppKit | proven | wanted |
-| [Views that answer accessibility the old way aren't heard](patches/old-accessibility-answers) | AppKit | proven | wanted |
-| [A web address says it has a promised file](patches/promised-items) | Foundation | proven | wanted |
-| [Revert to Saved raises for documents of today](patches/revert-to-saved) | AppKit | proven | wanted |
-| [The first line of a script is one word too few](patches/script-first-line) | kernel interface | proven by a test on Linux | wanted |
-| [Each signal leaves a reference to the thread port behind](patches/signal-thread-port) | kernel interface | proven in a whole Darling | wanted |
-| [System V shared memory is missing](patches/sysv-shared-memory) | kernel interface | proven in a whole Darling | wanted |
-| [After editing a cell a table takes no more keys](patches/table-keys-after-edit) | AppKit | proven | wanted |
-| [The Objective-C runtime can't handle tagged pointers](patches/tagged-dates) | Foundation, Objective-C runtime | proven | wanted |
-| [Text files with a byte order mark open garbled](patches/text-file-kinds) | AppKit | proven | wanted |
-| [Text storages and paragraph styles start with the wrong values](patches/text-storage-answers) | AppKit, text | proven | wanted |
-| [A text view keeps showing a text that is gone](patches/text-view-new-text) | AppKit, text | proven | wanted |
-| [An ending thread leaves memory and a port name behind](patches/thread-exit) | kernel interface | still fails | wanted |
-| [A toolbar tells its delegate the wrong thing](patches/toolbar-insertion-flag) | AppKit | proven | wanted |
-| [Replacing with an unreadable pattern raises](patches/unreadable-pattern) | Foundation | proven | wanted |
-| [Core Data refuses a model with more than one version](patches/versioned-model) | Core Data | proven in a whole Darling | wanted |
-| [Aligning a rectangle ignores pixels and wrong options](patches/view-alignment-options) | AppKit | proven | wanted |
-| [Two ways to allow touches disagree](patches/view-touch-types) | AppKit | proven | wanted |
+| Patch | Part of Darling | Result | Its test on macOS | State |
+|---|---|---|---|---|
+| [A bitmap context counts too few bits](patches/bits-per-pixel) | Core Graphics | proven | not run | [withdrawn](https://github.com/darlinghq/darling-cocotron/commit/68097b429) |
+| [Searching a calendar can end the program](patches/calendar-search) | Foundation | proven | passes | wanted |
+| [NSDocument goes on with a freed document](patches/document-init) | AppKit | proven | passes | wanted |
+| [A document window made in code has no title](patches/document-window-title) | AppKit | proven | passes | wanted |
+| [Applications made with Tauri end before their first window](patches/effect-view-corner-radius) | AppKit | proven | **fails** | wanted |
+| [Calendars are equal although they differ](patches/equal-calendars) | Foundation | proven | passes | wanted |
+| [After Return a text field takes no more keys](patches/field-after-return) | AppKit | proven | passes | wanted |
+| [Tab doesn't reach the replace field](patches/find-bar-tab) | AppKit | proven | **fails** | wanted |
+| [Undo doesn't bring back what Replace All changed](patches/find-bar-undo) | AppKit | proven | not run | wanted |
+| [Bold is wrong in the menu after an undo](patches/font-menu-after-undo) | AppKit | proven | passes | wanted |
+| [The ISO 8601 calendar has no names for months](patches/iso8601-names) | Foundation | proven | passes | wanted |
+| [A menu can be freed while its item acts](patches/menu-during-action) | AppKit | proven | passes | wanted |
+| [Ending a modal session below the top raises](patches/modal-session-order) | AppKit | proven | passes | wanted |
+| [Views that answer accessibility the old way aren't heard](patches/old-accessibility-answers) | AppKit | proven | passes | wanted |
+| [A web address says it has a promised file](patches/promised-items) | Foundation | proven | passes | wanted |
+| [Revert to Saved raises for documents of today](patches/revert-to-saved) | AppKit | proven | passes | wanted |
+| [The first line of a script is one word too few](patches/script-first-line) | kernel interface | proven by a test on Linux | passes | wanted |
+| [Each signal leaves a reference to the thread port behind](patches/signal-thread-port) | kernel interface | proven in a whole Darling | passes | wanted |
+| [System V shared memory is missing](patches/sysv-shared-memory) | kernel interface | proven in a whole Darling | passes | wanted |
+| [After editing a cell a table takes no more keys](patches/table-keys-after-edit) | AppKit | proven | **fails** | wanted |
+| [The Objective-C runtime can't handle tagged pointers](patches/tagged-dates) | Foundation, Objective-C runtime | proven | **fails** | wanted |
+| [Text files with a byte order mark open garbled](patches/text-file-kinds) | AppKit | proven | **fails** | wanted |
+| [Text storages and paragraph styles start with the wrong values](patches/text-storage-answers) | AppKit, text | proven | **fails** | wanted |
+| [A text view keeps showing a text that is gone](patches/text-view-new-text) | AppKit, text | proven | **fails** | wanted |
+| [An ending thread leaves memory and a port name behind](patches/thread-exit) | kernel interface | still fails | passes | wanted |
+| [A toolbar tells its delegate the wrong thing](patches/toolbar-insertion-flag) | AppKit | proven | passes | wanted |
+| [Replacing with an unreadable pattern raises](patches/unreadable-pattern) | Foundation | proven | passes | wanted |
+| [Core Data refuses a model with more than one version](patches/versioned-model) | Core Data | proven in a whole Darling | passes | wanted |
+| [Aligning a rectangle ignores pixels and wrong options](patches/view-alignment-options) | AppKit | proven | **fails** | wanted |
+| [Two ways to allow touches disagree](patches/view-touch-types) | AppKit | proven | passes | wanted |
 <!-- end of the list -->
 
 **Result**
@@ -51,7 +51,13 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 
 - *still fails*: its test fails with the patch, too, always or in some runs. The page says what is known.
 
-**State**: *wanted* (looking for somebody), *adopted*, *offered* to Darling, *merged*, or *withdrawn*.
+**Its test on macOS**
+- *passes*: the test holds on a real Mac (macOS 27.3), so what it asks for is right.
+- ***fails***: it doesn't. The test is wrong, or the repair is, and nobody has found out which. Such a patch isn't ready, whatever its result says.
+
+[whole-darling/](whole-darling/README.md) has the recordings, and the runs of eight patches in a Darling that was built and started.
+
+**State**: *wanted* (looking for somebody), *adopted*, *offered* to Darling, *merged*, or *withdrawn* because it was wrong or Darling repaired it itself.
 
 ## Adopt a patch
 
@@ -80,7 +86,7 @@ Copy a folder, replace the four things in it, and run `python3 research/index.py
 |---|---|
 | `change.patch` | one concern, against the newest Darling, with a test program among its files |
 | `README.md` | what was wrong, what changes, what was not checked, where the knowledge comes from |
-| `about.json` | title, part of Darling, state, result, the version it was tried on, and the date |
+| `about.json` | title, part of Darling, state, result, how its test ends on macOS, the version it was tried on, and the date |
 
 Nothing goes in that rests on disassembled or leaked Apple code, that treats one application specially, or that hides an error instead of repairing it.
 

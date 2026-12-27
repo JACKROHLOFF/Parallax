@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 7f45eea582e83355de17d8c2be74e92ef9b2eea3 Mon Sep 17 00:00:00 2001
 From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 19:24:47 +0000
 Subject: [PATCH] NSDocument: go on with the object that -init returns
@@ -9,16 +9,16 @@ A document that can't be read is released, not deallocated: a subclass can hold 
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
- AppKit/NSDocument.m                       | 16 ++++--
- tests/appkit-document-init-other-object.m | 70 +++++++++++++++++++++++
- 2 files changed, 80 insertions(+), 6 deletions(-)
+ AppKit/NSDocument.m                       | 16 +++--
+ tests/appkit-document-init-other-object.m | 71 +++++++++++++++++++++++
+ 2 files changed, 81 insertions(+), 6 deletions(-)
  create mode 100644 tests/appkit-document-init-other-object.m
 
 diff --git a/AppKit/NSDocument.m b/AppKit/NSDocument.m
-index 5d0d09a9..d377ee53 100644
+index 485f8245..15d0043e 100644
 --- a/AppKit/NSDocument.m
 +++ b/AppKit/NSDocument.m
-@@ -116,8 +116,11 @@ static int untitled_document_number = 0;
+@@ -116,8 +116,11 @@ - (instancetype) init {
      return self;
  }
  
@@ -31,7 +31,7 @@ index 5d0d09a9..d377ee53 100644
      [self setFileType: type];
      return self;
  }
-@@ -138,14 +141,15 @@ static int untitled_document_number = 0;
+@@ -138,14 +141,15 @@ - (instancetype) initWithContentsOfURL: (NSURL *) url
  {
      if ([self _isSelectorOverridden: @selector(initWithContentsOfFile:
                                                                 ofType:)]) {
@@ -50,7 +50,7 @@ index 5d0d09a9..d377ee53 100644
              return nil;
          }
      }
-@@ -158,12 +162,12 @@ static int untitled_document_number = 0;
+@@ -158,12 +162,12 @@ - (instancetype) initForURL: (NSURL *) url
                       ofType: (NSString *) type
                        error: (NSError **) error
  {
@@ -67,12 +67,13 @@ index 5d0d09a9..d377ee53 100644
      }
 diff --git a/tests/appkit-document-init-other-object.m b/tests/appkit-document-init-other-object.m
 new file mode 100644
-index 00000000..af4b0930
+index 00000000..e6d43ee6
 --- /dev/null
 +++ b/tests/appkit-document-init-other-object.m
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,71 @@
 +// Copyright 2026 The Parallax contributors
 +// SPDX-License-Identifier: GPL-3.0-or-later
++//
 +// -init of a document class may return another object than its receiver, which is then gone. NSDocument's initializers have to go on with the object
 +// that they got, and must not destroy it when somebody else holds it, too.
 +// Build: clang -framework AppKit appkit-document-init-other-object.m
@@ -141,3 +142,6 @@ index 00000000..af4b0930
 +        puts("PASS appkit-document-init-other-object");
 +    return failures != 0;
 +}
+-- 
+2.54.0 (Apple Git-157)
+

@@ -1,5 +1,7 @@
 # Aligning a rectangle ignores pixels and wrong options
 
+> **Its test fails on macOS.** Find out why before you adopt this patch: see *On macOS* below.
+
 `-[NSView backingAlignedRect:options:]` didn't work in pixels of the display, and took options that leave an edge of the rectangle open.
 
 ## What it changes
@@ -22,9 +24,15 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/view-alignment-options/change.patch
 ```
 
+### On macOS: the test fails
+
+macOS 27.3, the same way each time (three runs on arm64, two as x86-64 under Rosetta). One check fails (line 17): aligning a rectangle outward gives another one than the test expects. The test expects whole points; a display with two pixels to a point may explain it, which wasn't looked at.
+
+The reason hasn't been looked into: the test can be wrong, or the repair. The output is in [whole-darling/evidence/macos-other-20](../../whole-darling/evidence/macos-other-20).
+
 ## Not checked
 
-It was written on top of another draft for alignment (`lab/parallel/finish/patches/14-*`), which isn't here. Look at whether it is complete without that. The test was not run on macOS, and the change was not tried alone in a Darling that was built and started. Only its own test was run here, not the rest of Darling's.
+It was written on top of another draft for alignment (`lab/parallel/finish/patches/14-*`), which isn't here. Look at whether it is complete without that. The change was not tried in a Darling that was built and started. Only its own test was run here, not the rest of Darling's.
 
 ## Where it comes from
 

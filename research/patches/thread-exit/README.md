@@ -1,8 +1,9 @@
 # An ending thread leaves memory and a port name behind
 
-> **Not proven, and not ready to adopt as it is.** This page said otherwise until it was measured again on 27 December 2026, with repeated runs in a newer Darling (xnu `607cfe513`) that was built and started:
-> - On x86-64 the test still crashes in some runs, about one in five of the first ones, where a program unmaps a thread's stack right after `pthread_join()`. That is one of the faults that the patch is meant to repair.
-> - On i386 it makes things worse: `sigaltstack()` in a thread's destructors fails with it and works without it, and the memory still leaks.
+> **Not proven. Please don't adopt it as it is.** This page said otherwise until it was measured again on 27 December 2026, in Darling `375a89756` with darling-xnu `607cfe513`:
+> - **x86-64: it still crashes now and then.** Signal 11 in 3 of 40 runs with this patch alone, and in 5 of 40 together with the others, each time in the last check, where the program unmaps a thread's stack right after `pthread_join()`. That is one of the faults that the patch is meant to repair.
+> - **i386: it does harm.** `sigaltstack()` in the destructors of an ending thread fails (520 errors) in 10 of 10 runs with the patch and in 0 of 5 without it. The memory still leaks.
+> - The cause isn't known. A guess that nobody tested: after the joiner was woken, the ending thread still runs code that may use its thread data, which the joiner may free.
 >
 > The leaks on x86-64 do look repaired. Finding the rest of the crash would be a real help.
 
@@ -19,6 +20,8 @@ In `src/external/xnu` of Darling's source: `patch -p1 < change.patch`. It is mad
 The first measurement, on Darling `ade0a52cb` with x86-64 only. It doesn't say how often the test was run, and the crash above wasn't seen:
 
 500 threads of each of five kinds: 1000 regions left without the change, 0 or 1 with it; port names 500 and 0. **A cancelled thread still leaves its port name** unless `signal-thread-port` is there, too: the test passes completely only with both. The test also passes on macOS 27.3, on arm64 and as x86-64 under Rosetta. Measured by hand in a Darling that was built and started.
+
+[Eight patches in a Darling that was built and started](../../whole-darling/README.md) has the recordings and the scripts.
 
 ## Not checked
 

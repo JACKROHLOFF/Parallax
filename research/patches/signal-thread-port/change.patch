@@ -1,4 +1,4 @@
-From 68c082b7281b71b7c7dd860aad39e9cfb9e5ae80 Mon Sep 17 00:00:00 2001
+From 65e39a0d8ade12176dd479e63a90991e47a58d08 Mon Sep 17 00:00:00 2001
 From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
 Date: Sun, 27 Dec 2026 02:09:18 +0000
 Subject: [PATCH] sigexc: do not take a reference to the thread port for each
@@ -17,7 +17,7 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  create mode 100644 darling/tests/signal-thread-port.c
 
 diff --git a/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c b/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
-index f802c1a6..ec7b1136 100644
+index a5cee5f2..fa1e16cb 100644
 --- a/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
 +++ b/darling/src/libsystem_kernel/emulation/src/linux_premigration/signal/sigexc.c
 @@ -581,7 +581,6 @@ void sigrt_handler(int signum, struct linux_siginfo* info, struct linux_ucontext
@@ -28,7 +28,7 @@ index f802c1a6..ec7b1136 100644
  	state_to_kernel(ctxt, &tstate, &fstate);
  
  	int ret = dserver_rpc_thread_suspended(&tstate, &fstate);
-@@ -1093,8 +1092,6 @@ void sigexc_handler(int linux_signum, struct linux_siginfo* info, struct linux_u
+@@ -1100,8 +1099,6 @@ void sigexc_handler(int linux_signum, struct linux_siginfo* info, struct linux_u
  			(unsigned long long)ctxt->uc_mcontext.gregs.sp);
  #endif
  
@@ -125,5 +125,5 @@ index 00000000..ef89fa19
 +	return failures != 0;
 +}
 -- 
-2.43.0
+2.54.0 (Apple Git-157)
 

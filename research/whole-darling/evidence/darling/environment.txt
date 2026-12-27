@@ -1,0 +1,14 @@
+darling 375a89756f0b5e1183acf37b21637a8e3f1428e7
+xnu 607cfe513c8a083fa256691d9c4a1be3d3b20886
+cocotron ba30c3cdba4ce3e0e227fb38eefcd194f3be71d3
+foundation a544423e60ea76abf717a10581a050714252f115
+corefoundation b3b6743bb47605bd6c494f3df47f4d909b8f5e39
+darlingserver e890398ee6b48ab46987bfa03e8915e515fa0063
+libpthread e45aaebbadb4401db5206ec8b37ea68c09c56708
+kernel 7.0.0-1022-gcp, Ubuntu 24.04.5 LTS, container Ubuntu 26.04.1 LTS
+Ubuntu clang version 21.1.8 (6ubuntu1)
+12 virtual processors (Google Cloud e2-custom-12-49152), 47 GB
+CMAKE_BUILD_TYPE:STRING=RelWithDebInfo
+CMAKE_INSTALL_PREFIX:PATH=/opt/darling
+COMPONENTS:STRING=stock
+DARLING_ARCHS:STRING=i386;x86_64

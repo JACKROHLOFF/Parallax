@@ -14,9 +14,15 @@ Darling `ade0a52cb` (27 December 2026) without other changes, x86-64.
 
 `darling/tests/run-execve-script-interpreter-host.sh` runs on Linux without a build of Darling. Five of its eight new cases fail without the change; with it all pass, and so do the old ones.
 
+Repeated once on darling-xnu `607cfe513` with the same result. [Eight patches in a Darling that was built and started](../../whole-darling/README.md) has the recordings and the scripts.
+
+### On macOS
+
+macOS 27.3 reads four first lines as this patch does: one without arguments, one with several between spaces and tabs, one with a comment, and `#!/usr/bin/env` with an argument.
+
 ## Not checked
 
-Not compared with a Mac and not tried in a running Darling. Noticed and left alone: a text file shorter than ten bytes without `#!` is still refused.
+Not tried in a running Darling. Noticed and left alone: a text file shorter than ten bytes without `#!` is still refused.
 
 ## Where it comes from
 

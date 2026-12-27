@@ -1,0 +1,19 @@
+macOS 27.3 (26C62), arm64, Apple clang version 21.0.0 (clang-2100.5.3.3)
+number 1, arm64: passed 5 of 5
+number 1, x86_64: passed 5 of 5
+number 2, arm64: passed 5 of 5
+number 2, x86_64: passed 5 of 5
+number 3, arm64: passed 5 of 5
+number 3, x86_64: passed 5 of 5
+number 4, arm64: passed 5 of 5
+number 4, x86_64: passed 5 of 5
+number 5, arm64: passed 5 of 5
+number 5, x86_64: passed 5 of 5
+number 7, arm64: passed 5 of 5
+number 7, x86_64: passed 5 of 5
+number 9, arm64: passed 5 of 5
+number 9, x86_64: passed 5 of 5
+number 6: passed: #!.../show
+number 6: passed: #! .../show -a	-b  -c
+number 6: passed: #!.../show # comment
+number 6: passed: #!/usr/bin/env .../show -e

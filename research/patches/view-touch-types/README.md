@@ -22,9 +22,13 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/view-touch-types/change.patch
 ```
 
+### On macOS
+
+macOS 27.3: the test passes (one run, arm64).
+
 ## Not checked
 
-Touches of a real trackpad weren't tried. The patch holds two concerns; Darling will want them apart. The test was not run on macOS, and the change was not tried alone in a Darling that was built and started. Only its own test was run here, not the rest of Darling's.
+Touches of a real trackpad weren't tried. The patch holds two concerns; Darling will want them apart. The change was not tried in a Darling that was built and started. Only its own test was run here, not the rest of Darling's.
 
 ## Where it comes from
 

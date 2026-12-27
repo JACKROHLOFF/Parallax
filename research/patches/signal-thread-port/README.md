@@ -14,9 +14,17 @@ Darling `ade0a52cb` (27 December 2026) without other changes, x86-64.
 
 500 signals each, references to the thread's port before and after: with a handler 1 → 501 without the change, 1 → 1 with it; `thread_suspend()` and `thread_resume()` the same. Measured by hand in a Darling that was built and started.
 
+### Again, in a whole Darling
+
+Darling `375a89756` with darling-xnu `607cfe513`, built and started, x86_64 and i386: without the change the test fails 5 of 5 times, with it alone it passes 5 of 5, and with all eight patches of that run, too. [Eight patches in a Darling that was built and started](../../whole-darling/README.md) has the recordings and the scripts.
+
+### On macOS
+
+macOS 27.3: the test passes 5 of 5 times, on arm64 and as x86-64 under Rosetta.
+
 ## Not checked
 
-Not run on macOS, i386 or arm64.
+Not built for arm64.
 
 ## Where it comes from
 

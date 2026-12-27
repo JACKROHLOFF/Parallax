@@ -1,0 +1,34 @@
+calendar-search | nscalendar-matching.m | pass
+calendar-search | nscalendar-nothing-to-match.m | pass
+document-window-title | appkit-document-window-in-code-title.m | pass
+effect-view-corner-radius | appkit-effect-view-corner-radius.m | FAIL exit 1
+      FAIL 29: [view isOpaque] && alphaAt(view, 0, 0) == 1
+      FAIL 32: alphaAt(view, 0, 0) == 0
+      FAIL 33: alphaAt(view, 20, 20) == 1
+      FAIL 35: [view isOpaque] && alphaAt(view, 0, 0) == 1
+equal-calendars | cfcalendar-equal.m | pass
+field-after-return | appkit-field-type-return-type.m | pass
+find-bar-tab | appkit-find-bar-by-keyboard.m | FAIL exit 1
+      FAIL the text isn't touched by it: got "one two one two2", expected "one two one two"
+      FAIL a button for all: none
+      FAIL all are replaced: got "one two one two2", expected "one 2 one 2"
+      FAILED 3
+font-menu-after-undo | appkit-bold-after-undo.m | pass
+iso8601-names | nscalendar-iso8601-names.m | pass
+modal-session-order | appkit-modal-session-order.m | pass
+old-accessibility-answers | appkit-accessibility-old-answers.m | pass
+promised-items | nsurl-promised-items.m | pass
+revert-to-saved | appkit-document-second-thoughts.m | pass
+table-keys-after-edit | appkit-list-sort-edit-remove.m | FAIL exit 1
+      FAIL again: the other way round: got "Apple date fig pear", expected "pear fig date Apple"
+      FAIL and ends the editing: still in row 1
+      FAILED 2
+tagged-dates | dates-in-pointers.m | DOES NOT BUILD | t/tagged-dates/src/external/corefoundation/tests/dates-in-pointers.m:30:34: error: call to undeclared function 'object_getClass'; ISO C99 and later do not suppo
+text-file-kinds | appkit-text-files-of-each-kind.m | FAIL exit 142
+text-storage-answers | appkit-paragraph-style.m | FAIL exit 1
+      2026-12-26 21:30:53.738 appkit-paragraph-style.m.bin[49303:7944592] FAIL: tabStops returns a copy
+text-view-new-text | appkit-print-with-another-text.m | FAIL exit 139
+toolbar-insertion-flag | appkit-toolbar-will-be-inserted.m | pass
+view-alignment-options | appkit-view-alignment-options.m | FAIL exit 1
+      FAIL line 17: NSEqualRects([view backingAlignedRect: NSMakeRect(0.2, 0.2, 50, 20) options: NSAlignAllEdgesOutward], NSMakeRect(0, 0, 51, 21))
+view-touch-types | appkit-view-touch-types.m | pass

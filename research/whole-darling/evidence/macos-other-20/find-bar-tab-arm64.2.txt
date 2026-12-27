@@ -1,0 +1,6 @@
+ok the bar has the keys
+FAIL the text isn't touched by it: got "one two one two2", expected "one two one two"
+FAIL a button for all: none
+FAIL all are replaced: got "one two one two2", expected "one 2 one 2"
+ok one Undo brings all back
+FAILED 3

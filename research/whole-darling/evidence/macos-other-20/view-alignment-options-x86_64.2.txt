@@ -1,0 +1,1 @@
+FAIL line 17: NSEqualRects([view backingAlignedRect: NSMakeRect(0.2, 0.2, 50, 20) options: NSAlignAllEdgesOutward], NSMakeRect(0, 0, 51, 21))

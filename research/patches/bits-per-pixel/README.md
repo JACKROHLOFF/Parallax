@@ -1,5 +1,7 @@
 # A bitmap context counts too few bits
 
+> **No longer needed.** Darling repaired this itself in darling-cocotron `68097b429` ("Onyx2D: bitmap contexts with 16-bit integer components"), which reached Darling's main repository on the morning of 27 December 2026. The page stays as a record.
+
 `CGBitmapContextGetBitsPerPixel` said 24 for three components of 8 bits and a skipped one (`kCGImageAlphaNoneSkipFirst`, `...SkipLast`). The pixels have 32 bits.
 
 ## What it changes

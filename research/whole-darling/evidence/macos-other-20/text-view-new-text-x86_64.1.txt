@@ -1,0 +1,2 @@
+ok the view shows the document
+ok it is the document's own text

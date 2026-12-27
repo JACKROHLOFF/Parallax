@@ -1,0 +1,17 @@
+ok a click on the header sorts
+FAIL again: the other way round: got "Apple date fig pear", expected "pear fig date Apple"
+ok by the number
+ok a click selects
+ok and the program is told
+ok down goes on
+ok Shift-click takes them together
+ok a double click edits
+ok Return keeps the change
+ok and the list has the keys again
+ok so the arrows go on
+ok Escape gives the change up
+FAIL and ends the editing: still in row 1
+ok Tab keeps it
+ok a double click opens where nothing can be edited
+ok a shorter list has no selection behind its end
+FAILED 2

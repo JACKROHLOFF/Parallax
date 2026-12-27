@@ -1,5 +1,7 @@
 # Text storages and paragraph styles start with the wrong values
 
+> **Its test fails on macOS.** Find out why before you adopt this patch: see *On macOS* below.
+
 Text without a font didn't say which one it is drawn in, an edit beyond the end of a text ended the program, and paragraphs began left to right even in Hebrew and Arabic.
 
 ## What it changes
@@ -22,9 +24,15 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/text-storage-answers/change.patch
 ```
 
+### On macOS: the test fails
+
+macOS 27.3, the same way each time (three runs on arm64, two as x86-64 under Rosetta). One check fails: "tabStops returns a copy".
+
+The reason hasn't been looked into: the test can be wrong, or the repair. The output is in [whole-darling/evidence/macos-other-20](../../whole-darling/evidence/macos-other-20).
+
 ## Not checked
 
-The largest one here in what it touches: two parts of Darling, and the look of every text without a font. It should be cut into several. The test was not run on macOS, and the change was not tried alone in a Darling that was built and started. Only its own test was run here, not the rest of Darling's.
+The largest one here in what it touches: two parts of Darling, and the look of every text without a font. It should be cut into several. The change was not tried in a Darling that was built and started. Only its own test was run here, not the rest of Darling's.
 
 ## Where it comes from
 

@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From e8189df0bee11c21efaeb210552be92befa2dc9b Mon Sep 17 00:00:00 2001
 From: JACKROHLOFF <32653863+JACKROHLOFF@users.noreply.github.com>
 Date: Sat, 26 Dec 2026 19:24:46 +0000
 Subject: [PATCH] execve: split the "#!" line of a script into words, as XNU
@@ -168,3 +168,6 @@ index 41ff916d..098fbd40 100644
  		return 2;
  	started(systemroot, NULL, outside, "/hosttool", "/hosttool");
  
+-- 
+2.54.0 (Apple Git-157)
+

@@ -1,0 +1,4 @@
+FAIL 29: [view isOpaque] && alphaAt(view, 0, 0) == 1
+FAIL 32: alphaAt(view, 0, 0) == 0
+FAIL 33: alphaAt(view, 20, 20) == 1
+FAIL 35: [view isOpaque] && alphaAt(view, 0, 0) == 1

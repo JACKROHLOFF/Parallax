@@ -1,0 +1,36 @@
+diff --git a/tests/coredata-compiled-model/Model.xcdatamodeld/.xccurrentversion b/tests/coredata-compiled-model/Model.xcdatamodeld/.xccurrentversion
+new file mode 100644
+index 00000000..c26041a7
+--- /dev/null
++++ b/tests/coredata-compiled-model/Model.xcdatamodeld/.xccurrentversion
+@@ -0,0 +1,3 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
++<plist version="1.0"><dict><key>_XCCurrentVersionName</key><string>V2.xcdatamodel</string></dict></plist>
+diff --git a/tests/coredata-compiled-model/Model.xcdatamodeld/V1.xcdatamodel/contents b/tests/coredata-compiled-model/Model.xcdatamodeld/V1.xcdatamodel/contents
+new file mode 100644
+index 00000000..e77e55df
+--- /dev/null
++++ b/tests/coredata-compiled-model/Model.xcdatamodeld/V1.xcdatamodel/contents
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
++<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="24000" systemVersion="25A" minimumToolsVersion="Automatic" sourceLanguage="Objective-C" userDefinedModelVersionIdentifier="first">
++    <entity name="Record" representedClassName="NSManagedObject" syncable="YES">
++        <attribute name="name" optional="YES" attributeType="String"/>
++    </entity>
++    <fetchRequest name="byName" entity="Record" predicateString="name == $NAME"/>
++</model>
+diff --git a/tests/coredata-compiled-model/Model.xcdatamodeld/V2.xcdatamodel/contents b/tests/coredata-compiled-model/Model.xcdatamodeld/V2.xcdatamodel/contents
+new file mode 100644
+index 00000000..097b3960
+--- /dev/null
++++ b/tests/coredata-compiled-model/Model.xcdatamodeld/V2.xcdatamodel/contents
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
++<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="24000" systemVersion="25A" minimumToolsVersion="Automatic" sourceLanguage="Objective-C" userDefinedModelVersionIdentifier="second">
++    <entity name="Record" representedClassName="NSManagedObject" syncable="YES">
++        <attribute name="name" optional="YES" attributeType="String"/>
++        <attribute name="title" optional="YES" attributeType="String"/>
++    </entity>
++    <fetchRequest name="byName" entity="Record" predicateString="name == $NAME"/>
++</model>

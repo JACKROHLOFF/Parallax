@@ -46,7 +46,7 @@ All 222 draft patches of the lab were tried with it on that Darling. 22 are prov
 
 ## The research area
 
-[research/](research/README.md) has 30 patches for Darling: 25 proven in the fast lab, 3 in a Darling that was built and started, 1 by a test on Linux. One, `thread-exit`, was called proven and isn't: repeated runs showed that it still crashes at times. Proven means that the patch's own test fails without it and passes with it. No Darling developer has reviewed them, two were tried on a Mac, and none has been offered to Darling from here.
+[research/](research/README.md) has 30 patches for Darling: 25 proven in the fast lab, 3 in a Darling that was built and started, 1 by a test on Linux. One, `thread-exit`, was called proven and isn't: repeated runs showed that it still crashes at times. Proven means that the patch's own test fails without it and passes with it. On macOS 27.3 the tests of 20 pass, 8 fail and 2 weren't run; the 8 aren't ready until somebody finds out why. Darling has repaired one of the 30 itself since. No Darling developer has reviewed them, and none has been offered to Darling from here.
 
 Recordings of other people's applications on macOS stay private, and so do the frameworks that a program wrote and a few other parts. [lab/README.md](lab/README.md#what-isnt-here-and-why) lists them with the reasons.
 

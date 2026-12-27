@@ -14,7 +14,7 @@ There is nothing to install. The tests make their own Mach-O files, and a stand-
 ## Good places to start
 
 **An hour**
-- Pick a patch in [research/](research/README.md), read it and try to prove it wrong. With a Mac, run its test there: that is what most of them lack.
+- Pick a patch in [research/](research/README.md), read it and try to prove it wrong. Eight have a test that fails on macOS, and nobody knows why yet: with a Mac, that is the best place to begin.
 - Pick a report in [lab/bugs](lab/bugs/README.md) and see whether it still happens on the newest Darling.
 - `causes.py`: run an application that fails, and add a pattern for a message that isn't recognized yet.
 - `survey.py`: show the readable form of Swift names (`swift-demangle`, if it is there).

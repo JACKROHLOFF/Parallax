@@ -39,9 +39,11 @@ def problems(folder: Path) -> list[str]:
     if found:
         return found
     told = about(folder)
-    found += [f"about.json lacks {key}" for key in ("title", "part", "state", "result", "darling", "date") if not told.get(key)]
+    found += [f"about.json lacks {key}" for key in ("title", "part", "state", "result", "macos", "darling", "date") if not told.get(key)]
     if told.get("state") not in STATES:
         found.append(f"state has to be one of {', '.join(STATES)}")
+    if told.get("macos") not in ("passes", "fails", "not run"):
+        found.append("macos says how the test ends on a Mac: passes, fails or not run")
     if told.get("result") not in (*fast.MEANING, *BY_HAND):
         found.append(f"unknown result {told.get('result')!r}")
     if told.get("state") in ("adopted", "offered", "merged") and not told.get("link"):
@@ -54,11 +56,11 @@ def problems(folder: Path) -> list[str]:
 
 
 def listed() -> str:
-    rows = ["| Patch | Part of Darling | Result | State |", "|---|---|---|---|"]
+    rows = ["| Patch | Part of Darling | Result | Its test on macOS | State |", "|---|---|---|---|---|"]
     for folder in folders():
         told = about(folder)
         state = f"[{told['state']}]({told['link']})" if told.get("link") else told["state"]
-        rows.append(f"| [{told['title']}](patches/{folder.name}) | {told['part']} | {told['result']} | {state} |")
+        rows.append(f"| [{told['title']}](patches/{folder.name}) | {told['part']} | {told['result']} | {'**fails**' if told['macos'] == 'fails' else told['macos']} | {state} |")
     return "\n".join(rows)
 
 

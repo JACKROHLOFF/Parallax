@@ -6,6 +6,7 @@
  ],
  "state": "wanted",
  "result": "still fails",
- "darling": "xnu 607cfe513",
- "date": "2026-12-27"
+ "darling": "375a89756",
+ "date": "2026-12-27",
+ "macos": "passes"
 }

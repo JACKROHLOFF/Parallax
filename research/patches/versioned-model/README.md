@@ -10,13 +10,19 @@ In `src/external/cocotron` of Darling's source: `patch -p1 < change.patch`. It i
 
 ## Evidence
 
-Darling `ade0a52cb` (27 December 2026) without other changes, x86-64.
+Darling `375a89756` with darling-cocotron `ba30c3cdb`, built and started, x86_64: without the change the test fails 5 of 5 times, with it alone it passes 5 of 5, and with all eight patches of that run, too. [Eight patches in a Darling that was built and started](../../whole-darling/README.md) has the recordings and the scripts.
 
-The test fails without the change and passes with it. It copies itself into a bundle, which the fast lab can't do, so it needs a whole Darling. Measured by hand in a Darling that was built and started.
+The test needs a model that Apple's `momc` compiled, so it can't run in the fast lab. It takes the one whose source Darling already has in `tests/coredata-compiled-model`.
+
+### On macOS
+
+macOS 27.3: the test passes 5 of 5 times, on arm64 and as x86-64 under Rosetta.
+
+**The first test of this patch was wrong.** It wrote a model by hand, and macOS 27.3 loads no such file. It was replaced on 27 December 2026.
 
 ## Not checked
 
-The test was not run on macOS. In a Darling that was built and started, 213 related tests ended the same way with and without this change (together with four others): 197 pass and 16 fail in both.
+i386 and arm64. In a Darling that was built and started, 213 related tests ended the same way with and without this change (together with four others): 197 pass and 16 fail in both. That was with the first test; the change itself is the same.
 
 ## Where it comes from
 
