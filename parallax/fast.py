@@ -26,7 +26,7 @@ GROUPS = ("foundation", "appkit")
 
 # What is needed, and the package of Ubuntu 24.04 that has it
 PROGRAMS = {"clang": "clang", "clang++": "clang", "cmake": "cmake", "make": "make", "g++": "g++", "gcc": "gcc", "git": "git", "patch": "patch"}
-HEADERS = {"freetype2/ft2build.h": "libfreetype-dev", "X11/Xlib.h": "libx11-dev", "dbus-1.0/dbus/dbus.h": "libdbus-1-dev"}
+HEADERS = {"fontconfig/fontconfig.h": "libfontconfig-dev", "png.h": "libpng-dev", "freetype2/ft2build.h": "libfreetype-dev", "X11/Xlib.h": "libx11-dev", "dbus-1.0/dbus/dbus.h": "libdbus-1-dev"}
 LIBRARIES = {
     "libicui18n.so.74": "libicu74", "libxml2.so.2": "libxml2", "libsqlite3.so.0": "libsqlite3-0", "libpng16.so.16": "libpng16-16t64", "libfreetype.so.6": "libfreetype6",
     "libfontconfig.so.1": "libfontconfig1", "libjpeg.so.8": "libjpeg-turbo8", "libtiff.so.6": "libtiff6",

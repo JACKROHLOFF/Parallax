@@ -76,6 +76,9 @@ def prove(names: list[str]) -> int:
     chosen = [folder for folder in folders() if (folder.name in names if names else about(folder)["result"] == "proven" and about(folder)["state"] not in ("merged", "withdrawn"))]
     lab = fast.Lab()
     broken, known, results, worse = lab.compile(), lab.compiled(), [], 0
+    if broken:  # then a test fails for that reason, and nothing is said about the patch
+        print(f"{len(broken)} files of Darling don't compile here, so nothing can be said about the patches:", *broken[:10], sep="\n  ")
+        return 3
     for folder in chosen:
         one = lab.prove(folder / "change.patch", broken, known)
         one.patch = folder.name

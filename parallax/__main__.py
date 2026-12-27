@@ -194,10 +194,15 @@ def cmd_fast(args) -> int:
         lab = fast.Lab(args.work, args.source)
         if not lab.setup():
             return 3
+        if broken := lab.compile(quiet=True):
+            print(f"{len(broken)} files of Darling don't compile here: the lab works, but not all of it. The first: {broken[0]}", file=sys.stderr)
+            return 2
         print("ready. Try:  parallax fast run examples/hello.m")
         return 0
     lab = fast.Lab(args.work)
     broken = lab.compile()
+    if broken and args.what == "prove":
+        print(f"{len(broken)} files of Darling don't compile here, so a test can fail for that reason alone. The first: {broken[0]}", file=sys.stderr)
     if args.what != "prove":
         for line in broken[:10]:
             print("doesn't compile:", line, file=sys.stderr)

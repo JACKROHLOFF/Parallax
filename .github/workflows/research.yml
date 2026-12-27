@@ -21,7 +21,7 @@ jobs:
       - name: What the fast lab needs
         run: |
           sudo apt-get update
-          sudo apt-get install --yes clang cmake make g++ patch libfreetype-dev libx11-dev libdbus-1-dev libicu74 libxml2 libsqlite3-0 libpng16-16t64 libfontconfig1 libjpeg-turbo8 libtiff6 libgif7
+          sudo apt-get install --yes clang cmake make g++ patch libfreetype-dev libfontconfig-dev libpng-dev libx11-dev libdbus-1-dev libicu74 libxml2 libsqlite3-0 libpng16-16t64 libfontconfig1 libjpeg-turbo8 libtiff6 libgif7
       - name: The newest Darling
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
