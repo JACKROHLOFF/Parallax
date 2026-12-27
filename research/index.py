@@ -22,6 +22,7 @@ from parallax import fast  # noqa: E402
 PATCHES = HERE / "patches"
 START, END = "<!-- list: written by index.py -->", "<!-- end of the list -->"
 STATES = ("wanted", "adopted", "offered", "merged", "withdrawn")
+DOUBTED = "passes its own test; macOS disagrees"  # what the list says instead of "proven" when a Mac fails the test
 BY_HAND = ("proven in a whole Darling", "proven by a test on Linux")  # for what the fast lab doesn't reach
 FALLEN = ("still fails", "breaks its test", "doesn't compile")
 
@@ -60,7 +61,7 @@ def listed() -> str:
     for folder in folders():
         told = about(folder)
         state = f"[{told['state']}]({told['link']})" if told.get("link") else told["state"]
-        rows.append(f"| [{told['title']}](patches/{folder.name}) | {told['part']} | {told['result']} | {'**fails**' if told['macos'] == 'fails' else told['macos']} | {state} |")
+        rows.append(f"| [{told['title']}](patches/{folder.name}) | {told['part']} | {DOUBTED if told['macos'] == 'fails' and told['result'] in ('proven', *BY_HAND) else told['result']} | {'**fails**' if told['macos'] == 'fails' else told['macos']} | {state} |")
     return "\n".join(rows)
 
 

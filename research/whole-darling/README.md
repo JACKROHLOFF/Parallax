@@ -22,7 +22,13 @@ Darling `375a89756` of 27 December 2026 with darling-xnu `607cfe513`, darling-co
 
 macOS 27.3 (26C62). The tests of 1 to 5, 7 and 9 pass 5 of 5 times on arm64 and as x86-64 under Rosetta, and the four first lines of number 6 are read as expected (`evidence/macos-27.3.txt`).
 
-Of 20 other patches in this folder, 12 pass there (one run, arm64) and **8 don't**, the same way in every repeat (`evidence/macos-other-20`). Each page says what failed. Nobody has looked into the reasons yet: the test can be wrong, or the repair, or a setting of that Mac can play a part.
+Of 20 other patches in this folder, 12 passed there at first (one run, arm64) and 8 didn't (`evidence/macos-other-20`). Each of the 8 was then looked into on the same Mac:
+
+- **In 6 the test was wrong and the repair right.** The tests were corrected.
+- **In `text-storage-answers`** a line of Darling's own test is wrong about macOS, which the patch doesn't touch. The patch now has a test of its own.
+- **In `table-keys-after-edit` a part of the repair was wrong**, what Escape does. It was taken out. One check of its test still fails on macOS.
+
+The corrected tests, all but the last, pass 5 of 5 times on arm64 and as x86-64 under Rosetta (`evidence/macos-corrected/results.tsv`). The page of each patch says what was found.
 
 ## Limits
 

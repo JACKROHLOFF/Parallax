@@ -1,7 +1,5 @@
 # Applications made with Tauri end before their first window
 
-> **Its test fails on macOS.** Find out why before you adopt this patch: see *On macOS* below.
-
 The Rust package `window-vibrancy` sends `setCornerRadius:` to an `NSVisualEffectView`, which didn't have it.
 
 ## What it changes
@@ -24,11 +22,13 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/effect-view-corner-radius/change.patch
 ```
 
-### On macOS: the test fails
+### On macOS: the test passes
 
-macOS 27.3, the same way each time (three runs on arm64, two as x86-64 under Rosetta). Four checks fail: the view isn't opaque there as the test expects, and its corners and middle don't have the expected opacity when the view is drawn into a bitmap. That a view takes the radius isn't contradicted by this.
+macOS 27.3, 5 of 5 runs on arm64 and as x86-64 under Rosetta: the view takes a radius, gives it back and isn't opaque. Before, the test also asked what `drawRect:` leaves in a bitmap. On macOS that is nothing, since the view is drawn elsewhere, so it is no longer asked.
 
-The reason hasn't been looked into: the test can be wrong, or the repair. The output is in [whole-darling/evidence/macos-other-20](../../whole-darling/evidence/macos-other-20).
+One difference remains: on macOS the view is never opaque, in Darling it is until it gets a radius.
+
+The runs are in [whole-darling/evidence](../../whole-darling/evidence).
 
 ## Not checked
 

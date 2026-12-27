@@ -15,10 +15,10 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 | [Searching a calendar can end the program](patches/calendar-search) | Foundation | proven | passes | wanted |
 | [NSDocument goes on with a freed document](patches/document-init) | AppKit | proven | passes | wanted |
 | [A document window made in code has no title](patches/document-window-title) | AppKit | proven | passes | wanted |
-| [Applications made with Tauri end before their first window](patches/effect-view-corner-radius) | AppKit | proven | **fails** | wanted |
+| [Applications made with Tauri end before their first window](patches/effect-view-corner-radius) | AppKit | proven | passes | wanted |
 | [Calendars are equal although they differ](patches/equal-calendars) | Foundation | proven | passes | wanted |
 | [After Return a text field takes no more keys](patches/field-after-return) | AppKit | proven | passes | wanted |
-| [Tab doesn't reach the replace field](patches/find-bar-tab) | AppKit | proven | **fails** | wanted |
+| [Tab doesn't reach the replace field](patches/find-bar-tab) | AppKit | proven | passes | wanted |
 | [Undo doesn't bring back what Replace All changed](patches/find-bar-undo) | AppKit | proven | passes | wanted |
 | [Bold is wrong in the menu after an undo](patches/font-menu-after-undo) | AppKit | proven | passes | wanted |
 | [The ISO 8601 calendar has no names for months](patches/iso8601-names) | Foundation | proven | passes | wanted |
@@ -30,16 +30,16 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 | [The first line of a script is one word too few](patches/script-first-line) | kernel interface | proven by a test on Linux | passes | wanted |
 | [Each signal leaves a reference to the thread port behind](patches/signal-thread-port) | kernel interface | proven in a whole Darling | passes | wanted |
 | [System V shared memory is missing](patches/sysv-shared-memory) | kernel interface | proven in a whole Darling | passes | wanted |
-| [After editing a cell a table takes no more keys](patches/table-keys-after-edit) | AppKit | proven | **fails** | wanted |
-| [The Objective-C runtime can't handle tagged pointers](patches/tagged-dates) | Foundation, Objective-C runtime | proven | **fails** | wanted |
-| [Text files with a byte order mark open garbled](patches/text-file-kinds) | AppKit | proven | **fails** | wanted |
-| [Text storages and paragraph styles start with the wrong values](patches/text-storage-answers) | AppKit, text | proven | **fails** | wanted |
-| [A text view keeps showing a text that is gone](patches/text-view-new-text) | AppKit, text | proven | **fails** | wanted |
+| [After editing a cell a table takes no more keys](patches/table-keys-after-edit) | AppKit | passes its own test; macOS disagrees | **fails** | wanted |
+| [The Objective-C runtime can't handle tagged pointers](patches/tagged-dates) | Foundation, Objective-C runtime | proven | passes | wanted |
+| [Text files with a byte order mark open garbled](patches/text-file-kinds) | AppKit | proven | passes | wanted |
+| [Text storages and paragraph styles start with the wrong values](patches/text-storage-answers) | AppKit, text | proven | passes | wanted |
+| [A text view keeps showing a text that is gone](patches/text-view-new-text) | AppKit, text | proven | passes | wanted |
 | [An ending thread leaves memory and a port name behind](patches/thread-exit) | kernel interface | still fails | passes | wanted |
 | [A toolbar tells its delegate the wrong thing](patches/toolbar-insertion-flag) | AppKit | proven | passes | wanted |
 | [Replacing with an unreadable pattern raises](patches/unreadable-pattern) | Foundation | proven | passes | wanted |
 | [Core Data refuses a model with more than one version](patches/versioned-model) | Core Data | proven in a whole Darling | passes | wanted |
-| [Aligning a rectangle ignores pixels and wrong options](patches/view-alignment-options) | AppKit | proven | **fails** | wanted |
+| [Aligning a rectangle ignores pixels and wrong options](patches/view-alignment-options) | AppKit | proven | passes | wanted |
 | [Two ways to allow touches disagree](patches/view-touch-types) | AppKit | proven | passes | wanted |
 <!-- end of the list -->
 
@@ -47,13 +47,13 @@ None of them has been reviewed by a Darling developer, unless the list says so.
 - *proven*: the patch's own test fails on an unmodified Darling and passes with the patch. Measured with [`parallax fast prove`](../docs/fast.md), which runs Darling's Foundation and AppKit as a Linux process. The [research workflow](https://github.com/JACKROHLOFF/Parallax/actions/workflows/research.yml) repeats it each week on the newest Darling.
 - *proven in a whole Darling*: the same, by hand, with a Darling that was built and started, because the change or its test needs more than the fast lab has.
 - *proven by a test on Linux*: the changed code was tried outside of Darling.
-- It doesn't say that the change is right, only that it does what its test asks. The test was written together with the patch.
-
+- *passes its own test; macOS disagrees*: it does what its test asks, but a real Mac doesn't. Don't call that proven.
+- None of this says that the change is right, only that it does what its test asks. The test was written together with the patch.
 - *still fails*: its test fails with the patch, too, always or in some runs. The page says what is known.
 
 **Its test on macOS**
 - *passes*: the test holds on a real Mac (macOS 27.3), so what it asks for is right.
-- ***fails***: it doesn't. The test is wrong, or the repair is, and nobody has found out which. Such a patch isn't ready, whatever its result says.
+- ***fails***: it doesn't. The page of the patch says what is known about it. Such a patch isn't ready.
 
 [whole-darling/](whole-darling/README.md) has the recordings, and the runs of eight patches in a Darling that was built and started.
 

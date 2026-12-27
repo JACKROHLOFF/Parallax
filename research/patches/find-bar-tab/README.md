@@ -1,7 +1,5 @@
 # Tab doesn't reach the replace field
 
-> **Its test fails on macOS.** Find out why before you adopt this patch: see *On macOS* below.
-
 In the find bar over a text, Tab didn't go from the search field to the replace field.
 
 ## What it changes
@@ -24,11 +22,15 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/find-bar-tab/change.patch
 ```
 
-### On macOS: the test fails
+### On macOS: the test passes
 
-macOS 27.3, the same way each time (three runs on arm64). Three checks fail. After Tab, what is typed goes into the text and not into the replace field, and no button for all is found. **So the central claim of this patch, that Tab leads to the replace field, isn't what this Mac does.** Whether a setting for the keyboard plays a part wasn't looked at. (The test had one more check then, which passed.)
+macOS 27.3, 5 of 5 runs on arm64 and as x86-64 under Rosetta. Tab leads from the search field to the replace field.
 
-The reason hasn't been looked into: the test can be wrong, or the repair. The output is in [whole-darling/evidence/macos-other-20](../../whole-darling/evidence/macos-other-20).
+An earlier version of this page said that this isn't what a Mac does. **That was wrong, and the test was at fault:** it took for granted that the search field has the keys when the bar opens. On macOS 27.3 "Find and Replace" puts them into the replace field, so the test's Tab left the bar. It now starts in the search field.
+
+Two differences from macOS remain, which this patch doesn't touch: which field has the keys at first, and that Tab in the replace field goes on to the text there, not back to the search field.
+
+The runs are in [whole-darling/evidence](../../whole-darling/evidence).
 
 ## Not checked
 

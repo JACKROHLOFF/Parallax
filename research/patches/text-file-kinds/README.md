@@ -1,7 +1,5 @@
 # Text files with a byte order mark open garbled
 
-> **Its test fails on macOS.** Find out why before you adopt this patch: see *On macOS* below.
-
 UTF-16 and UTF-32 files were read as Latin-1, and a file that couldn't be read gave an empty text without an error, which an application may then save over the file.
 
 ## What it changes
@@ -24,11 +22,11 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/text-file-kinds/change.patch
 ```
 
-### On macOS: the test fails
+### On macOS: the test passes
 
-macOS 27.3, the same way each time (three runs on arm64). 12 checks pass, and then the test doesn't end within 20 seconds.
+macOS 27.3, 5 of 5 runs on arm64 and as x86-64 under Rosetta. Before, it never ended: its web archive had no address, and macOS waits for ever for such a one. Now it has one.
 
-The reason hasn't been looked into: the test can be wrong, or the repair. The output is in [whole-darling/evidence/macos-other-20](../../whole-darling/evidence/macos-other-20).
+The runs are in [whole-darling/evidence](../../whole-darling/evidence).
 
 ## Not checked
 

@@ -1,7 +1,5 @@
 # Aligning a rectangle ignores pixels and wrong options
 
-> **Its test fails on macOS.** Find out why before you adopt this patch: see *On macOS* below.
-
 `-[NSView backingAlignedRect:options:]` didn't work in pixels of the display, and took options that leave an edge of the rectangle open.
 
 ## What it changes
@@ -24,11 +22,11 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/view-alignment-options/change.patch
 ```
 
-### On macOS: the test fails
+### On macOS: the test passes
 
-macOS 27.3, the same way each time (three runs on arm64, two as x86-64 under Rosetta). One check fails (line 17): aligning a rectangle outward gives another one than the test expects. The test expects whole points; a display with two pixels to a point may explain it, which wasn't looked at.
+macOS 27.3, 5 of 5 runs on arm64 and as x86-64 under Rosetta. Before, it expected whole points, but most Macs have two pixels to a point, and there half a point is a whole pixel. That it works in pixels is just what the patch is about. The test now asks how many there are.
 
-The reason hasn't been looked into: the test can be wrong, or the repair. The output is in [whole-darling/evidence/macos-other-20](../../whole-darling/evidence/macos-other-20).
+The runs are in [whole-darling/evidence](../../whole-darling/evidence).
 
 ## Not checked
 

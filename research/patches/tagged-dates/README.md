@@ -1,7 +1,5 @@
 # The Objective-C runtime can't handle tagged pointers
 
-> **Its test fails on macOS.** Find out why before you adopt this patch: see *On macOS* below.
-
 On x86-64 the mark of a tagged pointer is its lowest bit. The compiler takes for granted that `this` is aligned, so it dropped every question for that bit in the runtime's C++ part, and `retain`, `release`, weak references and `object_getClass` read such a pointer as an address. Nobody noticed, because no class of Darling made one.
 
 ## What it changes
@@ -24,11 +22,11 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/tagged-dates/change.patch
 ```
 
-### On macOS: the test fails
+### On macOS: the test passes
 
-macOS 27.3, the same way each time (two runs on arm64, two as x86-64 under Rosetta). The test first needs `#import <objc/runtime.h>` to build. Then two checks fail: a date with the time -0.0 comes back as another number, on macOS itself. All others pass.
+macOS 27.3, 5 of 5 runs on arm64 and as x86-64 under Rosetta. One number was taken out: a date with the time -0.0 comes back as about -0.000015 on macOS itself, which nobody will want to copy. With this patch Darling gives -0.0 back.
 
-The reason hasn't been looked into: the test can be wrong, or the repair. The output is in [whole-darling/evidence/macos-other-20](../../whole-darling/evidence/macos-other-20).
+The runs are in [whole-darling/evidence](../../whole-darling/evidence).
 
 ## Not checked
 

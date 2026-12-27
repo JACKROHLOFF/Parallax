@@ -1,7 +1,5 @@
 # Text storages and paragraph styles start with the wrong values
 
-> **Its test fails on macOS.** Find out why before you adopt this patch: see *On macOS* below.
-
 Text without a font didn't say which one it is drawn in, an edit beyond the end of a text ended the program, and paragraphs began left to right even in Hebrew and Arabic.
 
 ## What it changes
@@ -17,6 +15,7 @@ Darling `ade0a52cb` (27 December 2026) without other changes, x86-64.
 | Test | without the change | with it |
 |---|---|---|
 | `appkit-paragraph-style.m` | fails | passes |
+| `appkit-text-storage-answers.m` | fails | passes |
 
 Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 
@@ -24,11 +23,13 @@ Measured in the [fast lab](../../../docs/fast.md). To see it yourself:
 python3 -m parallax fast prove research/patches/text-storage-answers/change.patch
 ```
 
-### On macOS: the test fails
+### On macOS: its own test passes, an older one doesn't
 
-macOS 27.3, the same way each time (three runs on arm64, two as x86-64 under Rosetta). One check fails: "tabStops returns a copy".
+macOS 27.3, 5 of 5 runs on arm64 and as x86-64 under Rosetta: `appkit-text-storage-answers.m`, new here, asks for the values that this patch sets, and macOS gives each of them.
 
-The reason hasn't been looked into: the test can be wrong, or the repair. The output is in [whole-darling/evidence/macos-other-20](../../whole-darling/evidence/macos-other-20).
+`appkit-paragraph-style.m` is Darling's own test, of which the patch changes one line. That line holds on macOS. A later one doesn't, with or without the patch: it says that `tabStops` hands out a copy, and on macOS an array that was handed out changes with the style. So that test stops there on a Mac.
+
+The runs are in [whole-darling/evidence](../../whole-darling/evidence).
 
 ## Not checked
 

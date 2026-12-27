@@ -1,0 +1,71 @@
+patch	architecture	run	exit	last line
+effect-view-corner-radius	arm64	1	0	PASS
+effect-view-corner-radius	arm64	2	0	PASS
+effect-view-corner-radius	arm64	3	0	PASS
+effect-view-corner-radius	arm64	4	0	PASS
+effect-view-corner-radius	arm64	5	0	PASS
+effect-view-corner-radius	x86_64	1	0	PASS
+effect-view-corner-radius	x86_64	2	0	PASS
+effect-view-corner-radius	x86_64	3	0	PASS
+effect-view-corner-radius	x86_64	4	0	PASS
+effect-view-corner-radius	x86_64	5	0	PASS
+find-bar-tab	arm64	1	0	passed
+find-bar-tab	arm64	2	0	passed
+find-bar-tab	arm64	3	0	passed
+find-bar-tab	arm64	4	0	passed
+find-bar-tab	arm64	5	0	passed
+find-bar-tab	x86_64	1	0	passed
+find-bar-tab	x86_64	2	0	passed
+find-bar-tab	x86_64	3	0	passed
+find-bar-tab	x86_64	4	0	passed
+find-bar-tab	x86_64	5	0	passed
+tagged-dates	arm64	1	0	dates in pointers: ok
+tagged-dates	arm64	2	0	dates in pointers: ok
+tagged-dates	arm64	3	0	dates in pointers: ok
+tagged-dates	arm64	4	0	dates in pointers: ok
+tagged-dates	arm64	5	0	dates in pointers: ok
+tagged-dates	x86_64	1	0	dates in pointers: ok
+tagged-dates	x86_64	2	0	dates in pointers: ok
+tagged-dates	x86_64	3	0	dates in pointers: ok
+tagged-dates	x86_64	4	0	dates in pointers: ok
+tagged-dates	x86_64	5	0	dates in pointers: ok
+text-file-kinds	arm64	1	0	passed
+text-file-kinds	arm64	2	0	passed
+text-file-kinds	arm64	3	0	passed
+text-file-kinds	arm64	4	0	passed
+text-file-kinds	arm64	5	0	passed
+text-file-kinds	x86_64	1	0	passed
+text-file-kinds	x86_64	2	0	passed
+text-file-kinds	x86_64	3	0	passed
+text-file-kinds	x86_64	4	0	passed
+text-file-kinds	x86_64	5	0	passed
+text-storage-answers	arm64	1	0	PASS
+text-storage-answers	arm64	2	0	PASS
+text-storage-answers	arm64	3	0	PASS
+text-storage-answers	arm64	4	0	PASS
+text-storage-answers	arm64	5	0	PASS
+text-storage-answers	x86_64	1	0	PASS
+text-storage-answers	x86_64	2	0	PASS
+text-storage-answers	x86_64	3	0	PASS
+text-storage-answers	x86_64	4	0	PASS
+text-storage-answers	x86_64	5	0	PASS
+text-view-new-text	arm64	1	0	passed
+text-view-new-text	arm64	2	0	passed
+text-view-new-text	arm64	3	0	passed
+text-view-new-text	arm64	4	0	passed
+text-view-new-text	arm64	5	0	passed
+text-view-new-text	x86_64	1	0	passed
+text-view-new-text	x86_64	2	0	passed
+text-view-new-text	x86_64	3	0	passed
+text-view-new-text	x86_64	4	0	passed
+text-view-new-text	x86_64	5	0	passed
+view-alignment-options	arm64	1	0	PASS
+view-alignment-options	arm64	2	0	PASS
+view-alignment-options	arm64	3	0	PASS
+view-alignment-options	arm64	4	0	PASS
+view-alignment-options	arm64	5	0	PASS
+view-alignment-options	x86_64	1	0	PASS
+view-alignment-options	x86_64	2	0	PASS
+view-alignment-options	x86_64	3	0	PASS
+view-alignment-options	x86_64	4	0	PASS
+view-alignment-options	x86_64	5	0	PASS

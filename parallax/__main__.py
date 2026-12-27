@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import subprocess
 import sys
 import time
@@ -11,7 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __doc__ as purpose
-from . import bisect, build, case, fast, repair, report, runner, runs, screen, survey, trial, verdict
+from . import bisect, build, case, fast, mend, repair, report, runner, runs, screen, survey, trial, verdict
 from .runner import Layer
 
 CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
@@ -185,6 +186,30 @@ def cmd_build(args) -> int:
     return 0
 
 
+def cmd_mend(lab: fast.Lab, args) -> int:
+    measure = mend.Measure(lab)
+    before = mend.known_state(lab, measure)
+    if args.what == "failing":
+        names = before.failing
+        if args.draw:
+            names = random.Random(args.seed).sample(names, min(args.draw, len(names)))
+        print("\n".join(names))
+        print(f"{len(before.passing)} of Darling's tests pass, {len(before.failing)} don't, {len(before.unsteady)} change from run to run", file=sys.stderr)
+        return 0
+    good = True
+    for name in args.tests:
+        one = mend.attempt(name, measure, before, args.agent, args.minutes)
+        kept = mend.record(args.out, one, args.agent)
+        print(f"{one.outcome:30} {name}\n{'':30} {mend.OUTCOMES[one.outcome]}" + (f"\n{'':30} {one.detail}" if one.detail else ""))
+        for remark in one.remarks:
+            print(f"{'':30} to be read by a person: {remark}")
+        for lost in one.lost[:10]:
+            print(f"{'':30} lost: {lost}")
+        print(f"{'':30} {kept}", flush=True)
+        good &= one.outcome == "repaired"
+    return 0 if good else 1
+
+
 def cmd_fast(args) -> int:
     if args.what == "setup":
         if gone := fast.missing():
@@ -200,6 +225,8 @@ def cmd_fast(args) -> int:
         print("ready. Try:  parallax fast run examples/hello.m")
         return 0
     lab = fast.Lab(args.work)
+    if args.what in ("failing", "repair"):
+        return cmd_mend(lab, args)
     broken = lab.compile()
     if broken and args.what == "prove":
         print(f"{len(broken)} files of Darling don't compile here, so a test can fail for that reason alone. The first: {broken[0]}", file=sys.stderr)
@@ -332,6 +359,8 @@ def main(argv=None) -> int:
         "run": "compile what changed in Darling, then run a program of yours",
         "calls": "compare Darling's answers with those of macOS",
         "prove": "does a patch's own test fail without it and pass with it? The source is as before afterwards",
+        "failing": "which of Darling's own tests fail here, each time? Measures everything twice the first time",
+        "repair": "EXPERIMENT: let a coding agent repair what makes one of Darling's own tests fail, and judge its change. Nothing is merged",
     }.items():
         sub = some.add_parser(name, help=text, description=text[0].upper() + text[1:] + ".")
         sub.add_argument("--work", type=Path, default=fast.WORK, metavar="FOLDER", help="for the objects, about 1 GB (default: %(default)s)")
@@ -344,6 +373,14 @@ def main(argv=None) -> int:
         elif name == "calls":
             sub.add_argument("group", choices=fast.GROUPS)
             sub.add_argument("classes", nargs="?", default="", metavar="CLASS,CLASS", help="only these")
+        elif name == "failing":
+            sub.add_argument("--draw", type=int, metavar="N", help="only N of them, by lot")
+            sub.add_argument("--seed", type=int, default=1, help="the same seed draws the same ones (default: %(default)s)")
+        elif name == "repair":
+            sub.add_argument("tests", nargs="+", metavar="TEST", help="as fast failing names them")
+            sub.add_argument("--agent", required=True, metavar="COMMAND", help="reads a task from its input and works in the current folder, which is Darling's source. It isn't walled in: that is up to you")
+            sub.add_argument("--minutes", type=float, default=30, help="for the agent, each time (default: %(default)g)")
+            sub.add_argument("--out", type=Path, default=Path("attempts"), metavar="FOLDER", help="a record of each attempt, and its patch (default: %(default)s)")
         else:
             sub.add_argument("patches", nargs="+", type=Path)
             sub.add_argument("--json", type=Path, metavar="FILE", help="write the results there, too")
