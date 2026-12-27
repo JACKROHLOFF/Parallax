@@ -52,6 +52,8 @@ export TREE=~/darling WORK=~/bare-work     # Darling's source, and a folder for 
 
 **What it said about unmodified Darling on that day:** of 12,975 comparable answers of Foundation 7,534 were those of macOS (58 %). The calls are generated, so many are odd ones that no application makes; a list of leads, not a mark.
 
+**An example.** Parallax saw TextEdit crash after its Print panel. `workflows/tests/print-with-another-text.m` ends the same way here, and passes with `workflows/repairs/11-text-view-follows-its-text.patch`: about ten seconds of compiling, no build of Darling. Whether that also repairs TextEdit in a whole Darling is still to be seen.
+
 What it can't show: anything that needs the kernel, a server or a real screen. A repair that works here still has to be tried in Darling.
 
 ## Where help would count most
