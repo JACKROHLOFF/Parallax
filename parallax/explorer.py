@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 
 from . import causes
+from .runs import START
 
 # How a program ends isn't why: these stand between the place of a death and the signal.
 _ENDING = re.compile(
@@ -78,7 +79,7 @@ class Exploration:
 
     def facts(self) -> dict[str, bool]:
         facts = {"its event loop runs": self.started}
-        facts |= {f"at the start: {line}": True for line in self.first}
+        facts |= {f"{START}: {line}": True for line in self.first}
         for name, some in self.effects.items():
             facts[f"{name}: goes on"] = True
             facts |= {f"{name}: {effect}": True for effect in some}

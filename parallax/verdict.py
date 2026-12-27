@@ -134,15 +134,15 @@ def compare(before: list[Run], after: list[Run], wanted: frozenset[str] = frozen
             account.facts["not measured"] += [(app, name) for name in names or ["(the whole application)"]]
             continue
         runs_per_app.append(min(len(old), len(new)))
+        tally = [0, 0]  # how often its facts held, from equally many runs on both sides: neither more runs nor longer ones may give better chances
         for name in names:
-            # A complete run that doesn't mention a fact says that it didn't hold; one that was cut short says nothing.
-            held = [[run.facts.get(name, False) for run in side if run.complete or name in run.facts] for side in (old, new)]
+            held = [[said for run in side if (said := run.says(name)) is not None] for side in (old, new)]
             kind = classify(*held, wanted=app in wanted, harm=harm)
             account.facts[kind].append((app, name))
             if kind in ("worse", "open"):
                 account.doubt[app, name] = probability_of_loss(sum(held[0]), len(held[0]), sum(held[1]), len(held[1]), prior=harm)
-        pairs = min(len(old), len(new))  # equally many on both sides, or the side with more runs has the better chances
-        tally = [sum(run.facts[name] for run in side[:pairs] for name in run.facts) for side in (old, new)]
+            pairs = min(map(len, held))
+            tally = [count + sum(side[:pairs]) for count, side in zip(tally, held)]
         if tally[0] != tally[1]:
             account.leaning["better" if tally[1] > tally[0] else "worse"].append(app)
         # A cause is gone when it was there in every run before and is in none now: a change can remove

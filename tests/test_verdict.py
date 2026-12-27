@@ -61,6 +61,36 @@ class Verdict(unittest.TestCase):
             wrong += verdict.compare(draw("old", 2), draw("new", 3)).verdict() in ("better", "harmful")
         self.assertLessEqual(wrong, 2)
 
+    def test_a_run_that_was_cut_short_favours_no_side(self):
+        """Nothing changed. As the explorer writes it: effects only when they were seen, so half of a run mustn't look like nothing but successes."""
+
+        def run(chance, app, version, short, rate):
+            facts = {}
+            for number in range(chance.randrange(4, 12) if short else 12):
+                facts[f"menu {number}: goes on"] = True
+                if chance.random() < rate:
+                    facts[f"menu {number}: shows window 'x'"] = True
+            return Run(app, version, facts, complete=not short)
+
+        for rate in (1, 0.5):
+            for cut in ((True, False), (False, True)):
+                with self.subTest(rate=rate, cut=cut):
+                    chance = random.Random(5)
+                    sides = [[run(chance, f"a{app}", version, short, rate) for app in range(20) for _ in range(16)] for version, short in zip(("old", "new"), cut)]
+                    account = verdict.compare(*sides)
+                    self.assertNotIn(account.verdict(), ("better", "harmful"))
+                    self.assertEqual((account.facts["worse"], account.facts["better"]), ([], []))
+
+    def test_a_loss_is_still_seen_where_runs_are_cut_short(self):
+        old = [Run("a", "old", {"menu: goes on": True, "menu: shows window 'x'": True}) for _ in range(8)]
+        new = [Run("a", "new", {"menu: goes on": True}, complete=False) for _ in range(8)]
+        self.assertEqual(verdict.compare(old, new).facts["worse"], [("a", "menu: shows window 'x'")])
+
+    def test_what_a_run_says(self):
+        short = Run("a", "v", {"at the start: window 'a'": True, "menu File > Save: as: goes on": False}, complete=False)
+        self.assertEqual([short.says(name) for name in ("at the start: window 'a'", "at the start: window 'b'", "menu File > Save: as: shows sheet: x", "menu File > New: shows window 'x'", "opens a window")], [True, False, False, None, None])
+        self.assertIs(Run("a", "v", {}).says("opens a window"), False)
+
     def test_rates_of_error(self):
         """The numbers in docs/evidence.md. Simulated, with a fixed seed."""
         chance = random.Random(7)

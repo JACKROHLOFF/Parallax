@@ -111,13 +111,13 @@ index 5758d8d..8dbc71a 100644
  
 diff --git a/src/external/corefoundation/tests/dates-in-pointers.m b/src/external/corefoundation/tests/dates-in-pointers.m
 new file mode 100644
-index 0000000..06fa0bd
 --- /dev/null
 +++ b/src/external/corefoundation/tests/dates-in-pointers.m
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,55 @@
 +// Dates are values inside their pointers (__NSTaggedDate), as on macOS: they keep their time to the last bit, and releasing
 +// one too often harms nobody. OpenJDK's event loop does that, and every Java program with a window relies on it.
 +#import <Foundation/Foundation.h>
++#import <objc/runtime.h>
 +
 +static int wrong;
 +#define CHECK(what, ...) do { if (!(what)) { wrong++; printf("wrong: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -133,7 +133,7 @@ index 0000000..06fa0bd
 +
 +int main(void) {
 +    @autoreleasepool {
-+        double times[] = { 0, -0.0, 1, -1, 0.1, 63113904000.0, -63114076800.0, 819878400.123456, -978307200, 1e-300, 1e300, 0x1p-16, -0x1p-16, 0x1p-80, 0x1.8p-80,
++        double times[] = { 0, /* not -0.0: macOS 27.3 itself gives another number back */ 1, -1, 0.1, 63113904000.0, -63114076800.0, 819878400.123456, -978307200, 1e-300, 1e300, 0x1p-16, -0x1p-16, 0x1p-80, 0x1.8p-80,
 +            0x1p-81, 0x1p47, 0x1p48, 0x1.fffffffffffffp47, INFINITY, -INFINITY, 5e-324 };
 +        for (size_t i = 0; i < sizeof times / sizeof *times; i++) there_and_back(times[i]);
 +        srandom(7);

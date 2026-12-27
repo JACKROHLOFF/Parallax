@@ -24,6 +24,48 @@ index 929843fea..d387d836a 100644
             @"default paragraph style values");
  
      NSMutableParagraphStyle *style = [defaults mutableCopy];
+diff --git a/src/external/cocotron/tests/appkit-text-storage-answers.m b/src/external/cocotron/tests/appkit-text-storage-answers.m
+new file mode 100644
+--- /dev/null
++++ b/src/external/cocotron/tests/appkit-text-storage-answers.m
+@@ -0,0 +1,37 @@
++// Copyright 2026 The Parallax contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
++// What text storages and paragraph styles say of themselves. Each line was seen on macOS 27.3 (arm64 and x86_64).
++#import <AppKit/AppKit.h>
++#include <stdio.h>
++
++static int failures;
++#define EXPECT(c) do { if (!(c)) { fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); failures++; } } while (0)
++
++int main(void) {
++    @autoreleasepool {
++        [NSApplication sharedApplication];
++        NSTextStorage *text = [[[NSTextStorage alloc] initWithString: @"one two\nthree"] autorelease];
++        NSFont *font = [text attribute: NSFontAttributeName atIndex: 0 effectiveRange: NULL];
++        EXPECT([[font fontName] isEqual: @"Helvetica"] && [font pointSize] == 12);
++        [text replaceCharactersInRange: NSMakeRange(0, 1) withString: @"XY"];
++        EXPECT([text editedMask] == 0 && [text changeInLength] == 0 && [text editedRange].location == NSNotFound && [text editedRange].length == 2);
++        EXPECT([text fixesAttributesLazily]);
++        EXPECT([[text words] count] == 3 && [[text paragraphs] count] == 2 && [[text characters] count] == 14);
++        EXPECT([[[[text paragraphs] objectAtIndex: 0] string] isEqual: @"XYne two\n"]);
++        NSString *raised = nil;
++        @try { [text edited: NSTextStorageEditedCharacters range: NSMakeRange(500, 3) changeInLength: 0]; } @catch (NSException *e) { raised = [e name]; }
++        EXPECT([raised isEqual: NSRangeException]);
++
++        NSParagraphStyle *plain = [NSParagraphStyle defaultParagraphStyle];
++        EXPECT([plain baseWritingDirection] == NSWritingDirectionNatural && [plain allowsDefaultTighteningForTruncation]);
++        NSMutableParagraphStyle *style = [[plain mutableCopy] autorelease];
++        [style setBaseWritingDirection: (NSWritingDirection) 7];
++        EXPECT([style baseWritingDirection] == NSWritingDirectionLeftToRight);
++        [style setUsesDefaultHyphenation: YES];
++        EXPECT([style hyphenationFactor] == 0.9f);
++        [style setTighteningFactorForTruncation: 0];
++        EXPECT(![style allowsDefaultTighteningForTruncation]);
++    }
++    if (failures == 0) puts("PASS");
++    return failures != 0;
++}
 diff --git a/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m b/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m
 index 5ded1eeec..d6ac10f8a 100644
 --- a/src/private-frameworks/UIFoundation/src/NSMutableParagraphStyle.m

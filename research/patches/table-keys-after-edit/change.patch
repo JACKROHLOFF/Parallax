@@ -2,28 +2,7 @@ diff --git a/src/external/cocotron/AppKit/NSTableView.m b/src/external/cocotron/
 index 6ce1fae26..c2829d069 100644
 --- a/src/external/cocotron/AppKit/NSTableView.m
 +++ b/src/external/cocotron/AppKit/NSTableView.m
-@@ -2694,6 +2694,20 @@ static void fillBackgroundRect(NSColor *color, NSRect rect) {
-                   [[[note userInfo] objectForKey: @"NSTextMovement"] intValue]];
- }
- 
-+// Escape gives the edit up; the cell shows what it had.
-+- (void) cancelOperation: (id) sender {
-+    if (_editedRow < 0) {
-+        [[self nextResponder] doCommandBySelector: _cmd];
-+        return;
-+    }
-+    NSInteger row = _editedRow, column = _editedColumn;
-+    [self abortEditing];
-+    _editedColumn = -1;
-+    _editedRow = -1;
-+    [_window makeFirstResponder: self];
-+    [self setNeedsDisplayInRect: [self frameOfCellAtColumn: column row: row]];
-+}
-+
- // Commits and ends the current cell edit. Internal callers that stop an edit
- // (row changes, reloads, clicks outside the rows) use this directly instead of
- // synthesizing a notification.
-@@ -2716,7 +2730,8 @@ static void fillBackgroundRect(NSColor *color, NSRect rect) {
+@@ -2716,7 +2716,8 @@ static void fillBackgroundRect(NSColor *color, NSRect rect) {
      }
  
      [self abortEditing];
@@ -35,10 +14,9 @@ index 6ce1fae26..c2829d069 100644
      // don't really need any of the text movement stuff, so we ignore it for now
 diff --git a/src/external/cocotron/tests/appkit-list-sort-edit-remove.m b/src/external/cocotron/tests/appkit-list-sort-edit-remove.m
 new file mode 100644
-index 000000000..ea3c927ea
 --- /dev/null
 +++ b/src/external/cocotron/tests/appkit-list-sort-edit-remove.m
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,82 @@
 +// list-sort-edit-remove.m: a person works in a list: sorts it by a click on the header, changes an entry by a double click, removes one with Delete, selects several, walks with the arrows. Judged is what list and data say.
 +//   clang -o t list-sort-edit-remove.m -framework Cocoa && ./t
 +// ---- person.h
@@ -117,7 +95,6 @@ index 000000000..ea3c927ea
 +  click(head(0), 1, 0); is("a click on the header sorts", names(), @"Apple date fig pear"); click(head(0), 1, 0); is("again: the other way round", names(), @"pear fig date Apple"); click(head(1), 1, 0); is("by the number", names(), @"fig pear date Apple");
 +  click(cell(0, 1), 1, 0); expect([t selectedRow] == 1, "a click selects", "row %ld", (long)[t selectedRow]); expect(l->told > 0, "and the program is told", "no"); NSUInteger fn = NSFunctionKeyMask | NSNumericPadKeyMask; [d key: 125 text: @"\uF701" with: fn]; expect([t selectedRow] == 2, "down goes on", "row %ld", (long)[t selectedRow]); click(cell(0, 3), 1, NSShiftKeyMask); expect([t numberOfSelectedRows] == 2, "Shift-click takes them together", "%ld", (long)[t numberOfSelectedRows]);
 +  click(cell(0, 0), 1, 0); click(cell(0, 0), 2, 0); expect([t editedRow] == 0, "a double click edits", "row %ld", (long)[t editedRow]); [d type: @"figs"]; [d key: 36 text: @"\r" with: 0]; is("Return keeps the change", names(), @"figs pear date Apple"); expect([d->window firstResponder] == t, "and the list has the keys again", "%s has", [NSStringFromClass([[d->window firstResponder] class]) UTF8String]); [d key: 125 text: @"\uF701" with: fn]; expect([t selectedRow] == 1, "so the arrows go on", "row %ld", (long)[t selectedRow]);
-+  click(cell(0, 1), 2, 0); [d type: @"oops"]; [d key: 53 text: @"\x1b" with: 0]; is("Escape gives the change up", names(), @"figs pear date Apple"); expect([t editedRow] == -1, "and ends the editing", "still in row %ld", (long)[t editedRow]);
 +  click(cell(1, 1), 2, 0); [d type: @"5"]; [d key: 48 text: @"\t" with: 0]; is("Tab keeps it", [[[l->rows objectAtIndex: 1] objectForKey: @"count"] description], @"5"); [d->window makeFirstResponder: t];
 +  [t setDoubleAction: @selector(open:)]; [t setTarget: l]; for (NSTableColumn *c in [t tableColumns]) [c setEditable: NO]; click(cell(0, 2), 2, 0); expect(l->opened == 1, "a double click opens where nothing can be edited", "%d times", l->opened);
 +  [l->rows removeObjectAtIndex: 3]; [t reloadData]; [d rest]; expect([t selectedRow] < 3, "a shorter list has no selection behind its end", "row %ld", (long)[t selectedRow]);

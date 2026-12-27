@@ -43,7 +43,7 @@ One JSON object per line:
 ```
 
 - `facts`: what could be seen, and whether it held. A complete run that doesn't mention a fact says that it didn't hold.
-- `complete`: false if the run was cut short. Then a fact that isn't mentioned counts as unknown, not as lost.
+- `complete`: false if the run was cut short. Then a fact that isn't mentioned counts as unknown, not as lost. Two exceptions: if the run mentions `X: goes on`, it tried X, and an effect `X: ...` that it doesn't mention wasn't seen; and if it mentions one fact `at the start: ...`, it looked at the start. Without them only successes of such a run would count.
 - `causes`: words that are the same in every run, without addresses, times or process numbers. A cause that ends with "(in FUNCTION)" happened there.
 - `trouble`: set if the run couldn't be judged at all. Such a run is listed and never counted.
 

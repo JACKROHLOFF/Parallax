@@ -14,10 +14,9 @@ index df8dbd295..3aa8272fa 100644
      _nextButton = [self _buttonWithTitle: @"Next" action: @selector(next:)];
 diff --git a/src/external/cocotron/tests/appkit-find-bar-by-keyboard.m b/src/external/cocotron/tests/appkit-find-bar-by-keyboard.m
 new file mode 100644
-index 000000000..bdc71bd4c
 --- /dev/null
 +++ b/src/external/cocotron/tests/appkit-find-bar-by-keyboard.m
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,72 @@
 +// find-bar-by-keyboard.m: finding and replacing in the bar over a text without the mouse: type the word, Tab, type the other, and Replace All.
 +//   clang -o t find-bar-by-keyboard.m -framework Cocoa && ./t
 +// ---- person.h
@@ -49,6 +48,7 @@ index 000000000..bdc71bd4c
 +#endif
 +// ----
 +#import <Cocoa/Cocoa.h>
++#import <objc/runtime.h>
 +static inline void is(const char *name, NSString *got, NSString *want) { expect(got == want || [got isEqual: want], name, "got \"%s\", expected \"%s\"", [[got stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String] ?: "nil", [[want stringByReplacingOccurrencesOfString: @"\n" withString: @"\\n"] UTF8String]); }
 +@interface Desk : NSObject <NSWindowDelegate> { @public NSWindow *window; NSUndoManager *undo; NSTextView *text; }
 ++ (Desk *) desk; - (NSTextView *) textWithUndo: (BOOL) yes; - (void) begin: (NSString *) s; - (void) type: (NSString *) s; - (void) key: (unsigned short) code text: (NSString *) s with: (NSUInteger) flags;
@@ -78,10 +78,14 @@ index 000000000..bdc71bd4c
 +}
 +@end
 +// ----
-+static NSButton *button(NSView *v, NSString *title) { if ([v isKindOfClass: [NSButton class]] && [[(NSButton *)v title] isEqual: title] && ![v isHiddenOrHasHiddenAncestor]) return (NSButton *)v; for (NSView *s in [v subviews]) { NSButton *b = button(s, title); if (b) return b; } return nil; }
-+static BOOL inText(Desk *d) { return [d->window firstResponder] == d->text; }
++static NSTextField *field(NSView *v, NSString *placeholder) { if ([v isKindOfClass: [NSTextField class]] && [[(NSTextField *)v placeholderString] isEqual: placeholder]) return (NSTextField *)v; for (NSView *s in [v subviews]) { NSTextField *f = field(s, placeholder); if (f) return f; } return nil; }
++static BOOL has(Desk *d, NSTextField *f) { return f && [f currentEditor] && [d->window firstResponder] == [f currentEditor]; }
 +int main(void) { @autoreleasepool { Desk *d = [Desk desk]; NSTextView *t = [d textWithUndo: YES]; [t setUsesFindBar: YES]; [t setIncrementalSearchingEnabled: NO]; [d->window makeKeyAndOrderFront: nil]; [d->window makeFirstResponder: t]; [d begin: @"one two one two"];
-+  NSMenuItem *i = [[[NSMenuItem alloc] initWithTitle: @"Find and Replace" action: @selector(performTextFinderAction:) keyEquivalent: @""] autorelease]; [i setTag: NSTextFinderActionShowReplaceInterface]; [NSApp sendAction: [i action] to: nil from: i]; [d rest]; expect(!inText(d), "the bar has the keys", "the text has");
-+  [d type: @"two"]; [d key: 48 text: @"\t" with: 0]; [d type: @"2"]; [d rest]; is("the text isn't touched by it", [t string], @"one two one two");
-+  NSButton *b = button([d->window contentView], @"Replace All") ?: button([d->window contentView], @"All"); expect(b != nil, "a button for all", "none"); [b performClick: nil]; [d rest]; is("all are replaced", [t string], @"one 2 one 2");
++  NSMenuItem *i = [[[NSMenuItem alloc] initWithTitle: @"Find and Replace" action: @selector(performTextFinderAction:) keyEquivalent: @""] autorelease]; [i setTag: NSTextFinderActionShowReplaceInterface]; [t performTextFinderAction: i]; [d rest];
++  // Which of the two fields has the keys at first isn't asked: on macOS 27.3 it is the replace field.
++  NSTextField *replace = field([d->window contentView], @"Replace"), *search = nil; for (NSView *v in [[replace superview] subviews]) if (v != replace && [v isKindOfClass: [NSSearchField class]]) search = (NSTextField *)v; if (!search) search = field([d->window contentView], @"Find");
++  expect(replace && search, "the bar has both fields", "not"); [d->window makeFirstResponder: search]; expect(has(d, search), "the search field has the keys", "not");
++  [d type: @"two"]; [d key: 48 text: @"\t" with: 0]; [d rest]; expect(has(d, replace), "Tab leads to the replace field", "%s has the keys", object_getClassName([d->window firstResponder]));
++  [d type: @"2"]; [d rest]; is("the text isn't touched by it", [t string], @"one two one two");
++  [i setTag: NSTextFinderActionReplaceAll]; [t performTextFinderAction: i]; [d rest]; is("all are replaced", [t string], @"one 2 one 2");
 +} return finish(); }

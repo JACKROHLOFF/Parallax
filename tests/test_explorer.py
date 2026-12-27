@@ -1,4 +1,5 @@
 import json
+import shlex
 import shutil
 import subprocess
 import sys
@@ -10,7 +11,8 @@ from parallax import build, runner, trial
 from parallax.explorer import Exploration, place
 from parallax.runner import Layer
 
-LAYER = Layer(f"/usr/bin/env {{environment}} {sys.executable} {Path(__file__).with_name('standin.py')} {{executable}}")
+PYTHON, STANDIN = shlex.quote(sys.executable), shlex.quote(str(Path(__file__).with_name("standin.py")))
+LAYER = Layer(f"/usr/bin/env {{environment}} {PYTHON} {STANDIN} {{executable}}")
 
 
 class StandIn(unittest.TestCase):
@@ -22,6 +24,8 @@ class StandIn(unittest.TestCase):
         self.folder = Path(folder.name)
         self.library = self.folder / "explore.dylib"
         self.library.touch()
+        if sys.platform == "darwin":  # there the loader really puts it into the stand-in, and ends that if it is no library
+            subprocess.run(["clang", "-dynamiclib", "-arch", "arm64", "-arch", "x86_64", "-x", "c", "/dev/null", "-o", str(self.library)], check=True)
 
     def app(self, name="app", **script):
         file = self.folder / name
@@ -58,7 +62,7 @@ class StandIn(unittest.TestCase):
         """An application that remembers how often it was started: the first time, every time."""
         program = self.folder / "counts"
         program.write_text("import os\nwith open(os.environ['HOME'] + '/starts', 'a+') as f:\n f.write('x'); f.seek(0); print('STUB:', f.read(), os.environ['HOME'])\n")
-        layer = Layer(f"/usr/bin/env {{environment}} {sys.executable} {{executable}}")
+        layer = Layer(f"/usr/bin/env {{environment}} {PYTHON} {{executable}}")
         for _ in range(2):
             self.assertEqual(runner.run(program, "test", layer, 5, log_to=self.folder / "log").causes, ["placeholder: x"])
         self.assertEqual((self.folder / "log").read_text(), "STUB: x /parallax/run/home\n")
@@ -83,7 +87,7 @@ class StandIn(unittest.TestCase):
         self.assertIn("couldn't get into", self.look(seconds=30, protected=True, functions={}).trouble)
 
     def test_the_explorer_needs_a_way_in(self):
-        result = runner.run(self.app(functions={}), "test", Layer(f"{sys.executable} {{executable}}"), 5, explorer=self.library)
+        result = runner.run(self.app(functions={}), "test", Layer(f"{PYTHON} {{executable}}"), 5, explorer=self.library)
         self.assertIn("{environment}", result.trouble)
 
     def test_a_trial_finds_planted_damage_and_nothing_else(self):

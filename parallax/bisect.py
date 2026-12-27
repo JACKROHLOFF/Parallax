@@ -216,4 +216,4 @@ def holds(run: runs.Run, fact: str, cause: str | None = None) -> bool | None:
         return None
     if cause:
         return not any(cause in one for one in run.causes)
-    return run.facts.get(fact, False) if run.complete or fact in run.facts else None
+    return run.says(fact)

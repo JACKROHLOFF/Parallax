@@ -79,7 +79,6 @@ index 9f3310fb3..c350809e7 100644
  
 diff --git a/src/external/cocotron/tests/appkit-text-files-of-each-kind.m b/src/external/cocotron/tests/appkit-text-files-of-each-kind.m
 new file mode 100644
-index 000000000..2160f138e
 --- /dev/null
 +++ b/src/external/cocotron/tests/appkit-text-files-of-each-kind.m
 @@ -0,0 +1,41 @@
@@ -121,6 +120,6 @@ index 000000000..2160f138e
 +  NSAttributedString *a = [[[NSAttributedString alloc] initWithString: @"in a folder"] autorelease]; NSString *p = [scratch() stringByAppendingPathComponent: @"pic.rtfd"]; [[a RTFDFileWrapperFromRange: NSMakeRange(0, 11) documentAttributes: @{}] writeToURL: [NSURL fileURLWithPath: p] options: 0 originalContentsURL: nil error: NULL]; a = get(p); expect([[a string] isEqual: @"in a folder"], "rich text with pictures, a folder", "got \"%s\", %s", [[a string] UTF8String] ?: "nothing", [[why description] UTF8String]); expect([of[NSDocumentTypeDocumentAttribute] isEqual: NSRTFDTextDocumentType], "  and its kind", "%s", [[of description] UTF8String]);
 +  NSString *e = [scratch() stringByAppendingPathComponent: @"empty.rtfd"]; [[NSFileManager defaultManager] createDirectoryAtPath: e withIntermediateDirectories: YES attributes: nil error: NULL]; a = get(e); expect(!a && why, "a folder without a text is refused, with a reason", "%s, %s", a ? "read" : "refused", [[why description] UTF8String] ?: "no reason");
 +  a = get(@"/tmp/no-such-file.txt"); expect(!a && why, "a file that isn't there is refused, with a reason", "%s, %s", a ? "read" : "refused", [[why description] UTF8String] ?: "no reason"); a = get(put(@"empty.txt", [NSData data])); printf("note an empty file: %s (parallel/bare refuses it: Linux's realloc(p, 0) answers NULL)\n", a ? "an empty text" : "refused");
-+  NSData *w = [NSPropertyListSerialization dataFromPropertyList: @{ @"WebMainResource": @{ @"WebResourceData": [@"<p>x" dataUsingEncoding: 4], @"WebResourceMIMEType": @"text/html" } } format: NSPropertyListBinaryFormat_v1_0 errorDescription: NULL]; a = get(put(@"a.webarchive", w)); expect(!a ? why != nil : [[a string] rangeOfString: @"x"].location != NSNotFound && [[a string] rangeOfString: @"bplist"].location == NSNotFound, "a web archive is read or refused, not shown as bytes", "\"%s\"", [[a string] UTF8String] ?: "no reason");
++  NSData *w = [NSPropertyListSerialization dataFromPropertyList: @{ @"WebMainResource": @{ @"WebResourceData": [@"<p>x" dataUsingEncoding: 4], @"WebResourceMIMEType": @"text/html", @"WebResourceURL": @"about:blank" /* macOS waits for ever without one */ } } format: NSPropertyListBinaryFormat_v1_0 errorDescription: NULL]; a = get(put(@"a.webarchive", w)); expect(!a ? why != nil : [[a string] rangeOfString: @"x"].location != NSNotFound && [[a string] rangeOfString: @"bplist"].location == NSNotFound, "a web archive is read or refused, not shown as bytes", "\"%s\"", [[a string] UTF8String] ?: "no reason");
 +  [[NSFileManager defaultManager] removeItemAtPath: scratch() error: NULL];
 +} return finish(); }

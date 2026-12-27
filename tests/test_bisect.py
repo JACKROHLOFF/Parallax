@@ -1,5 +1,6 @@
 import io
 import random
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -95,7 +96,7 @@ class CommandTest(unittest.TestCase):
         build = f"mkdir -p {self.folder}/builds && cp layer.sh {self.folder}/builds/$PARALLAX_COMMIT"
         layer = f"env COUNT={self.folder}/count sh {self.folder}/builds/{{commit}} {{executable}}"
         with redirect_stdout(out):
-            code = main(["bisect", "/bin/true", "--source", str(self.source), "--good", "HEAD~8", "--build", build, "--layer", layer, "--folder", str(self.folder / "found"), "--seconds", "5", *more])
+            code = main(["bisect", shutil.which("true"), "--source", str(self.source), "--good", "HEAD~8", "--build", build, "--layer", layer, "--folder", str(self.folder / "found"), "--seconds", "5", *more])
         return code, out.getvalue()
 
     def test_it_names_the_change_and_goes_on_where_it_was(self):

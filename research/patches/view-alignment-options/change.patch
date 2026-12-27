@@ -51,7 +51,7 @@
  
 --- /dev/null
 +++ b/src/external/cocotron/tests/appkit-view-alignment-options.m
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,22 @@
 +// Alignment options that leave an edge open raise.
 +// Taken from macOS 27.3.1 (Darling's compat/calls). Prints PASS, or FAIL lines on stderr and exit status 1. No ARC.
 +#import <AppKit/AppKit.h>
@@ -68,7 +68,8 @@
 +        [NSApplication sharedApplication];
 +        NSView *view = [[[NSView alloc] initWithFrame: NSMakeRect(10, 20, 200, 100)] autorelease];
 +        RAISES(NSInvalidArgumentException, [view backingAlignedRect: NSMakeRect(0, 0, 50, 20) options: 0]);
-+        IS([view backingAlignedRect: NSMakeRect(0.2, 0.2, 50, 20) options: NSAlignAllEdgesOutward], 0, 0, 51, 21);
++        CGFloat scale = [view convertRectToBacking: NSMakeRect(0, 0, 1, 1)].size.width; // pixels to a point: 2 on most Macs of today
++        IS([view backingAlignedRect: NSMakeRect(0.2, 0.2, 50, 20) options: NSAlignAllEdgesOutward], 0, 0, ceil(50.2 * scale) / scale, ceil(20.2 * scale) / scale);
 +    }
 +    if (failures == 0) printf("PASS\n");
 +    return failures != 0;

@@ -50,7 +50,7 @@ def rows(sides: list[list[Run]], folders: list[Path], fact: str, account: verdic
     out = []
     for app in sorted({run.app for side in sides for run in side}, key=str.lower):
         mine = [[run for run in side if run.app == app] for side in sides]
-        marks = [[None if run.trouble or not run.complete and fact not in run.facts else run.facts.get(fact, False) for run in side] for side in mine]
+        marks = [[None if run.trouble else run.says(fact) for run in side] for side in mine]
         known = [[mark for mark in side if mark is not None] for side in marks]
         if not all(known):
             group = "unknown"
