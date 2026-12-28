@@ -5,7 +5,7 @@ Reports, doubts and measurements are as welcome as code. If a number in this rep
 ## Set up
 
 ```sh
-python3 -m unittest                # half a minute
+python3 -m unittest                # under a minute
 python3 examples/check.py          # the numbers in the documents, from the recordings
 ```
 
@@ -14,7 +14,8 @@ There is nothing to install. The tests make their own Mach-O files, and a stand-
 ## Good places to start
 
 **An hour**
-- Pick a patch in [research/](research/README.md), read it and try to prove it wrong. Eight have a test that fails on macOS, and nobody knows why yet: with a Mac, that is the best place to begin.
+- Pick a patch in [research/](research/README.md), read it and try to prove it wrong. If you have a Mac, run its test there, too.
+- Pick one of the 130 tests in [research/differences/](research/differences/README.md) and say whether what it shows matters to a real application. Nobody has judged that yet.
 - Pick a report in [lab/bugs](lab/bugs/README.md) and see whether it still happens on the newest Darling.
 - `causes.py`: run an application that fails, and add a pattern for a message that isn't recognized yet.
 - `survey.py`: show the readable form of Swift names (`swift-demangle`, if it is there).

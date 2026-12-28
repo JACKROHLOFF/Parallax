@@ -17,6 +17,15 @@ class Research(unittest.TestCase):
         for name in ("README.md", "STATUS.md", "lab/README.md"):
             self.assertIn(str(len(index["folders"]())), re.findall(r"\b(\d+) (?:small repairs|patches for Darling)", (TOP / name).read_text()), name)
 
+    def test_the_front_page_counts_right(self):
+        text = (TOP / "README.md").read_text()
+        repairs = [index["about"](folder) for folder in index["folders"]()]
+        agreed = sum(one["result"].startswith("proven") and one["macos"] == "passes" for one in repairs)
+        cases = list((TOP / "research/differences/tests").glob("*.json"))
+        self.assertEqual(set(re.findall(r"(\d+) (?:small )?repairs", text)), {str(len(repairs))})
+        self.assertEqual(set(re.findall(r"(\d+) tests", text)), {str(len(cases))})
+        self.assertIn(f"{agreed} pass their own test, and macOS passes it too", text)
+
     def test_the_found_differences_are_whole(self):
         folder = TOP / "research/differences"
         text = (folder / "README.md").read_text()

@@ -4,10 +4,10 @@ Version 0.3.0, December 2026. Formats and options may still change.
 
 ## Works, and you can check it yourself
 
-- **All of it, tested without macOS and Darling:** 114 tests, under a minute. They also pass on a Mac.
+- **All of it, tested without macOS and Darling**, in under a minute: `python3 -m unittest`. The tests also pass on a Mac.
 - **The runner and the explorer on a real Darling**, with its ordinary `darling shell` command. Every function of `garden.m` is tried, and Darling's own TextEdit gives 539 facts about 144 functions in two minutes, the same ones in both of two runs. Tried on one x86-64 computer with software rendering, with a Darling built from source; that Darling carries the research project's changes.
-- **Calibration:** three of three planted breakages found, nothing found when nothing was planted. The recordings are here ([docs/evidence.md](docs/evidence.md#tried-with-real-damage)). One small application, so a check of the chain more than a measurement of its power.
-- **An unmodified Darling** (its master of 27 December 2026, built from source), with TextEdit and `garden.m`. In all 4 runs TextEdit crashed after its Print panel had been opened and dismissed. The likely cause is in [a report of the lab](lab/bugs/ui-text-view-keeps-its-first-text.md): its small test program ends the same way in the fast lab with that day's Darling, and passes with the draft patch named there. Whether the patch also helps TextEdit in a whole Darling wasn't checked. Darling hasn't been told. Functions behind such a crash aren't tried: the runner stops when a restart gets no further. Darling's ready-made packages haven't been tried.
+- **Calibration:** three of three planted breakages found, nothing found when nothing was planted. The recordings are here ([docs/evidence.md](docs/evidence.md#tried-with-real-damage)). One small application, so a check of the chain more than a measurement of its power. `trial` has only been used in this way so far: one version against itself, whole and damaged, never two versions of Darling.
+- **An unmodified Darling** (its master of 27 December 2026, built from source), with TextEdit and `garden.m`. In all 4 runs TextEdit crashed after its Print panel had been opened and dismissed. The likely cause is in [a report of the lab](lab/bugs/ui-text-view-keeps-its-first-text.md): its small test program ends the same way in the fast lab with that day's Darling, and passes with the draft patch named there. Whether the patch also helps TextEdit in a whole Darling wasn't checked. Darling hasn't been told. Functions behind such a crash aren't tried: the runner stops when a restart gets no further. Darling's nightly builds haven't been tried.
 - **Pictures and the report:** tried with TextEdit and `garden.m` on the same Darling, and with the 73 recorded applications.
 - **The survey:** 928 libraries of a Darling and seven applications in about seven seconds.
 - **The error rates of the judge and of `bisect`**, by simulation (`examples/rates.py`, `examples/search_rates.py`).
@@ -15,6 +15,7 @@ Version 0.3.0, December 2026. Formats and options may still change.
 ## Measured in the research project, with recordings here
 
 - **73 applications on two versions of Darling**, some days of work apart: 17 worked at least once before, 36 after. Many of them had shown what to repair, so this is no evidence for applications that nobody has looked at. [examples/README.md](examples/README.md) says that in full, and what "worked" means, which is little.
+- **What was missing is mostly gone, and the rest is harder.** Of the 56 applications that never worked before, 16 reported a missing library or function; of the 37 that never worked after, 4 did. The most common entries after are "an empty window" (9 applications) and "lives and shows nothing" (8): what one sees, not why.
 
 ## Measured in the research project, not reproducible from here
 
@@ -34,23 +35,23 @@ Version 0.3.0, December 2026. Formats and options may still change.
 
 ## Not shown
 
-- **Anything on a Mac.** The explorer builds for macOS, and `run` knows how to start it there, but nobody has done it. The recordings of Macs that the research project has were made by another recorder.
+- **The explorer on a Mac.** It builds for macOS, and `run` knows how to start it there, but nobody has done it. Only `fast confirm` has run on a Mac. The recordings of Macs that the research project has were made by another recorder.
 - **arm64:** the explorer builds, and has never run.
 - **That applications which nobody has looked at gain as much. In our measurement they don't.** 60 other applications were kept sealed: nobody read why one fails. The same two versions ran on them, twice each. Of the 51 that could be judged, 27 and 29 worked before, 28 and 31 after. In the first pair of rounds three were won and two lost, in the second three and one: no more than chance gives. (These applications also had a better start, so the two sets can't be compared directly.)
 - That repairing the most shared cause helps other applications more than chance would. In our samples most applications stopped for a cause of their own (24 of 32 in one round, 5 of 7 in another).
-- That any of this makes a person faster. We believe it does and never measured the time without it.
+- That any of this makes a person faster. We believe it does and never measured the time without it. We don't know of anybody outside the project who has used it.
 
 ## The lab
 
 The project that Parallax comes from is a laboratory of its own, many times larger. Since 27 December 2026 most of it is in [lab/](lab/README.md), as it is: unfinished, hardly tested, bound to the computers it was made on. Nothing in Parallax depends on it, and what this page says about Parallax doesn't hold for it.
 
-One part became a command: `parallax fast` runs Darling's Foundation and AppKit as an ordinary Linux process ([docs/fast.md](docs/fast.md)). With an unmodified Darling it was ready in 2 minutes 27 seconds and tried a patch in about 7 seconds. x86-64 and Ubuntu 24.04 only.
+One part became a command: `parallax fast` runs Darling's Foundation and AppKit as an ordinary Linux process ([docs/fast.md](docs/fast.md)). With an unmodified Darling it is ready in 3 to 6 minutes, and shows the effect of an edit after about 6 seconds. x86-64 and Ubuntu 24.04 only.
 
 All 222 draft patches of the lab were tried with it on that Darling. 22 are proven by their own test, 147 no longer fit, and the rest is listed in [lab/PATCHES.md](lab/PATCHES.md).
 
 ## The research area
 
-[research/](research/README.md) has 31 patches for Darling: 25 proven in the fast lab, 1 that passes its own test there but not on macOS, 3 in a Darling that was built and started, 1 by a test on Linux. One, `thread-exit`, was called proven and isn't: repeated runs showed that it still crashes at times. Proven means that the patch's own test fails without it and passes with it. On macOS 27.3 the tests of 30 pass. At first 8 failed there: in 6 the test was wrong, in 1 an older test of Darling's, and in 1, `table-keys-after-edit`, a part of the repair, which was taken out; one check of its test still fails there. Darling has repaired two of the 31 itself since. No Darling developer has reviewed them, and none has been offered to Darling from here.
+[research/](research/README.md) has 31 patches for Darling: 25 proven in the fast lab, 1 that passes its own test there but not on macOS, 3 in a Darling that was built and started, 1 by a test on Linux. One, `thread-exit`, was called proven and isn't: repeated runs showed that it still crashes at times. Proven means that the patch's own test fails without it and passes with it. On macOS 27.3 the tests of 30 pass. At first 8 failed there: in 6 the test was wrong, in 1 an older test of Darling's, and in 1, `table-keys-after-edit`, a part of the repair, which was taken out; one check of its test still fails there. Darling has repaired two of the 31 itself since. It changes daily: on 28 December three others (`old-accessibility-answers`, `tagged-dates`, `text-storage-answers`) no longer fitted the newest version. What they repair is still wrong there for the two whose test was run again. No Darling developer has reviewed them, and none has been offered to Darling from here.
 
 Recordings of other people's applications on macOS stay private, and so do the frameworks that a program wrote and a few other parts. [lab/README.md](lab/README.md#what-isnt-here-and-why) lists them with the reasons.
 

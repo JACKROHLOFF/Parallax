@@ -1,120 +1,132 @@
 # Parallax
 
-Parallax tests Mac apps running on Linux, finds what stops them, and measures whether a fix helped.
+[![tests](https://github.com/JACKROHLOFF/Parallax/actions/workflows/tests.yml/badge.svg)](https://github.com/JACKROHLOFF/Parallax/actions/workflows/tests.yml)
 
-Status: Active, version 0.3.0. [STATUS.md](STATUS.md) lists what works, what is experimental and what is unproven.
+Parallax is a set of tools for improving [Darling](https://www.darlinghq.org), the open-source project that runs Mac software on Linux. It shows where Darling behaves differently from macOS, lets you try a change in seconds, and measures whether the change helped.
 
-**Pick your way in**
+It doesn't run Mac apps itself. Darling does that, and many apps don't work on it yet.
 
-| You want to | Go to |
-|---|---|
-| find out why a Mac app doesn't run on Linux | [Run locally](#run-locally) |
-| change Darling and see the effect in seconds | [The fast lab](docs/fast.md) |
-| check or adopt a patch for Darling | [Research: 30 patches](research/README.md) |
-| help for an hour, with or without a Mac | [CONTRIBUTING.md](CONTRIBUTING.md) |
+## Where it stands
 
-![A report on two versions of Darling across 73 apps, shortened](docs/report.png)
+*December 2026, version 0.3.0*
 
-## What it does
+**In short: the tools work, but the repairs made with them haven't carried over to other apps.** Of the apps that we had studied, twice as many work with our repairs. Of those that nobody had looked at, hardly any more do.
 
-[Darling](https://www.darlinghq.org) is an open-source project that runs Mac software on Linux by rebuilding Apple's system libraries. Many apps still don't work on it. Parallax helps the people improving it answer four questions:
+| What | State | What we know |
+|---|---|---|
+| Try a change to Darling without building it | **Works** | Ready in 3 to 6 minutes, then about 6 seconds from an edit to the answer of a test. Ubuntu 24.04 on Intel or AMD only |
+| Tell whether a change helped, although apps don't behave the same every time | **Works** | It found all 3 faults that we planted in a small app, and raised no alarm without one. To be sure, it needs at least 8 runs on each side |
+| See what stops an app | **Partly** | It names missing functions, error messages and the place of a crash. If an app just shows nothing, it can't say why |
+| [130 tests](research/differences/README.md) that macOS passes and Darling fails | **Ready to use** | Written by a program, then checked on a Mac and in a complete Darling. Nobody has judged yet which of them matter |
+| [31 small repairs](research/README.md) for Darling | **Waiting for a person** | 29 pass their own test, and macOS passes it too. Darling changes daily, so some need an update first: 3 did on 28 December. None has been offered to Darling, which wants a person behind each change who understands every line |
+| Let an AI repair Darling on its own | **Experiment** | It repaired [10 of 11 small cases](examples/exam/README.md) that came with a test, and rightly left the last one alone. In an earlier trial without such tests, 2 of 8 went well |
+| Get apps running that nobody has studied | **Not achieved** | No more gain than chance would give, see below |
+| Save a developer time | **Unknown** | We don't know of anybody outside the project who has used it |
 
-- **What should be fixed next?** It opens apps, tries their menus and buttons, and ranks the problems by how many apps share them.
-- **Did the fix work?** It runs the old and new versions in turns, because apps don't behave the same way every time.
-- **Which change broke it?** `bisect` finds the change even when the app only fails some of the time, where `git bisect` goes wrong.
-- **How sure are we?** It says "open" when the evidence is too thin, and reports how likely it is that a breakage was missed.
+[STATUS.md](STATUS.md) has the evidence behind each line, including what went wrong.
 
-The repository includes recorded runs of 73 apps on two versions of Darling. At least one run worked for 17 of them before and 36 after. Many of those apps had guided the fixes. On 60 apps kept aside, there was no gain that chance couldn't explain.
+### What stands in the way
 
-## How it works
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gain-dark.svg">
+  <img src="docs/gain-light.svg" width="520" alt="Apps that work before and after the repairs. 73 apps, many of which guided the repairs: 17 before, 36 after. 51 apps that nobody had looked at: 27 before, 28 after. The same 51 in a second round: 29 before, 31 after.">
+</picture>
 
-Python's standard library, plus a small Objective-C library that is loaded into the app being tested.
+We repaired Darling for some days and ran the same apps before and after. "Works" is a low bar here: the app starts, shows something and doesn't crash. These repairs aren't part of Darling.
 
-```
-apps ─┬─► survey ──► missing functions, ranked by how many apps need them
-      └─► run ─────► runs.jsonl ─┬─► compare ──► better, harmful or open
-                                 ├─► report ───► one page with pictures, to look at and share
-                                 ├─► case ─────► one cause, written up for a fix
-                                 └─► bisect ───► the change that did it
-```
+- **Adding what was missing helped.** Of the 56 apps in the first group that didn't work before, 16 reported a missing library or function. Of the 37 that still don't work, 4 do.
+- **What is left is harder.** Nothing is reported missing, and still the app ends, or shows an empty window or none at all. Most apps stop for a reason of their own: in one sample, 24 of 32 had a cause that no other app shared. So a repair for one app rarely helps the next.
 
-- **`runs.jsonl` separates running from judging.** Any tool that writes the format can use the same judge.
-- **No app gets special treatment.** There are no app names or exceptions in the code.
-- **It is tested with planted damage.** `calibrate` breaks a system function on purpose and checks that the change is noticed.
+More small repairs of this kind make Darling more correct, but we have no evidence that they get more apps running. **What should come next is open.**
 
-[docs/architecture.md](docs/architecture.md) explains each part and file format. [docs/evidence.md](docs/evidence.md) explains the judge and its error rates.
+One question we can't answer ourselves: does any of this save time for somebody who works on Darling? If you try it, [tell us](https://github.com/JACKROHLOFF/Parallax/issues/new/choose), also if it was no use.
 
-## Run locally
+## Use it
 
-This part needs only Python 3.11 or newer:
+### You work on Darling
+
+You need Ubuntu 24.04 on an Intel or AMD computer, and [Darling's source code](docs/fast.md). Darling itself doesn't have to be built or installed.
 
 ```sh
 git clone https://github.com/JACKROHLOFF/Parallax && cd Parallax
-python3 -m unittest
-python3 -m parallax compare examples/before.jsonl examples/after.jsonl --limit 5
-python3 -m parallax report examples/before.jsonl examples/after.jsonl
-python3 -m parallax case examples/after.jsonl --limit 10
+python3 -m parallax fast setup --source ~/darling    # once; first says what is missing on your computer
+
+# One of the 130 tests. It fails until you repair the method in ~/darling.
+python3 -m parallax fast run research/differences/tests/nsstring-substring-from-index-macos.m
+
+# One of the 31 repairs. Does its test fail without it, and pass with it?
+python3 -m parallax fast prove research/patches/document-init/change.patch
 ```
 
-`report` writes the page in the picture above, `report.html`: one file that you can open, attach or send.
+This runs Darling's own Foundation and AppKit as an ordinary Linux program, without its kernel interface, its services and a real screen. So try what works here in a complete Darling, too. [docs/fast.md](docs/fast.md) has the other commands and the limits.
 
-To test apps yourself, install [Darling](https://docs.darlinghq.org/installing-software.html), `xvfb`, `clang` and `lld`.
+### You want to know what stops an app, or whether a change helped
+
+You need Linux with [Darling](https://docs.darlinghq.org/build-instructions.html), Python 3.11 or newer, `xvfb`, `clang` and `lld`. We have tried this with a Darling built from source, not yet with one of its nightly builds.
 
 > [!WARNING]
 > Parallax presses every control it finds, including Delete, and Darling does not isolate apps from your files. Use a virtual machine or a separate user account with no real data. See [SECURITY.md](SECURITY.md).
 
 ```sh
-# List what an app needs that this Darling lacks. Starts nothing.
-python3 -m parallax survey --system /usr/libexec/darling Some.app
+# What does an app need that this Darling lacks? Starts nothing.
+# (A Darling that you built yourself is in /usr/local/libexec/darling.)
+python3 -m parallax survey --system /opt/darling/libexec/darling Some.app
 
-# Open an app, try its controls and record what happened.
+# Open an app, try its menus and buttons, and record what happened.
+# To practice, first make a small app: python3 -m parallax build examples/garden.m
 python3 -m parallax run Some.app --version mine --record mine.jsonl --logs logs --pictures pictures --verbose
 
-# Compare two builds of Darling.
+# List what went wrong, or write up one cause for whoever repairs it.
+python3 -m parallax case mine.jsonl
+python3 -m parallax case mine.jsonl --logs logs --cause "missing symbol"
+
+# Did a change help? Runs two versions of Darling in turns until the answer is clear.
 python3 -m parallax trial Some.app Other.app \
   --before /opt/old/bin/darling --before-prefix ~/old \
   --after /opt/new/bin/darling --after-prefix ~/new --folder trial
 
-# Which change broke it? Builds only the versions it needs to look at.
+# Which change broke it? Builds only the versions that it needs to look at.
 python3 -m parallax bisect Some.app --source ~/darling --good v1 --bad main \
   --build ./build.sh --layer /opt/new/bin/darling --folder search
 
-# Check that a breakage in this app would be noticed.
+# Would a fault in this app be noticed at all? Plants some on purpose.
 python3 -m parallax calibrate Some.app --folder calibration
-
-# Write up one cause for whoever fixes it.
-python3 -m parallax case mine.jsonl --logs logs --cause "missing symbol"
 ```
 
-`python3 -m parallax build examples/garden.m` makes a small app to practice on. `pip install .` adds a `parallax` command.
+### You only want to look
 
-## Research: patches for Darling, open to adopt
-
-[research/](research/README.md) has 31 small repairs for Darling, each with a test, a measured result and a list of what nobody has checked. They were written with AI. Darling wants a person behind each change who understands it and answers for it, so each patch is looking for one.
-
-[research/differences/](research/differences/README.md) has 130 methods of Foundation that answer otherwise than macOS, each with a small test that macOS passes and Darling fails. Eleven of them end the program.
-
-`parallax fast` checks such a patch in seconds, without building Darling:
+This part needs nothing but Python 3.11 or newer. It uses the recorded runs of the 73 apps from above.
 
 ```sh
-python3 -m parallax fast setup --source ~/darling    # once, about three minutes
-python3 -m parallax fast prove research/patches/document-init/change.patch
+python3 -m parallax report examples/before.jsonl examples/after.jsonl    # writes report.html
+python3 -m parallax compare examples/before.jsonl examples/after.jsonl --limit 5
 ```
 
-[docs/fast.md](docs/fast.md) says how it works and what it can't show.
+![The start of report.html: 17 of the apps worked at least once before, and 36 after](docs/report.png)
 
-## The lab: unfinished work, help wanted
+*The start of `report.html`. Its "Better" speaks for these 73 apps, not for others.*
 
-[lab/](lab/README.md) holds the laboratory that Parallax comes from, published as it is. Parts of it are rough. There are about 160 bug reports, over 200 draft patches for Darling and thousands of answers of macOS to compare with.
+## How far each command has been tried
 
-If something in there interests you, open an issue and say which folder.
+| Command | So far |
+|---|---|
+| `fast setup`, `fast run`, `fast prove`, `fast calls` | Work. GitHub repeats the patches' tests each week on the newest Darling |
+| `survey`, `run`, `case`, `report`, `compare`, `trial`, `calibrate` | Work, on Linux with Intel or AMD processors. `run` has never been tried on a Mac or on ARM, and `trial` only with one version of Darling, whole and damaged on purpose |
+| `fast find`, `fast confirm` | New. Used for one round, on Foundation: that made the 130 tests |
+| `fast failing`, `fast repair` | Experiment. A test that fails there isn't always a fault of Darling's |
+| `bisect` | Right in simulation. Hasn't found a change in Darling's real history yet |
+| `repair` | Experiment. Has never carried a real repair through |
 
-## Contributing
+## Find your way around
 
-Most work needs neither a Mac nor Darling. [CONTRIBUTING.md](CONTRIBUTING.md) lists tasks from an hour to a research question.
+- [research/](research/README.md): the 31 repairs, each with what nobody has checked yet, and the 130 tests.
+- [docs/architecture.md](docs/architecture.md): the parts and the file formats. [docs/evidence.md](docs/evidence.md): how Parallax decides, and how often it is wrong.
+- [lab/](lab/README.md): the workshop that Parallax comes from, rough and unfinished, with about 160 bug reports, over 200 draft changes to Darling and 33,000 recorded answers of macOS.
+- [CONTRIBUTING.md](CONTRIBUTING.md): tasks from an hour to a research question. Most need neither a Mac nor Darling.
 
-- To recognize a new error message, add a pattern to `parallax/causes.py`.
-- Run `python3 -m unittest` and `python3 examples/check.py` before opening a pull request.
+## How it was made
+
+An AI wrote most of the code and the text, directed by the project's owner. Tests and the measurements above are what checked it; nobody else has reviewed it yet. Some of what we had published turned out wrong and was corrected, and [STATUS.md](STATUS.md) says what.
 
 ---
 

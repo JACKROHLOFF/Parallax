@@ -6,7 +6,7 @@
 git clone https://github.com/JACKROHLOFF/Parallax && cd Parallax
 git clone --depth 1 --recurse-submodules --shallow-submodules --jobs 8 https://github.com/darlinghq/darling ~/darling   # some GB
 
-python3 -m parallax fast setup --source ~/darling     # says what is missing on your computer; then two to three minutes on 4 processors
+python3 -m parallax fast setup --source ~/darling     # says what is missing on your computer; then three to six minutes
 python3 -m parallax fast run examples/hello.m         # any program that uses Foundation or AppKit
 ```
 
@@ -24,14 +24,16 @@ Now change something in `~/darling/src/external/foundation` or `~/darling/src/ex
 
 ## Measured
 
-27 December 2026, Darling `ade0a52cb` unmodified, 4 processors, Ubuntu 24.04:
+28 December 2026, Darling `41869cb1` unmodified, a cloud computer with 12 processors, Ubuntu 24.04, by somebody who starts with an empty home folder:
 
 | | |
 |---|---|
-| `setup` | 2 minutes 27 seconds, 1,808 files |
-| `run` after nothing changed | 3.4 seconds |
-| `run` after a change in one file | about a second more |
-| `prove`, a change in one or two files | about 7 seconds |
+| `setup` | 3 minutes, 1,821 files. On GitHub's computers with 4 processors between 3 and 5½ minutes |
+| `run` after nothing changed | 4 seconds |
+| `run` after a change in one file | 6 seconds |
+| `prove` with one patch | 16 to 23 seconds |
+| `prove` with several, for each | 11 to 15 seconds |
+| `calls foundation` | 14 seconds, and a minute more the first time |
 
 ## From a difference to a test
 

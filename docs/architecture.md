@@ -26,6 +26,9 @@ applications ─┬─► survey ──► missing names, ranked by how many app
 | `report.py` | one HTML page of everything, with pictures | runs and verdict |
 | `case.py` | writes up one cause | runs |
 | `repair.py` | lets an agent try, screens and judges the result | git |
+| `fast.py` | runs Darling's Foundation and AppKit as a Linux process, and tries patches there: [the fast lab](fast.md) | Darling's source, `lab/parallel/bare` |
+| `find.py` | writes tests from recorded answers of macOS, and has a Mac check them | `lab/compat/calls` |
+| `mend.py` | hands a failing test to an agent, and judges the change with everything that the fast lab can run | the fast lab |
 
 Four rules hold it together:
 

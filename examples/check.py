@@ -21,6 +21,9 @@ measured = [[run for run in side if not run.trouble] for side in sides]
 worked = [{run.app for run in side if run.facts["works at first sight"]} for side in measured]
 check("applications", len({run.app for side in sides for run in side}), 73)
 check("worked at least once before, after", [len(some) for some in worked], [17, 36])
+failed = [{run.app for run in side} - some for side, some in zip(sides, worked)]
+lacking = [{run.app for run in side if any(cause.startswith(("missing library", "missing symbol", "missing function")) for cause in run.causes)} for side in sides]
+check("never worked before, after, and of these with something missing", [[len(some), len(some & lack)] for some, lack in zip(failed, lacking)], [[56, 16], [37, 4]])
 account = verdict.compare(*sides)
 check("applications that lean towards better, worse", [len(account.leaning[way]) for way in ("better", "worse")], [19, 3])
 check("facts of single applications called better, worse", [len(account.facts[kind]) for kind in ("better", "worse")], [0, 0])
