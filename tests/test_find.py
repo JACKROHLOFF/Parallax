@@ -125,10 +125,10 @@ class Asking(unittest.TestCase):
             command = [sys.executable, find.CALLS / "against.py", "foundation", Path(folder, "x.tsv"), Path(folder, "x.cases")]
             said = subprocess.run(command, env={**os.environ, "MACOS": str(Path(folder, "macos.tsv"))}, capture_output=True, text=True, check=True).stdout
             self.assertIn("1 of 3 answers are macOS's", said)
-            self.assertIn('-[NSMutableString length]  1 of 2 calls differ\n    [[NSMutableString stringWithString:@"Hello World"] length]\n      macOS    raises NSRangeException\n      Darling  ends (SIGSEGV)', said)
-            self.assertIn('+[NSMutableString string]  1 of 1 calls differ\n    [NSMutableString string]\n      macOS    ""\n      Darling  nil', said)
+            self.assertIn('-[NSMutableString length]  1 of 2 calls differ\n  [[NSMutableString stringWithString:@"Hello World"] length]\n    macOS    raises NSRangeException\n    Darling  ends (SIGSEGV)', said)
+            self.assertIn('+[NSMutableString string]  1 of 1 calls differ\n  [NSMutableString string]\n    macOS    ""\n    Darling  nil', said)
             Path(folder, "survey.tsv").unlink()
-            self.assertIn("    [#0 length]", subprocess.run(command, env={**os.environ, "MACOS": str(Path(folder, "macos.tsv"))}, capture_output=True, text=True, check=True).stdout)
+            self.assertIn("  [#0 length]", subprocess.run(command, env={**os.environ, "MACOS": str(Path(folder, "macos.tsv"))}, capture_output=True, text=True, check=True).stdout)
 
     def test_a_program_that_never_starts_is_no_answer(self):
         code, _, said = self.drive("exit 2")

@@ -14,9 +14,9 @@ The fast lab runs Darling's own Foundation and AppKit as an ordinary Linux progr
 $ python3 -m parallax fast calls foundation NSMutableString
 ...
 -[NSMutableString deleteCharactersInRange:]  6 of 10 calls differ
-    [[NSMutableString stringWithString:@"Hello World"] deleteCharactersInRange:NSMakeRange(2, 1000)]
-      macOS    raises NSInvalidArgumentException
-      Darling  ends (SIGSEGV)
+  [[NSMutableString stringWithString:@"Hello World"] deleteCharactersInRange:NSMakeRange(2, 1000)]
+    macOS    raises NSInvalidArgumentException
+    Darling  ends (SIGSEGV)
 ...
 ```
 
@@ -32,7 +32,7 @@ So Darling crashes there, and macOS raises an ordinary exception. Repair it in D
 
 <sub>Measured on one cloud computer with 12 processors. [docs/fast.md](docs/fast.md#compared-with-a-complete-darling) says how.</sub>
 
-**Can you trust it?** In 99 of 100 calls it gives the same answer as a complete Darling built from the same source ([33,162 calls, asked on both sides](examples/same-answers/README.md)). The rest is mostly dates, fonts and file types, where the lab uses your computer's libraries. So try a finished repair in a complete Darling, too.
+**Can you trust it?** In 99 of 100 calls it gives the same answer as a complete Darling built from the same source ([33,162 calls, asked on both sides](examples/same-answers/README.md)). The rest is mostly dates and fonts, where the lab uses your computer's libraries, and file types, which it doesn't know. So try a finished repair in a complete Darling, too.
 
 ### Try it
 

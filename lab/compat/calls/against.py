@@ -122,4 +122,4 @@ for (cls, name), found in rows[start:start + top]:
         if not os.environ.get("ALL") and (key in shown or len(shown) >= most):
             continue
         shown.add(key)
-        print(f"    {message(cls, name, receiver, texts)[:230]}\n      macOS    {(a or 'ends')[:170]}\n      Darling  {(b or 'ends')[:170]}")
+        print(f"  {message(cls, name, receiver, texts)[:230]}\n    macOS    {(a or 'ends')[:170]}\n    Darling  {(b or 'ends')[:170]}")
