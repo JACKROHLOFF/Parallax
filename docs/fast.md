@@ -4,7 +4,7 @@
 
 ```sh
 git clone https://github.com/JACKROHLOFF/Parallax && cd Parallax
-git clone --depth 1 --recurse-submodules --shallow-submodules --jobs 8 https://github.com/darlinghq/darling ~/darling   # some GB
+git clone --depth 1 --recurse-submodules --shallow-submodules --jobs 8 https://github.com/darlinghq/darling ~/darling   # 8 GB
 
 python3 -m parallax fast setup --source ~/darling     # says what is missing on your computer; then three to six minutes
 python3 -m parallax fast run examples/hello.m         # any program that uses Foundation or AppKit

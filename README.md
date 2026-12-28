@@ -45,11 +45,17 @@ One question we can't answer ourselves: does any of this save time for somebody 
 
 ### You work on Darling
 
-You need Ubuntu 24.04 on an Intel or AMD computer, and [Darling's source code](docs/fast.md). Darling itself doesn't have to be built or installed.
+You need Ubuntu 24.04 on an Intel or AMD computer, and Darling's source code. Darling itself doesn't have to be built or installed.
 
 ```sh
 git clone https://github.com/JACKROHLOFF/Parallax && cd Parallax
-python3 -m parallax fast setup --source ~/darling    # once; first says what is missing on your computer
+
+# Darling's source code, 8 GB. Skip this if you have it.
+git clone --depth 1 --recurse-submodules --shallow-submodules --jobs 8 \
+  https://github.com/darlinghq/darling ~/darling
+
+# Once, 3 to 6 minutes. It first says what is missing on your computer.
+python3 -m parallax fast setup --source ~/darling
 
 # One of the 130 tests. It fails until you repair the method in ~/darling.
 python3 -m parallax fast run research/differences/tests/nsstring-substring-from-index-macos.m
@@ -74,7 +80,8 @@ python3 -m parallax survey --system /opt/darling/libexec/darling Some.app
 
 # Open an app, try its menus and buttons, and record what happened.
 # To practice, first make a small app: python3 -m parallax build examples/garden.m
-python3 -m parallax run Some.app --version mine --record mine.jsonl --logs logs --pictures pictures --verbose
+python3 -m parallax run Some.app --version mine --record mine.jsonl \
+  --logs logs --pictures pictures --verbose
 
 # List what went wrong, or write up one cause for whoever repairs it.
 python3 -m parallax case mine.jsonl
@@ -98,7 +105,10 @@ python3 -m parallax calibrate Some.app --folder calibration
 This part needs nothing but Python 3.11 or newer. It uses the recorded runs of the 73 apps from above.
 
 ```sh
-python3 -m parallax report examples/before.jsonl examples/after.jsonl    # writes report.html
+# Writes report.html, a page to look at.
+python3 -m parallax report examples/before.jsonl examples/after.jsonl
+
+# The same in words.
 python3 -m parallax compare examples/before.jsonl examples/after.jsonl --limit 5
 ```
 

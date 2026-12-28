@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 262" width="520" height="262" role="img" aria-labelledby="title told" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 268" width="520" height="268" role="img" aria-labelledby="title told" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <title id="title">The gain didn't reach apps that nobody had looked at</title>
 <desc id="told">73 apps, many of which guided the repairs: 17 worked before, 36 after. 51 apps that nobody had looked at: 27 worked before, 28 after. The same 51 apps, second round: 29 worked before, 31 after.</desc>
-<rect width="520" height="262" fill="#0d1117"/>
+<rect width="520" height="268" fill="#0d1117"/>
 <text x="0" y="17" font-size="16" font-weight="600" fill="#efefef">The gain didn't reach apps that nobody had looked at</text>
 <text x="0" y="39" font-size="13" fill="#9c9c9c">Share of apps that work: they start, show something and don't crash</text>
 <circle cx="6" cy="62" r="6" fill="#1b64be"/><text x="18" y="66.5" font-size="13" fill="#9c9c9c">before the repairs</text>
