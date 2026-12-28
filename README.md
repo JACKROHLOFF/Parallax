@@ -14,7 +14,8 @@ The fast lab runs Darling's own Foundation and AppKit as an ordinary Linux progr
 $ python3 -m parallax fast calls foundation NSMutableString
 ...
 -[NSMutableString deleteCharactersInRange:]  6 of 10 calls differ
-  [[NSMutableString stringWithString:@"Hello World"] deleteCharactersInRange:NSMakeRange(2, 1000)]
+  receiver = [NSMutableString stringWithString:@"Hello World"]
+  [receiver deleteCharactersInRange:NSMakeRange(2, 1000)]
     macOS    raises NSInvalidArgumentException
     Darling  ends (SIGSEGV)
 ...

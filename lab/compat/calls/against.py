@@ -111,7 +111,8 @@ table = Table(survey, group) if survey and survey.exists() and rows[start:start 
 def message(cls, name, receiver, texts):
     """The call as somebody would type it. Without the survey nobody knows here what the receiver was: then its number"""
     who = cls if name[0] == "+" else table.receivers(cls)[int(receiver)] if table else f"#{receiver}"
-    return f"[{who} " + (" ".join(f"{word}:{text}" for word, text in zip(name[1:].split(":"), texts)) if texts else name[1:]) + "]"
+    asks = " ".join(f"{word}:{text}" for word, text in zip(name[1:].split(":"), texts)) if texts else name[1:]
+    return f"[{who} {asks}]" if name[0] == "+" or len(who + asks) < 80 else f"receiver = {who}\n  [receiver {asks}]"
 
 
 for (cls, name), found in rows[start:start + top]:
@@ -122,4 +123,4 @@ for (cls, name), found in rows[start:start + top]:
         if not os.environ.get("ALL") and (key in shown or len(shown) >= most):
             continue
         shown.add(key)
-        print(f"  {message(cls, name, receiver, texts)[:230]}\n    macOS    {(a or 'ends')[:170]}\n    Darling  {(b or 'ends')[:170]}")
+        print(f"  {message(cls, name, receiver, texts)[:300]}\n    macOS    {(a or 'ends')[:170]}\n    Darling  {(b or 'ends')[:170]}")

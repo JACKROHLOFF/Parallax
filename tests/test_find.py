@@ -116,15 +116,16 @@ class Asking(unittest.TestCase):
     def test_a_difference_is_shown_as_somebody_would_type_it(self):
         with tempfile.TemporaryDirectory() as folder:
             for name, text in {
-                "macos.tsv": "0\traises NSRangeException\n1\t5\n2\t\"\"\n",
-                "x.tsv": "0\tends (SIGSEGV)\n1\t5\n2\tnil\n",
-                "x.cases": "0\tNSMutableString\t-\tlength\t0\n1\tNSMutableString\t-\tlength\t1\n2\tNSMutableString\t+\tstring\t0\n",
+                "macos.tsv": "0\traises NSRangeException\n1\t5\n2\t\"\"\n3\t1\n",
+                "x.tsv": "0\tends (SIGSEGV)\n1\t5\n2\tnil\n3\t0\n",
+                "x.cases": "0\tNSMutableString\t-\tlength\t0\n1\tNSMutableString\t-\tlength\t1\n2\tNSMutableString\t+\tstring\t0\n3\tNSMutableString\t-\taMethodWithANameThatLeavesNoRoomForTheReceiver\t0\n",
                 "survey.tsv": "C\tFoundation\tNSMutableString\tNSString\n",
             }.items():
                 Path(folder, name).write_text(text)
             command = [sys.executable, find.CALLS / "against.py", "foundation", Path(folder, "x.tsv"), Path(folder, "x.cases")]
             said = subprocess.run(command, env={**os.environ, "MACOS": str(Path(folder, "macos.tsv"))}, capture_output=True, text=True, check=True).stdout
-            self.assertIn("1 of 3 answers are macOS's", said)
+            self.assertIn("1 of 4 answers are macOS's", said)
+            self.assertIn('  receiver = [NSMutableString stringWithString:@"Hello World"]\n  [receiver aMethodWithANameThatLeavesNoRoomForTheReceiver]\n    macOS    1\n    Darling  0', said)
             self.assertIn('-[NSMutableString length]  1 of 2 calls differ\n  [[NSMutableString stringWithString:@"Hello World"] length]\n    macOS    raises NSRangeException\n    Darling  ends (SIGSEGV)', said)
             self.assertIn('+[NSMutableString string]  1 of 1 calls differ\n  [NSMutableString string]\n    macOS    ""\n    Darling  nil', said)
             Path(folder, "survey.tsv").unlink()
