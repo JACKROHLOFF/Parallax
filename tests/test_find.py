@@ -1,4 +1,6 @@
 import platform
+import subprocess
+import sys
 import tempfile
 import unittest
 from collections import Counter, defaultdict
@@ -93,6 +95,27 @@ class Drawing(unittest.TestCase):
             (one, text, hidden), = find.draw(self.table(4, 1), None, "seed")
             path = find.keep(Path(folder), one, text, hidden)
             self.assertEqual((find.load(path), path.read_text(), path.with_suffix(".sealed.m").read_text()), (one, text, hidden))
+
+
+class Asking(unittest.TestCase):
+    def drive(self, program):
+        """What drive.py says when this script takes the place of the program with the calls"""
+        with tempfile.TemporaryDirectory() as folder:
+            script, cases = Path(folder, "program"), Path(folder, "cases")
+            script.write_text(f"#!/bin/sh\n{program}\n")
+            script.chmod(0o755)
+            cases.write_text("0\tNSString\t-\tlength\t0\n1\tNSString\t-\tlength\t1\n")
+            done = subprocess.run([sys.executable, find.CALLS / "drive.py", script, cases, Path(folder, "out")], capture_output=True, text=True)
+            return done.returncode, Path(folder, "out").read_text(), done.stderr
+
+    def test_a_program_that_answers(self):
+        code, out, _ = self.drive("printf '=0\\t5\\n=1\\t7\\nEND\\n'")
+        self.assertEqual((code, out), (0, "0\t5\n1\t7\n"))
+
+    def test_a_program_that_never_starts_is_no_answer(self):
+        code, _, said = self.drive("exit 2")
+        self.assertEqual(code, 1)
+        self.assertIn("no call was asked", said)
 
 
 @unittest.skipUnless(platform.system() == "Darwin", "asks a Mac")

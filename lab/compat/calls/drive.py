@@ -67,3 +67,4 @@ with open(output + ".said", "w", encoding="utf-8") as f:
     for n in sorted(last_words): f.write(f"{n}\t{last_words[n]}\n")
 bad = [v for v in found.values() if v.startswith(("ends", "no end", "doesn't"))]
 print(f"{len(found)} of {len(ids)} cases, {len(bad)} ended the program, {time.monotonic() - begin:.0f} s", flush=True)
+if found and all(v.startswith("doesn't start") for v in found.values()): sys.exit(f"no call was asked, so this says nothing about the answers: {program} doesn't start")

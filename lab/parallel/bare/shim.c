@@ -192,12 +192,13 @@ F(void *, mmap, void *a, size_t n, int p, int f, int fd, off_t o) { return mmap(
 F(int, madvise, void *a, size_t n, int w) { return w < 5 ? madvise(a, n, w) : 0; }
 
 // ---- files: paths of the guest's own system lie under BARE_ROOT ----
-static const char *root = 0;
-/* What a guest names absolutely lies under the root; only its scratch folder, devices, and the folders of whoever works here are this computer's own. What the root lacks of /usr and /etc (time zones, fonts) is read from this computer, never written. */
+static const char *root = 0, *chosen[2];  // chosen: WORK and TREE, wherever they are
+/* What a guest names absolutely lies under the root; only its scratch folder, devices, and the folders of whoever works here (home folders, and WORK and TREE of env.sh) are this computer's own. What the root lacks of /usr and /etc (time zones, fonts) is read from this computer, never written. */
 static int under(const char *p, const char *d) { size_t n = strlen(d); return !strncmp(p, d, n) && (p[n] == '/' || !p[n]); }
 static const char *way(const char *p, char *b) {
     if (!p || !root || *p != '/' || under(p, root)) return p;
     if (under(p, "/private/tmp")) return p + 8;
+    for (int i = 0; i < 2; i++) if (chosen[i] && under(p, chosen[i])) return p;
     static const char *own[] = { "/tmp", "/dev", "/proc", "/home", "/root", "/mnt", 0 }; for (const char **o = own; *o; o++) if (under(p, *o)) return p;
     snprintf(b, 4096, "%s%s", root, p); return (under(p, "/usr") || under(p, "/etc") || under(p, "/bin")) && access(b, F_OK) && !access(p, F_OK) ? p : b; }
 #define WAY(p) char b_[4096]; p = way(p, b_)
@@ -390,7 +391,7 @@ F(int, sysctlbyname, const char *n, void *o, size_t *l, void *a, size_t b) { lon
 F(int, sysctl, int *m, unsigned c, void *o, size_t *l, void *a, size_t b) { if (m[0] == 6 && (m[1] == 3 || m[1] == 25)) return g_sysctlbyname("hw.ncpu", o, l, 0, 0); if (m[0] == 6 && m[1] == 24) return g_sysctlbyname("hw.memsize", o, l, 0, 0); if (m[0] == 1 && m[1] == 2) return g_sysctlbyname("kern.osrelease", o, l, 0, 0); if (m[0] == 1 && m[1] == 65) return g_sysctlbyname("kern.osversion", o, l, 0, 0); if (m[0] == 1 && m[1] == 14 && o) { memset(o, 0, *l); return 0; } errno = ENOENT; return -1; }
 F(int, gethostuuid, uint8_t *u, void *t) { memset(u, 7, 16); return 0; } F(int, unw_init_local, void *a, void *b) { return -1; } F(int, unw_step, void *a) { return 0; } F(int, unw_get_reg, void *a, int r, void *v) { return -1; } F(int, unw_get_proc_info, void *a, void *i) { return -1; } F(int, unw_getcontext, void *a) { return -1; }
 void bare_start(int argc, char **argv) {
-    onceMake(); gc = argc; gv = argv; root = getenv("BARE_ROOT"); if (root && !*root) root = 0; { char at[8]; if (root && getcwd(at, 8) && !strcmp(at, "/")) chdir(root); } const char *e = getenv("BARE_PROGRAM"); snprintf(program, sizeof program, "%s", e ?: "/Users/bare/work-calls/calls"); snprintf(applePath, sizeof applePath, "executable_path=%s", program); setvbuf(stdout, 0, _IOLBF, 0); d___stderrp = stderr; d___stdoutp = stdout; d___stdinp = stdin; pthread_cond_init(&tide, 0); g_pthread_main_thread_np(); threadBegins();
+    onceMake(); gc = argc; gv = argv; root = getenv("BARE_ROOT"); if (root && !*root) root = 0; for (int i = 0; i < 2; i++) { const char *f = getenv(i ? "TREE" : "WORK"); if (f && *f == '/' && f[1]) chosen[i] = strdup(f); } { char at[8]; if (root && getcwd(at, 8) && !strcmp(at, "/")) chdir(root); } const char *e = getenv("BARE_PROGRAM"); snprintf(program, sizeof program, "%s", e ?: "/Users/bare/work-calls/calls"); snprintf(applePath, sizeof applePath, "executable_path=%s", program); setvbuf(stdout, 0, _IOLBF, 0); d___stderrp = stderr; d___stdoutp = stdout; d___stdinp = stdin; pthread_cond_init(&tide, 0); g_pthread_main_thread_np(); threadBegins();
     for (int i = 0; i < 256; i++) { runes.type[i] = i < 128 ? kindOf(i) : 0; runes.lower[i] = i < 128 ? tolower(i) : i; runes.upper[i] = i < 128 ? toupper(i) : i; } memcpy(runes.magic, "RuneMagA", 8); setenv("NSUnbufferedIO", "YES", 0);
     if (!setlocale(LC_CTYPE, "C.UTF-8")) setlocale(LC_CTYPE, "");
 }

@@ -227,7 +227,9 @@ def cmd_find(args) -> int:
         return 0
     lab = fast.Lab(args.work)
     lab.compile()
-    lab.call("bash", fast.HERE / "calls.sh", args.group, env={"TOP": "0"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    asked = lab.call("bash", fast.HERE / "calls.sh", args.group, env={"TOP": "0"}, capture_output=True, text=True, errors="replace")
+    if asked.returncode:
+        raise ValueError("the recorded calls got no answers, so there is nothing to compare:\n" + "\n".join(asked.stderr.splitlines()[-5:]))
     table = find.Table(args.group, lab.work / "calls", json.loads(args.sent.read_text()) if args.sent else None)
     drawn = find.draw(table, args.draw, args.seed, args.least, args.classes)
     for one, *texts in drawn:
