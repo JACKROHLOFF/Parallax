@@ -35,6 +35,23 @@ Now change something in `~/darling/src/external/foundation` or `~/darling/src/ex
 | `prove` with several, for each | 11 to 15 seconds |
 | `calls foundation` | 14 seconds, and a minute more the first time |
 
+## Compared with a complete Darling
+
+What does the lab save? We measured both on the same cloud computer with 12 processors, on 28 December 2026. The complete Darling is `375a89756`, built from unmodified source for 32 and 64 bits.
+
+| | Fast lab | Complete Darling |
+|---|---|---|
+| From the source to a Foundation that runs | 3 minutes | 6 minutes, if a nightly build is installed and you build only Foundation |
+| The same for AppKit | the same 3 minutes | 10 minutes more |
+| Everything | | 69 minutes, 33,855 steps |
+| An edit in `NSString.m`, until a test has answered | 4 seconds | 5 seconds: 4 to compile, 1 to install, less than a half to run |
+| An edit in `NSWindow.m` | 5 to 6 seconds | 9 seconds |
+| Room, besides the source | 1 GB | 6 GB |
+
+**So with a complete build at hand, an edit there is about as quick.** What the lab adds then is macOS's answers, `prove`, and that it needs no installation: nothing of your own Darling is touched, and it runs on GitHub's free computers.
+
+**Does it answer the same?** We asked both 33,162 calls. In 99 of 100 the answer was the same: 99.2 % in Foundation, 98.9 % in AppKit. [examples/same-answers](../examples/same-answers/README.md) has the answers of both, and says what differs.
+
 ## From a difference to a test
 
 Most of what differs from macOS has no test yet. `fast find` writes one, in the manner of Darling's own, from the recorded calls:

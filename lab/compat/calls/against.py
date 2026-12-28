@@ -9,7 +9,7 @@ Differences that are meant to stay are in fine.tsv (CLASS -SELECTOR<TAB>reason);
 import collections, fnmatch, json, lzma, os, re, sys, tarfile
 from pathlib import Path
 from pools import ARGUMENTS
-from generate import APPKIT_ONLY
+from generate import APPKIT_ONLY, Table
 
 here = Path(__file__).resolve().parent
 group, answers = sys.argv[1:3]
@@ -104,12 +104,22 @@ if path := os.environ.get("AGREE"):  # the number of a call is only good togethe
 sent = demand()
 rows = sorted(differs.items(), key=lambda m: (-sent[m[0][1][1:]], m[0]))
 start, top, most = (int(os.environ.get(k, v)) for k, v in (("FROM", 0), ("TOP", 40), ("SHOWN", 3)))
+survey = Path(sys.argv[3]).with_name("survey.tsv") if len(sys.argv) > 3 else None
+table = Table(survey, group) if survey and survey.exists() and rows[start:start + top] else None
+
+
+def message(cls, name, receiver, texts):
+    """The call as somebody would type it. Without the survey nobody knows here what the receiver was: then its number"""
+    who = cls if name[0] == "+" else table.receivers(cls)[int(receiver)] if table else f"#{receiver}"
+    return f"[{who} " + (" ".join(f"{word}:{text}" for word, text in zip(name[1:].split(":"), texts)) if texts else name[1:]) + "]"
+
+
 for (cls, name), found in rows[start:start + top]:
-    print(f"{sent[name[1:]]:4} {name[0]}[{cls} {name[1:]}]  {len(found)} of {asked[cls, name]}")
+    print(f"{name[0]}[{cls} {name[1:]}]  {len(found)} of {asked[cls, name]} calls differ" + (f", {sent[name[1:]]} of the surveyed apps send it" if sent else ""))
     shown = set()
     for receiver, texts, a, b in found:
         key = ((a or "")[:30], (b or "")[:30])
         if not os.environ.get("ALL") and (key in shown or len(shown) >= most):
             continue
         shown.add(key)
-        print(f"       #{receiver} {', '.join(t[:60] for t in texts)}\n          macOS {(a or 'ends')[:170]}\n        Darling {(b or 'ends')[:170]}")
+        print(f"    {message(cls, name, receiver, texts)[:230]}\n      macOS    {(a or 'ends')[:170]}\n      Darling  {(b or 'ends')[:170]}")

@@ -1,5 +1,6 @@
 """Do the recorded runs still give the numbers that the documents name? Ends with 1 if not."""
 
+import runpy
 import sys
 from pathlib import Path
 
@@ -31,4 +32,7 @@ check("facts of single applications called better, worse", [len(account.facts[ki
 for number, (damage, lost) in enumerate((("nothing planted", 0), ("-[NSWindow setTitle:]", 31), ("-[NSControl setStringValue:]", 9), ("-[NSAlert runModal]", 13))):
     account = verdict.compare(*(runs.load(HERE / f"planted/{number}-{name}.jsonl") for name in ("before", "after")))
     check(f"facts called lost, {damage}", len(account.facts["worse"]), lost)
+count = runpy.run_path(str(HERE / "same-answers/count.py"))["count"]
+for group, same, asked in (("foundation", 15377, 15507), ("appkit", 17468, 17655)):
+    check(f"calls to {group} that the fast lab and a complete Darling answer the same, of", list(count(group)[:2]), [same, asked])
 sys.exit(bool(wrong))

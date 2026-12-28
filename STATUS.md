@@ -45,7 +45,7 @@ Version 0.3.0, December 2026. Formats and options may still change.
 
 The project that Parallax comes from is a laboratory of its own, many times larger. Since 27 December 2026 most of it is in [lab/](lab/README.md), as it is: unfinished, hardly tested, bound to the computers it was made on. Nothing in Parallax depends on it, and what this page says about Parallax doesn't hold for it.
 
-One part became a command: `parallax fast` runs Darling's Foundation and AppKit as an ordinary Linux process ([docs/fast.md](docs/fast.md)). With an unmodified Darling it is ready in 3 to 6 minutes, and shows the effect of an edit after about 6 seconds. x86-64 and Ubuntu 24.04 only.
+One part became a command: `parallax fast` runs Darling's Foundation and AppKit as an ordinary Linux process ([docs/fast.md](docs/fast.md)). With an unmodified Darling it is ready in 3 to 6 minutes. An edit shows after 4 to 6 seconds, which is about as quick as in a complete build that is at hand ([measured side by side](docs/fast.md#compared-with-a-complete-darling)): what it saves is the build and the Mac. Asked the same 33,162 calls, it gave the same answer as a complete Darling in 99 of 100 ([both sides' answers](examples/same-answers/README.md)). x86-64 and Ubuntu 24.04 only.
 
 All 222 draft patches of the lab were tried with it on that Darling. 22 are proven by their own test, 147 no longer fit, and the rest is listed in [lab/PATCHES.md](lab/PATCHES.md).
 

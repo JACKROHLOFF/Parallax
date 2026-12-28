@@ -30,6 +30,7 @@ A program may name further frameworks (`#import <CoreImage/CoreImage.h>`, PDFKit
 
 - **Recorded calls** (`near.py`): of those that Darling answered like macOS on 24 December, this answers otherwise 63 of 11,047 in Foundation and 70 of 9,957 in AppKit. Right answers of the tree of 25 December here: Foundation 85.8 %, AppKit 67.3 % (written down for Darling itself on 24 December: 85.1 % and 63.8 %; the tree has gone on since).
 - **Darling's own test programs** (`tests.py`): of 2,796, 252 need a script, arguments or a real pointer and 45 something that isn't here. Of the 2,505 that ran on the tree with everything merged, 2,148 pass (85.7 %, `ok.txt`), 13 of them only as a program of 2018. Under load `coregraphics-gstate-lifetime` doesn't end in time, and the `nsconnection-` tests come and go. The rest is a mixture that isn't sorted yet: this process's gaps (X11, OpenGL, answering XPC services, volumes), and tests whose expectation the project has changed since or that the combined tree really breaks.
+- **Measured again on 28 December 2026 with an unmodified Darling**, every answer of both sides and not only the right ones: 99.2 % of Foundation's are the same and 98.9 % of AppKit's ([examples/same-answers](../../../examples/same-answers/README.md)).
 
 ## What it is not
 

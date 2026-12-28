@@ -32,7 +32,7 @@ What fell out: answers that depend on the time (2), a service that the sandbox f
 | repairs one of two conditions | repaired in part | 11 of 13 |
 | repairs both | repaired | 13 of 13 |
 
-The third was meant to be the right repair. The sealed calls showed that it wasn't complete. The records and patches are in [trial/](trial). The [last patch](trial/whole.patch) lets a string be shortened whatever the padding is, as macOS does. It was measured in the fast lab only.
+The third was meant to be the right repair. The sealed calls showed that it wasn't complete. The records and patches are in [trial/](trial). The [last patch](trial/whole.patch) lets a string be shortened whatever the padding is, as macOS does. In a complete Darling, too (`375a89756`, 28 December 2026): there the test and its sealed calls fail without it and pass with it.
 
 ## The list
 

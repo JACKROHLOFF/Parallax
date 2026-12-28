@@ -9,6 +9,7 @@
 | `search_rates.py` | how often `bisect` names the right change, and how often `git bisect` does, simulated |
 | `repair-trial/` | `fast repair` with five stand-ins for the agent: does it judge rightly? |
 | `exam/` | `fast repair` with a language model, 11 cases: what it repaired, what it declined, and why that proves less than it seems |
+| `same-answers/` | does the fast lab answer like a complete Darling? 33,162 calls, asked on both sides |
 | `check.py` | do the recordings still give the numbers that the documents name? |
 
 ## The 73 applications

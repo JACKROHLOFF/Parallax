@@ -2,26 +2,83 @@
 
 [![tests](https://github.com/JACKROHLOFF/Parallax/actions/workflows/tests.yml/badge.svg)](https://github.com/JACKROHLOFF/Parallax/actions/workflows/tests.yml)
 
-Parallax is a set of tools for improving [Darling](https://www.darlinghq.org), the open-source project that runs Mac software on Linux. It shows where Darling behaves differently from macOS, lets you try a change in seconds, and measures whether the change helped.
+Parallax is a set of tools for improving [Darling](https://www.darlinghq.org), the open-source project that runs Mac software on Linux. It doesn't run Mac apps itself. Darling does that, and many apps don't work on it yet.
 
-It doesn't run Mac apps itself. Darling does that, and many apps don't work on it yet.
+## Valuable now: the fast lab
+
+**See where Darling differs from macOS, without a Mac and without building Darling.**
+
+The fast lab runs Darling's own Foundation and AppKit as an ordinary Linux program, and holds them against what macOS answered to 33,000 calls. This is what it says about one class:
+
+```
+$ python3 -m parallax fast calls foundation NSMutableString
+...
+-[NSMutableString deleteCharactersInRange:]  6 of 10 calls differ
+    [[NSMutableString stringWithString:@"Hello World"] deleteCharactersInRange:NSMakeRange(2, 1000)]
+      macOS    raises NSInvalidArgumentException
+      Darling  ends (SIGSEGV)
+...
+```
+
+So Darling crashes there, and macOS raises an ordinary exception. Repair it in Darling's source and run the same line again: seconds later you see whether macOS agrees.
+
+| | Fast lab | Complete Darling |
+|---|---|---|
+| Ready for work on Foundation and AppKit | after **3 minutes** | after 16 minutes if a nightly build is installed, after about 70 if you build everything |
+| What macOS answers | **33,000 calls**, recorded | you need a Mac |
+| From an edit to the answer | 4 to 6 seconds | 5 to 9 seconds, once it is built |
+| Does a repair do what it says? | one command, about 20 seconds | by hand |
+| Kernel interface, services, a real screen | **missing** | there |
+
+<sub>Measured on one cloud computer with 12 processors. [docs/fast.md](docs/fast.md#compared-with-a-complete-darling) says how.</sub>
+
+**Can you trust it?** In 99 of 100 calls it gives the same answer as a complete Darling built from the same source ([33,162 calls, asked on both sides](examples/same-answers/README.md)). The rest is mostly dates, fonts and file types, where the lab uses your computer's libraries. So try a finished repair in a complete Darling, too.
+
+### Try it
+
+You need Ubuntu 24.04 on an Intel or AMD computer.
+
+```sh
+git clone https://github.com/JACKROHLOFF/Parallax && cd Parallax
+
+# Darling's source code, 8 GB. Skip this if you have it.
+git clone --depth 1 --recurse-submodules --shallow-submodules --jobs 8 \
+  https://github.com/darlinghq/darling ~/darling
+
+# Once, 3 to 6 minutes. It first says what is missing on your computer.
+python3 -m parallax fast setup --source ~/darling
+
+# Where does Darling answer differently? For one class, or for all of Foundation.
+python3 -m parallax fast calls foundation NSMutableString
+python3 -m parallax fast calls foundation
+```
+
+Three ways to go on:
+
+- **Repair something.** [130 tests](research/differences/README.md) show a difference each, and macOS passes them all. Pick one, repair the method in `~/darling`, and run the test until it says `ok`:
+  `python3 -m parallax fast run research/differences/tests/nsstring-substring-from-index-macos.m`
+- **Take over a repair.** [31 small repairs](research/README.md) wait for somebody who understands them and offers them to Darling. Most can be checked with one command:
+  `python3 -m parallax fast prove research/patches/document-init/change.patch`
+- **Try your own program:** `python3 -m parallax fast run mine.m`. If it crashes, you get Darling's function names.
+
+[docs/fast.md](docs/fast.md) has all commands and the limits.
 
 ## Where it stands
 
 *December 2026, version 0.3.0*
 
-**In short: the tools work, but the repairs made with them haven't carried over to other apps.** Of the apps that we had studied, twice as many work with our repairs. Of those that nobody had looked at, hardly any more do.
+**In short: the fast lab is useful today. The larger hope, more Mac apps that work, hasn't come true: our repairs haven't carried over to other apps.** Of the apps that we had studied, twice as many work with our repairs. Of those that nobody had looked at, hardly any more do.
 
 | What | State | What we know |
 |---|---|---|
-| Try a change to Darling without building it | **Works** | Ready in 3 to 6 minutes, then about 6 seconds from an edit to the answer of a test. Ubuntu 24.04 on Intel or AMD only |
+| The fast lab | **Works** | See above. Ubuntu 24.04 on Intel or AMD only |
 | Tell whether a change helped, although apps don't behave the same every time | **Works** | It found all 3 faults that we planted in a small app, and raised no alarm without one. To be sure, it needs at least 8 runs on each side |
 | See what stops an app | **Partly** | It names missing functions, error messages and the place of a crash. If an app just shows nothing, it can't say why |
 | [130 tests](research/differences/README.md) that macOS passes and Darling fails | **Ready to use** | Written by a program, then checked on a Mac and in a complete Darling. Nobody has judged yet which of them matter |
 | [31 small repairs](research/README.md) for Darling | **Waiting for a person** | 29 pass their own test, and macOS passes it too. Darling changes daily, so some need an update first: 3 did on 28 December. None has been offered to Darling, which wants a person behind each change who understands every line |
 | Let an AI repair Darling on its own | **Experiment** | It repaired [10 of 11 small cases](examples/exam/README.md) that came with a test, and rightly left the last one alone. In an earlier trial without such tests, 2 of 8 went well |
 | Get apps running that nobody has studied | **Not achieved** | No more gain than chance would give, see below |
-| Save a developer time | **Unknown** | We don't know of anybody outside the project who has used it |
+| Save a developer time | **Unknown** | We measured the computer's time, not a person's. We don't know of anybody outside the project who has used it |
 
 [STATUS.md](STATUS.md) has the evidence behind each line, including what went wrong.
 
@@ -39,34 +96,11 @@ We repaired Darling for some days and ran the same apps before and after. "Works
 
 More small repairs of this kind make Darling more correct, but we have no evidence that they get more apps running. **What should come next is open.**
 
-One question we can't answer ourselves: does any of this save time for somebody who works on Darling? If you try it, [tell us](https://github.com/JACKROHLOFF/Parallax/issues/new/choose), also if it was no use.
+One question we can't answer ourselves: does the fast lab save time for somebody who works on Darling? If you try it, [tell us](https://github.com/JACKROHLOFF/Parallax/issues/new/choose), also if it was no use.
 
-## Use it
+## The other tools
 
-### You work on Darling
-
-You need Ubuntu 24.04 on an Intel or AMD computer, and Darling's source code. Darling itself doesn't have to be built or installed.
-
-```sh
-git clone https://github.com/JACKROHLOFF/Parallax && cd Parallax
-
-# Darling's source code, 8 GB. Skip this if you have it.
-git clone --depth 1 --recurse-submodules --shallow-submodules --jobs 8 \
-  https://github.com/darlinghq/darling ~/darling
-
-# Once, 3 to 6 minutes. It first says what is missing on your computer.
-python3 -m parallax fast setup --source ~/darling
-
-# One of the 130 tests. It fails until you repair the method in ~/darling.
-python3 -m parallax fast run research/differences/tests/nsstring-substring-from-index-macos.m
-
-# One of the 31 repairs. Does its test fail without it, and pass with it?
-python3 -m parallax fast prove research/patches/document-init/change.patch
-```
-
-This runs Darling's own Foundation and AppKit as an ordinary Linux program, without its kernel interface, its services and a real screen. So try what works here in a complete Darling, too. [docs/fast.md](docs/fast.md) has the other commands and the limits.
-
-### You want to know what stops an app, or whether a change helped
+### What stops an app? Did a change help?
 
 You need Linux with [Darling](https://docs.darlinghq.org/build-instructions.html), Python 3.11 or newer, `xvfb`, `clang` and `lld`. We have tried this with a Darling built from source, not yet with one of its nightly builds.
 
@@ -100,7 +134,7 @@ python3 -m parallax bisect Some.app --source ~/darling --good v1 --bad main \
 python3 -m parallax calibrate Some.app --folder calibration
 ```
 
-### You only want to look
+### Look at a recorded example
 
 This part needs nothing but Python 3.11 or newer. It uses the recorded runs of the 73 apps from above.
 
