@@ -94,6 +94,18 @@ python3 -m parallax twin MACOS_SESSION DARLING_SESSION
 The same task in the same app on both, with the state after every step. Lost or misplaced text, a missing file, a crash or a step that wasn't reached is a **failure**, whatever else is
 alike. Do it with apps you didn't look at while repairing. See [lab/systems](../lab/systems) for how sessions are recorded.
 
+**Is it the repair?** Keep each repair in a set of its own ([campaign/repairs/sets](../campaign/repairs/sets)), freeze the sets before an unfamiliar app, and when something unrelated stops the app, repair
+that in a further set. Then build the combinations. In MiaoYan, a Markdown editor that no repair was made for (all four builds with the unrelated crash repaired):
+
+| | The words typed are kept | The title becomes the file name |
+|---|---|---|
+| neither set | no | no |
+| `editing` | **yes** | no |
+| `fields` | no | **yes** |
+| both | **yes** | **yes** |
+
+Write down what you expect before the run ([campaign/predictions.md](../campaign/predictions.md)), and what each app cost ([campaign/ledger.md](../campaign/ledger.md)).
+
 ## Traps we fell into
 
 | Trap | What guards against it |
@@ -101,10 +113,12 @@ alike. Do it with apps you didn't look at while repairing. See [lab/systems](../
 | A recording from an older version of the probe | recordings carry the version of the probe and are ignored when it changes |
 | The reference Mac is arm64, Darling is x86_64. Some constants differ, e.g. `NSTextAlignmentCenter` is 1 or 2 | print names, not numbers |
 | Reading the state for printing tells something itself (`canRedo` posts a notification) | `SAY` copies what was told first |
-| The pasteboard, the kill buffer and defaults outlive a sequence | `record` starts half of them in a fresh process and compares |
+| The pasteboard, the kill buffer and defaults outlive a sequence | `record` runs 40 of them alone, each in a fresh process, and compares |
 | macOS isn't sure itself | those sequences are left out |
 | A damaged Darling answers nothing, and that looks like a bad repair | no answer is an error, never a result |
 | A repair fits the sequences you looked at | `--unseen` |
+| Sessions side by side on one computer: keys arrive while the app is busy, and letters get lost | run them one at a time before believing a failure |
+| A reference Mac that still has the files of the last session | a fresh clone for each, and only files that the session changed |
 | Counting apps that stay open or show a window | don't. It was 28 and 20 of 43 before and after the three repairs above |
 | Following an explorer that only clicks | it gave FSNotes 436 of 436 while the app lost a note |
 

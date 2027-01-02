@@ -30,6 +30,7 @@ from pathlib import Path
 MACHINES = Path(os.environ.get("PARALLAX_MACHINES", "~/.config/parallax/machines.json")).expanduser()
 LINE = re.compile(r"(\d+)(?:\.(\d+|crash))? (.*)")
 GIVE_UP = 25  # crashes in one run
+SAMPLE = 40  # sequences that are also run alone
 UNSTEADY = 0.02  # of the sequences may be left out because macOS doesn't agree with itself
 
 # A crash costs its own sequence, not those after it, and a program that only crashes ends after a while.
@@ -42,6 +43,12 @@ while [ $n -lt {cases} ] && [ $k -lt {give_up} ]; do
   echo "$l.crash $rc $(grep -v '^ ' errors | tail -1 | tr '\\n|' '  ' | cut -c1-200)" >> all; n=$((l+1))
 done
 cat all
+"""
+
+# Each sequence in a process of its own.
+ALONE = """#!/bin/bash
+cd "$(dirname "$0")"
+for n in {alone}; do ./probe {seed} $((n+1)) {steps} $n 2> /dev/null < /dev/null; rc=$?; [ $rc = 0 ] || echo "$n.crash $rc"; done
 """
 
 
@@ -92,11 +99,11 @@ def machine(name: str) -> list[str]:
     return shlex.split(known[name]) if isinstance(known[name], str) else list(known[name])
 
 
-def ask(system: System, on: str, seed: int, cases: int, steps: int, layer: str | None = None, first: int = 0, patience: int = 300) -> str:
+def ask(system: System, on: str, seed: int, cases: int, steps: int, layer: str | None = None, alone: list[int] | None = None, patience: int = 300) -> str:
     with tempfile.TemporaryDirectory() as folder:
         shutil.copy2(system.program(), Path(folder, "probe"))
         go = Path(folder, "go.sh")
-        go.write_text(LOOP.format(seed=seed, cases=cases, steps=steps, first=first, give_up=GIVE_UP))
+        go.write_text(ALONE.format(alone=" ".join(map(str, alone)), seed=seed, steps=steps) if alone else LOOP.format(seed=seed, cases=cases, steps=steps, first=0, give_up=GIVE_UP))
         go.chmod(0o755)
         done = subprocess.run([*machine(on), folder, *([layer] if layer else [])], capture_output=True, text=True, errors="replace", timeout=patience)
     lines = [line for line in done.stdout.splitlines() if LINE.match(line)]
@@ -186,19 +193,22 @@ def compare(there: str, here: str, fields: list[str]) -> Account:
 
 
 def steady(system: System, seed: int, cases: int, steps: int, on: str = "macos") -> tuple[str, list[int], list[str]]:
-    """macOS against itself: the same twice, and the second half started in a fresh process.
+    """macOS against itself: the same twice, and some sequences each in a fresh process.
 
     Where macOS doesn't give the same answer, nobody can be held to it: such sequences are left out. Many of them are a fault of the probe.
     A crash of macOS that comes every time is an answer like any other; nothing after it is compared."""
     once, again = (ask(system, on, seed, cases, steps) for _ in range(2))
-    late = ask(system, on, seed, cases, steps, first=cases // 2)
-    half = "\n".join(line for line in once.splitlines() if int(LINE.match(line)[1]) >= cases // 2)
     unsure, faults = set(), []
-    for text, account in (("macOS doesn't answer the same twice (time, addresses, or an order that isn't fixed is printed)", compare(once, again, system.fields)), ("a sequence depends on those before it in the same process (a pasteboard, a shared object, a default). Reset that at the start of each case", compare(half, late, system.fields))):
-        some = {case[0] for cases_ in account.first.values() for case in cases_}
-        unsure |= some
-        if some:
-            faults.append(f"{len(some)} of {account.sequences} sequences: {text}:\n{account.show(3)}")
+    account = compare(once, again, system.fields)
+    unsure |= {case[0] for some in account.first.values() for case in some}
+    if unsure:
+        faults.append(f"{len(unsure)} of {account.sequences} sequences: macOS doesn't answer the same twice (time, addresses, or an order that isn't fixed is printed):\n{account.show(3)}")
+    # If each sequence is changed by those before it, every one of these differs: one that merely starts later would hide that.
+    sample = sorted(set(random.Random(seed).sample(range(1, cases), min(SAMPLE, cases - 1))) - unsure) if cases > 1 else []
+    alone = compare("".join(line + "\n" for line in once.splitlines() if int(LINE.match(line)[1]) in sample), ask(system, on, seed, cases, steps, alone=sample), system.fields) if sample else Account()
+    if dependent := {case[0] for some in alone.first.values() for case in some}:
+        faults.append(f"{len(dependent)} of {len(sample)} sequences: a sequence depends on those before it in the same process (a pasteboard, a shared object, a default). Reset that at the start of each case:\n{alone.show(3)}")
+        unsure |= dependent if len(dependent) <= UNSTEADY * len(sample) else set(range(cases))
     kept = "".join(line + "\n" for line in once.splitlines() if int(LINE.match(line)[1]) not in unsure)
     return kept, sorted(unsure), faults
 

@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-NOISE = [(re.compile(r'/(?:private|Volumes|Users|prefix|var|tmp)/[^\s"]*|~/'), "<path>"), (re.compile(r"[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}"), "<id>"), (re.compile(r"\b\d{1,2}:\d\d(?::\d\d)?( ?[AP]M)?\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b\d{1,2} (?:sec|min|hour|day)\w*( ago)?\b"), "<time>")]
+NOISE = [(re.compile(r'/(?:private|Volumes|Users|prefix|var|tmp)/[^\s"]*|~/'), "<path>"), (re.compile(r"[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}"), "<id>"), (re.compile(r"\b\d{4}-\d\d-\d\d[T ][\d:.-]+Z?"), "<time>"), (re.compile(r"(?<=-)[0-9a-f]{16}(?=/|$)"), "<hash>"), (re.compile(r"\b\d{1,2}:\d\d(?::\d\d)?( ?[AP]M)?\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b\d{1,2} (?:sec|min|hour|day)\w*( ago)?\b"), "<time>")]
 
 
 def plain(text) -> str:
