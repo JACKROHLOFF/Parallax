@@ -13,19 +13,35 @@ def place(state,text):
             if v.get('seen') and text in(v.get('text'),v.get('hint'),v.get('id')): return w['at'][0]+v['f'][0]+v['f'][2]/2,w['at'][1]+v['f'][1]+v['f'][3]/2
         for r,t,x,y,a,b in w.get('spoken',[]):
             if t==text and 'Button' in r: return x+a/2,y+b/2
+def evidence(f):
+    """A file, exactly: its length, its hash, and its text if it is one."""
+    import hashlib; raw=f.read_bytes(); one={'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
+    if len(raw)<400000:
+        try: one['text']=raw.decode('utf-8')
+        except UnicodeDecodeError: pass
+    return one
 def kept(home):
-    """The documents and the application's own text files, as they are on the disk."""
-    import pathlib; r={}
-    for d in('Documents','Desktop','Library/Application Support'):
-        for f in sorted(pathlib.Path(home,d).rglob('*')):
-            if f.is_file() and not f.name.startswith('.') and '/com.apple.' not in str(f) and f.stat().st_size<200000 and (d!='Library/Application Support' or f.suffix in('.md','.txt','.markdown','.json')):
-                try: r[str(f.relative_to(home))]=f.read_text()
-                except Exception: r[str(f.relative_to(home))]='<not text>'
-    return r
-BEFORE=kept(home); rep=[]
+    """Every file of the home folder, exactly, and those that couldn't be read. Caches, logs and what belongs to the system are left out, by their place alone."""
+    import pathlib; home=pathlib.Path(home); r={}; unread=[]
+    for f in sorted(home.rglob('*')):
+        n=str(f.relative_to(home))
+        if any(x.startswith('.') for x in f.relative_to(home).parts) or n.startswith(('Library/Caches/','Library/Logs/','Library/Saved Application State/','Library/Biome/','Library/Metadata/')) or (n.startswith('Library/') and '/com.apple.' in '/'+n): continue
+        if f.is_symlink() or not f.is_file(): continue
+        try: r[n]=evidence(f)
+        except OSError: unread.append(n)
+    return r,unread
+def crashes_in(path):
+    """What the recorder inside the application wrote when it crashed, also if the exit code says nothing of it."""
+    try: return [l.strip()[:300] for l in open(path,errors='replace') if l.startswith('CRASH signal') or 'terminating due to uncaught exception' in l or 'Terminating app due to uncaught exception' in l][:5]
+    except OSError: return ['the log is missing']
+def about(script,launches,home,before):
+    """What a session has to tell, for parallax twin."""
+    after,unread=kept(home)
+    return dict(recorder=2,script=script,launches=launches,home=str(home),kept={n:x for n,x in after.items() if before.get(n)!=x},gone=[n for n in before if n not in after],unread=unread)
+BEFORE=kept(home)[0]; rep=[]
 for n,steps in enumerate(script,1):
-    sd=out+f'/state{n}'; os.makedirs(sd,exist_ok=True); subprocess.Popen([app+'/Contents/MacOS/'+exe],env={**os.environ,'DYLD_INSERT_LIBRARIES':'/private/tmp/lab/state.dylib','STATE_DIR':os.path.abspath(sd)},stdout=open(out+f'/log{n}.txt','w'),stderr=subprocess.STDOUT); did=[]; time.sleep(1); subprocess.run(['osascript','-e',f'tell application id "{bid}" to activate'],capture_output=True)
-    pid=lambda: subprocess.run(['pgrep','-x',exe],capture_output=True,text=True).stdout.split()
+    sd=out+f'/state{n}'; os.makedirs(sd,exist_ok=True); P=subprocess.Popen([app+'/Contents/MacOS/'+exe],env={**os.environ,'DYLD_INSERT_LIBRARIES':'/private/tmp/lab/state.dylib','STATE_DIR':os.path.abspath(sd)},stdout=open(out+f'/log{n}.txt','w'),stderr=subprocess.STDOUT); did=[]; time.sleep(1); subprocess.run(['osascript','-e',f'tell application id "{bid}" to activate'],capture_output=True)
+    pid=lambda: P.poll() is None
     for s in steps:
         k=s[0]; r=None
         if k=='wait': time.sleep(s[1])
@@ -55,6 +71,11 @@ for n,steps in enumerate(script,1):
         elif k=='find':
             g=subprocess.run(['grep','-rlaF','--',s[1],home+'/Documents',home+'/Library/Containers',home+'/Library/Application Support',home+'/Library/Caches'],capture_output=True,text=True).stdout.split('\n'); r=[x.replace(home,'~') for x in g if x][:8]
         did.append([s,bool(pid()),r])
-    alive=bool(pid()); h('key cmd+q'); time.sleep(3); rep.append(dict(alive_until_quit=alive,quit=not pid(),steps=did)); subprocess.run(['pkill','-x',exe])
-json.dump(dict(launches=rep,files={a:b for a,b in kept(home).items() if BEFORE.get(a)!=b}),open(out+'/session.json','w'))
+    alive=bool(pid()); end=P.poll()
+    if alive:
+        h('key cmd+q')
+        try: end=P.wait(12)
+        except subprocess.TimeoutExpired: end='killed'; P.kill(); P.wait()
+    rep.append(dict(alive_until_quit=alive,exit=end,crashes=crashes_in(out+f'/log{n}.txt'),steps=did))
+json.dump(about(script,rep,home,BEFORE),open(out+'/session.json','w'))
 print('RESULT '+json.dumps(rep))

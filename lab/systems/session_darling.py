@@ -17,17 +17,33 @@ def place(state,text):
             if v.get('seen') and text in(v.get('text'),v.get('hint'),v.get('id')): return w['at'][0]+v['f'][0]+v['f'][2]/2,w['at'][1]+v['f'][1]+v['f'][3]/2
         for r,t,x,y,a,b in w.get('spoken',[]):
             if t==text and 'Button' in r: return x+a/2,y+b/2
+def evidence(f):
+    """A file, exactly: its length, its hash, and its text if it is one."""
+    import hashlib; raw=f.read_bytes(); one={'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
+    if len(raw)<400000:
+        try: one['text']=raw.decode('utf-8')
+        except UnicodeDecodeError: pass
+    return one
 def kept(home):
-    """The documents and the application's own text files, as they are on the disk."""
-    import pathlib; r={}
-    for d in('Documents','Desktop','Library/Application Support'):
-        for f in sorted(pathlib.Path(home,d).rglob('*')):
-            if f.is_file() and not f.name.startswith('.') and '/com.apple.' not in str(f) and f.stat().st_size<200000 and (d!='Library/Application Support' or f.suffix in('.md','.txt','.markdown','.json')):
-                try: r[str(f.relative_to(home))]=f.read_text()
-                except Exception: r[str(f.relative_to(home))]='<not text>'
-    return r
+    """Every file of the home folder, exactly, and those that couldn't be read. Caches, logs and what belongs to the system are left out, by their place alone."""
+    import pathlib; home=pathlib.Path(home); r={}; unread=[]
+    for f in sorted(home.rglob('*')):
+        n=str(f.relative_to(home))
+        if any(x.startswith('.') for x in f.relative_to(home).parts) or n.startswith(('Library/Caches/','Library/Logs/','Library/Saved Application State/','Library/Biome/','Library/Metadata/')) or (n.startswith('Library/') and '/com.apple.' in '/'+n): continue
+        if f.is_symlink() or not f.is_file(): continue
+        try: r[n]=evidence(f)
+        except OSError: unread.append(n)
+    return r,unread
+def crashes_in(path):
+    """What the recorder inside the application wrote when it crashed, also if the exit code says nothing of it."""
+    try: return [l.strip()[:300] for l in open(path,errors='replace') if l.startswith('CRASH signal') or 'terminating due to uncaught exception' in l or 'Terminating app due to uncaught exception' in l][:5]
+    except OSError: return ['the log is missing']
+def about(script,launches,home,before):
+    """What a session has to tell, for parallax twin."""
+    after,unread=kept(home)
+    return dict(recorder=2,script=script,launches=launches,home=str(home),kept={n:x for n,x in after.items() if before.get(n)!=x},gone=[n for n in before if n not in after],unread=unread)
 def words(c): return [c]
-BEFORE=kept(str(home)); report=dict(app=app.stem,launches=[])
+BEFORE=kept(str(home))[0]; report=dict(app=app.stem,launches=[])
 with screen.Display() as disp:
     d=ctypes.c_void_p(X.XOpenDisplay(disp.name.encode()))
     def code(sym): return X.XKeysymToKeycode(d,ctypes.c_ulong(X.XStringToKeysym(sym.encode())))
@@ -86,6 +102,6 @@ with screen.Display() as disp:
             combo('cmd+q'); 
             try: end=p.wait(10)
             except subprocess.TimeoutExpired: end='killed'; os.killpg(p.pid,signal.SIGKILL); p.wait()
-        report['launches'].append(dict(alive_until_quit=alive,exit=end,steps=did))
-Path(f'{out}-session.json').write_text(json.dumps(dict(launches=report['launches'],files={a:b for a,b in kept(str(home)).items() if BEFORE.get(a)!=b})))
+        report['launches'].append(dict(alive_until_quit=alive,exit=end,crashes=crashes_in(f'{out}-{n}.log'),steps=did))
+Path(f'{out}-session.json').write_text(json.dumps(about(script,report['launches'],home,BEFORE)))
 print('RESULT '+json.dumps(report))
