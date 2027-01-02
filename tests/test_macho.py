@@ -34,6 +34,11 @@ class MachO(unittest.TestCase):
         images = read(build.fat((0x01000007, build.thin(exports=["_x"])), (0x0100000C, build.thin(exports=["_y"], cpu=0x0100000C))))
         self.assertEqual({arch: image.exports for arch, image in images.items()}, {"x86_64": {"_x"}, "arm64": {"_y"}})
 
+    def test_a_powerpc_slice_does_not_hide_the_others(self):
+        old = b"\xfe\xed\xfa\xce" + b"\0" * 60  # big-endian, as Darling's libraries for PowerPC programs
+        images = read(build.fat((0x00000012, old), (0x01000007, build.thin(exports=["_x"]))))
+        self.assertEqual({arch: image.exports for arch, image in images.items()}, {"x86_64": {"_x"}})
+
     def test_damaged_files_are_refused(self):
         whole = build.thin(["/a"], [("_one", 1, False)], exports=["_x"])
         for data in (b"", b"\xcf\xfa\xed\xfe", whole[:40], whole[:-20], b"MZ" + whole):

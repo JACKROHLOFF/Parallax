@@ -67,11 +67,15 @@ def is_macho(path: Path) -> bool:
     return head[:4] in (b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf") and 0 < int.from_bytes(head[4:8], "big") < 20
 
 
+BIG_ENDIAN = (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf")
+
+
 def read(path: Path) -> dict[str, Image]:
     """Read all architectures of a file: ``{"x86_64": Image, ...}``."""
     data = Path(path).read_bytes()
     try:
-        return {image.arch: image for image in (_read_thin(part) for part in _slices(data))}
+        # A universal file may hold slices for PowerPC, which are big-endian. They mustn't hide the others.
+        return {image.arch: image for image in (_read_thin(part) for part in _slices(data) if part[:4] not in BIG_ENDIAN)}
     except (struct.error, IndexError, UnicodeDecodeError) as error:
         raise NotMachO(f"{path}: {error}") from error
 
