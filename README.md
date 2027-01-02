@@ -99,6 +99,18 @@ More small repairs of this kind make Darling more correct, but we have no eviden
 
 One question we can't answer ourselves: does the fast lab save time for somebody who works on Darling? If you try it, [tell us](https://github.com/JACKROHLOFF/Parallax/issues/new/choose), also if it was no use.
 
+## Does a patch restore an application action?
+
+[Try a repair cycle](docs/cycle.md) with the Garden recordings. Here the question is whether pressing Clear brings up a confirmation again. This runs offline and creates a fresh evidence folder.
+
+```sh
+python3 -m parallax cycle --reference examples/planted/0-before.jsonl \
+  --recorded examples/planted/3-after.jsonl --candidate examples/planted/3-before.jsonl \
+  --folder garden-review
+```
+
+The same command can try a patch or ask a coding agent for one, build in a temporary checkout and alternate the old and new layers. This is experimental. The live loop has been exercised with stand-ins. A successful replay alone says nothing about a new repair.
+
 ## The other tools
 
 ### What stops an app? Did a change help?

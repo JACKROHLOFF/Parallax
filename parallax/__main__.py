@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __doc__ as purpose
-from . import bisect, build, case, fast, find, mend, repair, report, runner, runs, screen, survey, trial, verdict
+from . import bisect, build, case, cycle, fast, find, mend, repair, report, runner, runs, screen, survey, trial, verdict
 from .runner import Layer
 
 CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
@@ -371,6 +371,26 @@ def main(argv=None) -> int:
     one.add_argument("--most", type=int, default=120, help="runs in all (default: %(default)s)")
     one.add_argument("--limit", type=int, default=10)
     looks(one, explore=False)
+
+    one = command("cycle", lambda args: cycle.execute(args, how), "Find a missing application effect, try repairs and retest it alongside other apps. Never merges.")
+    one.add_argument("apps", nargs="*", type=Path, help="reference applications and any extra regression checks")
+    one.add_argument("--reference", type=Path, help="at least three complete exploratory runs on a known good system per target app")
+    one.add_argument("--folder", type=Path, required=True, help="new folder for this experiment")
+    one.add_argument("--goal", help="focus on one exact APP=EFFECT from the reference")
+    one.add_argument("--recorded", type=Path, help="plan from previous runs instead of launching apps")
+    one.add_argument("--candidate", type=Path, help="judge these runs against --recorded")
+    one.add_argument("--before", help="unchanged layer, as in run --layer")
+    one.add_argument("--after", help="candidate layer with {source} for the temporary checkout")
+    one.add_argument("--source", type=Path, help="local Git checkout to copy for each repair")
+    choices = one.add_mutually_exclusive_group()
+    choices.add_argument("--agent", help="trusted command that reads the task on stdin and edits the copy")
+    choices.add_argument("--patch", type=Path, action="append", help="try this patch instead, one per attempt")
+    one.add_argument("--build", help="trusted build and test command in the copy")
+    one.add_argument("--attempts", type=int, default=1, help="maximum attempts (default 1)")
+    one.add_argument("--minutes", type=float, default=15, help="agent time limit per attempt")
+    one.add_argument("--build-minutes", type=float, default=90, help="build time limit per attempt")
+    one.add_argument("--rounds", type=int, default=8, help="paired rounds per application (minimum 4)")
+    looks(one)
 
     one = command("repair", cmd_repair, "EXPERIMENT: let a coding agent write a repair, then screen, build and try it. Nothing is merged.")
     one.add_argument("case", type=Path, help="what parallax case wrote")
