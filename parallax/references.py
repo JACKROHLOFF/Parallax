@@ -213,7 +213,7 @@ class Judged:
     verdict: str
     darling: str | None
     answers: dict[str, str]
-    goal: str = ""  # what it should answer, if that is known
+    goal: str | None = None  # what it should answer, if that is known. An empty text is an answer, too
     versions: list[str] = field(default_factory=list)  # which ones answer like the goal
 
 
@@ -252,14 +252,14 @@ def judge(some: list[Reference], suite: str, darling: dict[str, str], like: str 
                 one.verdict = "right for some" if mine in kinds else "wrong for all"
         elif why == {"kind"} and kinds.get(mine) == {"virtual"}:
             one.verdict = "right on a virtual Mac only"
-        if one.goal:
+        if one.goal is not None:
             one.versions = sorted({names[name].version for name, its in answers.items() if its == one.goal}, key=order)
     return out
 
 
 def settled(judged: Iterable[Judged]) -> dict[str, list[str]]:
     """question -> the versions behind it, for those where it is known what Darling should answer"""
-    return {one.key: one.versions for one in judged if one.goal}
+    return {one.key: one.versions for one in judged if one.goal is not None}
 
 
 # ---- to be read ----

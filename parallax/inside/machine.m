@@ -302,7 +302,7 @@ static void run(void) {
 static void looked(VZMacOSRestoreImage *image, NSError *error, BOOL install, NSURL *url) {
     if (!image) fail(told(error));
     NSOperatingSystemVersion v = [image operatingSystemVersion];
-    say("version", [NSString stringWithFormat:@"%ld.%ld.%ld", (long)v.major, (long)v.minor, (long)v.patch]);
+    say("version", [NSString stringWithFormat:@"%ld.%ld.%ld", (long)v.majorVersion, (long)v.minorVersion, (long)v.patchVersion]);
     say("build", [image buildVersion]);
     VZMacOSConfigurationRequirements *needs = [image mostFeaturefulSupportedConfiguration];
     if (!needs || ![[needs hardwareModel] isSupported]) fail(@"this Mac can't run this macOS in a machine");

@@ -95,6 +95,10 @@ class Judge(unittest.TestCase):
         self.assertEqual(references.settled(judged), {"1": ["15.6.1", "27.3.1"], "5": ["15.6.1", "27.3.1"]})
         self.assertEqual(references.settled(judge(self.some(), "s", {}, like="27.3"))["2"], ["27.3.1"])
 
+    def test_an_empty_answer_is_one(self):
+        some = [mac("15.6.1", "24G90", answers={"1": ""}), mac(answers={"1": ""})]
+        self.assertEqual(references.settled(judge(some, "s", {"1": ""})), {"1": ["15.6.1", "27.3.1"]})
+
     def test_what_isnt_macos_is_never_a_measure(self):
         with self.assertRaisesRegex(ValueError, "real macOS"):
             judge([mac(kind="simulated", answers={"1": "a"})], "s", {"1": "a"})

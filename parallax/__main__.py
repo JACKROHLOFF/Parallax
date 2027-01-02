@@ -237,7 +237,7 @@ def cmd_find(args) -> int:
     if args.references or args.like:
         # Several versions of macOS: only calls of which it is known what Darling should answer
         judged, asked_of = mac.judged(args.group, lab.work / f"calls/{args.group}.tsv", args.references or mac.REFERENCES, args.like)
-        goals = {one.key: one.goal for one in judged if one.goal}
+        goals = {one.key: one.goal for one in judged if one.goal is not None}
         version = args.like or references.span({one.version for one in asked_of})
         print(f"{len(goals)} calls have one answer for macOS {version}, {len(judged) - len(goals)} are left out", file=sys.stderr)
     table = find.Table(args.group, lab.work / "calls", json.loads(args.sent.read_text()) if args.sent else None, goals, version)

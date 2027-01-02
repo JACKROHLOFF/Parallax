@@ -51,7 +51,7 @@ void CFRunLoopRun(void);
 
 // ---- Foundation ----
 @class NSError, NSData;
-typedef struct { NSInteger major, minor, patch; } NSOperatingSystemVersion;
+typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperatingSystemVersion;
 @interface NSString (Files)
 - (NSString *)stringByAppendingPathComponent:(NSString *)name;
 @end
