@@ -14,8 +14,9 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __doc__ as purpose
-from . import bisect, build, case, fast, find, mac, macs, mend, recording, references, repair, report, runner, runs, screen, survey, trial, verdict
+from . import bisect, build, case, fast, find, mend, repair, report, runner, runs, screen, survey, trial, verdict
 from .runner import Layer
+from . import mac, macs, recording, references
 
 CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
 
