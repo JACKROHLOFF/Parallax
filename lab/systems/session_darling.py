@@ -10,6 +10,13 @@ _Popen=subprocess.Popen
 def _big(c,*a,**k): return _Popen([('1728x1117x24' if x=='1280x800x24' else x) for x in c] if isinstance(c,list) and c and c[0]=='Xvfb' else c,*a,**k)
 screen.subprocess.Popen=_big
 NAMES={'return':'Return','escape':'Escape','tab':'Tab','delete':'BackSpace','space':'space','up':'Up','down':'Down','left':'Left','right':'Right',' ':'space','.':'period',',':'comma','-':'minus','#':'numbersign','!':'exclam',':':'colon','/':'slash','\n':'Return','_':'underscore','=':'equal',"'":'apostrophe','*':'asterisk','(':'parenleft',')':'parenright'}
+def place(state,text):
+    """Where on the screen the control with this text is: the middle of it, in the front window first."""
+    for w in state.get('windows',[]):
+        for v in w['views']:
+            if v.get('seen') and text in(v.get('text'),v.get('hint'),v.get('id')): return w['at'][0]+v['f'][0]+v['f'][2]/2,w['at'][1]+v['f'][1]+v['f'][3]/2
+        for r,t,x,y,a,b in w.get('spoken',[]):
+            if t==text and 'Button' in r: return x+a/2,y+b/2
 def kept(home):
     """The documents and the application's own text files, as they are on the disk."""
     import pathlib; r={}
@@ -49,6 +56,13 @@ with screen.Display() as disp:
                 T.XTestFakeMotionEvent(d,-1,s[1],s[2],0); X.XFlush(d); time.sleep(.15)
                 for _ in range(2 if k=='dclick' else 1): T.XTestFakeButtonEvent(d,1,1,0); X.XFlush(d); time.sleep(.05); T.XTestFakeButtonEvent(d,1,0,0); X.XFlush(d); time.sleep(.08)
                 time.sleep(.3)
+            elif k=='press':
+                n_=f'press{len(did)}'; (sd/f'ask-{n_}').touch(); r=False; at=None
+                for _ in range(80):
+                    if (sd/f'{n_}.json').exists(): at=place(json.loads((sd/f'{n_}.json').read_text()),s[1]); (sd/f'{n_}.json').unlink(); break
+                    time.sleep(.1)
+                if at:
+                    T.XTestFakeMotionEvent(d,-1,int(at[0]),int(at[1]),0); X.XFlush(d); time.sleep(.15); T.XTestFakeButtonEvent(d,1,1,0); X.XFlush(d); time.sleep(.06); T.XTestFakeButtonEvent(d,1,0,0); X.XFlush(d); time.sleep(.4); r=True
             elif k=='shot':
                 pic=disp.picture(); r=bool(pic)
                 if pic: Path(f'{out}-{s[1]}.png').write_bytes(pic.png())

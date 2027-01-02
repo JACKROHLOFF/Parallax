@@ -19,10 +19,18 @@ static NSDictionary *one(NSView *v, NSView *root) {
     return d;
 }
 static void walk(NSView *v, NSView *root, NSMutableArray *out, int depth) { if (out.count > 1500) return; NSMutableDictionary *d = [one(v, root) mutableCopy]; d[@"d"] = @(depth); BOOL tell = d[@"text"] || d[@"rows"] || d[@"scroll"] || d[@"image"] || [v isKindOfClass:NSSplitView.class] || [NSStringFromClass(v.class) hasPrefix:@"WK"]; if (tell) [out addObject:d]; for (NSView *s in v.subviews) walk(s, root, out, depth + 1); }
+// What is not made of views, like the alerts of macOS 27, is asked for as accessibility tells it: [role, text, x, y from the top, width, height] on the screen.
+static void spoken(id e, NSMutableArray *out, int depth) {
+    if (depth > 12 || out.count > 200 || ![e respondsToSelector:@selector(accessibilityChildren)]) return; id role = [e respondsToSelector:@selector(accessibilityRole)] ? [e accessibilityRole] : nil; NSString *t = nil;
+    for (NSString *q in @[@"accessibilityTitle", @"accessibilityLabel", @"accessibilityValue"]) if (!t.length && [e respondsToSelector:NSSelectorFromString(q)]) { id x = [e performSelector:NSSelectorFromString(q)]; if ([x isKindOfClass:NSString.class]) t = x; }
+    if (t.length && role) { NSRect f = [e accessibilityFrame]; [out addObject:@[role, cut(t), @((int)f.origin.x), @((int)(NSMaxY(NSScreen.screens[0].frame) - NSMaxY(f))), @((int)f.size.width), @((int)f.size.height)]]; }
+    for (id c in [e accessibilityChildren]) spoken(c, out, depth + 1);
+}
 static NSDictionary *state(void) {
     NSMutableArray *w = [NSMutableArray array];
     for (NSWindow *x in NSApp.orderedWindows) { if (!x.isVisible || x.alphaValue < .05) continue; NSView *root = x.contentView.superview ?: x.contentView; NSMutableArray *v = [NSMutableArray array]; if (root) walk(root, root, v, 0); id fr = x.firstResponder; if ([fr isKindOfClass:NSTextView.class] && [fr isFieldEditor]) fr = [(NSTextView *)fr delegate];
-        [w addObject:@{@"title": x.title ?: @"", @"k": kind(x), @"size": @[@((int)x.frame.size.width), @((int)x.frame.size.height)], @"key": @(x.isKeyWindow), @"main": @(x.isMainWindow), @"edited": @(x.isDocumentEdited), @"first": fr ? kind(fr) : @"", @"firstId": [fr isKindOfClass:NSView.class] ? ([fr identifier] ?: @"") : @"", @"sheet": @(x.attachedSheet != nil), @"views": v}]; }
+        NSMutableArray *a = [NSMutableArray array]; BOOL any = NO; for (NSDictionary *q in v) any |= [q[@"text"] length] > 0; if (!any) @try { spoken(x, a, 0); } @catch (id e) {}
+        [w addObject:@{@"at": @[@((int)x.frame.origin.x), @((int)(NSMaxY(NSScreen.screens[0].frame) - NSMaxY(x.frame)))], @"spoken": a, @"title": x.title ?: @"", @"k": kind(x), @"size": @[@((int)x.frame.size.width), @((int)x.frame.size.height)], @"key": @(x.isKeyWindow), @"main": @(x.isMainWindow), @"edited": @(x.isDocumentEdited), @"first": fr ? kind(fr) : @"", @"firstId": [fr isKindOfClass:NSView.class] ? ([fr identifier] ?: @"") : @"", @"sheet": @(x.attachedSheet != nil), @"views": v}]; }
     NSMutableArray *m = [NSMutableArray array]; for (NSMenuItem *i in NSApp.mainMenu.itemArray) { NSMutableArray *s = [NSMutableArray array]; [i.submenu update]; for (NSMenuItem *j in i.submenu.itemArray) if (!j.isSeparatorItem && !j.isHidden) [s addObject:@[j.title ?: @"", @(j.isEnabled), @(j.state), [NSString stringWithFormat:@"%lu%@", (unsigned long)(j.keyEquivalentModifierMask >> 17), j.keyEquivalent ?: @""]]]; [m addObject:@[i.submenu.title ?: @"", s]]; }
     return @{@"active": @(NSApp.isActive), @"windows": w, @"menu": m, @"modal": @(NSApp.modalWindow != nil)};
 }

@@ -6,6 +6,13 @@ hand=subprocess.Popen(['/private/tmp/lab/hand'],stdin=subprocess.PIPE,stdout=sub
 def h(c): hand.stdin.write(c+'\n'); return json.loads(hand.stdout.readline() or 'null')
 def win():
     w=[x for x in h('windows') if x['app']!='Finder']; return max(w,key=lambda x:x['area'][2]*x['area'][3]) if w else None
+def place(state,text):
+    """Where on the screen the control with this text is: the middle of it, in the front window first."""
+    for w in state.get('windows',[]):
+        for v in w['views']:
+            if v.get('seen') and text in(v.get('text'),v.get('hint'),v.get('id')): return w['at'][0]+v['f'][0]+v['f'][2]/2,w['at'][1]+v['f'][1]+v['f'][3]/2
+        for r,t,x,y,a,b in w.get('spoken',[]):
+            if t==text and 'Button' in r: return x+a/2,y+b/2
 def kept(home):
     """The documents and the application's own text files, as they are on the disk."""
     import pathlib; r={}
@@ -26,6 +33,14 @@ for n,steps in enumerate(script,1):
         elif k=='type': h('type '+s[1])
         elif k in('click','dclick'):
             w=win(); x,y=w['area'][:2] if w else (0,0); h(f'move {x+s[1]} {y+s[2]}'); h('double' if k=='dclick' else 'click'); time.sleep(.3)
+        elif k=='press':
+            n_=f'press{len(did)}'; open(f'{sd}/ask-{n_}','w').close(); r=False
+            for _ in range(60):
+                if os.path.exists(f'{sd}/{n_}.json'): break
+                time.sleep(.1)
+            try: at=place(json.load(open(f'{sd}/{n_}.json')),s[1]); os.remove(f'{sd}/{n_}.json')
+            except OSError: at=None
+            if at: h(f'move {int(at[0])} {int(at[1])}'); time.sleep(.1); h('click'); time.sleep(.4); r=True
         elif k=='shot': w=win(); a=w['area'] if w else [0,0,1400,900]; r=h(f"png {out}/{s[1]}.png {a[0]} {a[1]} {a[2]} {a[3]} 1"); r=bool(w)
         elif k=='state':
             open(f'{sd}/ask-{s[1]}','w').close(); r=False
