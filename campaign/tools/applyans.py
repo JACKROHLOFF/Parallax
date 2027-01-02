@@ -7,7 +7,7 @@ def listed(name):
     if 'overlays/OpenSwiftUI/darling/' in name: return 'by itself'
     while d!=S and not (d/'CMakeLists.txt').exists(): d=d.parent
     for m in [d/'CMakeLists.txt',*sorted(d.glob('*.cmake'))]:
-        t=m.read_text(errors='replace'); sibs=sorted(p.parent.glob('*'+ext),key=lambda x:(x.name==p.name,x.name))
+        t=m.read_text(errors='replace'); sibs=sorted((x for x in p.parent.iterdir() if x.suffix in ({ext} if ext=='.swift' else {'.m','.mm','.c','.cpp'})),key=lambda x:(x.suffix!=ext,x.name==p.name,x.name))
         for s in sibs:
             if s.name==p.name: continue
             for line in re.finditer(r'^([ \t]*)("?)([^\s"()]*'+re.escape(s.name)+r')("?)[ \t]*$',t,flags=re.M):

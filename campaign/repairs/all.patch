@@ -1,0 +1,3099 @@
+--- a/src/external/IOKitUser/hid.subproj/IOHIDEventSystemClient.c
++++ b/src/external/IOKitUser/hid.subproj/IOHIDEventSystemClient.c
+@@ -61,6 +61,7 @@
+ 	__IOHIDServiceCallback match;
+ 	__IOHIDEventSystemClientState *state;
+ 	__IOHIDServiceDelivery *delivery;
++	CFMutableDictionaryRef propertyChanged;
+ 	IOHIDEventSystemClientType type;
+ 	bool cancelled;
+ } __IOHIDEventSystemClient;
+@@ -570,6 +571,38 @@
+ 	os_unfair_lock_unlock(&client->lock);
+ }
+ 
++typedef struct {
++	IOHIDEventSystemPropertyChangedCallback callback;
++	void *target;
++	void *refcon;
++} __IOHIDPropertyChangedCallback;
++
++// There is no HID event system service here, so a registered callback is kept
++// but never invoked; on macOS without the service the client behaves the same way.
++void IOHIDEventSystemClientRegisterPropertyChangedCallback(IOHIDEventSystemClientRef client,
++		CFStringRef property, IOHIDEventSystemPropertyChangedCallback callback,
++		void *target, void *refcon) {
++	if (!client || !property)
++		return;
++	__IOHIDPropertyChangedCallback registration = {
++		.callback = callback, .target = target, .refcon = refcon,
++	};
++	CFDataRef value = CFDataCreate(kCFAllocatorDefault,
++			(const UInt8 *)&registration, sizeof(registration));
++	if (!value)
++		return;
++	os_unfair_lock_lock(&client->lock);
++	if (!client->cancelled) {
++		if (!client->propertyChanged)
++			client->propertyChanged = CFDictionaryCreateMutable(kCFAllocatorDefault, 0,
++					&kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++		if (client->propertyChanged)
++			CFDictionarySetValue(client->propertyChanged, property, value);
++	}
++	os_unfair_lock_unlock(&client->lock);
++	CFRelease(value);
++}
++
+ static void __IOHIDEventSystemClientUpdateCallback(IOHIDEventSystemClientRef client, __IOHIDEventCallback entry, bool remove) {
+ 	if (!entry.callback && !entry.filter && !entry.block)
+ 		return;
+--- a/src/external/IOKitUser/hid.subproj/IOHIDEventSystemClient.h
++++ b/src/external/IOKitUser/hid.subproj/IOHIDEventSystemClient.h
+@@ -33,6 +33,18 @@
+ 
+ void IOHIDEventSystemClientRegisterDeviceMatchingCallback(IOHIDEventSystemClientRef client,
+ 	IOHIDServiceClientCallback callback, void *target, void *refcon);
++
++typedef void (*IOHIDEventSystemPropertyChangedCallback)(void *target, void *refcon,
++	CFStringRef property, CFTypeRef value);
++void IOHIDEventSystemClientRegisterPropertyChangedCallback(IOHIDEventSystemClientRef client,
++	CFStringRef property, IOHIDEventSystemPropertyChangedCallback callback,
++	void *target, void *refcon);
++
++typedef void (*IOHIDEventSystemPropertyChangedCallback)(void *target, void *refcon,
++	CFStringRef property, CFTypeRef value);
++void IOHIDEventSystemClientRegisterPropertyChangedCallback(IOHIDEventSystemClientRef client,
++	CFStringRef property, IOHIDEventSystemPropertyChangedCallback callback,
++	void *target, void *refcon);
+ void IOHIDEventSystemClientRegisterEventCallback(IOHIDEventSystemClientRef client,
+ 	IOHIDEventCallback callback, void *target, void *refcon);
+ void IOHIDEventSystemClientUnregisterEventCallback(IOHIDEventSystemClientRef client,
+--- a/src/external/OpenSwiftUI/Sources/OpenSwiftUI/App/Scene/SceneStorage.swift
++++ b/src/external/OpenSwiftUI/Sources/OpenSwiftUI/App/Scene/SceneStorage.swift
+@@ -32,7 +32,7 @@
+     @usableFromInline
+     var _transformBox: SceneStorageTransformBox
+ 
+-    private init(key: String, transformBox: SceneStorageTransformBox, defaultValue: Value) {
++    init(key: String, transformBox: SceneStorageTransformBox, defaultValue: Value) {
+         _key = key
+         _domain = nil
+         _value = defaultValue
+--- a/src/external/OpenSwiftUI/Sources/OpenSwiftUI/View/Control/TextField/SecureField.swift
++++ b/src/external/OpenSwiftUI/Sources/OpenSwiftUI/View/Control/TextField/SecureField.swift
+@@ -58,6 +58,12 @@
+     /// Creates a field with a localized title and an action for Return.
+     public init(_ titleKey: LocalizedStringKey, text: Binding<String>, onCommit: @escaping () -> Void = {}) {
+         self.init(text: text, label: Text(titleKey), prompt: nil, onCommit: onCommit)
++    }
++
++    /// Creates a field with a string title and an action for Return.
++    @_disfavoredOverload
++    public init<S: StringProtocol>(_ title: S, text: Binding<String>, onCommit: @escaping () -> Void = {}) {
++        self.init(text: text, label: Text(title), prompt: nil, onCommit: onCommit)
+     }
+ }
+ 
+--- a/src/external/OpenSwiftUI/Sources/OpenSwiftUI/View/Menu/MenuStyle.swift
++++ b/src/external/OpenSwiftUI/Sources/OpenSwiftUI/View/Menu/MenuStyle.swift
+@@ -95,11 +95,20 @@
+ @available(tvOS, unavailable)
+ @available(watchOS, unavailable)
+ public struct BorderlessButtonMenuStyle: MenuStyle {
+-    nonisolated public init() {}
++    private let showsMenuIndicator: Bool
++
++    nonisolated public init() {
++        self.showsMenuIndicator = true
++    }
++
++    nonisolated public init(showsMenuIndicator: Bool) {
++        self.showsMenuIndicator = showsMenuIndicator
++    }
+ 
+     public func makeBody(configuration: Configuration) -> some View {
+         MenuControl(configuration)
+-        .buttonStyle(BorderlessButtonStyle())
++            .buttonStyle(BorderlessButtonStyle())
++            .environment(\.menuIndicatorVisibility, showsMenuIndicator ? .visible : .hidden)
+     }
+ }
+ 
+--- a/src/external/cocotron/AppKit/CMakeLists.txt
++++ b/src/external/cocotron/AppKit/CMakeLists.txt
+@@ -520,6 +520,7 @@
+ 	NSUserInterfaceCompressionOptions.m
+ 	NSPrivateFunctions.m
+ 	AppKitSwiftStubs.m
++	NSToolTipManager.m
+ 	MacWorkspace.m
+ 	NSCoder+AppKit.m
+ 
+--- a/src/external/cocotron/AppKit/NSControl.m
++++ b/src/external/cocotron/AppKit/NSControl.m
+@@ -41,6 +41,7 @@
+ #import "NSKeyValueBinding/NSObject+BindingSupport.h"
+ #import "NSKeyValueBinding/NSTargetBinder.h"
+ #import <objc/runtime.h>
++#import "NSKeyValueBinding/NSControlProgramValue.h"
+ 
+ NSString *const NSControlTextDidBeginEditingNotification =
+         @"NSControlTextDidBeginEditingNotification";
+@@ -79,6 +80,28 @@
+ - (NSCell *) _cellOfFieldEditor;
+ - (void) _storeTextOfFieldEditor: (NSString *) text;
+ @end
++
++// A binding writes to the model what a person enters, which goes through the cell. What the program itself sets with the
++// control's setters only changes the display: the model may not even have a setter for it. The controls that are being
++// set, innermost first.
++static __thread _NSControlProgramValue *programValues;
++
++void _NSControlBeginProgramValue(_NSControlProgramValue *setting, NSControl *control) {
++    setting->control = control;
++    setting->outer = programValues;
++    programValues = setting;
++}
++
++void _NSControlEndProgramValue(_NSControlProgramValue *setting) {
++    programValues = setting->outer;
++}
++
++BOOL _NSControlHasProgramValue(id source) {
++    for (_NSControlProgramValue *setting = programValues; setting != NULL; setting = setting->outer)
++        if (source == setting->control || source == [setting->control selectedCell])
++            return YES;
++    return NO;
++}
+ 
+ @implementation NSControl
+ 
+@@ -578,7 +601,13 @@
+ - (void) setObjectValue: (id<NSCopying>) object {
+     [self abortEditing];
+     id before = [[[self selectedCell] objectValue] retain];
+-    [(NSCell *) [self selectedCell] setObjectValue: object];
++    _NSControlProgramValue setting;
++    _NSControlBeginProgramValue(&setting, self);
++    @try {
++        [(NSCell *) [self selectedCell] setObjectValue: object];
++    } @finally {
++        _NSControlEndProgramValue(&setting);
++    }
+     [self _intrinsicContentSizeMayHaveChangedFromValue: before];
+     [self setNeedsDisplay: YES];
+ }
+@@ -586,7 +615,13 @@
+ - (void) setStringValue: (NSString *) value {
+     [self abortEditing];
+     id before = [[[self selectedCell] objectValue] retain];
+-    [[self selectedCell] setStringValue: value];
++    _NSControlProgramValue setting;
++    _NSControlBeginProgramValue(&setting, self);
++    @try {
++        [[self selectedCell] setStringValue: value];
++    } @finally {
++        _NSControlEndProgramValue(&setting);
++    }
+     [self _intrinsicContentSizeMayHaveChangedFromValue: before];
+     [self setNeedsDisplay: YES];
+ }
+@@ -594,7 +629,13 @@
+ - (void) setIntValue: (int) value {
+     [self abortEditing];
+     id before = [[[self selectedCell] objectValue] retain];
+-    [[self selectedCell] setIntValue: value];
++    _NSControlProgramValue setting;
++    _NSControlBeginProgramValue(&setting, self);
++    @try {
++        [[self selectedCell] setIntValue: value];
++    } @finally {
++        _NSControlEndProgramValue(&setting);
++    }
+     [self _intrinsicContentSizeMayHaveChangedFromValue: before];
+     [self setNeedsDisplay: YES];
+ }
+@@ -602,7 +643,13 @@
+ - (void) setFloatValue: (float) value {
+     [self abortEditing];
+     id before = [[[self selectedCell] objectValue] retain];
+-    [[self selectedCell] setFloatValue: value];
++    _NSControlProgramValue setting;
++    _NSControlBeginProgramValue(&setting, self);
++    @try {
++        [[self selectedCell] setFloatValue: value];
++    } @finally {
++        _NSControlEndProgramValue(&setting);
++    }
+     [self _intrinsicContentSizeMayHaveChangedFromValue: before];
+     [self setNeedsDisplay: YES];
+ }
+@@ -610,7 +657,13 @@
+ - (void) setDoubleValue: (double) value {
+     [self abortEditing];
+     id before = [[[self selectedCell] objectValue] retain];
+-    [[self selectedCell] setDoubleValue: value];
++    _NSControlProgramValue setting;
++    _NSControlBeginProgramValue(&setting, self);
++    @try {
++        [[self selectedCell] setDoubleValue: value];
++    } @finally {
++        _NSControlEndProgramValue(&setting);
++    }
+     [self _intrinsicContentSizeMayHaveChangedFromValue: before];
+     [self setNeedsDisplay: YES];
+ }
+@@ -618,7 +671,13 @@
+ - (void) setIntegerValue: (NSInteger) value {
+     [self abortEditing];
+     id before = [[[self selectedCell] objectValue] retain];
+-    [[self selectedCell] setIntegerValue: value];
++    _NSControlProgramValue setting;
++    _NSControlBeginProgramValue(&setting, self);
++    @try {
++        [[self selectedCell] setIntegerValue: value];
++    } @finally {
++        _NSControlEndProgramValue(&setting);
++    }
+     [self _intrinsicContentSizeMayHaveChangedFromValue: before];
+     [self setNeedsDisplay: YES];
+ }
+@@ -626,7 +685,13 @@
+ - (void) setAttributedStringValue: (NSAttributedString *) value {
+     [self abortEditing];
+     id before = [[[self selectedCell] objectValue] retain];
+-    [[self selectedCell] setAttributedStringValue: value];
++    _NSControlProgramValue setting;
++    _NSControlBeginProgramValue(&setting, self);
++    @try {
++        [[self selectedCell] setAttributedStringValue: value];
++    } @finally {
++        _NSControlEndProgramValue(&setting);
++    }
+     [self _intrinsicContentSizeMayHaveChangedFromValue: before];
+     [self setNeedsDisplay: YES];
+ }
+--- a/src/external/cocotron/AppKit/NSKeyValueBinding/NSBinder.m
++++ b/src/external/cocotron/AppKit/NSKeyValueBinding/NSBinder.m
+@@ -17,6 +17,7 @@
+ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ #import "NSBinder.h"
++#import "NSControlProgramValue.h"
+ #import "NSObject+BindingSupport.h"
+ #import <AppKit/NSController.h>
+ #import <AppKit/NSKeyValueBinding.h>
+@@ -322,6 +323,8 @@
+     if ([self allowsReverseTransformation]) {
+ 
+         if (context == &NSBinderChangeContext) {
++            if (_NSControlHasProgramValue(_source))
++                return;
+             [self stopObservingChanges];
+ 
+             NSBindingDebugLog(kNSBindingDebugLogLevel2,
+--- /dev/null
++++ b/src/external/cocotron/AppKit/NSKeyValueBinding/NSControlProgramValue.h
+@@ -0,0 +1,11 @@
++// Tells bindings that the program, not a person, is setting the value of a control (NSControl.m).
++#import <AppKit/NSControl.h>
++
++typedef struct _NSControlProgramValue {
++    NSControl *control;
++    struct _NSControlProgramValue *outer;
++} _NSControlProgramValue;
++
++void _NSControlBeginProgramValue(_NSControlProgramValue *setting, NSControl *control);
++void _NSControlEndProgramValue(_NSControlProgramValue *setting);
++BOOL _NSControlHasProgramValue(id source);
+--- a/src/external/cocotron/AppKit/NSSlider.m
++++ b/src/external/cocotron/AppKit/NSSlider.m
+@@ -72,6 +72,14 @@
+     return slider;
+ }
+ 
+++ (instancetype) sliderWithTarget: (id) target action: (SEL) action {
++    NSSlider *slider = [[[self alloc] initWithFrame: NSMakeRect(0, 0, 96, 15)] autorelease];
++    [slider setTarget: target];
++    [slider setAction: action];
++    [slider setContinuous: YES];
++    return slider;
++}
++
+ - initWithFrame: (NSRect) frame {
+     if ((self = [super initWithFrame: frame]) == nil)
+         return nil;
+@@ -189,6 +197,25 @@
+     [self setNeedsDisplay: YES];
+ }
+ 
++- (NSSliderType) sliderType {
++    return [[self selectedCell] sliderType];
++}
++
++- (void) setSliderType: (NSSliderType) type {
++    [[self selectedCell] setSliderType: type];
++    [self invalidateIntrinsicContentSize];
++    [self setNeedsDisplay: YES];
++}
++
++- (NSColor *) trackFillColor {
++    return [[self selectedCell] trackFillColor];
++}
++
++- (void) setTrackFillColor: (NSColor *) color {
++    [[self selectedCell] setTrackFillColor: color];
++    [self setNeedsDisplay: YES];
++}
++
+ - (NSInteger) isVertical {
+     return [[self selectedCell] isVertical];
+ }
+--- a/src/external/cocotron/AppKit/NSSliderCell.m
++++ b/src/external/cocotron/AppKit/NSSliderCell.m
+@@ -37,7 +37,19 @@
+ @implementation NSSliderCell
+ 
+ - (void) encodeWithCoder: (NSCoder *) coder {
+-    NSUnimplementedMethod();
++    if ([coder allowsKeyedCoding]) {
++        NSKeyedArchiver *keyed = (NSKeyedArchiver *) coder;
++        [keyed encodeInt: _type forKey: @"NSSliderType"];
++        [keyed encodeDouble: _minValue forKey: @"NSMinValue"];
++        [keyed encodeDouble: _maxValue forKey: @"NSMaxValue"];
++        [keyed encodeDouble: _altIncrementValue forKey: @"NSAltIncrementValue"];
++        [keyed encodeInt: _numberOfTickMarks forKey: @"NSNumberOfTickMarks"];
++        [keyed encodeInt: _tickMarkPosition forKey: @"NSTickMarkPosition"];
++        [keyed encodeBool: _allowsTickMarkValuesOnly forKey: @"NSAllowsTickMarkValuesOnly"];
++        [keyed encodeObject: _trackFillColor forKey: @"NSTrackFillColor"];
++    } else {
++        NSUnimplementedMethod();
++    }
+ }
+ 
+ - initWithCoder: (NSCoder *) coder {
+@@ -52,6 +64,7 @@
+         _type = [keyed decodeIntForKey: @"NSSliderType"];
+         _minValue = [keyed decodeDoubleForKey: @"NSMinValue"];
+         _maxValue = [keyed decodeDoubleForKey: @"NSMaxValue"];
++        _altIncrementValue = [keyed decodeDoubleForKey: @"NSAltIncrementValue"];
+         if ([keyed containsValueForKey: @"NSValue"]) {
+             // This cell prefers NSValue to NSContents
+             [NS_EXTRA(NSCell, self)->_objectValue release];
+@@ -61,6 +74,7 @@
+         _tickMarkPosition = [keyed decodeIntForKey: @"NSTickMarkPosition"];
+         _allowsTickMarkValuesOnly =
+                 [keyed decodeBoolForKey: @"NSAllowsTickMarkValuesOnly"];
++        _trackFillColor = [[keyed decodeObjectForKey: @"NSTrackFillColor"] retain];
+     } else {
+         double value = 0;
+         int numberOfTickMarks = 0, tickMarkPositionWord = 0, flags = 0;
+@@ -140,6 +154,7 @@
+     self->_numberOfTickMarks = 0;
+     self->_tickMarkPosition = NSTickMarkBelow;
+     self->_allowsTickMarkValuesOnly = NO;
++    self->_trackFillColor = nil;
+ }
+ 
+ // Like -[NSCell init], this does not go through -initImageCell: or -initTextCell:.
+@@ -247,6 +262,17 @@
+ 
+ - (void) setKnobThickness: (CGFloat) thickness {
+     // deprecated, do nothing
++}
++
++- (NSColor *) trackFillColor {
++    return _trackFillColor;
++}
++
++- (void) setTrackFillColor: (NSColor *) color {
++    if (_trackFillColor != color) {
++        [_trackFillColor release];
++        _trackFillColor = [color retain];
++    }
+ }
+ 
+ // _isVertical is -1 until the orientation is known, then 0 or 1: taken from the frame the cell
+--- a/src/external/cocotron/AppKit/NSStoryboardSegueTemplate-Private.h
++++ b/src/external/cocotron/AppKit/NSStoryboardSegueTemplate-Private.h
+@@ -39,5 +39,36 @@
+ @interface NSStoryboardEmbedSegueTemplate : NSStoryboardSegueTemplate
+ @end
+ 
++// A segue that a menu item, a control or a toolbar item starts: the nib makes the template the target and -perform: the
++// action. The controller outlet is the source, which for a menu item of the main menu is the menu itself.
++@interface NSStoryboardActionSegueTemplate : NSStoryboardSegueTemplate {
++    NSString *_identifier;
++    NSMutableArray *_shownControllers; // kept until their windows close
++}
++- (void) setController: (id) controller;
++- (void) perform: (id) sender;
++// What the kind of segue does with the destination.
++- (void) _presentController: (id) destination fromSource: (id) source sender: (id) sender;
++@end
++
++@interface NSStoryboardShowSegueTemplate : NSStoryboardActionSegueTemplate {
++    NSString *_uniqueIdentifier;
++}
++@end
++
++@interface NSStoryboardModalSegueTemplate : NSStoryboardActionSegueTemplate
++@end
++
++@interface NSStoryboardSheetSegueTemplate : NSStoryboardActionSegueTemplate
++@end
++
++@interface NSStoryboardPopoverSegueTemplate : NSStoryboardActionSegueTemplate {
++    NSView *_anchorView;
++    NSInteger _preferredEdge;
++    NSInteger _popoverBehavior;
++}
++- (void) setAnchorView: (NSView *) view;
++@end
++
+ // Performs the templates that fire when the source view controller's view has loaded.
+ void NSStoryboardPerformViewDidLoadSegues(NSArray *templates, id source);
+--- a/src/external/cocotron/AppKit/NSStoryboardSegueTemplate.m
++++ b/src/external/cocotron/AppKit/NSStoryboardSegueTemplate.m
+@@ -17,11 +17,18 @@
+  along with Darling.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
++#import <AppKit/NSApplication.h>
++#import <AppKit/NSMenu.h>
++#import <AppKit/NSPopover.h>
+ #import <AppKit/NSStoryboard.h>
+ #import <AppKit/NSStoryboardSegue.h>
+ #import <AppKit/NSStoryboardSegueTemplate-Private.h>
+ #import <AppKit/NSView.h>
++#import <AppKit/NSToolbarItem.h>
+ #import <AppKit/NSViewController.h>
++#import <AppKit/NSWindow.h>
++#import <AppKit/NSWindowController.h>
++#import <objc/runtime.h>
+ 
+ static NSString *const NSStoryboardViewDidLoadTrigger = @"IBSegueTriggerViewDidLoad";
+ 
+@@ -116,6 +123,221 @@
+ 
+ @end
+ 
++// Hands its perform back to the template, which knows the kind of segue.
++@interface NSStoryboardActionSegue : NSStoryboardSegue {
++    NSStoryboardActionSegueTemplate *_template;
++    id _sender;
++}
++- (void) setTemplate: (NSStoryboardActionSegueTemplate *) template sender: (id) sender;
++@end
++
++@implementation NSStoryboardActionSegue
++
++- (void) setTemplate: (NSStoryboardActionSegueTemplate *) template sender: (id) sender {
++    _template = [template retain];
++    _sender = [sender retain];
++}
++
++- (void) dealloc {
++    [_template release];
++    [_sender release];
++    [super dealloc];
++}
++
++- (void) perform {
++    [_template _presentController: [self destinationController] fromSource: [self sourceController] sender: _sender];
++}
++
++@end
++
++@implementation NSStoryboardActionSegueTemplate
++
++- initWithCoder: (NSCoder *) coder {
++    if ((self = [super initWithCoder: coder]) != nil) {
++        _identifier = [[coder decodeObjectForKey: @"NSIdentifier"] copy];
++        _shownControllers = [[NSMutableArray alloc] init];
++    }
++    return self;
++}
++
++- (void) dealloc {
++    [[NSNotificationCenter defaultCenter] removeObserver: self];
++    [_identifier release];
++    [_shownControllers release];
++    [super dealloc];
++}
++
++// A view controller keeps its templates, a menu has no place for them, and nothing retains the target of a menu item:
++// the menu keeps the template that its items point to.
++- (void) setController: (id) controller {
++    _controller = controller;
++    if ([controller isKindOfClass: [NSMenu class]])
++        objc_setAssociatedObject(controller, self, self, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
++}
++
++- (void) perform: (id) sender {
++    id source = _controller;
++    if (source == nil)
++        return; // the scene that the segue belonged to is gone
++    if ([source respondsToSelector: @selector(shouldPerformSegueWithIdentifier:sender:)] &&
++        ![source shouldPerformSegueWithIdentifier: _identifier sender: sender])
++        return;
++    [self _performFromSource: source sender: sender];
++}
++
++- (void) _performFromSource: (id) source sender: (id) sender {
++    id destination = [self _instantiateDestinationForSource: source];
++    NSStoryboardActionSegue *segue = [[[NSStoryboardActionSegue alloc] initWithIdentifier: _identifier
++                                                                                   source: source
++                                                                              destination: destination] autorelease];
++    [segue setTemplate: self sender: sender];
++    if ([source respondsToSelector: @selector(prepareForSegue:sender:)])
++        [source prepareForSegue: segue sender: sender];
++    [segue perform];
++}
++
++- (void) _performFromSource: (id) source {
++    [self _performFromSource: source sender: source];
++}
++
++- (void) _presentController: (id) destination fromSource: (id) source sender: (id) sender {
++    [NSException raise: NSInternalInconsistencyException format: @"%@ cannot be performed", [self class]];
++}
++
++// A window controller for the destination, kept until its window closes.
++- (NSWindowController *) _shownWindowControllerForController: (id) destination {
++    NSWindowController *controller = destination;
++    if (![destination isKindOfClass: [NSWindowController class]])
++        controller = [[[NSWindowController alloc] initWithWindow:
++                [NSWindow windowWithContentViewController: destination]] autorelease];
++    NSWindow *window = [controller window];
++    if (window != nil && [_shownControllers indexOfObjectIdenticalTo: controller] == NSNotFound) {
++        [_shownControllers addObject: controller];
++        [[NSNotificationCenter defaultCenter] addObserver: self
++                                                 selector: @selector(_shownWindowWillClose:)
++                                                     name: NSWindowWillCloseNotification
++                                                   object: window];
++    }
++    return controller;
++}
++
++- (void) _shownWindowWillClose: (NSNotification *) notification {
++    NSWindow *window = [notification object];
++    [[NSNotificationCenter defaultCenter] removeObserver: self name: NSWindowWillCloseNotification object: window];
++    for (NSWindowController *controller in [NSArray arrayWithArray: _shownControllers]) {
++        if ([controller window] != window)
++            continue;
++        // the window is still closing
++        [[controller retain] autorelease];
++        [_shownControllers removeObjectIdenticalTo: controller];
++    }
++    if ([NSApp modalWindow] == window)
++        [NSApp stopModal];
++}
++
++@end
++
++@implementation NSStoryboardShowSegueTemplate
++
++- initWithCoder: (NSCoder *) coder {
++    if ((self = [super initWithCoder: coder]) != nil)
++        _uniqueIdentifier = [[coder decodeObjectForKey: @"NSUniqueControllerIdentifier"] copy];
++    return self;
++}
++
++- (void) dealloc {
++    [_uniqueIdentifier release];
++    [super dealloc];
++}
++
++// Interface Builder's "Single" presentation: a window that is open already comes to the front.
++- (void) _performFromSource: (id) source sender: (id) sender {
++    if (_uniqueIdentifier != nil && [_shownControllers count] > 0) {
++        [[_shownControllers lastObject] showWindow: sender];
++        return;
++    }
++    [super _performFromSource: source sender: sender];
++}
++
++- (void) _presentController: (id) destination fromSource: (id) source sender: (id) sender {
++    [[self _shownWindowControllerForController: destination] showWindow: sender];
++}
++
++@end
++
++@implementation NSStoryboardModalSegueTemplate
++
++- (void) _presentController: (id) destination fromSource: (id) source sender: (id) sender {
++    if ([source isKindOfClass: [NSViewController class]] && [destination isKindOfClass: [NSViewController class]]) {
++        [source presentViewControllerAsModalWindow: destination];
++        return;
++    }
++    NSWindow *window = [[self _shownWindowControllerForController: destination] window];
++    if (window != nil)
++        [NSApp runModalForWindow: window];
++}
++
++@end
++
++@implementation NSStoryboardSheetSegueTemplate
++
++- (void) _presentController: (id) destination fromSource: (id) source sender: (id) sender {
++    if ([source isKindOfClass: [NSViewController class]] && [destination isKindOfClass: [NSViewController class]]) {
++        [source presentViewControllerAsSheet: destination];
++        return;
++    }
++    NSWindow *window = [[self _shownWindowControllerForController: destination] window];
++    NSWindow *parent = [source isKindOfClass: [NSWindowController class]] ? [source window]
++                       : [source isKindOfClass: [NSViewController class]] ? [[source view] window]
++                                                                          : [NSApp mainWindow];
++    if (parent != nil)
++        [parent beginSheet: window completionHandler: NULL];
++    else
++        [window makeKeyAndOrderFront: sender];
++}
++
++@end
++
++@implementation NSStoryboardPopoverSegueTemplate
++
++- initWithCoder: (NSCoder *) coder {
++    if ((self = [super initWithCoder: coder]) != nil) {
++        _anchorView = [[coder decodeObjectForKey: @"NSAnchorView"] retain];
++        _preferredEdge = [coder decodeIntegerForKey: @"NSPreferredEdge"];
++        _popoverBehavior = [coder decodeIntegerForKey: @"NSPopoverBehavior"];
++    }
++    return self;
++}
++
++- (void) dealloc {
++    [_anchorView release];
++    [super dealloc];
++}
++
++- (void) setAnchorView: (NSView *) view {
++    view = [view retain];
++    [_anchorView release];
++    _anchorView = view;
++}
++
++- (void) _presentController: (id) destination fromSource: (id) source sender: (id) sender {
++    NSView *anchor = _anchorView;
++    if (anchor == nil)
++        anchor = [sender isKindOfClass: [NSView class]] ? sender
++                 : [sender isKindOfClass: [NSToolbarItem class]] ? [sender view]
++                                                                 : nil;
++    if (anchor == nil || ![source isKindOfClass: [NSViewController class]])
++        [NSException raise: NSInternalInconsistencyException
++                    format: @"The popover segue '%@' has no view to point to", _identifier];
++    [source presentViewController: destination
++          asPopoverRelativeToRect: [anchor bounds]
++                           ofView: anchor
++                    preferredEdge: _preferredEdge
++                         behavior: _popoverBehavior];
++}
++
++@end
++
+ void NSStoryboardPerformViewDidLoadSegues(NSArray *templates, id source) {
+     for (NSStoryboardSegueTemplate *template in templates)
+         if ([template _firesOnViewDidLoad])
+--- a/src/external/cocotron/AppKit/NSTableView.m
++++ b/src/external/cocotron/AppKit/NSTableView.m
+@@ -298,6 +298,14 @@
+                     [NS_EXTRA(NSTableView, self)->_registeredNibs setObject: nib forKey: identifier];
+             }
+         }
++        // External objects tables for prototype cell nibs (storyboards):
++        // cell identifier -> dictionary of placeholder name -> object.
++        id protoExtObjs = [keyed decodeObjectForKey: @"NSTableViewCellPrototypeNibExternalObjects"];
++        if ([protoExtObjs isKindOfClass: [NSDictionary class]]) {
++            NS_EXTRA(NSTableView, self)->_prototypeNibExternalObjects = [protoExtObjs retain];
++        } else {
++            NS_EXTRA(NSTableView, self)->_prototypeNibExternalObjects = [[NSMutableDictionary alloc] init];
++        }
+         NS_EXTRA(NSTableView, self)->_cellViews = [[NSMutableDictionary alloc] init];
+         NS_EXTRA(NSTableView, self)->_rowViews = [[NSMutableDictionary alloc] init];
+         NS_EXTRA(NSTableView, self)->_reuseQueues = [[NSMutableDictionary alloc] init];
+@@ -404,6 +412,7 @@
+     NS_EXTRA(NSTableView, self)->_shiftAnchor = NS_EXTRA(NSTableView, self)->_keyAnchor = -1;
+     NS_EXTRA(NSTableView, self)->_selectedColumns = [[NSMutableArray alloc] init];
+     NS_EXTRA(NSTableView, self)->_registeredNibs = [[NSMutableDictionary alloc] init];
++    NS_EXTRA(NSTableView, self)->_prototypeNibExternalObjects = [[NSMutableDictionary alloc] init];
+     NS_EXTRA(NSTableView, self)->_cellViews = [[NSMutableDictionary alloc] init];
+     NS_EXTRA(NSTableView, self)->_rowViews = [[NSMutableDictionary alloc] init];
+         NS_EXTRA(NSTableView, self)->_reuseQueues = [[NSMutableDictionary alloc] init];
+@@ -458,6 +467,7 @@
+     [NS_EXTRA(NSTableView, self)->_selectedColumns release];
+     [NS_EXTRA(NSTableView, self)->_sortDescriptors release];
+     [NS_EXTRA(NSTableView, self)->_registeredNibs release];
++    [NS_EXTRA(NSTableView, self)->_prototypeNibExternalObjects release];
+     [NS_EXTRA(NSTableView, self)->_cellViews release];
+     [NS_EXTRA(NSTableView, self)->_rowViews release];
+     [NS_EXTRA(NSTableView, self)->_reuseQueues release];
+@@ -4296,8 +4306,22 @@
+     NSNib *nib = [NS_EXTRA(NSTableView, self)->_registeredNibs objectForKey: identifier];
+     NSArray *topLevelObjects = nil;
+ 
+-    if (nib == nil || ![nib instantiateWithOwner: owner topLevelObjects: &topLevelObjects])
++    if (nib == nil)
+         return nil;
++
++    NSDictionary *protoExtTable = [NS_EXTRA(NSTableView, self)->_prototypeNibExternalObjects objectForKey: identifier];
++    if (protoExtTable != nil) {
++        NSMutableDictionary *nameTable = [NSMutableDictionary dictionaryWithDictionary: protoExtTable];
++        if (owner != nil)
++            [nameTable setObject: owner forKey: NSNibOwner];
++        [nameTable setObject: [NSMutableArray array] forKey: NSNibTopLevelObjects];
++        if (![nib instantiateNibWithExternalNameTable: nameTable])
++            return nil;
++        topLevelObjects = [nameTable objectForKey: NSNibTopLevelObjects];
++    } else {
++        if (![nib instantiateWithOwner: owner topLevelObjects: &topLevelObjects])
++            return nil;
++    }
+ 
+     for (id object in topLevelObjects) {
+         if ([object isKindOfClass: [NSView class]]) {
+--- a/src/external/cocotron/AppKit/NSTextField.m
++++ b/src/external/cocotron/AppKit/NSTextField.m
+@@ -39,6 +39,7 @@
+ #import "NSViewLayoutInternal.h"
+ #import <AppKit/NSLinkedOnOrAfter.h>
+ #import <objc/runtime.h>
++#import "NSKeyValueBinding/NSControlProgramValue.h"
+ 
+ @interface NSTextFieldCell (BezelRect)
+ - (NSRect) _bezelRectForFrame: (NSRect) frame inView: (NSView *) control;
+@@ -887,10 +888,13 @@
+     BOOL isEntireString = NSEqualRanges(selectedRange, NSMakeRange(0, [[editor string] length]));
+     BOOL wasSuppressing = NS_EXTRA(NSTextField, self)->_suppressesEditorFlush;
+     NS_EXTRA(NSTextField, self)->_suppressesEditorFlush = YES;
++    _NSControlProgramValue setting;
++    _NSControlBeginProgramValue(&setting, self);
+     @try {
+         store([self selectedCell], value);
+         [self _syncCurrentEditorSelectingEntireString: isEntireString previousRange: selectedRange];
+     } @finally {
++        _NSControlEndProgramValue(&setting);
+         NS_EXTRA(NSTextField, self)->_suppressesEditorFlush = wasSuppressing;
+     }
+     return YES;
+--- /dev/null
++++ b/src/external/cocotron/AppKit/NSToolTipManager.h
+@@ -0,0 +1,34 @@
++/* Copyright (c) 2024 Darling Project
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
++ * THE SOFTWARE. */
++
++#import <Foundation/Foundation.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface NSToolTipManager : NSObject
++
+++ (NSToolTipManager *)sharedToolTipManager;
++
++@property (nonatomic) BOOL enabled;
++@property (nonatomic) NSTimeInterval initialDelay;
++
++@end
++
++NS_ASSUME_NONNULL_END
+--- /dev/null
++++ b/src/external/cocotron/AppKit/NSToolTipManager.m
+@@ -0,0 +1,62 @@
++/* Copyright (c) 2024 Darling Project
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a copy
++ * of this software and associated documentation files (the "Software"), to deal
++ * in the Software without restriction, including without limitation the rights
++ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++ * copies of the Software, and to permit persons to whom the Software is
++ * furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
++ * THE SOFTWARE. */
++
++#import <AppKit/NSToolTipManager.h>
++#import <AppKit/NSToolTipWindow.h>
++#import <AppKit/NSView.h>
++
++@implementation NSToolTipManager
++
+++ (NSToolTipManager *)sharedToolTipManager {
++    static NSToolTipManager *sharedInstance = nil;
++    static dispatch_once_t onceToken;
++    dispatch_once(&onceToken, ^{
++        sharedInstance = [[NSToolTipManager alloc] init];
++    });
++    return sharedInstance;
++}
++
++- (instancetype)init {
++    self = [super init];
++    if (self) {
++        _enabled = YES;
++        _initialDelay = 1.0; // Default initial delay in seconds
++    }
++    return self;
++}
++
++- (void)setEnabled:(BOOL)enabled {
++    _enabled = enabled;
++    // When disabled, dismiss any showing tooltip
++    if (!enabled) {
++        NSToolTipWindow *window = [NSToolTipWindow _existingSharedToolTipWindow];
++        if (window) {
++            [window _dismiss];
++        }
++    }
++}
++
++- (void)setInitialDelay:(NSTimeInterval)delay {
++    _initialDelay = delay;
++    // The actual delay handling is in NSView/NSWindow tracking area code,
++    // which would read this property. For now we just store it.
++}
++
++@end
+--- a/src/external/cocotron/AppKit/include/AppKit/NSSlider.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSSlider.h
+@@ -25,6 +25,7 @@
+ @interface NSSlider : NSControl
+ 
+ + (instancetype) sliderWithValue: (double) value minValue: (double) minValue maxValue: (double) maxValue target: (nullable id) target action: (nullable SEL) action API_AVAILABLE(macos(10.12));
+++ (instancetype) sliderWithTarget: (nullable id) target action: (nullable SEL) action API_AVAILABLE(macos(10.12));
+ 
+ @property(nonatomic) double minValue;
+ @property(nonatomic) double maxValue;
+@@ -34,6 +35,8 @@
+ @property(nonatomic) NSTickMarkPosition tickMarkPosition;
+ @property(nonatomic) BOOL allowsTickMarkValuesOnly;
+ @property(nonatomic) CGFloat knobThickness;
++@property(nonatomic) NSSliderType sliderType API_AVAILABLE(macos(10.12.2));
++@property(nonatomic, copy) NSColor *trackFillColor API_AVAILABLE(macos(10.12.2));
+ @property(nonatomic) NSTintProminence tintProminence API_AVAILABLE(macos(26.0));
+ 
+ 
+--- a/src/external/cocotron/AppKit/include/AppKit/NSSliderCell.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSSliderCell.h
+@@ -57,10 +57,13 @@
+     int _numberOfTickMarks;
+     NSTickMarkPosition _tickMarkPosition;
+     BOOL _allowsTickMarkValuesOnly;
++    NSColor *_trackFillColor;
+     NS_LEGACY_IVAR_PAD(_NSSliderCellReserved, 8)
+ }
+ 
+ - (NSSliderType) sliderType;
++- (NSColor *) trackFillColor;
++- (void) setTrackFillColor: (NSColor *) color;
+ 
+ - (double) minValue;
+ - (double) maxValue;
+--- a/src/external/cocotron/AppKit/include/AppKit/NSTableView.h
++++ b/src/external/cocotron/AppKit/include/AppKit/NSTableView.h
+@@ -200,6 +200,7 @@
+         NSIndexSet *_draggedRows;           // the rows of the dragging session the table began
+ 
+         NSMutableDictionary *_registeredNibs;
++        NSMutableDictionary *_prototypeNibExternalObjects; // cell identifier -> placeholder name -> object
+         NSMutableDictionary *_cellViews;    // views in the table, keyed by cell position
+         NSMutableDictionary *_reuseQueues;  // identifier -> views waiting for reuse
+         NSMutableDictionary *_rowViews;     // row -> NSTableRowView in the table
+--- a/src/external/cocotron/CoreGraphics/CGDisplayConfiguration.m
++++ b/src/external/cocotron/CoreGraphics/CGDisplayConfiguration.m
+@@ -193,3 +193,42 @@
+     [changes release];
+     return kCGErrorSuccess;
+ }
++
++CGError CGSConfigureDisplayMode(CGDirectDisplayID display, int modeNumber, CGConfigureOption option) {
++    if (!isOnline(display))
++        return kCGErrorIllegalArgument;
++
++    // Find the mode with the given I/O Kit mode number.
++    CFArrayRef modes = CGDisplayCopyAllDisplayModes(display, NULL);
++    CGDisplayModeRef targetMode = NULL;
++    for (id candidate in (NSArray *) modes) {
++        if (CGDisplayModeGetIODisplayModeID((CGDisplayModeRef) candidate) == modeNumber) {
++            targetMode = (CGDisplayModeRef) candidate;
++            CFRetain(targetMode);
++            break;
++        }
++    }
++    if (modes != NULL)
++        CFRelease(modes);
++
++    if (targetMode == NULL)
++        return kCGErrorIllegalArgument;
++
++    // Use the existing transaction machinery to apply the mode immediately.
++    CGDisplayConfigRef config;
++    CGError err = CGBeginDisplayConfiguration(&config);
++    if (err != kCGErrorSuccess) {
++        CFRelease(targetMode);
++        return err;
++    }
++
++    err = CGConfigureDisplayWithDisplayMode(config, display, targetMode, NULL);
++    CFRelease(targetMode);
++
++    if (err != kCGErrorSuccess) {
++        CGCancelDisplayConfiguration(config);
++        return err;
++    }
++
++    return CGCompleteDisplayConfiguration(config, option);
++}
+--- a/src/external/cocotron/CoreGraphics/CGEventSource.m
++++ b/src/external/cocotron/CoreGraphics/CGEventSource.m
+@@ -449,6 +449,9 @@
+ // (documented default 0.25 seconds). A negative one is refused (observed on macOS 26.7.3 and Mojave).
+ static double gLocalEventsSuppressionInterval = 0.25;
+ 
++// Session-global event filter masks for each suppression state.
++static CGEventFilterMask gLocalEventsFilters[kCGNumberOfEventSuppressionStates] = { 0 };
++
+ CGError CGSetLocalEventsSuppressionInterval(CFTimeInterval seconds) {
+     if (!(seconds >= 0))
+         return kCGErrorRangeCheck;
+@@ -456,10 +459,25 @@
+     return kCGErrorSuccess;
+ }
+ 
++CGError CGSetLocalEventsFilterDuringSuppressionState(CGEventFilterMask filter, CGEventSuppressionState state) {
++    if (state >= kCGNumberOfEventSuppressionStates)
++        return kCGErrorRangeCheck;
++    __atomic_store(&gLocalEventsFilters[state], &filter, __ATOMIC_RELAXED);
++    return kCGErrorSuccess;
++}
++
+ double _CGSLocalEventsSuppressionInterval(void) {
+     double seconds;
+     __atomic_load(&gLocalEventsSuppressionInterval, &seconds, __ATOMIC_RELAXED);
+     return seconds;
++}
++
++CGEventFilterMask _CGSLocalEventsFilterDuringSuppressionState(CGEventSuppressionState state) {
++    if (state >= kCGNumberOfEventSuppressionStates)
++        return 0;
++    CGEventFilterMask filter;
++    __atomic_load(&gLocalEventsFilters[state], &filter, __ATOMIC_RELAXED);
++    return filter;
+ }
+ 
+ void CGEventSourceSetLocalEventsSuppressionInterval(CGEventSourceRef source, CFTimeInterval seconds) {
+--- a/src/external/cocotron/CoreGraphics/CGPDFScanner.m
++++ b/src/external/cocotron/CoreGraphics/CGPDFScanner.m
+@@ -130,3 +130,9 @@
+     if (found && value) *value = (CGPDFStreamRef)stream;
+     return found;
+ }
++
++void CGPDFScannerStop(CGPDFScannerRef scanner) {
++    if (!scanner)
++        return;
++    [(O2PDFScanner *)scanner stop];
++}
+--- /dev/null
++++ b/src/external/cocotron/CoreGraphics/CGSQueries.c
+@@ -0,0 +1,143 @@
++// CGSGet* window, space and process queries that guest applications import; on macOS the window server
++// answers them, here they read the window list that CoreGraphics keeps for CGWindowListCopyWindowInfo().
++
++#include <CoreGraphics/CoreGraphicsPrivate.h>
++#include <CoreGraphics/CGWindow.h>
++#include <CoreGraphics/CGWindowLevel.h>
++#include <unistd.h>
++
++// The entry of the window with this number in a window list from CGWindowListCopyWindowInfo(), or -1.
++static CFIndex windowInfoIndex(CFArrayRef info, CGWindowID windowNumber)
++{
++	for (CFIndex i = 0, count = CFArrayGetCount(info); i < count; i++) {
++		CFDictionaryRef window = CFArrayGetValueAtIndex(info, i);
++		CFNumberRef number = CFDictionaryGetValue(window, kCGWindowNumber);
++		int entry = 0;
++		if (number && CFNumberGetValue(number, kCFNumberIntType, &entry) && entry == (int)windowNumber)
++			return i;
++	}
++	return -1;
++}
++
++// The int value of a key of a window list entry, 0 when it has none.
++static int windowInfoInt(CFDictionaryRef window, CFStringRef key)
++{
++	CFNumberRef number = CFDictionaryGetValue(window, key);
++	int value = 0;
++	if (number)
++		CFNumberGetValue(number, kCFNumberIntType, &value);
++	return value;
++}
++
++// A process serial number names its process in the low long, as on modern macOS.
++static void fillProcessSerialNumber(CPSProcessSerNum *psn, pid_t pid)
++{
++	uint32_t *words = (uint32_t *)psn;
++	words[0] = 0;
++	words[1] = (uint32_t)pid;
++}
++
++COREGRAPHICS_EXPORT CGError CGSGetWindowCount(CGSConnectionID cid, int *outCount)
++{
++	if (!outCount)
++		return kCGErrorIllegalArgument;
++	CFArrayRef info = CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID);
++	if (!info)
++		return kCGErrorCannotComplete;
++	*outCount = (int)CFArrayGetCount(info);
++	CFRelease(info);
++	return kCGErrorSuccess;
++}
++
++COREGRAPHICS_EXPORT CGError CGSGetWindowList(CGSConnectionID cid, int maxCount, CGSWindowID *outWindows, int *outCount)
++{
++	if (!outWindows || !outCount || maxCount < 0)
++		return kCGErrorIllegalArgument;
++	CFArrayRef info = CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID);
++	if (!info)
++		return kCGErrorCannotComplete;
++	int count = 0;
++	for (CFIndex i = 0, all = CFArrayGetCount(info); i < all && count < maxCount; i++) {
++		CFDictionaryRef window = CFArrayGetValueAtIndex(info, i);
++		CFNumberRef number = CFDictionaryGetValue(window, kCGWindowNumber);
++		int entry = 0;
++		if (number && CFNumberGetValue(number, kCFNumberIntType, &entry))
++			outWindows[count++] = (CGSWindowID)entry;
++	}
++	CFRelease(info);
++	*outCount = count;
++	return kCGErrorSuccess;
++}
++
++COREGRAPHICS_EXPORT CGError CGSGetWindowLevel(CGSConnectionID cid, CGSWindowID wid, CGWindowLevel *outLevel)
++{
++	if (!outLevel)
++		return kCGErrorIllegalArgument;
++	CFArrayRef info = CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID);
++	if (!info)
++		return kCGErrorCannotComplete;
++	CFIndex index = windowInfoIndex(info, (CGWindowID)wid);
++	if (index >= 0)
++		*outLevel = (CGWindowLevel)windowInfoInt(CFArrayGetValueAtIndex(info, index), kCGWindowLayer);
++	CFRelease(info);
++	return index >= 0 ? kCGErrorSuccess : kCGErrorCannotComplete;
++}
++
++COREGRAPHICS_EXPORT CGError CGSGetWindowOwner(CGSConnectionID cid, CGSWindowID wid, CPSProcessSerNum *outOwner)
++{
++	if (!outOwner)
++		return kCGErrorIllegalArgument;
++	CFArrayRef info = CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID);
++	if (!info)
++		return kCGErrorCannotComplete;
++	CFIndex index = windowInfoIndex(info, (CGWindowID)wid);
++	pid_t pid = index >= 0 ? (pid_t)windowInfoInt(CFArrayGetValueAtIndex(info, index), kCGWindowOwnerPID) : 0;
++	CFRelease(info);
++	if (pid <= 0)
++		return kCGErrorCannotComplete;
++	fillProcessSerialNumber(outOwner, pid);
++	return kCGErrorSuccess;
++}
++
++COREGRAPHICS_EXPORT CGError CGSGetConnectionPSN(CGSConnectionID cid, CPSProcessSerNum *outPSN)
++{
++	if (!outPSN)
++		return kCGErrorIllegalArgument;
++	// A connection belongs to the process that made it, which here is the caller.
++	fillProcessSerialNumber(outPSN, getpid());
++	return kCGErrorSuccess;
++}
++
++COREGRAPHICS_EXPORT CGError CGSGetActiveSpace(CGSConnectionID cid, uint64_t *outSpace)
++{
++	if (!outSpace)
++		return kCGErrorIllegalArgument;
++	// This window system has one space, which macOS numbers 1.
++	*outSpace = 1;
++	return kCGErrorSuccess;
++}
++
++COREGRAPHICS_EXPORT CGError CGSGetProcessMenuBarWindowList(CGSConnectionID cid, int maxCount, CGSWindowID *outWindows, int *outCount)
++{
++	if (!outWindows || !outCount || maxCount < 0)
++		return kCGErrorIllegalArgument;
++	*outCount = 0;
++	pid_t owner = 0;
++	if (_CGSGetMenuBarOwnerProcess(&owner) != kCGErrorSuccess || owner <= 0)
++		return kCGErrorSuccess; // No process owns the menu bar, so there are no menu bar windows.
++	CFArrayRef info = CGWindowListCopyWindowInfo(kCGWindowListOptionAll, kCGNullWindowID);
++	if (!info)
++		return kCGErrorCannotComplete;
++	int count = 0;
++	for (CFIndex i = 0, all = CFArrayGetCount(info); i < all && count < maxCount; i++) {
++		CFDictionaryRef window = CFArrayGetValueAtIndex(info, i);
++		if ((pid_t)windowInfoInt(window, kCGWindowOwnerPID) != owner)
++			continue;
++		if (windowInfoInt(window, kCGWindowLayer) != kCGMainMenuWindowLevel)
++			continue;
++		outWindows[count++] = (CGSWindowID)windowInfoInt(window, kCGWindowNumber);
++	}
++	CFRelease(info);
++	*outCount = count;
++	return kCGErrorSuccess;
++}
+--- a/src/external/cocotron/CoreGraphics/CMakeLists.txt
++++ b/src/external/cocotron/CoreGraphics/CMakeLists.txt
+@@ -166,6 +166,7 @@
+ 	DarlingFileURIList.m
+ 	CGSSpaceSPI.c
+ 	CGBitmapContextSPI.c
++	CGSQueries.c
+ 	CGEvent.m
+ 	CGEventKeyboardCharacters.m
+ 	CGEventSource.m
+--- a/src/external/cocotron/CoreGraphics/include/CoreGraphics/CGPDFScanner.h
++++ b/src/external/cocotron/CoreGraphics/include/CoreGraphics/CGPDFScanner.h
+@@ -31,5 +31,6 @@
+ COREGRAPHICS_EXPORT bool CGPDFScannerPopArray(CGPDFScannerRef scanner, CGPDFArrayRef *value);
+ COREGRAPHICS_EXPORT bool CGPDFScannerPopDictionary(CGPDFScannerRef scanner, CGPDFDictionaryRef *value);
+ COREGRAPHICS_EXPORT bool CGPDFScannerPopStream(CGPDFScannerRef scanner, CGPDFStreamRef *value);
++COREGRAPHICS_EXPORT void CGPDFScannerStop(CGPDFScannerRef scanner);
+ 
+ #endif // COREGRAPHICS_CGPDFSCANNER_H
+--- a/src/external/cocotron/CoreGraphics/include/CoreGraphics/CGRemoteOperation.h
++++ b/src/external/cocotron/CoreGraphics/include/CoreGraphics/CGRemoteOperation.h
+@@ -85,6 +85,8 @@
+ COREGRAPHICS_EXPORT CGError CGAssociateMouseAndMouseCursorPosition(boolean_t connected);
+ // The time local mouse events stay suppressed after CGWarpMouseCursorPosition() (0.25 seconds by default).
+ COREGRAPHICS_EXPORT CGError CGSetLocalEventsSuppressionInterval(CFTimeInterval seconds);
++// Sets the event filter mask for local events during a suppression state (session-global).
++COREGRAPHICS_EXPORT CGError CGSetLocalEventsFilterDuringSuppressionState(CGEventFilterMask filter, CGEventSuppressionState state);
+ // The mouse motion since the last call, in the global display space's units (pixels, y down).
+ COREGRAPHICS_EXPORT void CGGetLastMouseDelta(int32_t *deltaX, int32_t *deltaY);
+ 
+--- a/src/external/cocotron/CoreGraphics/include/CoreGraphics/CoreGraphicsPrivate.h
++++ b/src/external/cocotron/CoreGraphics/include/CoreGraphics/CoreGraphicsPrivate.h
+@@ -483,6 +483,19 @@
+ #define kCPSUserGenerated 0x200
+ #define kCPSNoWindows 0x400
+ int CPSSetFrontProcessWithOptions(CPSProcessSerNum* psn, uint32_t window, uint32_t options);
++
++// Window, space and process queries that guest applications import (CGSGet*). The window lists cover the
++// windows of the whole window system, as on macOS, which is why a window's owner comes back as a process
++// serial number; the low long of one is the process id.
++COREGRAPHICS_EXPORT CGError CGSGetWindowCount(CGSConnectionID cid, int *outCount);
++COREGRAPHICS_EXPORT CGError CGSGetWindowList(CGSConnectionID cid, int maxCount, CGSWindowID *outWindows, int *outCount);
++COREGRAPHICS_EXPORT CGError CGSGetWindowLevel(CGSConnectionID cid, CGSWindowID wid, CGWindowLevel *outLevel);
++COREGRAPHICS_EXPORT CGError CGSGetWindowOwner(CGSConnectionID cid, CGSWindowID wid, CPSProcessSerNum *outOwner);
++COREGRAPHICS_EXPORT CGError CGSGetConnectionPSN(CGSConnectionID cid, CPSProcessSerNum *outPSN);
++// This window system has one space; macOS numbers the first space 1.
++COREGRAPHICS_EXPORT CGError CGSGetActiveSpace(CGSConnectionID cid, uint64_t *outSpace);
++// The menu bar windows (kCGMainMenuWindowLevel) of the process that owns the menu bar (_CGSGetMenuBarOwnerProcess).
++COREGRAPHICS_EXPORT CGError CGSGetProcessMenuBarWindowList(CGSConnectionID cid, int maxCount, CGSWindowID *outWindows, int *outCount);
+ // The process that has the keyboard focus, by _CGSGetFrontProcess(), whose errors it returns, with the results left alone.
+ // *stolen (may be NULL): whether the process took the focus without being the front one, which never happens here.
+ int CPSGetKeyFocusProcess(CPSProcessSerNum* psn, Boolean* stolen);
+@@ -1088,6 +1101,8 @@
+ 
+ extern bool CGImageHasAlpha(CGImageRef image);
+ 
++extern CGError CGSConfigureDisplayMode(CGDirectDisplayID display, int modeNumber, CGConfigureOption option);
++
+ __END_DECLS
+ 
+ #endif
+--- /dev/null
++++ b/src/external/swift/overlays/AppKit/NSScreen.swift
+@@ -0,0 +1,30 @@
++//===----------------------------------------------------------------------===//
++//
++// This source file is part of the Swift.org open source project
++//
++// Copyright (c) 2014 - 2024 Apple Inc. and the Swift project authors
++// Licensed under Apache License v2.0 with Runtime Library Exception
++//
++// See https://swift.org/LICENSE.txt for license information
++// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
++//
++//===----------------------------------------------------------------------===//
++
++import Foundation
++@_exported import AppKit
++
++extension NSScreen {
++    /// The rectangle representing the area at the top-left of the screen that is occupied by the camera housing or notch.
++    @available(macOS 14.0, *)
++    public var auxiliaryTopLeftArea: CGRect? {
++        // On Linux/Darling there is no camera housing or notch.
++        return nil
++    }
++
++    /// The rectangle representing the area at the top-right of the screen that is occupied by the camera housing or notch.
++    @available(macOS 14.0, *)
++    public var auxiliaryTopRightArea: CGRect? {
++        // On Linux/Darling there is no camera housing or notch.
++        return nil
++    }
++}
+--- a/src/external/swift/overlays/CoreGraphics/CoreGraphics.swift
++++ b/src/external/swift/overlays/CoreGraphics/CoreGraphics.swift
+@@ -338,3 +338,13 @@
+ }
+ 
+ extension CGColor : _CGColorInitTrampoline, _ExpressibleByColorLiteral {}
++
++// CGContext.draw(_: CGLayer, in: CGRect) is a Clang-importer rename on macOS, driven by the SDK's
++// CoreGraphics.apinotes (CGContextDrawLayerInRect becomes CGContext.draw(_:in:)). Darling's SDK ships
++// no apinotes file, so it is written here over the C function, the way the CGContext methods above are.
++// Applications look up this symbol by its mangled name and do not start without it.
++extension CGContext {
++  public func draw(_ layer: CGLayer, in rect: CGRect) {
++    CGContextDrawLayerInRect(self, rect, layer)
++  }
++}
+--- a/src/external/swift/overlays/CoreGraphics/shims/DarlingCoreGraphicsShims.h
++++ b/src/external/swift/overlays/CoreGraphics/shims/DarlingCoreGraphicsShims.h
+@@ -12,9 +12,12 @@
+ 
+ #include <CoreGraphics/CGContext.h>
+ #include <CoreGraphics/CGGeometry.h>
++#include <CoreGraphics/CGLayer.h>
+ 
+ void CGContextAddLineToPoint(CGContextRef context, CGFloat x, CGFloat y);
+ void CGContextAddArc(CGContextRef context, CGFloat x, CGFloat y, CGFloat radius, CGFloat startAngle, CGFloat endAngle,
+                      bool clockwise);
+ 
++void CGContextDrawLayerInRect(CGContextRef context, CGRect rect, CGLayerRef layer);
++
+ #endif
+--- /dev/null
++++ b/src/external/swift/overlays/ExtensionFoundation/AppExtensionMain.swift
+@@ -0,0 +1,10 @@
++// The AppExtension.main() entry point of an app extension: Darling has no ExtensionKit host, so it starts the principal class and then fails.
++import Foundation
++
++@available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
++extension AppExtension {
++    @MainActor public static func main() throws {
++        _ = Self()
++        throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "App extensions are not supported on this system"])
++    }
++}
+--- a/src/external/swift/overlays/ExtensionFoundation/extensionfoundation.cmake
++++ b/src/external/swift/overlays/ExtensionFoundation/extensionfoundation.cmake
+@@ -47,6 +47,7 @@
+ 	add_darling_swift_library(ExtensionFoundation
+ 		FRAMEWORK
+ 		SOURCES "${CMAKE_CURRENT_LIST_DIR}/AppExtensionPoint.swift" "${CMAKE_CURRENT_LIST_DIR}/Protocols.swift"
++		"${CMAKE_CURRENT_LIST_DIR}/AppExtensionMain.swift"
+ 			"${CMAKE_CURRENT_LIST_DIR}/AppExtensionQuery.swift"
+ 		NATIVE_SOURCES "${CMAKE_CURRENT_LIST_DIR}/QueryClasses.m"
+ 		NATIVE_FLAGS -fobjc-arc
+--- /dev/null
++++ b/src/external/swift/overlays/Network/NWProtocolWebSocket.swift
+@@ -0,0 +1,44 @@
++// WebSocket protocol overlay: NWProtocolWebSocket and its Opcode enum.
++
++@available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
++public class NWProtocolWebSocket : NWProtocol {
++	/// A WebSocket frame opcode, as defined by RFC 6455.
++	public enum Opcode : Equatable {
++		/// A continuation frame.
++		case cont
++		/// A text frame.
++		case text
++		/// A binary frame.
++		case binary
++		/// A close frame.
++		case close
++		/// A ping frame.
++		case ping
++		/// A pong frame.
++		case pong
++
++		/// The RFC 6455 opcode number for this frame type.
++		internal var opcodeValue: UInt8 {
++			switch self {
++			case .cont: return 0x0
++			case .text: return 0x1
++			case .binary: return 0x2
++			case .close: return 0x8
++			case .ping: return 0x9
++			case .pong: return 0xA
++			}
++		}
++
++		internal init(opcodeValue: UInt8) {
++			switch opcodeValue {
++			case 0x0: self = .cont
++			case 0x1: self = .text
++			case 0x2: self = .binary
++			case 0x8: self = .close
++			case 0x9: self = .ping
++			case 0xA: self = .pong
++			default: self = .cont
++			}
++		}
++	}
++}
+--- /dev/null
++++ b/src/external/swift/overlays/Network/NWTXTRecord.swift
+@@ -0,0 +1,33 @@
++//===----------------------------------------------------------------------===//
++//
++// This source file is part of the Swift.org open source project
++//
++// Copyright (c) 2018 Apple Inc. and the Swift project authors
++// Licensed under Apache License v2.0 with Runtime Library Exception
++//
++// See https://swift.org/LICENSE.txt for license information
++// See https://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
++//
++//===----------------------------------------------------------------------===//
++
++@available(macOS 10.14, iOS 12.0, watchOS 5.0, tvOS 12.0, *)
++public struct NWTXTRecord: Sendable, Hashable {
++    private let dictionary: [String: String]
++
++    /// Creates a TXT record from a dictionary of key-value pairs.
++    /// Keys and values must be valid UTF-8 strings. Keys are case-insensitive
++    /// per DNS-SD specification.
++    public init(_ dictionary: [String: String]) {
++        self.dictionary = dictionary
++    }
++
++    /// Returns the dictionary representation of the TXT record.
++    public var dictionaryRepresentation: [String: String] {
++        return dictionary
++    }
++
++    /// Returns the value for a given key, or nil if the key is not present.
++    public subscript(key: String) -> String? {
++        return dictionary[key]
++    }
++}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/AccessibilityHeading.swift
+@@ -0,0 +1,14 @@
++// SwiftUI.View.accessibilityHeading for Darling.
++
++@available(OpenSwiftUI_v3_0, *)
++extension View {
++    /// Marks the view as an accessibility heading at the given hierarchy level,
++    /// which assistive technologies use to improve navigation between headings.
++    nonisolated public func accessibilityHeading(
++        _ level: AccessibilityHeadingLevel
++    ) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
++        attaching(AccessibilityAttachment(customAttributes: [
++            "headingLevel": .string(String(level.rawValue))
++        ]))
++    }
++}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/DialogSuppressionToggle.swift
+@@ -0,0 +1,15 @@
++// SwiftUI.View.dialogSuppressionToggle(isSuppressed:) for Darling.
++
++@available(OpenSwiftUI_v5_0, *)
++extension View {
++    /// Gives the alerts and dialogs of this view a checkbox to not be asked again,
++    /// using the default label for the checkbox.
++    public nonisolated func dialogSuppressionToggle(
++        isSuppressed: Binding<Bool>
++    ) -> some View {
++        environment(
++            \.dialogSuppression,
++            DialogSuppression(titleKey: "Do not ask again", isSuppressed: isSuppressed)
++        )
++    }
++}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/FileMover.swift
+@@ -0,0 +1,186 @@
++// SwiftUI.View.fileMover: presents a save panel and moves the file where the user chooses.
++
++#if os(macOS)
++import AppKit
++import Dispatch
++public import Foundation
++
++@available(OpenSwiftUI_v2_0, *)
++extension View {
++    /// Presents a system interface for moving an existing file to a new location.
++    public nonisolated func fileMover(
++        isPresented: Binding<Bool>,
++        file: URL?,
++        onCompletion: @escaping (_ result: Result<URL, any Error>) -> Void
++    ) -> some View {
++        let request = FileMoveRequest(
++            isPresented: isPresented,
++            presented: isPresented.wrappedValue,
++            file: file,
++            onCompletion: onCompletion
++        )
++        return background {
++            FileMoverHost(request: request)
++        }
++    }
++}
++
++@available(OpenSwiftUI_v2_0, *)
++struct FileMoveRequest {
++    var isPresented: Binding<Bool>
++    var presented: Bool
++    var file: URL?
++    var onCompletion: (Result<URL, any Error>) -> Void
++}
++
++@available(OpenSwiftUI_v2_0, *)
++private struct FileMoverHost: NSViewRepresentable {
++    var request: FileMoveRequest
++
++    func makeNSView(context: Context) -> FileMoverAnchorView {
++        FileMoverAnchorView()
++    }
++
++    func updateNSView(_ view: FileMoverAnchorView, context: Context) {
++        view.request = request
++        view.scheduleUpdate()
++    }
++
++    static func dismantleNSView(_ view: FileMoverAnchorView, coordinator: ()) {
++        view.request = nil
++        view.close()
++    }
++}
++
++@available(OpenSwiftUI_v2_0, *)
++final class FileMoverAnchorView: NSView {
++    typealias Answer = (NSApplication.ModalResponse, URL?) -> Void
++
++    var request: FileMoveRequest?
++    // Tests answer in place of the user.
++    var presenter: ((NSSavePanel, @escaping Answer) -> Void)?
++    private var panel: NSSavePanel?
++    private weak var presentingWindow: NSWindow?
++    private var updateScheduled = false
++    private var waitsForReset = false
++
++    override func hitTest(_ point: NSPoint) -> NSView? { nil }
++
++    override func viewWillMove(toWindow newWindow: NSWindow?) {
++        NotificationCenter.default.removeObserver(self, name: NSWindow.didEndSheetNotification, object: window)
++        if newWindow !== window {
++            close()
++        }
++        super.viewWillMove(toWindow: newWindow)
++    }
++
++    override func viewDidMoveToWindow() {
++        super.viewDidMoveToWindow()
++        if let window {
++            NotificationCenter.default.addObserver(
++                self, selector: #selector(sheetEnded(_:)),
++                name: NSWindow.didEndSheetNotification, object: window
++            )
++        }
++        scheduleUpdate()
++    }
++
++    @objc private func sheetEnded(_ notification: Notification) {
++        scheduleUpdate()
++    }
++
++    func scheduleUpdate() {
++        guard !updateScheduled else { return }
++        updateScheduled = true
++        DispatchQueue.main.async { [weak self] in
++            guard let self else { return }
++            self.updateScheduled = false
++            self.updatePresentation()
++        }
++    }
++
++    /// Forgets the open panel, so that its answer moves nothing.
++    func close() {
++        guard let panel else { return }
++        self.panel = nil
++        let window = presentingWindow
++        presentingWindow = nil
++        // Teardown of the view calls this, so the sheet ends afterwards.
++        DispatchQueue.main.async { if window?.attachedSheet === panel { window?.endSheet(panel) } }
++    }
++
++    private func updatePresentation() {
++        guard let request, request.presented, request.isPresented.wrappedValue else {
++            waitsForReset = false
++            close()
++            return
++        }
++        guard let window, panel == nil, !waitsForReset else { return }
++        if request.file == nil {
++            // Nothing to move, so no panel is presented.
++            finish(nil)
++        } else if window.attachedSheet == nil {
++            present(request, in: window)
++        }
++    }
++
++    private func present(_ request: FileMoveRequest, in window: NSWindow) {
++        let panel = NSSavePanel()
++        if let file = request.file {
++            panel.directoryURL = file.deletingLastPathComponent()
++            panel.nameFieldStringValue = file.lastPathComponent
++        }
++        self.panel = panel
++        presentingWindow = window
++
++        let answer: Answer = { [weak self, weak panel] response, url in
++            guard let self, let panel, self.panel === panel else { return }
++            self.panel = nil
++            self.presentingWindow = nil
++            self.receive(response, url: url)
++        }
++        if let presenter {
++            presenter(panel, answer)
++            return
++        }
++        panel.beginSheetModal(for: window) { [weak panel] response in
++            #if OPENSWIFTUI_DARLING
++            // cocotron declares URL as a method, not a property.
++            answer(response, panel?.url())
++            #else
++            answer(response, panel?.url)
++            #endif
++        }
++    }
++
++    // The request is the latest one, so the file is the one there is now.
++    private func receive(_ response: NSApplication.ModalResponse, url: URL?) {
++        guard let request, request.isPresented.wrappedValue else { return }
++        var result: Result<URL, any Error>?
++        if response == .OK, let file = request.file, let url {
++            result = Result {
++                let manager = FileManager.default
++                // The panel has already asked the user about replacing.
++                if file.standardizedFileURL != url.standardizedFileURL {
++                    if manager.fileExists(atPath: url.path) {
++                        try manager.removeItem(at: url)
++                    }
++                    try manager.moveItem(at: file, to: url)
++                }
++                return url
++            }
++        }
++        finish(result)
++    }
++
++    private func finish(_ result: Result<URL, any Error>?) {
++        guard let request else { return }
++        request.isPresented.wrappedValue = false
++        // A binding that ignores the move must not present again.
++        waitsForReset = request.isPresented.wrappedValue
++        if let result {
++            request.onCompletion(result)
++        }
++    }
++}
++#endif
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/GaugeStyle.swift
+@@ -0,0 +1,87 @@
++// GaugeStyle and View.gaugeStyle: the gauge styling API of SwiftUI, unused while no gauge is drawn.
++
++// MARK: - GaugeStyle
++
++/// The appearance and behavior of a gauge.
++///
++/// Use ``View/gaugeStyle(_:)`` to set a style on a view.
++///
++/// A type conforming to this protocol inherits `@preconcurrency @MainActor`
++/// isolation from the protocol if the conformance is included in the type's
++/// base declaration:
++///
++///     struct MyCustomType: GaugeStyle {
++///         // `@preconcurrency @MainActor` isolation by default
++///     }
++///
++/// Isolation to the main actor is the default, but it's not required. Declare
++/// the conformance in an extension to opt out of main actor isolation:
++///
++///     extension MyCustomType: GaugeStyle {
++///         // `nonisolated` by default
++///     }
++///
++@available(OpenSwiftUI_v4_0, *)
++@preconcurrency
++@MainActor
++public protocol GaugeStyle {
++
++    /// A view that represents the appearance of a gauge.
++    associatedtype Body: View
++
++    /// Creates a view that represents the body of a gauge.
++    @ViewBuilder
++    func makeBody(configuration: Configuration) -> Body
++
++    /// The properties of a gauge.
++    typealias Configuration = GaugeStyleConfiguration
++}
++
++// MARK: - GaugeStyleConfiguration
++
++/// The properties of a gauge.
++@available(OpenSwiftUI_v4_0, *)
++public struct GaugeStyleConfiguration {
++
++    /// A type-erased label of a gauge.
++    @MainActor
++    @preconcurrency
++    public struct Label: ViewAlias {
++        init() {}
++    }
++
++    /// A type-erased current value of a gauge.
++    @MainActor
++    @preconcurrency
++    public struct CurrentValue: ViewAlias {
++        init() {}
++    }
++
++    /// The label of the gauge.
++    public let label: GaugeStyleConfiguration.Label
++
++    /// The current value of the gauge.
++    public let currentValue: GaugeStyleConfiguration.CurrentValue
++}
++
++@available(*, unavailable)
++extension GaugeStyleConfiguration: Sendable {}
++
++@available(*, unavailable)
++extension GaugeStyleConfiguration.Label: Sendable {}
++
++@available(*, unavailable)
++extension GaugeStyleConfiguration.CurrentValue: Sendable {}
++
++// MARK: - View + gaugeStyle
++
++@available(OpenSwiftUI_v4_0, *)
++extension View {
++
++    /// Sets the style for gauges within this view.
++    ///
++    /// The style is accepted but unused: no gauge is drawn yet.
++    nonisolated public func gaugeStyle<S>(_ style: S) -> some View where S: GaugeStyle {
++        self
++    }
++}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/GradientShapeStyle.swift
+@@ -0,0 +1,35 @@
++// GradientShapeStyle.swift
++// Darling: make Gradient conform to ShapeStyle so the protocol conformance descriptor exists.
++
++@available(OpenSwiftUI_v1_0, *)
++extension Gradient: ShapeStyle {
++    public func _apply(to shape: inout _ShapeStyle_Shape) {
++        switch shape.operation {
++        case let .resolveStyle(name, levels):
++            guard levels.lowerBound != levels.upperBound else { break }
++            let resolved = ResolvedGradient(
++                kind: .linear,
++                startPoint: .top,
++                endPoint: .bottom,
++                startRadius: 0,
++                endRadius: 0,
++                stops: stops.map {
++                    .init(color: $0.color.provider.resolve(in: shape.environment), location: $0.location)
++                }
++            )
++            shape.stylePack[name, levels.lowerBound] = _ShapeStyle_Pack.Style(.paint(_AnyResolvedPaint(GradientPaint(resolved))))
++        case let .fallbackColor(level):
++            shape.result = .color(shape.applyingOpacity(at: level, to: stops.first?.color ?? .clear))
++        case .prepareText:
++            shape.result = .preparedText(.foregroundKeyColor)
++        case .primaryStyle, .copyStyle, .modifyBackground, .multiLevel:
++            break
++        }
++    }
++
++    public static func _apply(to type: inout _ShapeStyle_ShapeType) {
++        type.result = .bool(true)
++    }
++    
++    public typealias Resolved = Never
++}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/GraphicsContextResolveText.swift
+@@ -0,0 +1,50 @@
++// GraphicsContextResolveText.swift
++// OpenSwiftUI
++//
++// Implements GraphicsContext.resolve(_: Text) -> ResolvedText for Darling compatibility.
++
++import OpenCoreGraphicsShims
++import OpenAttributeGraphShims
++
++@available(OpenSwiftUI_v3_0, *)
++extension GraphicsContext {
++    /// A text value resolved against the context's environment, ready to be drawn.
++    public struct ResolvedText: Equatable, Sendable {
++        private var _size: CGSize = .zero
++        private var _baselineOffset: CGFloat = 0
++        private var _firstBaseline: CGFloat = 0
++        private var _lastBaseline: CGFloat = 0
++
++        /// The size of the resolved text in points.
++        public var size: CGSize { _size }
++
++        /// The baseline offset from the top of the text.
++        public var baselineOffset: CGFloat { _baselineOffset }
++
++        /// The first baseline of the text.
++        public var firstBaseline: CGFloat { _firstBaseline }
++
++        /// The last baseline of the text.
++        public var lastBaseline: CGFloat { _lastBaseline }
++
++        fileprivate init(size: CGSize = .zero, baselineOffset: CGFloat = 0, firstBaseline: CGFloat = 0, lastBaseline: CGFloat = 0) {
++            _size = size
++            _baselineOffset = baselineOffset
++            _firstBaseline = firstBaseline
++            _lastBaseline = lastBaseline
++        }
++
++        fileprivate static let empty = ResolvedText()
++    }
++
++    /// Resolves a text value using the context's current environment.
++    ///
++    /// - Parameter text: The text to resolve.
++    /// - Returns: A resolved text value that can be drawn with `draw(_:options:)`.
++    @_silgen_name("$s7SwiftUI15GraphicsContextV7resolveyAC12ResolvedTextVAA0G0VF")
++    public func resolve(_ text: Text) -> ResolvedText {
++        // TODO: Implement actual text resolution when the internal API is available.
++        // For now, return empty resolved text to allow applications to start.
++        return .empty
++    }
++}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/MenuBarExtraStyle.swift
+@@ -0,0 +1,53 @@
++// Scene.menuBarExtraStyle(_:) and the MenuBarExtraStyle styles for SwiftUI
++
++// MARK: - MenuBarExtraStyle
++
++/// A type that names how a ``MenuBarExtra`` scene presents its content.
++///
++/// See https://developer.apple.com/documentation/swiftui/menubarextrastyle
++@available(OpenSwiftUI_v4_0, *)
++public protocol MenuBarExtraStyle: Sendable {
++}
++
++/// A menu bar extra style that shows the content in a pull-down menu.
++///
++/// See https://developer.apple.com/documentation/swiftui/menubarextratextstyle
++@available(OpenSwiftUI_v4_0, *)
++public struct MenuBarExtraTextStyle: MenuBarExtraStyle {
++    nonisolated public init() {}
++}
++
++@available(OpenSwiftUI_v4_0, *)
++extension MenuBarExtraStyle where Self == MenuBarExtraTextStyle {
++    /// A style that shows the content of the menu bar extra as a menu.
++    nonisolated public static var menu: MenuBarExtraTextStyle { MenuBarExtraTextStyle() }
++}
++
++/// A menu bar extra style that shows the content in a window.
++///
++/// See https://developer.apple.com/documentation/swiftui/menubarextrawindowstyle
++@available(OpenSwiftUI_v4_0, *)
++public struct MenuBarExtraWindowStyle: MenuBarExtraStyle {
++    nonisolated public init() {}
++}
++
++@available(OpenSwiftUI_v4_0, *)
++extension MenuBarExtraStyle where Self == MenuBarExtraWindowStyle {
++    /// A style that shows the content of the menu bar extra in a window.
++    nonisolated public static var window: MenuBarExtraWindowStyle { MenuBarExtraWindowStyle() }
++}
++
++// MARK: - Scene + menuBarExtraStyle
++
++@available(OpenSwiftUI_v4_0, *)
++extension Scene {
++    /// Chooses the style of the presentation of this menu bar extra scene.
++    ///
++    /// See https://developer.apple.com/documentation/swiftui/scene/menubarextrastyle(_:)
++    nonisolated public func menuBarExtraStyle<S>(_ style: S) -> some Scene where S: MenuBarExtraStyle {
++        // The style only chooses between the pull-down menu and a window.
++        // The content is presented in the pull-down menu either way until the
++        // window presentation is built; the style itself carries no content.
++        self
++    }
++}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/NavigationSplitViewStyleAutomatic.swift
+@@ -0,0 +1,30 @@
++// Copyright (C) 2026 Lubos Dolezel
++
++/// The automatic navigation split view style, which resolves to the platform's default appearance.
++@available(OpenSwiftUI_v4_0, *)
++@preconcurrency
++@MainActor
++public struct AutomaticNavigationSplitViewStyle: NavigationSplitViewStyle {
++    @preconcurrency
++    @MainActor
++    public init() {}
++
++    @preconcurrency
++    @MainActor
++    public func makeBody(configuration: Configuration) -> some View {
++        EmptyView()
++    }
++}
++
++@available(*, unavailable)
++extension AutomaticNavigationSplitViewStyle: Sendable {}
++
++@available(OpenSwiftUI_v4_0, *)
++extension NavigationSplitViewStyle where Self == AutomaticNavigationSplitViewStyle {
++    /// The automatic navigation split view style.
++    @preconcurrency
++    @MainActor
++    public static var automatic: AutomaticNavigationSplitViewStyle {
++        AutomaticNavigationSplitViewStyle()
++    }
++}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/NavigationView.swift
+@@ -0,0 +1,23 @@
++// NavigationView.swift
++// Implements the legacy SwiftUI.NavigationView API required by older macOS applications.
++
++@available(OpenSwiftUI_v1_0, *)
++public struct NavigationView<Content: View>: View {
++    private let content: Content
++
++    public init(@ViewBuilder content: () -> Content) {
++        self.content = content()
++    }
++
++    public var body: some View {
++        // On macOS, use NavigationStack as the modern equivalent.
++        // NavigationView historically used a split view on iPad/macOS; NavigationStack
++        // provides the same single-column navigation behavior here.
++        NavigationStack {
++            content
++        }
++    }
++}
++
++@available(*, unavailable)
++extension NavigationView: Sendable {}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/SceneStorageInitializers.swift
+@@ -0,0 +1,15 @@
++// SceneStorage initializers for Double and optional String that real macOS applications look up by symbol name.
++
++@available(OpenSwiftUI_v2_0, *)
++extension SceneStorage {
++    public init(wrappedValue: Value, _ key: String) where Value == Double {
++        self.init(key: key, transformBox: .propertyList, defaultValue: wrappedValue)
++    }
++}
++
++@available(OpenSwiftUI_v2_0, *)
++extension SceneStorage where Value: ExpressibleByNilLiteral {
++    public init(_ key: String) where Value == String? {
++        self.init(key: key, transformBox: .propertyList, defaultValue: nil)
++    }
++}
+--- /dev/null
++++ b/src/external/swift/overlays/OpenSwiftUI/darling/UnifiedCompactWindowToolbarStyle.swift
+@@ -0,0 +1,50 @@
++//
++//  UnifiedCompactWindowToolbarStyle.swift
++//  OpenSwiftUI
++//
++//  Added for Darling to provide SwiftUI.UnifiedCompactWindowToolbarStyle
++//
++
++@available(OpenSwiftUI_v2_0, *)
++@available(iOS, unavailable)
++@available(tvOS, unavailable)
++@available(watchOS, unavailable)
++@available(visionOS, unavailable)
++public struct UnifiedCompactWindowToolbarStyle: WindowToolbarStyle {
++    public typealias _Body = Never
++
++    var showsTitle: Bool
++
++    public init() {
++        showsTitle = true
++    }
++
++    /// Creates a compact unified window toolbar style.
++    ///
++    /// - Parameter showsTitle: Whether the window shows its title.
++    public init(showsTitle: Bool) {
++        self.showsTitle = showsTitle
++    }
++}
++
++@available(*, unavailable)
++extension UnifiedCompactWindowToolbarStyle: Sendable {}
++
++@available(OpenSwiftUI_v2_0, *)
++@available(iOS, unavailable)
++@available(tvOS, unavailable)
++@available(watchOS, unavailable)
++@available(visionOS, unavailable)
++extension WindowToolbarStyle where Self == UnifiedCompactWindowToolbarStyle {
++    /// A compact unified window toolbar style.
++    @_alwaysEmitIntoClient
++    public static var unifiedCompact: UnifiedCompactWindowToolbarStyle {
++        .init()
++    }
++
++    /// A compact unified window toolbar style with the specified title visibility.
++    @_alwaysEmitIntoClient
++    public static func unifiedCompact(showsTitle: Bool) -> UnifiedCompactWindowToolbarStyle {
++        .init(showsTitle: showsTitle)
++    }
++}
+--- a/src/external/swift/overlays/OpenSwiftUI/openswiftui.cmake
++++ b/src/external/swift/overlays/OpenSwiftUI/openswiftui.cmake
+@@ -518,6 +518,17 @@
+ 	list(APPEND osui_swiftui_flags -DOPENSWIFTUI_DARLING_OBSERVATION)
+ endif()
+ list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/SharedStyles.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/AccessibilityHeading.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/DialogSuppressionToggle.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/FileMover.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/GaugeStyle.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/GradientShapeStyle.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/GraphicsContextResolveText.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/MenuBarExtraStyle.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/NavigationSplitViewStyleAutomatic.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/NavigationView.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/SceneStorageInitializers.swift")
++list(APPEND openswiftui_swift_sources "${OPENSWIFTUI_DIR}/darling/UnifiedCompactWindowToolbarStyle.swift")
+ 
+ # The module is compiled once, SwiftUICore's sources first, so its objects come in that order, one for each source.
+ set(osui_modules Logging OpenObservation AttributeGraph OpenAttributeGraphShims OpenRenderBox OpenRenderBoxShims
+--- a/src/external/swift/overlays/WebKit/WebKit.swift
++++ b/src/external/swift/overlays/WebKit/WebKit.swift
+@@ -18,6 +18,19 @@
+         }
+     }
+ 
++    public func evaluateJavaScript(_ javaScript: String, in frame: WKFrameInfo? = nil, contentWorld: WKContentWorld) async throws -> Any? {
++        try await withCheckedThrowingContinuation { continuation in
++            evaluateJavaScript(javaScript, in: frame, in: contentWorld) { result in
++                switch result {
++                case .success(let value):
++                    continuation.resume(returning: value)
++                case .failure(let error):
++                    continuation.resume(throwing: error)
++                }
++            }
++        }
++    }
++
+     public func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil,
+                                     in contentWorld: WKContentWorld,
+                                     completionHandler: ((Result<Any, Error>) -> Void)? = nil) {
+--- a/src/frameworks/AppIntents/CMakeLists.txt
++++ b/src/frameworks/AppIntents/CMakeLists.txt
+@@ -59,6 +59,8 @@
+ 			src/AssistantPhrases.swift
+ 			src/AssistantBuilders.swift
+ 			src/AppDependency.swift
++			src/AppIntentConfirmation.swift
++			src/IntentParameterAppEntity.swift
+ 			src/MediaItemEntity.swift
+ 			src/IntentPrediction.swift
+ 			src/PlacemarkIntentValue.swift
+--- /dev/null
++++ b/src/frameworks/AppIntents/src/AppIntentConfirmation.swift
+@@ -0,0 +1,11 @@
++// AppIntent.requestConfirmation(): asks for confirmation before perform(); nobody in Darling can be asked, so it throws.
++import Foundation
++
++@available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
++extension AppIntent {
++    /// Asks for confirmation before the intent performs.
++    // Nothing in Darling can ask a person, so the error says that this device cannot do it.
++    public func requestConfirmation() async throws {
++        throw AppIntentError(kind: .unsupportedOnDevice)
++    }
++}
+--- a/src/frameworks/AppIntents/src/EntityProperty.swift
++++ b/src/frameworks/AppIntents/src/EntityProperty.swift
+@@ -126,6 +126,12 @@
+ }
+ 
+ @available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
++extension EntityProperty where Value.ValueType == URL {
++    /// A property with a title.
++    public convenience init(title: LocalizedStringResource) { self.init(named: title) }
++}
++
++@available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
+ extension EntityProperty where Value.ValueType: AppEnum {
+     /// A property with a title.
+     public convenience init(title: LocalizedStringResource) { self.init(named: title) }
+--- /dev/null
++++ b/src/frameworks/AppIntents/src/IntentParameterAppEntity.swift
+@@ -0,0 +1,26 @@
++// The initializers of IntentParameter for the values that are entities.
++
++import Foundation
++
++@available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *)
++extension IntentParameter where Value.ValueType: AppEntity {
++    /// A parameter whose values a dynamic options provider supplies.
++    // Nothing in Darling asks the provider, so it is not kept.
++    public convenience init<OptionsProvider>(title: LocalizedStringResource,
++                                             description: LocalizedStringResource? = nil,
++                                             requestValueDialog: IntentDialog? = nil,
++                                             requestDisambiguationDialog: IntentDialog? = nil,
++                                             inputConnectionBehavior: _const InputConnectionBehavior = .default,
++                                             optionsProvider: OptionsProvider)
++        where OptionsProvider: DynamicOptionsProvider, Value.ValueType == OptionsProvider.DefaultValue.ValueType {
++        self.init(title, nil, requestValueDialog, disambiguation: requestDisambiguationDialog)
++    }
++
++    /// A parameter with a title.
++    public convenience init(title: LocalizedStringResource, description: LocalizedStringResource? = nil,
++                            default defaultValue: _const Value.UnwrappedType? = nil,
++                            requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil,
++                            inputConnectionBehavior: _const InputConnectionBehavior = .default) {
++        self.init(title, defaultValue, requestValueDialog, disambiguation: requestDisambiguationDialog)
++    }
++}
+--- a/src/frameworks/Carbon/HIToolbox/include/HIToolbox/TextInputSources.h
++++ b/src/frameworks/Carbon/HIToolbox/include/HIToolbox/TextInputSources.h
+@@ -56,6 +56,7 @@
+ extern TISInputSourceRef TISCopyCurrentASCIICapableKeyboardInputSource(void);
+ extern TISInputSourceRef TISCopyCurrentASCIICapableKeyboardLayoutInputSource(void);
+ extern TISInputSourceRef TISCopyInputMethodKeyboardLayoutOverride(void);
++extern OSStatus TISSetInputMethodKeyboardLayoutOverride(TISInputSourceRef inputSource);
+ extern TISInputSourceRef TISCopyInputSourceForLanguage(CFStringRef language);
+ 
+ extern OSStatus TISSelectInputSource(TISInputSourceRef inputSource);
+--- a/src/frameworks/Carbon/HIToolbox/src/TextInputSources.c
++++ b/src/frameworks/Carbon/HIToolbox/src/TextInputSources.c
+@@ -5,6 +5,7 @@
+ 
+ static pthread_mutex_t g_keyboardLock = PTHREAD_MUTEX_INITIALIZER;
+ static TISInputSourceRef g_lastKeyboardLayout = NULL;
++static TISInputSourceRef g_inputMethodKeyboardLayoutOverride = NULL;
+ 
+ TISInputSourceRef TISCopyCurrentKeyboardInputSource(void)
+ {
+@@ -189,7 +190,25 @@
+ // is also the documented result when there is no override.
+ TISInputSourceRef TISCopyInputMethodKeyboardLayoutOverride(void)
+ {
+-	return NULL;
++	pthread_mutex_lock(&g_keyboardLock);
++	TISInputSourceRef override = g_inputMethodKeyboardLayoutOverride;
++	if (override)
++		CFRetain(override);
++	pthread_mutex_unlock(&g_keyboardLock);
++	return override;
++}
++
++OSStatus TISSetInputMethodKeyboardLayoutOverride(TISInputSourceRef inputSource)
++{
++	pthread_mutex_lock(&g_keyboardLock);
++	if (g_inputMethodKeyboardLayoutOverride)
++		CFRelease(g_inputMethodKeyboardLayoutOverride);
++	if (inputSource)
++		g_inputMethodKeyboardLayoutOverride = (TISInputSourceRef) CFRetain(inputSource);
++	else
++		g_inputMethodKeyboardLayoutOverride = NULL;
++	pthread_mutex_unlock(&g_keyboardLock);
++	return noErr;
+ }
+ 
+ TISInputSourceRef TISCopyInputSourceForLanguage(CFStringRef language)
+--- a/src/frameworks/CoreServices/CMakeLists.txt
++++ b/src/frameworks/CoreServices/CMakeLists.txt
+@@ -41,6 +41,8 @@
+ 
+ 	SOURCES
+ 		constants.m
++		CSIdentityAuthorities.c
++		CSIdentity.c
+ 
+ 	DEPENDENCIES
+ 		FSEvents
+--- /dev/null
++++ b/src/frameworks/CoreServices/CSIdentity.c
+@@ -0,0 +1,107 @@
++// CSIdentity queries: users and groups. Darling has no identity service, so every query behaves
++// like one against an empty directory: it executes, finds no identities and reports no error,
++// which is how the empty-index queries of MDQuery behave in this framework.
++#include <CoreServices/CSIdentity.h>
++#include <CoreFoundation/CFRuntime.h>
++#include <pthread.h>
++
++struct __CSIdentityQuery {
++	CFRuntimeBase _base;
++	CFStringRef name;
++	CSIdentityQueryMatchProperty matchProperty;
++	CSIdentityClass identityClass;
++};
++
++static void __CSIdentityQueryDeinit(CFTypeRef cf) {
++	struct __CSIdentityQuery *q = (struct __CSIdentityQuery *)cf;
++	if (q->name) CFRelease(q->name);
++}
++
++static CFStringRef __CSIdentityQueryCopyDescription(CFTypeRef cf) {
++	struct __CSIdentityQuery *q = (struct __CSIdentityQuery *)cf;
++	return CFStringCreateWithFormat(kCFAllocatorSystemDefault, NULL, CFSTR("<CSIdentityQuery %p>{name = %@}"), cf, q->name);
++}
++
++static const CFRuntimeClass __CSIdentityQueryClass = {
++	0,                            // version
++	"CSIdentityQuery",            // class name
++	NULL,                         // init
++	NULL,                         // copy
++	__CSIdentityQueryDeinit,      // finalize
++	NULL,                         // equal
++	NULL,                         // hash
++	NULL,                         // formatting description
++	__CSIdentityQueryCopyDescription, // debug description
++};
++
++static CFTypeID typeID;
++
++// A function rather than a block: the ppc slice is built by a compiler without blocks.
++static void __CSIdentityQueryRegisterClass(void) {
++	typeID = _CFRuntimeRegisterClass(&__CSIdentityQueryClass);
++}
++
++CFTypeID CSIdentityQueryGetTypeID(void) {
++	static pthread_once_t initOnce = PTHREAD_ONCE_INIT;
++	pthread_once(&initOnce, __CSIdentityQueryRegisterClass);
++	return typeID;
++}
++
++static CSIdentityQueryRef queryCreate(CFAllocatorRef allocator) {
++	return (CSIdentityQueryRef)_CFRuntimeCreateInstance(allocator, CSIdentityQueryGetTypeID(), sizeof(struct __CSIdentityQuery) - sizeof(CFRuntimeBase), NULL);
++}
++
++CSIdentityQueryRef CSIdentityQueryCreate(CFAllocatorRef allocator) {
++	return queryCreate(allocator);
++}
++
++// The current user exists on Linux too, but the identity service that would name it does not, so
++// the query is an empty one like every other.
++CSIdentityQueryRef CSIdentityQueryCreateForCurrentUser(CFAllocatorRef allocator) {
++	return queryCreate(allocator);
++}
++
++CSIdentityQueryRef CSIdentityQueryCreateForName(CFAllocatorRef allocator, CFStringRef name, CSIdentityQueryMatchProperty matchProperty, CSIdentityClass identityClass) {
++	CSIdentityQueryRef q = queryCreate(allocator);
++	if (!q) {
++		return NULL;
++	}
++	q->name = name ? CFStringCreateCopy(allocator, name) : NULL;
++	q->matchProperty = matchProperty;
++	q->identityClass = identityClass;
++	return q;
++}
++
++CFArrayRef CSIdentityQueryCopyResults(CSIdentityQueryRef query) {
++	if (!query) {
++		return NULL;
++	}
++	// No identity matches, so the result is always empty.
++	return CFArrayCreate(kCFAllocatorSystemDefault, NULL, 0, &kCFTypeArrayCallBacks);
++}
++
++Boolean CSIdentityQueryExecute(CSIdentityQueryRef query, CSIdentityQueryFlags queryFlags, CFErrorRef *error) {
++	(void)query; (void)queryFlags;
++	if (error) {
++		*error = NULL;
++	}
++	return true;
++}
++
++Boolean CSIdentityIsMemberOfGroup(CSIdentityRef identity, CSIdentityRef groupIdentity, CFErrorRef *error) {
++	// No identities exist, so nothing is a member of any group.
++	(void)identity; (void)groupIdentity;
++	if (error) {
++		*error = NULL;
++	}
++	return false;
++}
++
++Boolean CSIdentityAuthenticateUsingPassword(CSIdentityRef identity, CFStringRef password, CFErrorRef *error) {
++	// There is no identity to authenticate against.
++	(void)identity; (void)password;
++	if (error) {
++		*error = NULL;
++	}
++	return false;
++}
+--- /dev/null
++++ b/src/frameworks/CoreServices/CSIdentityAuthorities.c
+@@ -0,0 +1,56 @@
++// The identity authorities of the CSIdentity calls. On macOS a CSIdentityAuthorityRef is a CFString
++// holding the authority's name ("Local", "Managed" or "Default"); a machine that is not bound to a
++// directory service has only the local authority, and the default authority is then the local one.
++
++#include <CoreFoundation/CoreFoundation.h>
++
++typedef const struct __CFString* CSIdentityAuthorityRef;
++
++static CFStringRef gLocalAuthority = NULL;
++static CFStringRef gManagedAuthority = NULL;
++
++CFTypeID CSIdentityAuthorityGetTypeID(void)
++{
++	return CFStringGetTypeID();
++}
++
++static CSIdentityAuthorityRef authorityNamed(const char* name, CFStringRef* cache)
++{
++	if (!*cache)
++		*cache = CFStringCreateWithCString(kCFAllocatorDefault, name, kCFStringEncodingUTF8);
++	return *cache;
++}
++
++CSIdentityAuthorityRef CSGetLocalIdentityAuthority(void)
++{
++	return authorityNamed("Local", &gLocalAuthority);
++}
++
++// The default is the local authority unless the machine is bound to a managed directory service,
++// which does not exist here.
++CSIdentityAuthorityRef CSGetDefaultIdentityAuthority(void)
++{
++	return CSGetLocalIdentityAuthority();
++}
++
++CSIdentityAuthorityRef CSGetManagedIdentityAuthority(void)
++{
++	return authorityNamed("Managed", &gManagedAuthority);
++}
++
++Boolean CSIdentityAuthorityIsLocal(CSIdentityAuthorityRef authority)
++{
++	return authority != NULL && CFEqual((CFStringRef) authority, gLocalAuthority);
++}
++
++Boolean CSIdentityAuthorityIsManaged(CSIdentityAuthorityRef authority)
++{
++	return authority != NULL && CFEqual((CFStringRef) authority, gManagedAuthority);
++}
++
++CFStringRef CSIdentityAuthorityCopyLocalizedStringValue(CSIdentityAuthorityRef authority)
++{
++	if (!authority)
++		return NULL;
++	return CFStringCreateCopy(kCFAllocatorDefault, (CFStringRef) authority);
++}
+--- /dev/null
++++ b/src/frameworks/CoreServices/include/CoreServices/CSIdentity.h
+@@ -0,0 +1,49 @@
++// CSIdentity: users and groups, looked up by the queries of the Collaboration-style API.
++#ifndef _CORESERVICES_CSIDENTITY_H
++#define _CORESERVICES_CSIDENTITY_H
++#include <CoreFoundation/CoreFoundation.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++typedef struct __CSIdentity *CSIdentityRef;
++typedef struct __CSIdentityQuery *CSIdentityQueryRef;
++
++typedef uint32_t CSIdentityClass;
++enum {
++	kCSIdentityClassUser = 1 << 0,
++	kCSIdentityClassGroup = 1 << 1,
++	_kCSIdentityClassMax = 0x7FFFFFFF
++};
++
++typedef uint32_t CSIdentityQueryMatchProperty;
++enum {
++	kCSIdentityQueryMatchPosixID = 1 << 16,
++	kCSIdentityQueryMatchName = 1 << 17,
++	kCSIdentityQueryMatchAuthority = 1 << 18,
++	_kCSIdentityQueryMatchPropertyMax = 0x7FFFFFFF
++};
++
++typedef uint32_t CSIdentityQueryFlags;
++enum {
++	kCSIdentityQueryGenerateUpdateNotifications = 1 << 0,
++	_kCSIdentityQueryFlagsMax = 0x7FFFFFFF
++};
++
++CFTypeID CSIdentityQueryGetTypeID(void);
++
++CSIdentityQueryRef CSIdentityQueryCreate(CFAllocatorRef allocator);
++CSIdentityQueryRef CSIdentityQueryCreateForCurrentUser(CFAllocatorRef allocator);
++CSIdentityQueryRef CSIdentityQueryCreateForName(CFAllocatorRef allocator, CFStringRef name, CSIdentityQueryMatchProperty matchProperty, CSIdentityClass identityClass);
++CFArrayRef CSIdentityQueryCopyResults(CSIdentityQueryRef query);
++Boolean CSIdentityQueryExecute(CSIdentityQueryRef query, CSIdentityQueryFlags queryFlags, CFErrorRef *error);
++
++Boolean CSIdentityIsMemberOfGroup(CSIdentityRef identity, CSIdentityRef groupIdentity, CFErrorRef *error);
++Boolean CSIdentityAuthenticateUsingPassword(CSIdentityRef identity, CFStringRef password, CFErrorRef *error);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+--- a/src/frameworks/MetricKit/CMakeLists.txt
++++ b/src/frameworks/MetricKit/CMakeLists.txt
+@@ -19,6 +19,7 @@
+ 
+     SOURCES
+         src/MetricKit.m
++        src/MXCrashDiagnostic.m
+ 
+     DEPENDENCIES
+         system
+--- a/src/frameworks/MetricKit/include/MetricKit/MetricKit.h
++++ b/src/frameworks/MetricKit/include/MetricKit/MetricKit.h
+@@ -54,6 +54,46 @@
+ - (void)removeSubscriber:(id<MXMetricManagerSubscriber>)subscriber;
+ @end
+ 
++@interface MXStackFrame : NSObject <NSSecureCoding>
++@property (readonly) uint64_t address;
++@property (readonly, copy, nullable) NSString *symbol;
++@property (readonly) uint64_t offsetIntoSymbol;
++- (NSData *)JSONRepresentation;
++- (NSDictionary *)dictionaryRepresentation;
++@end
++
++@interface MXCallStack : NSObject <NSSecureCoding>
++@property (readonly, strong) NSArray<MXStackFrame *> *rootFrames;
++- (NSData *)JSONRepresentation;
++- (NSDictionary *)dictionaryRepresentation;
++@end
++
++@interface MXCallStackTree : NSObject <NSSecureCoding>
++@property (readonly, strong) NSArray<MXCallStack *> *callStacks;
++@property (readonly, strong) NSDictionary<NSNumber *, MXCallStack *> *callStackPerThread;
++- (NSData *)JSONRepresentation;
++- (NSDictionary *)dictionaryRepresentation;
++@end
++
++@interface MXCrashDiagnostic : NSObject <NSSecureCoding>
++@property (readonly) uint64_t exceptionType;
++@property (readonly) uint64_t exceptionCode;
++@property (readonly) uint64_t signalCode;
++@property (readonly, copy, nullable) NSString *signalName;
++@property (readonly, copy, nullable) NSString *exceptionName;
++@property (readonly, copy, nullable) NSString *exceptionReason;
++@property (readonly, copy, nullable) NSString *terminationReason;
++@property (readonly, strong, nullable) MXCallStackTree *callStackTree;
++- (NSData *)JSONRepresentation;
++- (NSDictionary *)dictionaryRepresentation;
++@end
++
++@interface MXDiskWriteExceptionDiagnostic : MXDiagnosticPayload
++@property (readonly, strong) NSNumber *diskWriteSpeed;
++@property (readonly, strong) NSNumber *diskWriteDuration;
++@property (readonly, strong) NSNumber *diskWriteOperationCount;
++@end
++
+ NS_ASSUME_NONNULL_END
+ 
+ #endif
+--- /dev/null
++++ b/src/frameworks/MetricKit/src/MXCrashDiagnostic.m
+@@ -0,0 +1,246 @@
++// MXCrashDiagnostic and its call-stack types; nothing collects diagnostics on Darling, so instances are empty.
++
++#import <MetricKit/MetricKit.h>
++
++@interface MXStackFrame ()
++@property (readwrite) uint64_t address;
++@property (readwrite, copy, nullable) NSString *symbol;
++@property (readwrite) uint64_t offsetIntoSymbol;
++@end
++
++@implementation MXStackFrame
++
+++ (BOOL)supportsSecureCoding
++{
++	return YES;
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++	if (!(self = [super init]))
++		return nil;
++	if ([coder containsValueForKey:@"address"])
++		self.address = (uint64_t)[coder decodeInt64ForKey:@"address"];
++	if ([coder containsValueForKey:@"offsetIntoSymbol"])
++		self.offsetIntoSymbol = (uint64_t)[coder decodeInt64ForKey:@"offsetIntoSymbol"];
++	if ([coder containsValueForKey:@"symbol"])
++		self.symbol = [coder decodeObjectOfClass:[NSString class] forKey:@"symbol"];
++	return self;
++}
++
++- (void)encodeWithCoder:(NSCoder *)coder
++{
++	[coder encodeInt64:(int64_t)self.address forKey:@"address"];
++	[coder encodeInt64:(int64_t)self.offsetIntoSymbol forKey:@"offsetIntoSymbol"];
++	if (self.symbol)
++		[coder encodeObject:self.symbol forKey:@"symbol"];
++}
++
++- (NSDictionary *)dictionaryRepresentation
++{
++	NSMutableDictionary *dict = [NSMutableDictionary dictionary];
++	dict[@"address"] = @(self.address);
++	if (self.symbol)
++		dict[@"symbol"] = self.symbol;
++	dict[@"offsetIntoSymbol"] = @(self.offsetIntoSymbol);
++	return dict;
++}
++
++- (NSData *)JSONRepresentation
++{
++	return [NSJSONSerialization dataWithJSONObject:[self dictionaryRepresentation] options:0 error:NULL];
++}
++
++@end
++
++@interface MXCallStack ()
++@property (readwrite, copy) NSArray<MXStackFrame *> *rootFrames;
++@end
++
++@implementation MXCallStack
++
+++ (BOOL)supportsSecureCoding
++{
++	return YES;
++}
++
++- (instancetype)init
++{
++	if (!(self = [super init]))
++		return nil;
++	_rootFrames = @[];
++	return self;
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++	if (!(self = [super init]))
++		return nil;
++	NSArray<MXStackFrame *> *frames = [coder decodeObjectOfClasses:[NSSet setWithObjects:[NSArray class], [MXStackFrame class], nil] forKey:@"rootFrames"];
++	_rootFrames = frames ?: @[];
++	return self;
++}
++
++- (void)encodeWithCoder:(NSCoder *)coder
++{
++	[coder encodeObject:self.rootFrames forKey:@"rootFrames"];
++}
++
++- (NSDictionary *)dictionaryRepresentation
++{
++	NSMutableArray *frames = [NSMutableArray array];
++	for (MXStackFrame *frame in self.rootFrames)
++		[frames addObject:[frame dictionaryRepresentation]];
++	return @{@"rootFrames": frames};
++}
++
++- (NSData *)JSONRepresentation
++{
++	return [NSJSONSerialization dataWithJSONObject:[self dictionaryRepresentation] options:0 error:NULL];
++}
++
++@end
++
++@interface MXCallStackTree ()
++@property (readwrite, copy) NSArray<MXCallStack *> *callStacks;
++@property (readwrite, copy) NSDictionary<NSNumber *, MXCallStack *> *callStackPerThread;
++@end
++
++@implementation MXCallStackTree
++
+++ (BOOL)supportsSecureCoding
++{
++	return YES;
++}
++
++- (instancetype)init
++{
++	if (!(self = [super init]))
++		return nil;
++	_callStacks = @[];
++	_callStackPerThread = @{};
++	return self;
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++	if (!(self = [super init]))
++		return nil;
++	NSSet *classes = [NSSet setWithObjects:[NSArray class], [NSDictionary class], [NSNumber class], [MXCallStack class], nil];
++	NSArray<MXCallStack *> *stacks = [coder decodeObjectOfClasses:classes forKey:@"callStacks"];
++	NSDictionary<NSNumber *, MXCallStack *> *perThread = [coder decodeObjectOfClasses:classes forKey:@"callStackPerThread"];
++	_callStacks = stacks ?: @[];
++	_callStackPerThread = perThread ?: @{};
++	return self;
++}
++
++- (void)encodeWithCoder:(NSCoder *)coder
++{
++	[coder encodeObject:self.callStacks forKey:@"callStacks"];
++	[coder encodeObject:self.callStackPerThread forKey:@"callStackPerThread"];
++}
++
++- (NSDictionary *)dictionaryRepresentation
++{
++	NSMutableArray *stacks = [NSMutableArray array];
++	for (MXCallStack *stack in self.callStacks)
++		[stacks addObject:[stack dictionaryRepresentation]];
++	NSMutableDictionary *perThread = [NSMutableDictionary dictionary];
++	[self.callStackPerThread enumerateKeysAndObjectsUsingBlock:^(NSNumber *thread, MXCallStack *stack, BOOL *stop) {
++		perThread[thread] = [stack dictionaryRepresentation];
++	}];
++	return @{@"callStacks": stacks, @"callStackPerThread": perThread};
++}
++
++- (NSData *)JSONRepresentation
++{
++	return [NSJSONSerialization dataWithJSONObject:[self dictionaryRepresentation] options:0 error:NULL];
++}
++
++@end
++
++@interface MXCrashDiagnostic ()
++@property (readwrite) uint64_t exceptionType;
++@property (readwrite) uint64_t exceptionCode;
++@property (readwrite) uint64_t signalCode;
++@property (readwrite, copy, nullable) NSString *signalName;
++@property (readwrite, copy, nullable) NSString *exceptionName;
++@property (readwrite, copy, nullable) NSString *exceptionReason;
++@property (readwrite, copy, nullable) NSString *terminationReason;
++@property (readwrite, strong, nullable) MXCallStackTree *callStackTree;
++@end
++
++@implementation MXCrashDiagnostic
++
+++ (BOOL)supportsSecureCoding
++{
++	return YES;
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++	if (!(self = [super init]))
++		return nil;
++	NSSet *classes = [NSSet setWithObjects:[NSArray class], [NSDictionary class], [NSNumber class],
++		[NSString class], [MXCallStack class], [MXCallStackTree class], [MXStackFrame class], nil];
++	if ([coder containsValueForKey:@"exceptionType"])
++		self.exceptionType = (uint64_t)[coder decodeInt64ForKey:@"exceptionType"];
++	if ([coder containsValueForKey:@"exceptionCode"])
++		self.exceptionCode = (uint64_t)[coder decodeInt64ForKey:@"exceptionCode"];
++	if ([coder containsValueForKey:@"signalCode"])
++		self.signalCode = (uint64_t)[coder decodeInt64ForKey:@"signalCode"];
++	if ([coder containsValueForKey:@"signalName"])
++		self.signalName = [coder decodeObjectOfClass:[NSString class] forKey:@"signalName"];
++	if ([coder containsValueForKey:@"exceptionName"])
++		self.exceptionName = [coder decodeObjectOfClass:[NSString class] forKey:@"exceptionName"];
++	if ([coder containsValueForKey:@"exceptionReason"])
++		self.exceptionReason = [coder decodeObjectOfClass:[NSString class] forKey:@"exceptionReason"];
++	if ([coder containsValueForKey:@"terminationReason"])
++		self.terminationReason = [coder decodeObjectOfClass:[NSString class] forKey:@"terminationReason"];
++	if ([coder containsValueForKey:@"callStackTree"])
++		self.callStackTree = [coder decodeObjectOfClasses:classes forKey:@"callStackTree"];
++	return self;
++}
++
++- (void)encodeWithCoder:(NSCoder *)coder
++{
++	[coder encodeInt64:(int64_t)self.exceptionType forKey:@"exceptionType"];
++	[coder encodeInt64:(int64_t)self.exceptionCode forKey:@"exceptionCode"];
++	[coder encodeInt64:(int64_t)self.signalCode forKey:@"signalCode"];
++	if (self.signalName)
++		[coder encodeObject:self.signalName forKey:@"signalName"];
++	if (self.exceptionName)
++		[coder encodeObject:self.exceptionName forKey:@"exceptionName"];
++	if (self.exceptionReason)
++		[coder encodeObject:self.exceptionReason forKey:@"exceptionReason"];
++	if (self.terminationReason)
++		[coder encodeObject:self.terminationReason forKey:@"terminationReason"];
++	if (self.callStackTree)
++		[coder encodeObject:self.callStackTree forKey:@"callStackTree"];
++}
++
++- (NSDictionary *)dictionaryRepresentation
++{
++	NSMutableDictionary *dict = [NSMutableDictionary dictionary];
++	dict[@"exceptionType"] = @(self.exceptionType);
++	dict[@"exceptionCode"] = @(self.exceptionCode);
++	dict[@"signalCode"] = @(self.signalCode);
++	if (self.signalName)
++		dict[@"signalName"] = self.signalName;
++	if (self.exceptionName)
++		dict[@"exceptionName"] = self.exceptionName;
++	if (self.exceptionReason)
++		dict[@"exceptionReason"] = self.exceptionReason;
++	if (self.terminationReason)
++		dict[@"terminationReason"] = self.terminationReason;
++	if (self.callStackTree)
++		dict[@"callStackTree"] = [self.callStackTree dictionaryRepresentation];
++	return dict;
++}
++
++- (NSData *)JSONRepresentation
++{
++	return [NSJSONSerialization dataWithJSONObject:[self dictionaryRepresentation] options:0 error:NULL];
++}
++
++@end
+--- a/src/frameworks/MetricKit/src/MetricKit.m
++++ b/src/frameworks/MetricKit/src/MetricKit.m
+@@ -125,3 +125,42 @@
+ }
+ 
+ @end
++
++@implementation MXDiskWriteExceptionDiagnostic
++
+++ (BOOL)supportsSecureCoding
++{
++	return YES;
++}
++
++- (instancetype)initWithCoder:(NSCoder *)coder
++{
++	return [super init];
++}
++
++- (void)encodeWithCoder:(NSCoder *)coder
++{
++	[super encodeWithCoder:coder];
++}
++
++- (NSDictionary *)dictionaryRepresentation
++{
++	NSMutableDictionary *dict = [NSMutableDictionary dictionaryWithDictionary:[super dictionaryRepresentation]];
++	if (_diskWriteSpeed) {
++		dict[@"diskWriteSpeed"] = _diskWriteSpeed;
++	}
++	if (_diskWriteDuration) {
++		dict[@"diskWriteDuration"] = _diskWriteDuration;
++	}
++	if (_diskWriteOperationCount) {
++		dict[@"diskWriteOperationCount"] = _diskWriteOperationCount;
++	}
++	return dict;
++}
++
++- (NSData *)JSONRepresentation
++{
++	return [NSJSONSerialization dataWithJSONObject: [self dictionaryRepresentation] options: 0 error: NULL];
++}
++
++@end
+--- a/src/frameworks/Quartz/QuickLookUI/CMakeLists.txt
++++ b/src/frameworks/Quartz/QuickLookUI/CMakeLists.txt
+@@ -27,6 +27,9 @@
+ 		src/QLSeamlessOpener.m
+ 		src/QLSeamlessDocumentCloser.m
+ 		src/QLPreviewItem.m
++		src/QLPreviewReplyAttachment.m
++		src/QLPreviewProvider.m
++		src/QLPreviewReply.m
+ 		src/QLPreviewMenuItem.m
+ 		src/QLPreviewPanel.m
+ 		src/QLPreviewView.m
+--- /dev/null
++++ b/src/frameworks/Quartz/QuickLookUI/include/QuickLookUI/QLPreviewProvider.h
+@@ -0,0 +1,34 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <Foundation/Foundation.h>
++#import <QuickLookUI/QLPreviewItem.h>
++
++@interface QLPreviewProvider : NSObject
++
++- (instancetype)initWithPreviewItem:(id<QLPreviewItem>)item NS_DESIGNATED_INITIALIZER;
++- (instancetype)initWithURL:(NSURL *)url;
++
++@property (readonly, retain) id<QLPreviewItem> previewItem;
++@property (readonly, copy) NSURL *previewItemURL;
++
++- (void)generatePreviewWithCompletionHandler:(void (^)(NSData * _Nullable previewData, NSError * _Nullable error))completionHandler;
++- (void)preparePreviewWithCompletionHandler:(void (^)(NSError * _Nullable error))completionHandler;
++
++@end
+--- /dev/null
++++ b/src/frameworks/Quartz/QuickLookUI/include/QuickLookUI/QLPreviewReply.h
+@@ -0,0 +1,33 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <Foundation/Foundation.h>
++#import <QuickLookUI/QLPreviewItem.h>
++
++// A reply object used by Quick Look preview extensions to return preview data.
++@interface QLPreviewReply : NSObject
++
++@property (readonly, retain, nullable) id<QLPreviewItem> previewItem;
++@property (readonly, assign) BOOL previewItemWasCached;
++
++- (instancetype) initWithPreviewItem: (id<QLPreviewItem>) item;
++- (instancetype) initWithPreviewItem: (id<QLPreviewItem>) item
++                   previewItemWasCached: (BOOL) wasCached;
++
++@end
+--- /dev/null
++++ b/src/frameworks/Quartz/QuickLookUI/include/QuickLookUI/QLPreviewReplyAttachment.h
+@@ -0,0 +1,22 @@
++// QLPreviewReplyAttachment: an attachment of a Quick Look preview reply (content as data or as a file).
++#import <Foundation/Foundation.h>
++
++typedef NS_ENUM(NSInteger, QLPreviewReplyAttachmentType) {
++    QLPreviewReplyAttachmentTypeData,
++    QLPreviewReplyAttachmentTypeFile,
++};
++
++@interface QLPreviewReplyAttachment : NSObject {
++    @private
++    NSData *_data;
++    NSURL *_fileURL;
++}
++
++- (instancetype) initWithData: (NSData *) data;
++- (instancetype) initWithFileAtURL: (NSURL *) fileURL;
++
++@property (readonly) QLPreviewReplyAttachmentType attachmentType;
++@property (readonly, nullable) NSData *data;
++@property (readonly, nullable) NSURL *fileURL;
++
++@end
+--- /dev/null
++++ b/src/frameworks/Quartz/QuickLookUI/src/QLPreviewProvider.m
+@@ -0,0 +1,102 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <QuickLookUI/QLPreviewProvider.h>
++#import <dispatch/dispatch.h>
++
++@implementation QLPreviewProvider {
++    id<QLPreviewItem> _previewItem;
++    NSURL *_previewItemURL;
++}
++
++- (instancetype)initWithPreviewItem:(id<QLPreviewItem>)item {
++    self = [super init];
++    if (self) {
++        _previewItem = [item retain];
++        _previewItemURL = [item.previewItemURL copy];
++    }
++    return self;
++}
++
++- (instancetype)initWithURL:(NSURL *)url {
++    return [self initWithPreviewItem:url];
++}
++
++- (void)dealloc {
++    [_previewItem release];
++    [_previewItemURL release];
++    [super dealloc];
++}
++
++- (id<QLPreviewItem>)previewItem {
++    return _previewItem;
++}
++
++- (NSURL *)previewItemURL {
++    return _previewItemURL;
++}
++
++- (void)generatePreviewWithCompletionHandler:(void (^)(NSData * _Nullable, NSError * _Nullable))completionHandler {
++    NSURL *url = _previewItemURL;
++    if (!url) {
++        if (completionHandler) {
++            NSError *error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadUnknownError userInfo:nil];
++            dispatch_async(dispatch_get_main_queue(), ^{
++                completionHandler(nil, error);
++            });
++        }
++        return;
++    }
++
++    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
++        NSData *data = nil;
++        NSError *error = nil;
++
++        if ([url isFileURL]) {
++            const char *path = [url fileSystemRepresentation];
++            if (path) {
++                data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:&error];
++            }
++        } else {
++            error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadUnsupportedSchemeError userInfo:nil];
++        }
++
++        if (!data && !error) {
++            error = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadUnknownError userInfo:nil];
++        }
++
++        if (completionHandler) {
++            dispatch_async(dispatch_get_main_queue(), ^{
++                completionHandler(data, error);
++            });
++        }
++    });
++}
++
++- (void)preparePreviewWithCompletionHandler:(void (^)(NSError * _Nullable))completionHandler {
++    [self generatePreviewWithCompletionHandler:^(NSData * _Nullable data, NSError * _Nullable error) {
++        if (completionHandler) {
++            dispatch_async(dispatch_get_main_queue(), ^{
++                completionHandler(error);
++            });
++        }
++    }];
++}
++
++@end
+--- /dev/null
++++ b/src/frameworks/Quartz/QuickLookUI/src/QLPreviewReply.m
+@@ -0,0 +1,54 @@
++/*
++ This file is part of Darling.
++
++ Copyright (C) 2026 Darling Developers
++
++ Darling is free software: you can redistribute it and/or modify
++ it under the terms of the GNU General Public License as published by
++ the Free Software Foundation, either version 3 of the License, or
++ (at your option) any later version.
++
++ Darling is distributed in the hope that it will be useful,
++ but WITHOUT ANY WARRANTY; without even the implied warranty of
++ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ GNU General Public License for more details.
++
++ You should have received a copy of the GNU General Public License
++ along with Darling.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#import <QuickLookUI/QLPreviewReply.h>
++
++@implementation QLPreviewReply {
++    id<QLPreviewItem> _previewItem;
++    BOOL _previewItemWasCached;
++}
++
++- (instancetype) initWithPreviewItem: (id<QLPreviewItem>) item {
++    return [self initWithPreviewItem: item previewItemWasCached: NO];
++}
++
++- (instancetype) initWithPreviewItem: (id<QLPreviewItem>) item
++               previewItemWasCached: (BOOL) wasCached {
++    self = [super init];
++    if (self) {
++        _previewItem = [item retain];
++        _previewItemWasCached = wasCached;
++    }
++    return self;
++}
++
++- (void) dealloc {
++    [_previewItem release];
++    [super dealloc];
++}
++
++- (id<QLPreviewItem>) previewItem {
++    return _previewItem;
++}
++
++- (BOOL) previewItemWasCached {
++    return _previewItemWasCached;
++}
++
++@end
+--- /dev/null
++++ b/src/frameworks/Quartz/QuickLookUI/src/QLPreviewReplyAttachment.m
+@@ -0,0 +1,39 @@
++// QLPreviewReplyAttachment: an attachment of a Quick Look preview reply (content as data or as a file).
++#import <QuickLookUI/QLPreviewReplyAttachment.h>
++
++@implementation QLPreviewReplyAttachment
++
++- (void) dealloc {
++    [_data release];
++    [_fileURL release];
++    [super dealloc];
++}
++
++- (instancetype) initWithData: (NSData *) data {
++    self = [super init];
++    if (self)
++        _data = [data retain];
++    return self;
++}
++
++- (instancetype) initWithFileAtURL: (NSURL *) fileURL {
++    self = [super init];
++    if (self)
++        _fileURL = [fileURL retain];
++    return self;
++}
++
++- (QLPreviewReplyAttachmentType) attachmentType {
++    return _data != nil ? QLPreviewReplyAttachmentTypeData
++                        : QLPreviewReplyAttachmentTypeFile;
++}
++
++- (NSData *) data {
++    return _data;
++}
++
++- (NSURL *) fileURL {
++    return _fileURL;
++}
++
++@end
+--- a/src/frameworks/QuickLook/constants.c
++++ b/src/frameworks/QuickLook/constants.c
+@@ -23,6 +23,8 @@
+ const CFStringRef kQLThumbnailOptionIconModeKey = CFSTR("IconMode");
+ const CFStringRef kQLThumbnailOptionScaleFactorKey = CFSTR("QLThumbnailOptionScaleFactor");
+ 
++const CFStringRef kQLThumbnailPropertyExtensionKey = CFSTR("extension");
++
+ /* Values observed via black-box macOS 26.1 arm64 probe (X54). */
+ const CFStringRef QLSeamlessOpeningDisplayStateScreenFrameKey = CFSTR("DisplayStateScreenFrame");
+ const CFStringRef QLSeamlessOpeningDisplayStateScrollKey = CFSTR("DisplayStateScroll");
+@@ -40,3 +42,4 @@
+ const CFStringRef kQLPreviewPropertyMIMETypeKey = CFSTR("MimeType");
+ const CFStringRef kQLPreviewPropertyTextEncodingNameKey = CFSTR("TextEncoding");
+ const CFStringRef kQLPreviewPropertyWidthKey = CFSTR("Width");
++const CFStringRef kQLPreviewPropertyStringEncodingKey = CFSTR("StringEncoding");
+--- a/src/frameworks/QuickLook/include/QuickLook/QuickLook.h
++++ b/src/frameworks/QuickLook/include/QuickLook/QuickLook.h
+@@ -50,6 +50,7 @@
+ extern const CFStringRef kQLPreviewPropertyMIMETypeKey;
+ extern const CFStringRef kQLPreviewPropertyTextEncodingNameKey;
+ extern const CFStringRef kQLPreviewPropertyWidthKey;
++extern const CFStringRef kQLPreviewPropertyStringEncodingKey;
+ 
+ CF_EXTERN_C_END
+ 
+@@ -353,6 +354,7 @@
+ void* QLThumbnailGetTypeID(void);
+ extern const CFStringRef kQLThumbnailOptionScaleFactorKey;
+ extern const CFStringRef kQLThumbnailOptionIconModeKey;
++extern const CFStringRef kQLThumbnailPropertyExtensionKey;
+ CGImageRef QLThumbnailImageCreate(CFAllocatorRef allocator, CFURLRef url, CGSize maxThumbnailSize, CFDictionaryRef options);
+ void* QLThumbnailInvalidateCacheForURL(void);
+ void* QLThumbnailInvalidateCacheForURLs(void);
+--- a/src/private-frameworks/DFRFoundation/include/DFRFoundation/DFRFoundation.h
++++ b/src/private-frameworks/DFRFoundation/include/DFRFoundation/DFRFoundation.h
+@@ -30,3 +30,5 @@
+ FOUNDATION_EXPORT void *DFRTouchBarGetMain(void);
+ // Stub: returns NULL; behaviour not established.
+ FOUNDATION_EXPORT void *DFRTouchBarGetStyle(void);
++// Stub: returns NULL; behaviour not established.
++FOUNDATION_EXPORT void *DFRSystemModalShowsCloseBoxWhenFrontMost(void);
+--- a/src/private-frameworks/DFRFoundation/src/DFRFoundation.m
++++ b/src/private-frameworks/DFRFoundation/src/DFRFoundation.m
+@@ -44,3 +44,8 @@
+ {
+     return NULL;
+ }
++
++void *DFRSystemModalShowsCloseBoxWhenFrontMost(void)
++{
++    return NULL;
++}

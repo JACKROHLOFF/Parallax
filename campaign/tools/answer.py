@@ -36,6 +36,13 @@ def apply(edits,top):
             if t.count(a)==1: t=t.replace(a,b); continue
             A=norm(a).strip('\n').split('\n'); T=t.split('\n'); N=[l.strip() for l in T]; A2=[l.strip() for l in A]
             at=[i for i in range(len(T)-len(A)+1) if N[i:i+len(A)]==A2]
+            if len(at)!=1:   # the same words, other spaces or line ends
+                sq=lambda x: re.sub(r'\s+','',x); flat=[(i,c) for i,c in enumerate(t) if not c.isspace()]; f2=''.join(c for _,c in flat); q=sq(a)
+                if len(q)>12 and f2.count(q)==1:
+                    k=f2.index(q); i0=t.rfind('\n',0,flat[k][0])+1; i1=t.find('\n',flat[k+len(q)-1][0]); i1=len(t) if i1<0 else i1; t=t[:i0]+b.rstrip('\n')+t[i1:]; continue
+                if name.endswith('.h') and sq(b).find(q)>=0 and len(sq(b))>len(q):   # only adds to a header: what is new goes before its end
+                    old={l.strip() for l in a.split('\n')}; add='\n'.join(l for l in b.split('\n') if l.strip() not in old or not l.strip()).strip('\n')
+                    e=[m.start() for m in re.finditer(r'^(#endif|NS_ASSUME_NONNULL_END|CF_ASSUME_NONNULL_END|CF_EXTERN_C_END|__END_DECLS)',t,flags=re.M)]; e=next((x for x in e if not t[x:].strip().count('@interface') and len(t)-x<400),len(t)); t=t[:e]+add+'\n\n'+t[e:]; continue
             if len(at)!=1: raise Bad("doesn't fit",f"{name}: the SEARCH text occurs {len(at) or t.count(a)} times: {A[0][:120]}")
             T[at[0]:at[0]+len(A)]=b.rstrip('\n').split('\n'); t='\n'.join(T)
         p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t,errors='surrogateescape'); out.append((name,new))

@@ -1,0 +1,14 @@
+{
+ "baseline": {
+  "apps": 28,
+  "rounds": 3,
+  "stay_running_every_round": 13,
+  "draw_every_round": 10
+ },
+ "frozen_build": {
+  "apps": 28,
+  "rounds": 3,
+  "stay_running_every_round": 13,
+  "draw_every_round": 10
+ }
+}

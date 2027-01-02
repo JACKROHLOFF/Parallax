@@ -81,6 +81,25 @@ def selectors(c):
     for a in c['apps']:
         if a.startswith('d:'): some|={m for m in methnames(a[2:]) if all(x in m.lower() for x in w) or ''.join(w) in m.lower()}
     return '## Method names in these applications that may concern it\n'+', '.join(sorted(some)[:70])+'\n\n' if some else ''
+def earlier(c):
+    "what accepted repairs have added to this library, and how attempts on the members of this family failed"
+    acc=json.load(open('/srv/camp/accepted.json')) if Path('/srv/camp/accepted.json').exists() else {}; allc={r['id']:r for r in json.load(open('/srv/camp/cases.json'))}; out=[]; size=0
+    w=set(words(c['what']))-STOP|{x.lower() for n in c['names'] for x in re.findall(r'[A-Z][a-z]+',n[2])[:0]}
+    for i,n in acc.items():
+        if allc[i]['lib']!=c['lib']: continue
+        t=(Path('/srv/camp/waves/w1/out')/f'{n}.md').read_text(); rel=len(w&set(words(t)))
+        for name,body in re.findall(r'### FILE: (\S+)\n<{5,}[^\n]*\n\s*={5,}\n(.*?)>{5,}',t,flags=re.S):
+            b=re.sub(r'/\*.*?\*/','',body,flags=re.S).strip()
+            if size+len(b)<(14000 if rel else 4000): out.append(f'--- {name} (new file)\n{b}\n'); size+=len(b)
+    s='## Already added to this library by accepted repairs (it is in the source now: build on it, never declare it again)\n'+('\n'.join(out) or '(nothing)')+'\n\n'
+    last={}
+    for w_ in ('w1',):
+        f=Path(f'/srv/camp/waves/{w_}/verdicts.jsonl')
+        for l in open(f) if f.exists() else []:
+            r=json.loads(l)
+            if r['id'] in c.get('members',[]) and r['outcome'] not in('compiles','verifier failed','declined'): last[r['id']]=r
+    if last: s+='## How earlier attempts on parts of this failed\n'+'\n'.join(f"- {r['what']}: {r['outcome']}: {r['detail'][:420]}" for r in list(last.values())[:9])+'\n\n'
+    return s
 def context(c):
     lib=c['lib']; sw=lib in('SwiftUI','SwiftUICore'); ps=[STAGE] if sw else places(lib)
     extra=[]
@@ -140,7 +159,7 @@ def context(c):
 
 {names}
 
-{selectors(c)}## Where Darling already declares or uses these names
+{earlier(c)}{selectors(c)}## Where Darling already declares or uses these names
 {chr(10).join(mentions(c)) or '(nowhere)'}
 
 ## Files of this library in Darling's source

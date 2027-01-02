@@ -5,7 +5,7 @@ w=sys.argv[1]; W=Path('/srv/camp/waves')/w; TOP=Path('/srv/camp/src/darling'); l
 for l in open(W/'verdicts.jsonl'):
     r=json.loads(l); last[r['id']]=r
 good={json.loads(l)['id'] for l in open(W/'verdicts.jsonl') if json.loads(l)['outcome'] in('compiles',)}
-RETRY={"doesn't compile","names missing","names partly","doesn't fit","hollow","bad format","ruled out"}
+RETRY={"doesn't compile","names missing","names partly","doesn't fit","hollow","bad format","ruled out","only declared"}
 fb=W/'feedback'; fb.mkdir(exist_ok=True); [p.unlink() for p in fb.glob('*')]; n=collections.Counter()
 def around(f,l,k=9):
     try: L=(TOP/f).read_text(errors='replace').split('\n')

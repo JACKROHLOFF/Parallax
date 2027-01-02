@@ -11,7 +11,10 @@ def errors(t):
 def nm(o):
     r=sh([SW+'llvm-nm','--defined-only','--extern-only','-j',str(o)]); return set(r.stdout.split())
 def done(o,d=''): res.update(outcome=o,detail=d,seconds=round(time.time()-t0,1)); json.dump(res,open(sys.argv[3],'w')); sys.exit()
-try: edits=parse(ans); ch=apply(edits,SRC)
+try:
+    for base in sys.argv[4:]:   # accepted repairs that this one builds on
+        apply(parse(open(base).read()),SRC)
+    edits=parse(ans); ch=list(dict(apply(edits,SRC)).items())
 except Bad as e: done(*e.args)
 except OSError as e: done('bad format',str(e)[:200])
 res['files']=[n for n,_ in ch]; objs=[]; names=set()
@@ -33,6 +36,7 @@ def swiftui(files):
     for i,p in enumerate(prim): args+=['-primary-file',p]
     for i,p in enumerate(prim): args+=['-o',f'/tmp/p{i}.o']; out.append(f'/tmp/p{i}.o')
     return sh(args,900),out
+if not any(n.endswith(('.m','.mm','.c','.cpp','.swift')) for n,_ in ch): done('only declared','the answer only declares the names in '+', '.join(res['files'])+'; they also have to be defined in a source file of '+case['lib'])
 sf=[n for n,_ in ch if n.endswith('.swift')]; ui=[n for n in sf if 'overlays/OpenSwiftUI/darling/' in n or n.startswith('src/external/OpenSwiftUI/Sources/')]
 if ui:
     r,o=swiftui(ui)
@@ -73,6 +77,18 @@ res['right']=len(want)-len(gone); res['asked']=len(want)
 if want and gone:
     near=[x for x in names if any(w[:22]==x[:22] for w in gone)][:400]; dem=lambda L: sh([SW+'swift-demangle','-compact',*L]).stdout.strip()
     done('names missing' if len(gone)==len(want) else 'names partly',f'{len(gone)} of {len(want)} names did not come out:\n'+dem(gone[:12])[:2200]+'\nwhat the new code exports instead:\n'+dem(sorted(near,key=len)[:14])[:1800])
+# a public header has to stay readable for plain C where it was, and for Objective-C
+for n,new in ch:
+    m=re.search(r'/include/(\w+)/\w+\.h$',n) or re.search(r'^src/(?:private-)?frameworks/(\w+)/(?:include/\1/)?\w+\.h$',n)
+    if not n.endswith('.h') or not m: continue
+    fw=m[1]; top=SRC/('framework-include/'+fw+'/'+fw+'.h')
+    if not top.exists(): continue
+    like=next((x for x in DB['c'] if x.endswith('.c') and os.path.isfile(x) and re.search(r'#\s*(include|import)\s*<'+fw+'/'+fw+r'\.h>',open(x,errors='replace').read())),None)
+    if like:
+        cwd,cmd=DB['c'][like]; cmd=re.sub(r' -o \S+',' -o /tmp/h.o',cmd); cmd=re.sub(r' -M[FTQ] \S+| -MD','',cmd)
+        r=subprocess.run(cmd,shell=True,capture_output=True,text=True,cwd=cwd,timeout=600)
+        if r.returncode: done("doesn't compile",'The header is included from plain C files too, and they no longer compile (guard Objective-C with #ifdef __OBJC__):\n'+errors(r.stderr))
+    break
 # hollow Objective-C classes: a public class that has nothing but init
 code='\n'.join((SRC/n).read_text(errors='replace') for n,_ in cs)
 for c in re.findall(r'@implementation (\w+)\s*(?:\{.*?\})?(.*?)@end',code,flags=re.S):

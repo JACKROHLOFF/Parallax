@@ -1,0 +1,20 @@
+{
+"src/frameworks/Quartz/QuickLookUI/QuickLookUI": "/System/Library/Frameworks/QuickLookUI.framework/Versions/A/QuickLookUI",
+"src/external/swift/libswiftAppKit.dylib": "/usr/lib/swift/libswiftAppKit.dylib",
+"src/external/swift/libswiftWebKit.dylib": "/usr/lib/swift/libswiftWebKit.dylib",
+"src/external/cocotron/AppKit/AppKit_x86_64": "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+"src/external/swift/libswiftCoreGraphics.dylib": "/usr/lib/swift/libswiftCoreGraphics.dylib",
+"src/frameworks/AppIntents/AppIntents.framework/Versions/A/AppIntents": "/System/Library/Frameworks/AppIntents.framework/Versions/A/AppIntents",
+"src/external/swift/SwiftUI.framework/Versions/A/SwiftUI": "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
+"src/external/cocotron/CoreGraphics/CoreGraphics_x86_64": "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+"src/frameworks/QuickLook/QuickLook": "/System/Library/Frameworks/QuickLook.framework/Versions/A/QuickLook",
+"src/external/swift/libswiftNetwork.dylib": "/usr/lib/swift/libswiftNetwork.dylib",
+"src/frameworks/MetricKit/MetricKit": "/System/Library/Frameworks/MetricKit.framework/Versions/A/MetricKit",
+"src/frameworks/Network/Network": "/System/Library/Frameworks/Network.framework/Versions/A/Network",
+"src/frameworks/CoreServices/CoreServices": "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+"src/private-frameworks/DFRFoundation/DFRFoundation": "/System/Library/PrivateFrameworks/DFRFoundation.framework/Versions/A/DFRFoundation",
+"src/external/swift/ExtensionFoundation.framework/Versions/A/ExtensionFoundation": "/System/Library/Frameworks/ExtensionFoundation.framework/Versions/A/ExtensionFoundation",
+"src/external/IOKitUser/IOKit": "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+"src/external/swift/SwiftUICore.framework/Versions/A/SwiftUICore": "/System/Library/Frameworks/SwiftUICore.framework/Versions/A/SwiftUICore",
+"src/frameworks/Carbon/HIToolbox/HIToolbox": "/System/Library/Frameworks/Carbon.framework/Versions/A/Frameworks/HIToolbox.framework/Versions/A/HIToolbox"
+}

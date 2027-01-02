@@ -1,0 +1,461 @@
+[
+ {
+  "file": "b01.a3",
+  "what": "external objects of prototype cells in storyboards",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 3,
+  "review": "read by Claude",
+  "apps_that_need_it": "",
+  "removed_because": ""
+ },
+ {
+  "file": "b03.a1n",
+  "what": "NSSlider has no sliderType",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "read by Claude",
+  "apps_that_need_it": "",
+  "removed_because": ""
+ },
+ {
+  "file": "c000.b1",
+  "what": "AppKit lacks NSToolTipManager",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c001.b1",
+  "what": "QuickLookUI lacks QLPreviewReply",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "5",
+  "removed_because": ""
+ },
+ {
+  "file": "c003.b1",
+  "what": "CoreGraphics lacks CGSet*",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "4",
+  "removed_because": ""
+ },
+ {
+  "file": "c004.b1",
+  "what": "QuickLookUI lacks QLPreviewProvider",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "4",
+  "removed_because": ""
+ },
+ {
+  "file": "c005.b1",
+  "what": "CoreServices lacks CSGet*",
+  "author": "GLM 5.3 Flash",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "3",
+  "removed_because": ""
+ },
+ {
+  "file": "c006.b1",
+  "what": "CoreServices lacks CSIdentity*",
+  "author": "GLM 5.3 Flash",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "3",
+  "removed_because": ""
+ },
+ {
+  "file": "c011.b1",
+  "what": "DFRFoundation lacks DFRSystem*",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c013.b1",
+  "what": "QuickLook lacks _kQLPreviewPropertyStringEncodingKey",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c014.b1",
+  "what": "SwiftUI lacks SwiftUI.NavigationView",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "5",
+  "removed_because": ""
+ },
+ {
+  "file": "c022.b1",
+  "what": "libswiftAppKit.dylib lacks __C.NSScreen.auxiliaryTopAreas",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c028.c1",
+  "what": "Carbon lacks TISSet*",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 2,
+  "review": "good",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c029.b1",
+  "what": "CoreGraphics lacks _CGPDFScannerStop",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c030.c1",
+  "what": "QuickLook lacks _kQLThumbnailPropertyExtensionKey",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 2,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c032.b1",
+  "what": "SwiftUI lacks SwiftUI.View.gaugeStyle",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c033.c1",
+  "what": "SwiftUI lacks SwiftUI.Gradient",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 2,
+  "review": "good",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c036.b1",
+  "what": "SwiftUI lacks SwiftUI.UnifiedCompactWindowToolbarStyle",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c039.b1",
+  "what": "libswiftNetwork.dylib lacks Network.NWTXTRecord",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c040.b1",
+  "what": "SwiftUI lacks SwiftUI.Scene.menuBarExtraStyle",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "5",
+  "removed_because": ""
+ },
+ {
+  "file": "c041.b1",
+  "what": "CoreGraphics lacks CGSGet*",
+  "author": "GLM 5.3 Flash",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "5",
+  "removed_because": ""
+ },
+ {
+  "file": "c044.b1",
+  "what": "SwiftUI lacks SwiftUI.GraphicsContext.ResolvedText",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "5",
+  "removed_because": "contained in c045"
+ },
+ {
+  "file": "c045.c1",
+  "what": "SwiftUI lacks SwiftUI.GraphicsContext.resolve",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 2,
+  "review": "acceptable",
+  "apps_that_need_it": "5",
+  "removed_because": ""
+ },
+ {
+  "file": "c047.b1",
+  "what": "AppIntents lacks AppIntents.IntentParameter",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "3",
+  "removed_because": ""
+ },
+ {
+  "file": "c050.b1",
+  "what": "QuickLookUI lacks QLPreviewReplyAttachment",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c051.b1",
+  "what": "SwiftUI lacks SwiftUI.BorderlessButtonMenuStyle",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c052.b1",
+  "what": "iTunesLibrary lacks ITLibrary",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": "needs a framework that the library does not link"
+ },
+ {
+  "file": "c054.c1",
+  "what": "libswiftNetwork.dylib lacks Network.NWTXTRecord.subscript",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 2,
+  "review": "good",
+  "apps_that_need_it": "1",
+  "removed_because": "declares what c039 brings"
+ },
+ {
+  "file": "c056.b1",
+  "what": "MetricKit lacks MXCrashDiagnostic",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "3",
+  "removed_because": ""
+ },
+ {
+  "file": "c057.c1",
+  "what": "MetricKit lacks MXDiskWriteExceptionDiagnostic",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 2,
+  "review": "acceptable",
+  "apps_that_need_it": "3",
+  "removed_because": ""
+ },
+ {
+  "file": "c058.c1",
+  "what": "MetricKit lacks MXHangDiagnostic",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 2,
+  "review": "acceptable",
+  "apps_that_need_it": "3",
+  "removed_because": "declares what c056 brings"
+ },
+ {
+  "file": "c065.b1",
+  "what": "libswiftWebKit.dylib lacks __C.WKWebView.evaluateJavaScript",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c070.b1",
+  "what": "IOKit lacks _IOHIDEventSystemClientRegisterPropertyChangedCallback",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c071.b1",
+  "what": "SwiftUI lacks SwiftUI.View.fileMover",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c072.b1",
+  "what": "SwiftUI lacks SwiftUI.SecureField",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "5",
+  "removed_because": ""
+ },
+ {
+  "file": "c073.c1",
+  "what": "CoreGraphics lacks CGSConfigure*",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 2,
+  "review": "acceptable",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c074.b1",
+  "what": "SwiftUI lacks SwiftUI.SceneStorage",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c083.b1",
+  "what": "FileProvider lacks NSFileProviderItemVersion",
+  "author": "GLM 5.3 Flash",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": "compiles, but does not export its class"
+ },
+ {
+  "file": "c084.b1",
+  "what": "FileProvider lacks NSFileProviderManager",
+  "author": "GLM 5.3 Flash",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": "compiles, but does not export its class"
+ },
+ {
+  "file": "c086.b1",
+  "what": "libswiftCoreGraphics.dylib lacks __C.CGContextRef.draw",
+  "author": "GLM 5.3 Flash",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c089.b1",
+  "what": "ExtensionFoundation lacks ExtensionFoundation.AppExtension.main",
+  "author": "GLM 5.3 Flash",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c094.c1",
+  "what": "Network lacks Network.NWProtocolWebSocket.Opcode.text",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 2,
+  "review": "good",
+  "apps_that_need_it": "2",
+  "removed_because": "declares what c095 brings"
+ },
+ {
+  "file": "c095.b1",
+  "what": "Network lacks Network.NWProtocolWebSocket.Opcode",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "2",
+  "removed_because": ""
+ },
+ {
+  "file": "c098.b1",
+  "what": "Network lacks Network.NWProtocolWebSocket.Version",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "2",
+  "removed_because": "declares what c095 brings"
+ },
+ {
+  "file": "c100.b1",
+  "what": "AppIntents lacks AppIntents.AppIntent.requestConfirmation",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c101.b1",
+  "what": "AppIntents lacks async",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": "the same function as c100"
+ },
+ {
+  "file": "c102.b1",
+  "what": "AppIntents lacks AppIntents.EntityProperty",
+  "author": "GLM 5.3",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c104.b1",
+  "what": "SwiftUI lacks SwiftUI.NavigationSplitViewStyle.automatic",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c105.b1",
+  "what": "SwiftUI lacks SwiftUI.AutomaticNavigationSplitViewStyle",
+  "author": "Nemotron 3 Ultra",
+  "attempt": 1,
+  "review": "good",
+  "apps_that_need_it": "1",
+  "removed_because": "contained in c104"
+ },
+ {
+  "file": "c107.b1",
+  "what": "SwiftUI lacks SwiftUI.View.accessibilityHeading",
+  "author": "GLM 5.3 Flash",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ },
+ {
+  "file": "c108.b1",
+  "what": "SwiftUI lacks SwiftUI.View.dialogSuppressionToggle",
+  "author": "GLM 5.3 Flash",
+  "attempt": 1,
+  "review": "acceptable",
+  "apps_that_need_it": "1",
+  "removed_because": ""
+ }
+]
