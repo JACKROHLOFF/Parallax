@@ -1,0 +1,14 @@
+{
+ "title": "moving the insertion point and extending the selection",
+ "fields": [
+  "told",
+  "selection"
+ ],
+ "seeds": [
+  [
+   1,
+   6000,
+   5
+  ]
+ ]
+}

@@ -1,0 +1,7 @@
+{"system": "undo", "probe": "d903880899", "plan": [1, 1000, 16], "unseen": false, "layer": "/srv/camp/roots/ed-b", "sequences": 1000, "exact": 996, "crashes": 0, "steps": 16995, "followed": 16966}
+{"system": "movement", "probe": "f6444d4cd1", "plan": [1, 6000, 5], "unseen": false, "layer": "/srv/camp/roots/ed-b", "sequences": 6000, "exact": 5310, "crashes": 0, "steps": 36000, "followed": 33904}
+{"system": "text", "probe": "267a2af7cf", "plan": [1, 400, 14], "unseen": false, "layer": "/srv/camp/roots/ed-b", "sequences": 398, "exact": 287, "crashes": 0, "steps": 5970, "followed": 5174}
+{"system": "undo", "probe": "d903880899", "plan": [2, 1000, 16], "unseen": false, "layer": "/srv/camp/roots/ed-b", "sequences": 1000, "exact": 995, "crashes": 0, "steps": 17000, "followed": 16984}
+{"system": "text", "probe": "267a2af7cf", "plan": [5, 300, 14], "unseen": false, "layer": "/srv/camp/roots/ed-b", "sequences": 300, "exact": 223, "crashes": 0, "steps": 4500, "followed": 3897}
+{"system": "fields", "probe": "f315fd54da", "plan": [1, 1500, 12], "unseen": false, "layer": "/srv/camp/roots/EB", "sequences": 1500, "exact": 111, "crashes": 0, "steps": 19500, "followed": 8520}
+{"system": "fields", "probe": "f315fd54da", "plan": [1, 1500, 12], "unseen": false, "layer": "/srv/camp/roots/m2", "sequences": 1500, "exact": 111, "crashes": 0, "steps": 19500, "followed": 8520}

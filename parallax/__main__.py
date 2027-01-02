@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __doc__ as purpose
-from . import bisect, build, campaign, case, cycle, fast, find, mend, repair, report, runner, runs, screen, survey, trial, verdict
+from . import bisect, build, campaign, case, cycle, fast, find, mend, repair, report, runner, runs, screen, survey, system, trial, twin, verdict
 from .runner import Layer
 
 CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
@@ -465,6 +465,10 @@ def main(argv=None) -> int:
     one.add_argument("source", nargs="?", type=Path)
     one.add_argument("--out", type=Path)
     one.add_argument("--arch", default="x86_64", choices=build.ARCHS)
+
+    system.arguments(command("system", system.cmd, "Rebuild a whole subsystem after macOS: ask it at random by the thousand, prove its rules, hold Darling to them. docs/systems.md"))
+
+    twin.arguments(command("twin", twin.cmd, "The same real task on macOS and on the layer: is the work done and kept, and where do they first differ?"))
 
     args = parser.parse_args(argv)
     try:

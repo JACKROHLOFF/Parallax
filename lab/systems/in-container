@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""in-container FOLDER DARLING: runs FOLDER/go.sh in a fresh Darling in a container without network, and prints what it prints."""
+import os
+import subprocess
+import sys
+
+folder, layer = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+if not os.access(f"{layer}/bin/darling", os.X_OK) or not os.path.isdir(f"{layer}/libexec/darling/usr"):
+    sys.exit(f"no whole Darling at {layer}")
+box = f"parallax-system-{os.getpid()}"
+run = lambda *command, **more: subprocess.run(["sudo", "podman", *command], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", **more)
+inside = ["exec", "-u", "guest", "-e", "DPREFIX=/home/guest/prefix", "-e", "DISPLAY=:9", box]
+try:
+    started = run("run", "-d", "--name", box, "--privileged", "--network", "none", "--pids-limit", "-1", "--ulimit", "nofile=65536:65536", "-v", f"{layer}:/opt/darling:ro,suid", "-v", f"{folder}:/work", os.environ.get("PARALLAX_IMAGE", "localhost/darling-test"), "sleep", "infinity")
+    if started.returncode:
+        sys.exit(started.stderr)
+    run("exec", box, "bash", "-c", "id guest || useradd -m guest; chmod -R a+rwX /work")
+    run("exec", "-d", "-u", "guest", box, "Xvfb", ":9", "-screen", "0", "1280x800x24", "-nolisten", "tcp")
+    run(*inside, "timeout", "-s", "KILL", "60", "/opt/darling/bin/darling", "shell", "/usr/bin/true")
+    print(run(*inside, "timeout", "-s", "KILL", "240", "/opt/darling/bin/darling", "shell", "/bin/bash", "/Volumes/SystemRoot/work/go.sh").stdout, end="")
+finally:
+    run("rm", "-f", "-t", "0", box)

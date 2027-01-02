@@ -1,0 +1,20 @@
+{
+ "title": "NSUndoManager",
+ "fields": [
+  "told",
+  "state",
+  "undo"
+ ],
+ "seeds": [
+  [
+   1,
+   1000,
+   16
+  ],
+  [
+   2,
+   1000,
+   16
+  ]
+ ]
+}
