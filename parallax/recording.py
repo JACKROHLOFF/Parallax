@@ -240,7 +240,7 @@ def walls(questions: Questions, session: Session, spare: bool) -> bool:
     return True
 
 
-def ask_programs(session: Session, built: Built, processor: str, walled: bool, rounds: int, seconds: float = SECONDS, say: Callable[[str], None] = print) -> tuple[dict[str, str], dict[str, list[str]], list[str]]:
+def ask_programs(session: Session, built: Built, processor: str, walled: bool, rounds: int, seconds: float, say: Callable[[str], None] = print) -> tuple[dict[str, str], dict[str, list[str]], list[str]]:
     """Each in an empty folder that is its home, too. One after the other: they share a pasteboard, a desktop and a clock."""
     programs = {name: path for (name, its), path in built.programs.items() if its == processor}
     at = f"{session.place}/{processor}"
@@ -251,12 +251,13 @@ def ask_programs(session: Session, built: Built, processor: str, walled: bool, r
     for number in range(rounds):
         said = {}
         for name in programs:
-            # perl is on every Mac, and timeout isn't. It ends the program in time also where the line can't
-            run = f"{SURROUNDINGS} perl -e 'alarm shift; exec @ARGV' {seconds:g} {f'sandbox-exec -f {session.place}/walls ' if walled else ''}{at}/{shlex.quote(name)}"
+            # perl is on every Mac, and timeout isn't. It ends the program in time also where the line can't. If the program can't even start, perl goes on,
+            # and would end with 0: so it has to say that, or a test that never ran would have passed
+            run = f"{SURROUNDINGS} perl -e 'alarm shift; exec @ARGV; print STDERR qq(parallax: $!\\n); exit 125' {seconds:g} {f'sandbox-exec -f {session.place}/walls ' if walled else ''}{at}/{shlex.quote(name)}"
             work = f"{session.place}/work"
-            one = session.run(f"rm -rf {work} && mkdir {work} && cd {work} || exit 125\n{run}\n", seconds=seconds + 20)
-            if one.code == 125 or b"sandbox-exec: " in one.err[:200]:
-                raise NoAnswer(f"{name} couldn't be started on {session.name}: {one.err.decode('utf-8', 'replace').strip()[:200]}")
+            one = session.run(f"rm -rf {work} && mkdir {work} && cd {work} || {{ echo 'parallax: no folder' >&2; exit 125; }}\n{run}\n", seconds=seconds + 5)
+            if one.code == 125 and b"parallax: " in one.err or any(line.startswith(b"sandbox-exec: ") for line in one.err.splitlines()):
+                raise NoAnswer(f"{name} couldn't be started on {session.name}: {one.err.decode('utf-8', 'replace').strip().splitlines()[-1][:200]}")
             end = "no end" if one.late or one.code == 142 else f"signal {one.code - 128}" if 128 < one.code < 160 else f"exit {one.code}"
             text = session.clean(one.text)
             if len(text) > LONGEST:
@@ -330,7 +331,7 @@ def record(mac: Mac, questions: list[Questions], built: dict[str, Built], folder
                     steady, unsteady, trouble = ask_calls(session, one, its, folders[one.name], processor, walled, rounds, say=say)
                     program = hashlib.sha256(its.programs[one.group, processor].read_bytes()).hexdigest()[:24]
                 else:
-                    steady, unsteady, trouble = ask_programs(session, its, processor, walled, rounds, say=say)
+                    steady, unsteady, trouble = ask_programs(session, its, processor, walled, rounds, SECONDS, say)
                     program = hashlib.sha256(b"".join(hashlib.sha256(path.read_bytes()).digest() for (_, p), path in sorted(its.programs.items()) if p == processor)).hexdigest()[:24]
                 if not steady and not unsteady:
                     raise NoAnswer(f"{mac.name} answered nothing")

@@ -199,3 +199,20 @@ esac
             machines.Running(path.parent).stop()
         for one in reversed(self.patches):
             one.stop()
+
+
+def toolchain(folder: Path) -> Path:
+    """A folder for PATH with an xcrun that "compiles" as compiles() does"""
+    program(folder / "xcrun", f'''#!/bin/sh
+case "$*" in
+"clang --version") echo "stand-in clang 1";;
+"--show-sdk-version") echo 0;;
+*) cd {HERE.parent} && exec {sys.executable} -c 'import sys
+from pathlib import Path
+from tests.standin_mac import compiles
+words = sys.argv[1:]
+wrong = compiles(Path(words[-1]), Path(words[words.index("-o") + 1]), words[words.index("-arch") + 1], [])
+sys.exit("x.m:1: error: " + wrong if wrong else 0)' "$@";;
+esac
+''')
+    return folder
