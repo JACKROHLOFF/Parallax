@@ -27,7 +27,7 @@ def kept(home):
     import pathlib; home=pathlib.Path(home); r={}; unread=[]
     for f in sorted(home.rglob('*')):
         n=str(f.relative_to(home))
-        if any(x.startswith('.') for x in f.relative_to(home).parts) or n.startswith(('Library/Caches/','Library/Logs/','Library/Saved Application State/','Library/Biome/','Library/Metadata/')) or (n.startswith('Library/') and '/com.apple.' in '/'+n): continue
+        if any(x.startswith('.') for x in f.relative_to(home).parts) or n.startswith(('Library/Caches/','Library/Logs/','Library/Saved Application State/','Library/Biome/','Library/Metadata/')) or (n.startswith('Library/') and ('com.apple.' in n or n.startswith('Library/Daemon Containers/'))): continue
         if f.is_symlink() or not f.is_file(): continue
         try: r[n]=evidence(f)
         except OSError: unread.append(n)

@@ -15,7 +15,31 @@ No development application got worse in any round. Newly running are Archipelago
 
 Archipelago and FSNotes owe it to repairs of causes that Claude diagnosed: one written by Claude, one by Nemotron 3 Ultra. MacForge, OpenDisplay Receiver and YT Music each lacked names that free models supplied.
 
-In a separate try on an earlier build with the same AppKit repairs, FSNotes created a note, saved it to disk and quit cleanly. After it was opened again its list was empty and its search found nothing. That is open.
+**Corrected on 2 January:** this page said that FSNotes had created and saved a note. Held against macOS, that was wrong: on that build the typed text stood in the wrong place, and the second note swallowed the first.
+And the empty list after opening it again, given here as an open fault, is what macOS shows too. The two counts in the table can't see any of this: they were the same, 28 and 20, before and after the repairs below.
+
+## Second part: whole systems after macOS
+
+Undo, text editing, cursor movement and text fields were rebuilt after thousands of answers of macOS ([the way to work](../docs/systems.md), [the repair sets](repairs/sets), frozen as generation 1).
+
+| Sequences that go as on macOS to the end | Before | Known ones | Never seen before | Crashes on never seen ones |
+|---|---|---|---|---|
+| undo | 0% | 99.6% and 99.5% | 99.6% | 0, now 0 |
+| text | 0% | 82.0% and 82.0% | 82.8% | 11, now 0 |
+| movement | 32.5% | 88.5% | 88.9% | 0, now 0 |
+| text fields | 7.4% | 98.1% | 97.3% | 0, now 0 |
+
+"0%" means that every sequence differs somewhere, for undo from its first step on. 33 of 6000 movement sequences were right before and aren't now. Raw answers: [evidence](evidence).
+
+**Applications** ([strict account](evidence/sessions-g1.txt)). No session passes the strict check yet. What it shows so far, against one session on macOS:
+
+- FSNotes: with generation 1 every text that was worked on is as on macOS at every step, except the one in the Find field, and both notes are saved as on macOS. Before, they were damaged.
+- MiaoYan, a Markdown editor that no set was made for, crashed at the start before and with the editing set alone. An independent repair of one blocker makes it run. With that in both builds, typing after Redo
+  loses words without the editing set. The strict session that should confirm it with the set was cut short: the earlier, looser one showed no loss.
+- **Open:** in MiaoYan the first letters of a title get lost at times, also when nothing else runs. An earlier guess that this was only a busy computer is refuted.
+- The strict check also counts files of macOS's own services (contacts, photos, knowledge) as missing. Two sessions on macOS are needed to tell them apart. Only one was recorded.
+
+Not concluded: whether the sets help applications in general, and whether each further application costs less. MacPass, the planted defects and the sealed applications come next.
 
 ## What was compared
 

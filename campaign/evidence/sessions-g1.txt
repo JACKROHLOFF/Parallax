@@ -1,0 +1,136 @@
+=== fsnotes, m2
+FAILED. Compared: 48 steps, 15 states, 14 documents on the screen, 136 files, 1 files deleted; macOS once, so what it does differently each time isn't known
+  failure: 1.d-typed: a document should read '# Shopping list\n\nmilk and eggs', but reads 'milk and eggs# Shopping list\n\n': from character 0 on '# Shopping list\n\nmilk and', but 'milk and eggs# Shopping l'
+  failure: 1.f-redo: a document should read '# Shopping list\n\nmilk and eggs', but reads 'milk and eggs# Shopping list\n\n': from character 0 on '# Shopping list\n\nmilk and', but 'milk and eggs# Shopping l'
+  failure: 1.g-new: there is a text that macOS doesn't show: 'milk and eggs# Shopping list\n\n'
+  failure: 1.h-second: a document should read 'second note', but reads 'second note# Shopping list\n\n': from character 11 on 'second note', but 'second note# Shopping list\n\n'
+  failure: 1.i-all: a document should read 'second note', but reads 'second note# Shopping list\n\n': from character 11 on 'second note', but 'second note# Shopping list\n\n'
+  failure: 1.j-bold: a document should read '__second note__', but reads '__second note# Shopping list\n\n__': from character 13 on '__second note__', but '__second note# Shopping list\n\n__'
+  failure: 1.k-find: a document should read '__second note__', but reads '__second note# Shopping list\n\n__': from character 13 on '__second note__', but '__second note# Shopping list\n\n__'
+  failure: 1.k-find: a document should read 'Shopping list', but reads '__second note# Shopping list\n\n__': from character 0 on 'Shopping list', but '__second note# Shopping l'
+  failure: 1.l-settings: a document should read 'TextEdit', but reads '__second note# Shopping list\n\n__': from character 0 on 'TextEdit', but '__second note# Shopping l'
+  failure: 1.l-settings: a document should read '__second note__', but reads '__second note# Shopping list\n\n__': from character 13 on '__second note__', but '__second note# Shopping list\n\n__'
+  failure: 1.m-closed: a document should read '__second note__', but reads '__second note# Shopping list\n\n__': from character 13 on '__second note__', but '__second note# Shopping list\n\n__'
+  failure: the file Documents/Welcome/Shopping list.markdown is missing
+  failure: the file Documents/Welcome/__second note__.markdown is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-shm is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-wal is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-shm is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-wal is missing
+  failure: the file Library/Application Support/editors.settings has other content: 219 bytes there, 228 here, and not the same
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-shm is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-wal is missing
+  failure: the file Pictures/Photos Library.photoslibrary/resources/derivatives/thumbs/thumbnailConfiguration is missing
+  failure: there is a file that macOS doesn't leave: Documents/Welcome/__second note Shopping list.markdown
+  failure: the file Library/DuetExpertCenter/ATXLocationManagerState-unrestricted was deleted on macOS, and not here
+=== fsnotes, G1
+FAILED. Compared: 48 steps, 15 states, 14 documents on the screen, 136 files, 1 files deleted; macOS once, so what it does differently each time isn't known
+  failure: 1.k-find: a document should read 'Shopping list', but reads 'Shop': from character 4 on 'Shopping list', but 'Shop'
+  failure: 1.l-settings: a document should read 'TextEdit', and isn't there
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-shm is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-wal is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-shm is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-wal is missing
+  failure: the file Library/Application Support/editors.settings has other content: 219 bytes there, 228 here, and not the same
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-shm is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-wal is missing
+  failure: the file Pictures/Photos Library.photoslibrary/resources/derivatives/thumbs/thumbnailConfiguration is missing
+  failure: the file Library/DuetExpertCenter/ATXLocationManagerState-unrestricted was deleted on macOS, and not here
+=== miaoyan, m2
+FAILED. Compared: 32 steps, 105 files, 1 files deleted; macOS once, so what it does differently each time isn't known
+  failure: launch 1: the application ended by itself (exit code 139)
+  failure: launch 1: CRASH signal 11 at 0x7fffff5ffe58; receiver 0x0 (its class 0x0), message ""
+  failure: launch 2: the application ended by itself (exit code 139)
+  failure: launch 2: CRASH signal 11 at 0x7fffff5ffff0; receiver 0x7ad3ab700000 (its class 0x0), message ""
+  failure: launch 1: 28 of 29 steps weren't done
+  failure: launch 2: 2 of 3 steps weren't done
+  failure: 1.a-open: not reached
+  failure: 1.b-new: not reached
+  failure: 1.c-title: not reached
+  failure: 1.d-return: not reached
+  failure: 1.e-typed: not reached
+  failure: 1.f-undo: not reached
+  failure: 1.g-redo: not reached
+  failure: 1.h-all: not reached
+  failure: 1.i-bold: not reached
+  failure: 2.j-again: not reached
+  failure: the file Documents/MiaoYan/Trip plan.md is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-shm is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-wal is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-shm is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-wal is missing
+  failure: the file Library/Application Support/com.tw93.miaoyan/Versions/Trip plan-4f031713bbdd04de/2027-01-02T08-04-08Z.md is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-shm is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-wal is missing
+  failure: the file Pictures/Photos Library.photoslibrary/resources/derivatives/thumbs/thumbnailConfiguration is missing
+  failure: the file Library/DuetExpertCenter/ATXLocationManagerState-unrestricted was deleted on macOS, and not here
+=== miaoyan, B
+FAILED. Compared: 32 steps, 10 states, 8 documents on the screen, 105 files, 1 files deleted; macOS once, so what it does differently each time isn't known
+  failure: the file Documents/MiaoYan/Trip plan.md is missing; the same content is in Documents/MiaoYan/282BBEB3-A3BD-4332-B0F6-7E3B98FB33C4.md
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-shm is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-wal is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-shm is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-wal is missing
+  failure: the file Library/Application Support/com.tw93.miaoyan/Versions/Trip plan-4f031713bbdd04de/2027-01-02T08-04-08Z.md is missing; the same content is in Library/Application Support/com.tw93.miaoyan/Versions/282BBEB3-A3BD-4332-B0F6-7E3B98FB33C4-fa1366e5f644f96b/2027-01-02T08-03-15Z.md
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-shm is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-wal is missing
+  failure: the file Pictures/Photos Library.photoslibrary/resources/derivatives/thumbs/thumbnailConfiguration is missing
+  failure: there is a file that macOS doesn't leave: Documents/MiaoYan/282BBEB3-A3BD-4332-B0F6-7E3B98FB33C4.md
+  failure: there is a file that macOS doesn't leave: Library/Application Support/com.tw93.miaoyan/Versions/282BBEB3-A3BD-4332-B0F6-7E3B98FB33C4-fa1366e5f644f96b/2027-01-02T08-03-15Z.md
+  failure: the file Library/DuetExpertCenter/ATXLocationManagerState-unrestricted was deleted on macOS, and not here
+=== miaoyan, G1
+FAILED. Compared: 32 steps, 10 states, 8 documents on the screen, 105 files, 1 files deleted; macOS once, so what it does differently each time isn't known
+  failure: 1.c-title: a document should read 'Trip plan', but reads 'r': from character 0 on 'Trip plan', but 'r'
+  failure: the file Documents/MiaoYan/Trip plan.md is missing; the same content is in Documents/MiaoYan/rip plan.md
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-shm is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-wal is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-shm is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-wal is missing
+  failure: the file Library/Application Support/com.tw93.miaoyan/Versions/Trip plan-4f031713bbdd04de/2027-01-02T08-04-08Z.md is missing; the same content is in Library/Application Support/com.tw93.miaoyan/Versions/rip plan-92ec6ea85196015a/2027-01-02T08-05-07Z.md
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-shm is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-wal is missing
+  failure: the file Pictures/Photos Library.photoslibrary/resources/derivatives/thumbs/thumbnailConfiguration is missing
+  failure: there is a file that macOS doesn't leave: Documents/MiaoYan/rip plan.md
+  failure: there is a file that macOS doesn't leave: Library/Application Support/com.tw93.miaoyan/Versions/rip plan-92ec6ea85196015a/2027-01-02T08-05-07Z.md
+  failure: the file Library/DuetExpertCenter/ATXLocationManagerState-unrestricted was deleted on macOS, and not here
+=== miaoyan-type-after-redo, B
+FAILED. Compared: 35 steps, 7 states, 6 documents on the screen, 106 files, 1 files deleted; macOS once, so what it does differently each time isn't known
+  failure: 1.b-typed-on: a document should read 'pack the bags\nbuy tickets today', but reads 'pack the bags today': from character 13 on 'pack the bags\nbuy tickets today', but 'pack the bags today'
+  failure: 1.d-pasted: a document should read 'pack the bags\nbuy tickets todaypack the bags\nbuy tickets today', but reads 'pack the bags todaypack the bags today': from character 13 on 'pack the bags\nbuy tickets todaypack th', but 'pack the bags todaypack the bags today'
+  failure: 1.e-undone: a document should read 'pack the bags\nbuy tickets today', but reads 'pack the bags today': from character 13 on 'pack the bags\nbuy tickets today', but 'pack the bags today'
+  failure: 1.f-end: a document should read 'pack the bags\nbuy tickets todayend', but reads 'pack the bags todayend': from character 13 on 'pack the bags\nbuy tickets todayend', but 'pack the bags todayend'
+  failure: 2.g-again: a document should read 'pack the bags\nbuy tickets todayend', but reads 'pack the bags todayend': from character 13 on 'pack the bags\nbuy tickets todayend', but 'pack the bags todayend'
+  failure: the file Documents/MiaoYan/Trip plan.md is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-shm is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-wal is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-shm is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-wal is missing
+  failure: the file Library/Application Support/com.tw93.miaoyan/Versions/Trip plan-4f031713bbdd04de/2027-01-02T08-05-10Z.md is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-shm is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-wal is missing
+  failure: the file Pictures/Photos Library.photoslibrary/resources/derivatives/thumbs/thumbnailConfiguration is missing
+  failure: there is a file that macOS doesn't leave: Documents/MiaoYan/382AC4D8-A972-4162-8FA4-ED36F81CD3BD.md
+  failure: there is a file that macOS doesn't leave: Library/Application Support/com.tw93.miaoyan/Versions/382AC4D8-A972-4162-8FA4-ED36F81CD3BD-4f1b7d6eea3e1cd5/2027-01-02T08-05-51Z.md
+  failure: the file Library/DuetExpertCenter/ATXLocationManagerState-unrestricted was deleted on macOS, and not here
+=== miaoyan-type-after-redo, EB
+FAILED. Compared: 1 states, 1 documents on the screen, 106 files, 1 files deleted; macOS once, so what it does differently each time isn't known
+  failure: 1.b-typed-on: not reached
+  failure: 1.c-cut: not reached
+  failure: 1.d-pasted: not reached
+  failure: 1.e-undone: not reached
+  failure: 1.f-end: not reached
+  failure: 2.g-again: not reached
+  failure: the file Documents/MiaoYan/MiaoYan Guide/Introduction to MiaoYan.md is missing
+  failure: the file Documents/MiaoYan/MiaoYan Guide/MiaoYan Markdown Syntax Guide.md is missing
+  failure: the file Documents/MiaoYan/MiaoYan Guide/MiaoYan PPT.md is missing
+  failure: the file Documents/MiaoYan/Trip plan.md is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-shm is missing
+  failure: the file Library/Application Support/AddressBook/AddressBook-v22.abcddb-wal is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-shm is missing
+  failure: the file Library/Application Support/Knowledge/knowledgeC.db-wal is missing
+  failure: the file Library/Application Support/com.tw93.miaoyan/Versions/Trip plan-4f031713bbdd04de/2027-01-02T08-05-10Z.md is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-shm is missing
+  failure: the file Pictures/Photos Library.photoslibrary/database/Photos.sqlite-wal is missing
+  failure: the file Pictures/Photos Library.photoslibrary/resources/derivatives/thumbs/thumbnailConfiguration is missing
+  failure: the file Library/DuetExpertCenter/ATXLocationManagerState-unrestricted was deleted on macOS, and not here
+  evidence: here: session.json is missing: nobody knows what was done, how it ended and which files it left
