@@ -29,6 +29,12 @@ applications ─┬─► survey ──► missing names, ranked by how many app
 | `fast.py` | runs Darling's Foundation and AppKit as a Linux process, and tries patches there: [the fast lab](fast.md) | Darling's source, `lab/parallel/bare` |
 | `find.py` | writes tests from recorded answers of macOS, and has a Mac check them | `lab/compat/calls` |
 | `mend.py` | hands a failing test to an agent, and judges the change with everything that the fast lab can run | the fast lab |
+| `macs.py` | the ways to a Mac (a machine of ours, this one, any command), and what a Mac says that it is: [macOS in many versions](macs.md) | nothing about questions |
+| `machines.py`, `inside/machine.m`, `inside/agent.c`, `inside/prepare.sh` | make virtual Macs, and give out copies of them | Apple's Virtualization framework |
+| `recording.py` | puts the same questions to many Macs | `macs.py`, `lab/compat/calls` |
+| `references.py` | keeps the answers, says what differs and why, judges Darling by them | nothing |
+| `proving.py` | can a Mac's answers be relied on? | `recording.py` |
+| `mac.py` | the commands `parallax mac ...` | all of these |
 
 Four rules hold it together:
 
@@ -36,6 +42,15 @@ Four rules hold it together:
 2. **No part knows an application.**
 3. **The explorer trusts little.** It runs inside of the thing that may be broken. So it writes its JSON by hand, uses its own thread to notice when the application hangs, and writes a function's name *before* trying it, so that a death has a name.
 4. **Python's standard library only.** Whoever wants to help should be able to start within a minute.
+
+## References
+
+`references/VERSION-BUILD-KIND-PROCESSOR/`, for example `27.3.1-26C91-virtual-arm64`: one folder for each Mac that is different in a way that may matter.
+
+- `about.json`: what the Mac said about itself (`who`), and for each suite a digest of its questions, how often they were asked, whether in a sandbox, the compiler, and the questions that weren't steady with all answers that came.
+- `SUITE.tsv.xz`: a line for each question: its name or number, a tab, the answer. A program answers with `{"end": "exit 0", "out": "..."}`.
+
+Only answers to the same questions are compared (the digest). `kind` is `virtual` or `native`. `simulated` is for tests, and never counts as a measure.
 
 ## Runs
 

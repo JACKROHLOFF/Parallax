@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from parallax import build, machines, macs
+from parallax import build, machines, macs, proving, recording
 from parallax.macs import NoAnswer
 
 from . import standin_mac as standin
@@ -203,6 +203,40 @@ class Making(unittest.TestCase):
         self.assertFalse(mac.folder.exists())
         with self.assertRaisesRegex(ValueError, "no Mac is called"):
             machines.remove("macos")
+
+
+    def prove(self, mac, window="a screen, a window", leaks=False):
+        """What parallax mac prove says of it, with the programs played"""
+        said = {"version": 'echo "$version $processor"', "window": f"echo '{window}'", "walled": "echo \"it couldn't write\""}
+
+        def one(source, out, processor, extra):
+            return standin.compiles(source, out, processor, []) or out.write_text(out.read_text() + said[source.stem] + "\n") and ""
+
+        inside = self.shop.state / "commands"
+        standin.program(inside / "route", "#!/bin/sh\nexit 1\n")
+        standin.program(inside / "defaults", '#!/bin/sh\ncase "$3" in AppleLanguages) echo "(\\"en-US\\")";; *) echo en_US;; esac\n')
+        standin.program(inside / "readlink", "#!/bin/sh\necho /var/db/timezone/zoneinfo/GMT\n")
+        home = self.shop.folder / "home"
+        walls = standin.program(self.shop.folder / "walls/sandbox-exec", '#!/bin/sh\nshift 2\nexec "$@"\n')
+        real = machines.up
+
+        def up(mac, *settings):  # each start has a home as the original had it
+            if not leaks:
+                shutil.rmtree(home, ignore_errors=True)
+            home.mkdir(exist_ok=True)
+            return real(mac, *settings)
+
+        with mock.patch.dict(os.environ, {"HOME": str(home)}), mock.patch.object(machines, "up", up), \
+                mock.patch.object(recording, "SURROUNDINGS", "env -i PATH=" + f"{walls.parent}:" + recording.SURROUNDINGS.split("PATH=", 1)[1]):
+            return {what: (good, instead) for good, what, instead in proving.prove(mac, one, standin.how)}
+
+    def test_prove(self):
+        mac = self.make(rosetta=True)
+        said = self.prove(mac)
+        self.assertEqual([what for what, (good, _) in said.items() if not good], [], said)
+        self.assertEqual(len(said), 13)
+        said = self.prove(mac, window="a screen, no window", leaks=True)
+        self.assertEqual([what for what, (good, _) in said.items() if not good], ["a program can open a window", "what one use leaves behind, the next one doesn't meet"])
 
 
 class Settling(unittest.TestCase):

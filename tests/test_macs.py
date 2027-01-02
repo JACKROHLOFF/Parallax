@@ -64,6 +64,12 @@ class Lines(unittest.TestCase):
         for line in self.each():
             self.assertEqual(line.run("echo done", bytes(5_000_000)).out, b"done\n")
 
+    def test_input_that_nobody_wants_doesnt_get_into_the_next_question(self):
+        """The thread that gives it once went on with the number of a line that was closed, and by then it was another file's"""
+        for _ in range(40):
+            for line in self.lines.values():
+                self.assertEqual(line.run("echo done", bytes(400_000)).out, b"done\n")
+
     def test_too_long(self):
         for line in self.each():
             start = time.monotonic()

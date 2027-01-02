@@ -107,7 +107,6 @@ class Machine(unittest.TestCase):
         self.agents()
         macs.wait(here.root, 10)
         macs.wait(here.user, 10)
-        (self.played / "calls").rename(self.played / "calls-before")
         self.assertEqual(here.root.run("echo out; echo err >&2; exit 7").__dict__, {"code": 7, "out": b"out\n", "err": b"err\n", "late": False})
         given = os.urandom(3_000_000)
         self.assertEqual(here.user.run("cat", given).out, given)
@@ -115,12 +114,13 @@ class Machine(unittest.TestCase):
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(12) as pool:
             self.assertEqual(list(pool.map(lambda n: here.user.run(f"echo {n}").out, range(60))), [b"%d\n" % n for n in range(60)])
-        time.sleep(0.3)
-        self.assertEqual(self.asked().count("connection gone"), 63)  # none is kept: a machine answers tens of thousands of questions
+        end = time.monotonic() + 10  # none is kept: a machine answers tens of thousands of questions
+        while (made := self.asked().count("connection made")) != self.asked().count("connection gone") and time.monotonic() < end:
+            time.sleep(0.05)
+        self.assertEqual((made >= 63, self.asked().count("connection gone")), (True, made))
         self.assertEqual((self.folder / "root.sock").stat().st_mode & 0o777, 0o600)
-        before = (self.played / "calls-before").read_text().splitlines()
-        self.assertIn("disk disk.img readOnly=0 caching=2 sync=3", before)
-        self.assertFalse(any(call.startswith(("network", "first")) for call in before))
+        self.assertIn("disk disk.img readOnly=0 caching=2 sync=3", self.asked())
+        self.assertFalse(any(call.startswith(("network", "first")) for call in self.asked()))
         here.stop()
         self.assertIn("stop", self.asked())
         self.assertIn("done", machines.answers(here.log))

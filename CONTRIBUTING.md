@@ -21,6 +21,7 @@ There is nothing to install. The tests make their own Mach-O files, and a stand-
 - `survey.py`: show the readable form of Swift names (`swift-demangle`, if it is there).
 - Run `survey` or `run` on an application that you use, and report what surprised you.
 - **Run the explorer on a Mac and tell us what happens.** Nobody has yet.
+- **Make a macOS machine with `parallax mac make` and tell us what `parallax mac prove` says.** Nobody has yet, either: [docs/macs.md](docs/macs.md).
 
 **A weekend**
 - Take a folder of [lab/](lab/README.md) further.

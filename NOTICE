@@ -2,3 +2,6 @@ Parallax
 Copyright 2026 The Parallax contributors
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+parallax/inside/images.json lists where Apple keeps its restore images of macOS, with sizes and SHA-256. These facts were gathered
+from the catalogues of VirtualBuddy (https://github.com/insidegui/VirtualBuddy) and AppleDB (https://github.com/littlebyteorg/appledb).

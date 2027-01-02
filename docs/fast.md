@@ -19,7 +19,7 @@ Now change something in `~/darling/src/external/foundation` or `~/darling/src/ex
 | `fast calls foundation` | asks 15,554 generated calls whose answers macOS 27.3 gave, and shows what differs. `fast calls foundation NSString` asks one class |
 | `fast failing` | which of Darling's own tests fail here each time. `--draw 5` takes five of them by lot |
 | `fast find foundation` | writes tests for methods that Darling answers otherwise than macOS, see below |
-| `fast confirm FOLDER` | on a Mac: does macOS pass them? |
+| `fast confirm FOLDER` | on a Mac: does macOS pass them? With `--on` several versions of it have to: [macOS in many versions](macs.md) |
 | `fast repair TEST --agent COMMAND` | an experiment, see below |
 
 ## Measured

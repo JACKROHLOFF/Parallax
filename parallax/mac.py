@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
-from . import fast, machines, macs, recording, references
+from . import fast, machines, macs, proving, recording, references
 
 REFERENCES = Path("references")
 
@@ -92,6 +92,10 @@ def cmd_down(args) -> int:
 def cmd_look(args) -> int:
     machines.look(args.name)
     return 0
+
+
+def cmd_prove(args) -> int:
+    return proving.tell(macs.get(args.name))
 
 
 def cmd_remove(args) -> int:
@@ -271,5 +275,5 @@ def commands(command) -> None:
     sub.add_argument("--ready", action="store_true", help="it runs already (up): don't start a copy for this")
     sub.add_argument("--seconds", type=float, default=300)
     sub.add_argument("words", nargs=argparse.REMAINDER, metavar="-- COMMAND")
-    for name, function, text in (("down", cmd_down, "switch a machine's copy off and throw it away"), ("look", cmd_look, "show the screen of a copy, also of a machine that isn't finished"), ("remove", cmd_remove, "forget a Mac. A machine is deleted with it")):
+    for name, function, text in (("down", cmd_down, "switch a machine's copy off and throw it away"), ("look", cmd_look, "show the screen of a copy, also of a machine that isn't finished"), ("prove", cmd_prove, "can this Mac's answers be relied on? Checks on the real one what tests elsewhere can only play. Do this once after make or add"), ("remove", cmd_remove, "forget a Mac. A machine is deleted with it")):
         what(name, function, text).add_argument("name")

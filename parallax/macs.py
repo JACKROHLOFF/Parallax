@@ -113,6 +113,13 @@ class Socket(Line):
                         parts[kind].append(what)
             except (TimeoutError, OSError, KeyError) as error:
                 raise NoAnswer(f"the line to the Mac broke: {error or type(error).__name__}") from None
+            finally:
+                # Closed only when nobody uses it any more. Otherwise its number goes to the next file that is opened, and the other thread holds on to that one
+                try:
+                    line.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                giver.join()
         word, _, value = what.decode().partition(" ")
         code = {"exit": 0, "signal": 128}.get(word, 124) + int(value or 0)
         return Said(code, b"".join(parts[b"o"]), b"".join(parts[b"e"]), word == "timeout")
@@ -156,6 +163,10 @@ class Command(Line):
                     tail = b""
             job.wait()
             watch.cancel()
+            try:
+                os.killpg(job.pid, signal.SIGKILL)  # what it left behind, which may still hold its input
+            except (ProcessLookupError, PermissionError):
+                pass
             for one in others:
                 one.join(5)
         out, err = b"".join(kept) + tail, b"".join(errors)

@@ -158,6 +158,7 @@ python3 -m parallax compare examples/before.jsonl examples/after.jsonl --limit 5
 | `fast setup`, `fast run`, `fast prove`, `fast calls` | Work. GitHub repeats the patches' tests each week on the newest Darling |
 | `survey`, `run`, `case`, `report`, `compare`, `trial`, `calibrate` | Work, on Linux with Intel or AMD processors. `run` has never been tried on a Mac or on ARM, and `trial` only with one version of Darling, whole and damaged on purpose |
 | `fast find`, `fast confirm` | New. Used for one round, on Foundation: that made the 130 tests |
+| `mac` | New, and **never tried on a Mac**: [several versions of macOS as the measure](docs/macs.md). Its parts are tested on Linux with a played macOS, and comparing and judging need no Mac |
 | `fast failing`, `fast repair` | Experiment. A test that fails there isn't always a fault of Darling's |
 | `bisect` | Right in simulation. Hasn't found a change in Darling's real history yet |
 | `repair` | Experiment. Has never carried a real repair through |

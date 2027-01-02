@@ -166,7 +166,7 @@ static NSError *trouble(NSString *what) { return [NSError errorWithDomain:@"VZEr
         struct linux_address at = here_as([[NSString stringWithFormat:@"%s/agent-%u", getenv("PLAYED"), port] UTF8String]);
         int own = socket(1, 1, 0);
         if (connect(own, (void *)&at, sizeof at)) { close(own); done(nil, trouble(@"Connection reset by peer")); }
-        else { VZVirtioSocketConnection *c = [[VZVirtioSocketConnection alloc] init]; c->own = own; done(c, nil); [c release]; }  // it lives only as long as somebody keeps it
+        else { VZVirtioSocketConnection *c = [[VZVirtioSocketConnection alloc] init]; c->own = own; called(@"connection made"); done(c, nil); [c release]; }  // it lives only as long as somebody keeps it
         [done release];
     });
 }
