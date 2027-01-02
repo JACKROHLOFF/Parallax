@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __doc__ as purpose
-from . import bisect, build, case, cycle, fast, find, mend, repair, report, runner, runs, screen, survey, trial, verdict
+from . import bisect, build, campaign, case, cycle, fast, find, mend, repair, report, runner, runs, screen, survey, trial, verdict
 from .runner import Layer
 
 CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
@@ -257,6 +257,9 @@ def cmd_fast(args) -> int:
         print("ready. Try:  parallax fast run examples/hello.m")
         return 0
     lab = fast.Lab(args.work)
+    if args.what == "campaign":
+        log = campaign.run(mend.Measure(lab), args.agent, args.out, args.budget, args.attempts, args.minutes, args.resume)
+        return 0 if not log["queue"] and not mend.State(**log["state"]).failing else 1
     if args.what in ("failing", "repair"):
         return cmd_mend(lab, args)
     broken = lab.compile()
@@ -414,6 +417,7 @@ def main(argv=None) -> int:
         "failing": "which of Darling's own tests fail here, each time? Measures everything twice the first time",
         "find": "EXPERIMENT: write tests from calls that Darling answers otherwise than macOS. Some calls of each method stay sealed",
         "confirm": "on a Mac: does macOS pass the tests that find wrote? In a sandbox without a network and without writing",
+        "campaign": "discover failures and accumulate a replayed patch across multiple agent calls",
         "repair": "EXPERIMENT: let a coding agent repair what makes one of Darling's own tests fail, and judge its change. Nothing is merged",
     }.items():
         sub = some.add_parser(name, help=text, description=text[0].upper() + text[1:] + ".")
@@ -440,6 +444,13 @@ def main(argv=None) -> int:
         elif name == "failing":
             sub.add_argument("--draw", type=int, metavar="N", help="only N of them, by lot")
             sub.add_argument("--seed", type=int, default=1, help="the same seed draws the same ones (default: %(default)s)")
+        elif name == "campaign":
+            sub.add_argument("--agent", required=True, help="trusted command reading a task from stdin inside Darling's source")
+            sub.add_argument("--budget", required=True, type=int, help="maximum agent invocations this run")
+            sub.add_argument("--attempts", type=int, default=2, help="maximum attempts per target (default 2)")
+            sub.add_argument("--minutes", type=float, default=30, help="minutes per invocation")
+            sub.add_argument("--out", required=True, type=Path, help="fresh results folder outside the source")
+            sub.add_argument("--resume", action="store_true", help="verify and continue a previous run")
         elif name == "repair":
             sub.add_argument("tests", nargs="+", metavar="TEST", help="as fast failing names them, or files that fast find wrote and a Mac has passed")
             sub.add_argument("--agent", required=True, metavar="COMMAND", help="reads a task from its input and works in the current folder, which is Darling's source. It isn't walled in: that is up to you")

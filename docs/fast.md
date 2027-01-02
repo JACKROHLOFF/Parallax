@@ -20,6 +20,7 @@ Now change something in `~/darling/src/external/foundation` or `~/darling/src/ex
 | `fast failing` | which of Darling's own tests fail here each time. `--draw 5` takes five of them by lot |
 | `fast find foundation` | writes tests for methods that Darling answers otherwise than macOS, see below |
 | `fast confirm FOLDER` | on a Mac: does macOS pass them? |
+| `fast campaign --agent COMMAND --budget N --out FOLDER` | prioritize failures, retry edits and verify one cumulative patch |
 | `fast repair TEST --agent COMMAND` | an experiment, see below |
 
 ## Measured
@@ -72,6 +73,38 @@ This compiles both programs and runs them three times each, on an Apple processo
 `fast repair cases/NAME.m` then takes the case like one of Darling's own tests. It refuses one that no Mac has passed. After the repair it asks the sealed calls, too: if some still differ, the outcome is *repaired in part*. So a change that only learns the shown answers by heart is found out. **Keep the sealed files and the recorded answers away from the agent**: they are in this repository.
 
 It covers Foundation. Answers that can't be written down in plain code are left out, such as objects of private classes and texts that the recording cut off. The calls are generated, so some are odd ones that no application makes. A test says what macOS does, not that it matters.
+
+## Accumulate repairs with an agent
+
+After fast setup, use a disposable, clean Darling checkout and a trusted coding command that reads a task from standard input, edits files in its current directory and exits zero on completion. Run in an isolated environment. Parallax restores tracked edits but does not sandbox the agent. Keep personal files, credentials and the judge's recordings out of its reach. Give each concurrent worker its own checkout, work folder and output directory.
+
+```sh
+# Set AGENT to your command first. Choose a new directory for the first run.
+python3 -m parallax fast campaign --agent "${AGENT:?set AGENT}" \
+  --budget 10 --attempts 2 --minutes 15 --out trial-01
+
+# Recheck the selected patch and continue with another ten invocations.
+python3 -m parallax fast campaign --agent "${AGENT:?set AGENT}" \
+  --budget 10 --attempts 2 --minutes 15 --out trial-01 --resume
+```
+
+The budget counts invocations of your coding command. Each invocation may make multiple model requests. The time limit applies to each invocation. Budget separately for testing. The lab runs its full suite and recorded calls three times for a baseline and again three times to validate each proposed gain, in addition to the usual repair checks.
+
+1. The queue starts with Darling tests that consistently fail, crash or time out. Shared diagnostic messages go first. Their frequency is a scheduling hint. Every test still gets its own verdict.
+2. The agent sees the last accepted changes in the working tree and one failing test. A retry includes the previous diagnostics and a bounded excerpt of the cumulative diff.
+3. If the candidate passes, Parallax restores the checkout, reapplies the complete diff and runs three full rounds. The target must pass consistently. Every previously stable passing test and matching recorded call must still pass across those rounds. Patches flagged for human review stay outside the combined patch.
+4. Parallax keeps new gains as regression checks, removes cases fixed along the way and reorders remaining targets. The queue covers the original failing tests. Use `fast repair` separately for generated cases confirmed on a Mac.
+5. Each completed attempt updates `campaign.json`. A failed command with a nonzero exit pauses the queue. Resume rechecks the revision, lab, selected patch and protected results. If interrupted during an edit, inspect the working tree before resuming. Runs on the same source cannot overlap.
+
+**Review the patch named by the journal's `patch` field**, relative to the results directory. Each candidate contains the full set of proposed edits against the original revisions. Applying the files in sequence would repeat earlier changes. No patch is merged. Exit status 0 means no queued or consistently failing targets remain, 1 means work remains and 3 indicates a setup or execution error. Skips and unstable results are outside this verdict.
+
+### Reproduce a campaign without an AI service
+
+[The Linux replay](../research/patches/script-first-line/010fc44/campaign_replay.py) uses the [pinned Darling script checks](../research/patches/script-first-line/010fc44/README.md). It exposes each of 38 host assertions as a target and uses two prepared edits. The first raised the passing count from 25 to 34. After a checkpoint and resume, the second brought it to 38 and the original tree was restored. This tests cumulative verification. It does not measure a model's coding ability, full Darling or application compatibility.
+
+```sh
+python3 research/patches/script-first-line/010fc44/campaign_replay.py /path/to/darling-xnu
+```
 
 ## An agent repairs, the lab judges
 

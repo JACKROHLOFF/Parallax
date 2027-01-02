@@ -54,8 +54,9 @@ python3 -m parallax fast calls foundation NSMutableString
 python3 -m parallax fast calls foundation
 ```
 
-Three ways to go on:
+Four ways to go on:
 
+- **[Run a repair campaign](docs/fast.md#accumulate-repairs-with-an-agent).** Give a coding agent a call budget. Parallax picks repeatable failures, carries successful edits into later attempts and verifies the combined patch before handing it back for review.
 - **Repair something.** [130 tests](research/differences/README.md) show a difference each, and macOS passes them all. Pick one, repair the method in `~/darling`, and run the test until it says `ok`:
   `python3 -m parallax fast run research/differences/tests/nsstring-substring-from-index-macos.m`
 - **Take over a repair.** [31 small repairs](research/README.md) wait for somebody who understands them and offers them to Darling. Most can be checked with one command:
