@@ -155,6 +155,9 @@ class SystemTest(unittest.TestCase):
             code = system.cmd(parser.parse_args(["recount", str(self.system), *map(str, [next(kept.glob("*.macos.*")), *sorted(kept.glob("*.here.*"))])]))
         self.assertEqual(code, 2)
         self.assertIn(out.getvalue().splitlines()[0], said)
+        # What Darling answered is no reference, whatever the order in which the files are given.
+        with self.assertRaisesRegex(system.NoEvidence, "another order"):
+            system.cmd(parser.parse_args(["recount", str(self.system), *map(str, [*sorted(kept.glob("*.here.*")), next(kept.glob("*.macos.*"))])]))
 
     def test_no_answer_is_no_result(self):
         self.run_it("record")

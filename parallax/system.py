@@ -575,6 +575,10 @@ def cmd(args) -> int:
     if args.what == "recount":
         # From what was kept, without any machine.
         there, *heres = (gzip.decompress(Path(file).read_bytes()).decode() for file in args.answers)
+        # A Darling has its libraries as files, and says so. macOS has none of these.
+        darling = [any(line.startswith("library") for line in Trace(text).about) for text in (there, *heres)]
+        if darling != [False] + [True] * len(heres) or not heres:
+            raise NoEvidence("first what macOS answered, then what Darling did: these files are in another order, or from elsewhere")
         now, wavering = judge(there, heres, system.fields)
         print(now.show(args.limit, args.examples) + (f"\n{len(wavering)} sequences don't go the same way every time" if wavering else ""))
         return 1 if now.crashes else 2 if len(now.exact) < now.sequences or now.first or now.strays or wavering else 0
