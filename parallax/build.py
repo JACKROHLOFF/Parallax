@@ -38,8 +38,9 @@ def _linker(clang: str) -> str:
     return found
 
 
-def build(source: Path, out: Path, arch: str = "x86_64") -> Path:
-    """Compile one Objective-C file: a library if it has no ``main``, otherwise a program."""
+def build(source: Path, out: Path, arch: str = "x86_64", frameworks: tuple[str, ...] = (), sdk: str = "11.0") -> Path:
+    """Compile one Objective-C file: a library if it has no ``main``, otherwise a program. ``frameworks``: more that it needs.
+    ``sdk``: the version that it says it was built with, by which macOS decides how new its behaviour may be."""
     if arch not in ARCHS:
         raise ValueError(f"no such processor: {arch}")
     clang = _tool("clang")
@@ -50,7 +51,7 @@ def build(source: Path, out: Path, arch: str = "x86_64") -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         stubs = []
-        for name, path in (APPLICATION if program else SYSTEM).items():
+        for name, path in {**(APPLICATION if program else SYSTEM), **{name: FRAMEWORK.format(name, "A") for name in frameworks}}.items():
             stub = Path(folder, f"{name}.tbd")
             stub.write_text(f"--- !tapi-tbd\ntbd-version: 4\ntargets: [ x86_64-macos, arm64-macos ]\ninstall-name: '{path}'\n...\n")
             stubs.append(str(stub))
@@ -58,7 +59,7 @@ def build(source: Path, out: Path, arch: str = "x86_64") -> Path:
         new = Path(folder, "new")
         compile_it = [clang, f"--target={arch}-apple-macos11", "-x", "objective-c", "-nostdinc", "-I", str(INSIDE), "-fno-objc-arc", "-fblocks", "-O1", "-Wall", "-Werror", "-c", str(source), "-o", str(part)]
         kind = ["-e", "_main"] if program else ["-dylib", "-install_name", f"@rpath/{out.name}"]
-        link_it = [_linker(clang) if os.uname().sysname != "Darwin" else "ld", "-arch", arch, "-platform_version", "macos", "11.0", "11.0", "-undefined", "dynamic_lookup", *kind, str(part), *stubs, "-o", str(new)]
+        link_it = [_linker(clang) if os.uname().sysname != "Darwin" else "ld", "-arch", arch, "-platform_version", "macos", "11.0", sdk, "-undefined", "dynamic_lookup", *kind, str(part), *stubs, "-o", str(new)]
         for command in (compile_it, link_it):
             done = subprocess.run(command, capture_output=True, text=True)
             if done.returncode:

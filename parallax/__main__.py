@@ -14,7 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import __doc__ as purpose
-from . import bisect, build, case, fast, find, mend, repair, report, runner, runs, screen, survey, trial, verdict
+from . import bisect, build, case, fast, find, mac, macs, mend, recording, references, repair, report, runner, runs, screen, survey, trial, verdict
 from .runner import Layer
 
 CODES = {"harmful": 1, "open": 2}  # what a comparison ends with; 3: it couldn't be done
@@ -217,8 +217,11 @@ def cmd_mend(lab: fast.Lab, args) -> int:
 def cmd_find(args) -> int:
     if args.what == "confirm":
         paths = sorted({path for given in args.cases for path in (given.glob("*.json") if given.is_dir() else [given.with_suffix(".json")])})
-        with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
-            said = list(pool.map(find.confirm, [path.with_suffix(".m") for path in paths]))
+        if args.on:
+            said = recording.confirm([path.with_suffix(".m") for path in paths], [macs.get(name) for name in args.on])
+        else:
+            with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
+                said = list(pool.map(find.confirm, [path.with_suffix(".m") for path in paths]))
         cases = [find.load(path) for path in paths]
         for path, one, one.checked in zip(paths, cases, said):
             find.keep(path.parent, one)
@@ -230,7 +233,14 @@ def cmd_find(args) -> int:
     asked = lab.call("bash", fast.HERE / "calls.sh", args.group, env={"TOP": "0"}, capture_output=True, text=True, errors="replace")
     if asked.returncode:
         raise ValueError("the recorded calls got no answers, so there is nothing to compare:\n" + "\n".join(asked.stderr.splitlines()[-5:]))
-    table = find.Table(args.group, lab.work / "calls", json.loads(args.sent.read_text()) if args.sent else None)
+    goals, version = None, ""
+    if args.references or args.like:
+        # Several versions of macOS: only calls of which it is known what Darling should answer
+        judged, asked_of = mac.judged(args.group, lab.work / f"calls/{args.group}.tsv", args.references or mac.REFERENCES, args.like)
+        goals = {one.key: one.goal for one in judged if one.goal}
+        version = args.like or references.span({one.version for one in asked_of})
+        print(f"{len(goals)} calls have one answer for macOS {version}, {len(judged) - len(goals)} are left out", file=sys.stderr)
+    table = find.Table(args.group, lab.work / "calls", json.loads(args.sent.read_text()) if args.sent else None, goals, version)
     drawn = find.draw(table, args.draw, args.seed, args.least, args.classes)
     for one, *texts in drawn:
         print(f"{find.keep(args.out, one, *texts)}  {one.method}: {len(one.shown)} shown, {len(one.sealed)} sealed")
@@ -413,8 +423,11 @@ def main(argv=None) -> int:
             sub.add_argument("--sent", type=Path, metavar="FILE", help="JSON: how many applications send each message")
             sub.add_argument("--least", type=int, default=0, metavar="N", help="only messages that at least N of them send")
             sub.add_argument("--out", type=Path, default=Path("cases"), metavar="FOLDER", help="(default: %(default)s)")
+            sub.add_argument("--references", type=Path, metavar="FOLDER", help="what several versions of macOS answered (parallax mac record): then only calls that they all answer alike")
+            sub.add_argument("--like", default="", metavar="VERSION", help="with these: where they differ, this version counts")
         elif name == "confirm":
             sub.add_argument("cases", nargs="+", type=Path, metavar="CASE", help="what find wrote: files or folders. The answer is written beside them")
+            sub.add_argument("--on", nargs="+", metavar="NAME", help="ask these Macs (parallax mac list) instead of this one. A test only passes if it does on all of them")
         elif name == "failing":
             sub.add_argument("--draw", type=int, metavar="N", help="only N of them, by lot")
             sub.add_argument("--seed", type=int, default=1, help="the same seed draws the same ones (default: %(default)s)")
@@ -426,6 +439,8 @@ def main(argv=None) -> int:
         else:
             sub.add_argument("patches", nargs="+", type=Path)
             sub.add_argument("--json", type=Path, metavar="FILE", help="write the results there, too")
+
+    mac.commands(command)
 
     one = command("build", cmd_build, "Build the explorer, or a small Objective-C program of your own, for macOS. Needs clang and lld, no SDK.")
     one.add_argument("source", nargs="?", type=Path)

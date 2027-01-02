@@ -308,7 +308,8 @@ class Case:
 class Table:
     """All recorded calls of a group, macOS's answers beside Darling's. `folder` is where calls.sh left Darling's, `sent` how many applications send each message."""
 
-    def __init__(self, group: str, folder: Path, sent: dict[str, int] | None = None):
+    def __init__(self, group: str, folder: Path, sent: dict[str, int] | None = None, goals: dict[str, str] | None = None, version: str = ""):
+        """goals: for each call what it should answer, if several versions of macOS were asked (see references.py). Calls that aren't in there are left out. version: which ones they were"""
         sys.path.insert(0, str(CALLS))
         kept, sys.argv = sys.argv, ["against.py", group, str(folder / f"{group}.tsv"), str(folder / f"{group}.cases")]
         quiet, sys.stdout = sys.stdout, open(os.devnull, "w")
@@ -318,7 +319,7 @@ class Table:
         finally:
             sys.stdout.close()
             sys.argv, sys.stdout = kept, quiet
-        self.group, self.version = group, (CALLS / f"macos/{group}.from").read_text().split()[0]
+        self.group, self.version = group, version or (CALLS / f"macos/{group}.from").read_text().split()[0]
         table = generate.Table(folder / "survey.tsv", group)
         self.helpers = table.helpers()
         plain = lambda kind: {"v": "void"}.get(kind, generate.plain(kind))
@@ -329,12 +330,15 @@ class Table:
         self.returns = {key: plain(kinds[0]) for key, kinds in table.methods.items()}
         self.sent = Counter(sent or {})
         self.calls: dict[tuple[str, str, str], list[Call]] = defaultdict(list)
+        mac = against.mac if goals is None else goals
         for n, (of, sign, selector, receiver, *arguments) in against.cases.items():
+            if goals is not None and n not in goals:
+                continue
             texts = [against.said(a) for a in arguments]
             if any(against.odd(text) for text in texts) or PLACES.fullmatch(of) or any(fnmatch.fnmatchcase(f"{of} {sign}{selector}", one) for one in against.fine):
                 continue
             who = table.receivers(of)[int(receiver)] if sign == "-" else of
-            self.calls[of, sign, selector].append(Call(n, who, texts, against.clean(against.mac.get(n)) or "", against.clean(against.dar.get(n)) or "ends"))
+            self.calls[of, sign, selector].append(Call(n, who, texts, against.clean(mac.get(n)) or "", against.clean(against.dar.get(n)) or "ends"))
 
     def case(self, key: tuple[str, str, str], chance: random.Random) -> tuple[Case, str, str] | None:
         """A test of this method and one of its sealed calls, if enough of them differ to show some and to seal some"""
