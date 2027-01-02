@@ -148,6 +148,61 @@ class Loop(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "no Mac has passed"):
                 mend.attempt(self.found(said), self.measure, self.before, "true")
 
+    def test_retry_is_clean_and_uses_the_compiler_error(self):
+        agent = """src=src/external/part/add.m
+        task=$(cat)
+        grep -q 'return 0' "$src" || exit 2
+        if echo "$task" | grep -q 'add.m: error: expected'; then
+            echo 'other a + b' > "$src"
+        else
+            echo broken > "$src"
+        fi"""
+        results = list(mend.series(TEST, self.measure, self.before, agent, 1, 4))
+        self.assertEqual([one.outcome for one in results], ["doesn't compile", "repaired"])
+        self.assertEqual(self.file.read_text(), "other\nreturn 0;\n")
+
+    def test_no_more_calls_after_duplicate_or_refusal(self):
+        for agent, expected in [("echo 'other attempt' > src/external/part/add.m", 2), ("true", 1),
+                                ("exit 1", 1), ("echo changed > src/external/part/tests/adds.m", 1)]:
+            results = list(mend.series(TEST, self.measure, self.before, agent, 1, 5))
+            self.assertEqual(len(results), expected)
+        with self.assertRaisesRegex(ValueError, "positive"):
+            list(mend.series(TEST, self.measure, self.before, "true", 1, 0))
+
+    def test_feedback_hides_held_out_calls_and_agent_output(self):
+        one = mend.Attempt(TEST, "repaired, but others are lost", lost=["test other.m", "call foundation 77777"],
+                           sealed={"right": 1, "asked": 2, "wrong": ["88888"]}, answer="agent chatter", patch="+" * 9000)
+        note = mend.feedback(one)
+        self.assertIn("test other.m", note)
+        self.assertIn("1 of 2 held-out", note)
+        for private in ("77777", "88888", "agent chatter"):
+            self.assertNotIn(private, note)
+        self.assertLess(len(note), 6500)
+
+    def test_retry_after_regression_of_another_test(self):
+        agent = """if grep -q 'test external/part/tests/other.m'; then
+            echo 'other a + b'
+        else
+            echo 'a + b'
+        fi > src/external/part/add.m"""
+        results = list(mend.series(self.found(), self.measure, self.before, agent, 1, 2))
+        self.assertEqual([one.outcome for one in results], ["repaired, but others are lost", "repaired"])
+        self.assertEqual(results[-1].sealed["right"], 2)
+
+    def test_cli_keeps_both_patches_and_uses_final_verdict(self):
+        from unittest.mock import patch
+        from parallax import __main__ as cli
+
+        out = self.top.parent / "records"
+        agent = """if grep -q 'Previous attempt'; then echo 'other a + b'; else echo 'other wrong'; fi > src/external/part/add.m"""
+        args = ["fast", "repair", TEST, "--out", str(out), "--agent", agent]
+        with patch.object(cli.fast, "Lab", return_value=self.measure.lab), patch.object(mend, "Measure", return_value=self.measure):
+            self.assertEqual(cli.main(args), 1)
+            self.assertEqual(cli.main(args + ["--attempts", "2"]), 0)
+        self.assertEqual(len(list(out.glob("*.patch"))), 3)
+        self.assertEqual([json.loads(f.read_text())["outcome"] for f in sorted(out.glob("*.json"))],
+                         ["still fails", "still fails", "repaired"])
+
     def test_numbers_of_calls(self):
         self.assertEqual(mend.numbers("9 calls\n1-3 7\n"), {"1", "2", "3", "7"})
 

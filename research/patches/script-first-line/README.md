@@ -1,5 +1,7 @@
 # The first line of a script is one word too few
 
+**[Updated patch and replay for darling-xnu 010fc44](010fc44/README.md)** — This revision also handles short text scripts and runs five shell programs on Linux. The original patch and its results are preserved below.
+
 What follows the interpreter in a script's first line was handed on as one argument, as Linux does it. `#!/usr/bin/env bash -e` ended with "env: bash -e: No such file or directory", and `#!/bin/sh # comment` gave the comment to the shell. Only 256 bytes were read.
 
 ## What it changes

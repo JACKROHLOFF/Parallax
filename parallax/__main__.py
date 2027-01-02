@@ -189,6 +189,8 @@ def cmd_build(args) -> int:
 
 
 def cmd_mend(lab: fast.Lab, args) -> int:
+    if args.what == "repair" and args.attempts < 1:
+        raise ValueError("--attempts must be positive")
     measure = mend.Measure(lab)
     before = mend.known_state(lab, measure)
     if args.what == "failing":
@@ -200,16 +202,16 @@ def cmd_mend(lab: fast.Lab, args) -> int:
         return 0
     good = True
     for name in args.tests:
-        one = mend.attempt(name, measure, before, args.agent, args.minutes)
-        kept = mend.record(args.out, one, args.agent)
-        print(f"{one.outcome:30} {name}\n{'':30} {mend.OUTCOMES[one.outcome]}" + (f"\n{'':30} {one.detail}" if one.detail else ""))
-        if one.sealed:
-            print(f"{'':30} sealed calls: {one.sealed['right']} of {one.sealed['asked']} are right now")
-        for remark in one.remarks:
-            print(f"{'':30} to be read by a person: {remark}")
-        for lost in one.lost[:10]:
-            print(f"{'':30} lost: {lost}")
-        print(f"{'':30} {kept}", flush=True)
+        for one in mend.series(name, measure, before, args.agent, args.minutes, args.attempts):
+            kept = mend.record(args.out, one, args.agent)
+            print(f"{one.outcome:30} {name}\n{'':30} {mend.OUTCOMES[one.outcome]}" + (f"\n{'':30} {one.detail}" if one.detail else ""))
+            if one.sealed:
+                print(f"{'':30} sealed calls: {one.sealed['right']} of {one.sealed['asked']} are right now")
+            for remark in one.remarks:
+                print(f"{'':30} to be read by a person: {remark}")
+            for lost in one.lost[:10]:
+                print(f"{'':30} lost: {lost}")
+            print(f"{'':30} {kept}", flush=True)
         good &= one.outcome == "repaired"
     return 0 if good else 1
 
@@ -441,6 +443,7 @@ def main(argv=None) -> int:
         elif name == "repair":
             sub.add_argument("tests", nargs="+", metavar="TEST", help="as fast failing names them, or files that fast find wrote and a Mac has passed")
             sub.add_argument("--agent", required=True, metavar="COMMAND", help="reads a task from its input and works in the current folder, which is Darling's source. It isn't walled in: that is up to you")
+            sub.add_argument("--attempts", type=int, default=1, help="maximum agent calls per test, feeding back measured failures (default: %(default)s)")
             sub.add_argument("--minutes", type=float, default=30, help="for the agent, each time (default: %(default)g)")
             sub.add_argument("--out", type=Path, default=Path("attempts"), metavar="FOLDER", help="a record of each attempt, and its patch (default: %(default)s)")
         else:

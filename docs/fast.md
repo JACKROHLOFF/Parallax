@@ -91,6 +91,8 @@ The agent is any command that reads the task from its input and works in the cur
 
 The outcome is one of *repaired*, *repaired in part*, *repaired, but others are lost*, *still fails*, *doesn't compile*, *out of reach*, *ruled out*, *declined*, *no answer* and *no case*. Every attempt is kept in `attempts/` with its patch, also those that came to nothing. Nothing is merged, and the source is put back as it was, in all of the repositories that Darling consists of.
 
+Add `--attempts 2` to let the agent try again after a compiler error, a failed test, a partial repair or a regression. The default is one call per test. Each retry starts from the original source with the last result and up to 6,000 characters of the diff. It sees counts for held-out calls. Their IDs and answers stay out of the prompt. A repeated identical patch ends retries. A success, refusal, timeout, invalid change or missing case also stops the loop. The command saves every attempt separately and succeeds only if every requested test finishes with a full repair.
+
 **The agent isn't walled in.** It can do whatever its command may do on your computer; run it in a container or on a machine of its own. [examples/exam/closed.py](../examples/exam/closed.py) is such a container, without git history and with no network but the model's service.
 
 **How well does it work?** In [an exam](../examples/exam/README.md) with 11 cases a language model repaired 10 and rightly declined one. They were small, and each had a test that says what macOS does.
