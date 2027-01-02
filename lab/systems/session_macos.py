@@ -13,6 +13,8 @@ def place(state,text):
             if v.get('seen') and text in(v.get('text'),v.get('hint'),v.get('id')): return w['at'][0]+v['f'][0]+v['f'][2]/2,w['at'][1]+v['f'][1]+v['f'][3]/2
         for r,t,x,y,a,b in w.get('spoken',[]):
             if t==text and 'Button' in r: return x+a/2,y+b/2
+def ran_on():
+    import platform; return 'macOS '+platform.mac_ver()[0]+' '+platform.machine()
 def evidence(f):
     """A file, exactly: its length, its hash, and its text if it is one."""
     import hashlib; raw=f.read_bytes(); one={'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
@@ -37,7 +39,7 @@ def crashes_in(path):
 def about(script,launches,home,before):
     """What a session has to tell, for parallax twin."""
     after,unread=kept(home)
-    return dict(recorder=2,script=script,launches=launches,home=str(home),kept={n:x for n,x in after.items() if before.get(n)!=x},gone=[n for n in before if n not in after],unread=unread)
+    return dict(recorder=2,**{'ran on':ran_on()},script=script,launches=launches,home=str(home),kept={n:x for n,x in after.items() if before.get(n)!=x},gone=[n for n in before if n not in after],unread=unread)
 BEFORE=kept(home)[0]; rep=[]
 for n,steps in enumerate(script,1):
     sd=out+f'/state{n}'; os.makedirs(sd,exist_ok=True); P=subprocess.Popen([app+'/Contents/MacOS/'+exe],env={**os.environ,'DYLD_INSERT_LIBRARIES':'/private/tmp/lab/state.dylib','STATE_DIR':os.path.abspath(sd)},stdout=open(out+f'/log{n}.txt','w'),stderr=subprocess.STDOUT); did=[]; time.sleep(1); subprocess.run(['osascript','-e',f'tell application id "{bid}" to activate'],capture_output=True)

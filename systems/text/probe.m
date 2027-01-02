@@ -13,7 +13,8 @@ static NSString *E(NSString *s) { return [[[s ?: @"nil" stringByReplacingOccurre
 - (void)textDidBeginEditing:(NSNotification *)n { TELL(@" begin"); }
 - (void)textDidChange:(NSNotification *)n { TELL(@" change"); }
 - (void)textDidEndEditing:(NSNotification *)n { TELL(@" end"); }
-- (void)textStorage:(NSTextStorage *)s didProcessEditing:(NSTextStorageEditActions)m range:(NSRange)r changeInLength:(NSInteger)d { TELL(@" store(%lu,%@,%ld)", (unsigned long)m, R(r), (long)d); }
+// Asked before the storage fixes the attributes: the range that macOS reports after that is not the same every time.
+- (void)textStorage:(NSTextStorage *)s willProcessEditing:(NSTextStorageEditActions)m range:(NSRange)r changeInLength:(NSInteger)d { TELL(@" store(%lu,%@,%ld)", (unsigned long)m, R(r), (long)d); }
 @end
 static NSString *A1(NSDictionary *a) { NSMutableString *o = [NSMutableString string]; NSFont *f = a[NSFontAttributeName]; if (f) { NSFontTraitMask m = [NSFontManager.sharedFontManager traitsOfFont:f]; [o appendFormat:@"f%g%s%s", f.pointSize, m & NSBoldFontMask ? "b" : "", m & NSItalicFontMask ? "i" : ""]; } if (a[NSParagraphStyleAttributeName]) ({ NSTextAlignment q = [a[NSParagraphStyleAttributeName] alignment]; [o appendFormat:@"p%s", q == NSTextAlignmentLeft ? "L" : q == NSTextAlignmentRight ? "R" : q == NSTextAlignmentCenter ? "C" : q == NSTextAlignmentJustified ? "J" : "N"]; }); if (a[NSForegroundColorAttributeName]) [o appendString:@"c"]; if (a[NSUnderlineStyleAttributeName]) [o appendFormat:@"u%@", a[NSUnderlineStyleAttributeName]];
     for (NSString *k in [a.allKeys sortedArrayUsingSelector:@selector(compare:)]) if (![@[NSFontAttributeName, NSParagraphStyleAttributeName, NSForegroundColorAttributeName, NSUnderlineStyleAttributeName] containsObject:k]) [o appendFormat:@"<%@>", k]; return o.length ? o : @"-"; }

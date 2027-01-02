@@ -8,7 +8,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from parallax import system, twin
+from parallax import system
 
 # A subsystem that stands in for one of macOS: a stack that holds three things at most. The probe is a script, both machines are this computer.
 PROBE = """#!/usr/bin/env python3
@@ -37,7 +37,7 @@ MODEL = '''
 class Model:
     def __init__(self, start):
         self.held = []
-    def step(self, did, seen):
+    def step(self, did):
         told = ""
         if did.startswith("push"):
             if len(self.held) < 3:
@@ -65,7 +65,7 @@ class SystemTest(unittest.TestCase):
         machines = {}
         for name in ("macos", "darling"):
             place = self.folder / name
-            place.write_text(f'#!/bin/bash\nWAY=${{2:-${{{name.upper()}_WAY:-right}}}} bash "$1/go.sh"\n')
+            place.write_text(f'#!/bin/bash\nexport WAY=${{2:-${{{name.upper()}_WAY:-right}}}}{chr(10) + 'echo "#library stand-in"' if name == 'darling' else ''}\nbash "$1/go.sh"\n')
             place.chmod(0o755)
             machines[name] = str(place)
         (self.folder / "machines.json").write_text(json.dumps(machines))
@@ -96,7 +96,7 @@ class SystemTest(unittest.TestCase):
         self.run_it("record")
         code, said = self.run_it("check", "--layer", "crash")
         self.assertEqual(code, 1)
-        account = system.compare(system.stored(next((self.system / "macos").iterdir())), system.ask(system.System.read(self.system), "darling", 1, 60, 10, "crash"), ["told"])
+        account = system.compare(system.Recording.unpack(next((self.system / "macos").iterdir())).text, system.ask(system.System.read(self.system), "darling", 1, 60, 10, "crash"), ["told"])
         self.assertTrue(account.crashes)
         self.assertTrue(account.exact)
 
@@ -117,13 +117,44 @@ class SystemTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"MACOS_WAY": "clock"}), mock.patch.object(system, "UNSTEADY", 0.2):
             code, said = self.run_it("record")
         self.assertEqual(code, 0)
-        self.assertEqual(len(system.read(system.stored(next((self.system / "macos").iterdir())))), 60 - 7)
+        self.assertEqual(len(system.read(system.Recording.unpack(next((self.system / "macos").iterdir())).text)), 60 - 7)
 
     def test_a_recording_from_another_probe_is_not_used(self):
         self.run_it("record")
         (self.system / "probe.m").write_text("// changed")
         with self.assertRaisesRegex(ValueError, "nothing is recorded"):
             self.run_it("rules")
+
+    def test_a_recording_that_lacks_something_or_was_changed_is_refused(self):
+        self.run_it("record")
+        path = next((self.system / "macos").iterdir())
+        whole = system.Recording.unpack(path)
+        for what, text, unsure in (("lacks", "".join(line + "\n" for line in whole.text.splitlines() if not line.startswith("7")), []), ("another number of steps", whole.text.replace("\n9.9 ", "\n#9.9 "), []), ("holds no sequence", "#end\n", list(range(60)))):
+            path.write_bytes(system.Recording(text, whole.plan, unsure).pack())
+            with self.subTest(what), self.assertRaisesRegex(system.NoEvidence, what):
+                self.run_it("check")
+        import gzip
+        path.write_bytes(gzip.compress(gzip.decompress(whole.pack()).replace(b"| n3", b"| n2", 1)))
+        with self.assertRaisesRegex(system.NoEvidence, "was changed"):
+            self.run_it("check")
+
+    def test_a_planned_recording_that_is_missing_is_refused(self):
+        self.run_it("record")
+        (self.system / "system.json").write_text(json.dumps({"fields": ["told"], "seeds": [[1, 60, 10], [2, 60, 10]]}))
+        with self.assertRaisesRegex(system.NoEvidence, "nothing is recorded"):
+            self.run_it("check")
+
+    def test_what_is_kept_can_be_counted_again(self):
+        self.run_it("record")
+        kept = self.folder / "kept"
+        said = self.run_it("check", "--layer", "wrong", "--keep", str(kept))[1]
+        import argparse
+        parser = argparse.ArgumentParser()
+        system.arguments(parser)
+        with redirect_stdout(io.StringIO()) as out:
+            code = system.cmd(parser.parse_args(["recount", str(self.system), *map(str, [next(kept.glob("*.macos.*")), *sorted(kept.glob("*.here.*"))])]))
+        self.assertEqual(code, 2)
+        self.assertIn(out.getvalue().splitlines()[0], said)
 
     def test_no_answer_is_no_result(self):
         self.run_it("record")
@@ -133,7 +164,7 @@ class SystemTest(unittest.TestCase):
 
     def test_planted_mistakes_are_noticed_and_blind_spots_named(self):
         self.run_it("record")
-        cases = list(system.read(system.stored(next((self.system / "macos").iterdir()))).values())
+        cases = list(system.read(system.Recording.unpack(next((self.system / "macos").iterdir())).text).values())
         self.assertTrue(all(caught for _, _, caught in system.blind(MODEL, cases)))
         # Sequences that never fill the stack can't tell how much it holds.
         short = [{step: fields for step, fields in case.items() if step < 2} for case in cases]
@@ -144,38 +175,8 @@ class SystemTest(unittest.TestCase):
         source = MODEL.replace("return [told", "n = 3\n        while n > 0:\n            n = n - 1\n        return [told")
         ast.parse(source)
         self.run_it("record")
-        cases = list(system.read(system.stored(next((self.system / "macos").iterdir()))).values())[:3]
+        cases = list(system.read(system.Recording.unpack(next((self.system / "macos").iterdir())).text).values())[:3]
         self.assertTrue(system.blind(source, cases))
-
-
-def state(text, title="Note", sel="{0, 0}"):
-    view = {"k": "NSTextView", "text": text, "length": len(text), "sel": sel, "undo": [False, "", False], "seen": True, "whole": 1}
-    return {"active": True, "modal": False, "windows": [{"title": title, "k": "NSWindow", "key": True, "first": "NSTextView", "edited": False, "views": [view]}], "menu": []}
-
-
-class TwinTest(unittest.TestCase):
-    def session(self, states, files, alive=True):
-        return twin.Session(states, files, [] if alive else ["launch 1"])
-
-    def test_a_title_alone_is_a_difference_and_no_failure(self):
-        account = twin.compare(self.session({"1.a": state("words")}, {}), self.session({"1.a": state("words", "Other")}, {}))
-        self.assertEqual(account.failures, [])
-        self.assertEqual(len(account.differences), 1)
-
-    def test_lost_words_a_missing_file_and_a_crash_are_failures(self):
-        there = self.session({"1.a": state("all the words"), "1.b": state("more")}, {"note.md": "all the words"})
-        here = self.session({"1.a": state("the words")}, {"other.md": "all the words"}, alive=False)
-        said = "\n".join(twin.compare(there, here).failures)
-        for part in ("ended by itself", "1.b: not reached", "should read 'all the words', but reads 'the words'", "note.md is missing; its content is in other.md", "macOS doesn't leave: other.md"):
-            self.assertIn(part, said)
-
-    def test_a_lasting_difference_is_told_once(self):
-        there = self.session({"1.a": state("x"), "1.b": state("x")}, {})
-        here = self.session({"1.a": state("x", sel="{1, 0}"), "1.b": state("x", sel="{1, 0}")}, {})
-        self.assertEqual([step for step, _, _ in twin.compare(there, here).differences], ["1.a"])
-
-    def test_clock_times_in_names_are_no_difference(self):
-        self.assertEqual(twin.plain("Versions/Trip-4f031713bbdd04de/2027-01-02T07-26-25Z.md"), twin.plain("Versions/Trip-c0271ce34d28db5c/2027-01-02T07-41-01Z.md"))
 
 
 if __name__ == "__main__":

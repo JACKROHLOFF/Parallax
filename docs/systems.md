@@ -6,15 +6,19 @@ behaves a little differently, and the differences act on each other.
 **What it does.** You write a small program that uses the subsystem at random. macOS answers thousands of sequences in seconds. From the answers you work out the rules, write
 them as a Python program, and prove that program against macOS. Then you change Darling until it follows the same rules, and check it with sequences that nobody has seen.
 
-**What came out of the first three systems** ([systems/](../systems)):
+**What came out of the first systems**: [campaign/evidence](../campaign/evidence), with the raw answers, so that everything can be counted again without a Mac or a Darling
+(`parallax system recount`). Shares say where to look next. They don't say that an app works: for that, [replay real work](#6-replay-real-work).
 
-| System | As on macOS to the end of a sequence, before | After | Crashes before | After |
-|---|---|---|---|---|
-| `undo`: NSUndoManager | 0% | 99.6% | 0 | 0 |
-| `text`: editing, selection, formatting, pasteboard | 0% | 72 to 74% | in 25 of the first 385 sequences | 0 |
-| `movement`: insertion point and selection | 36.5% | 88.5% | 0 | 0 |
+## What counts as proof
 
-These shares say where to look next. They don't say that an app works: for that, [replay real work](#6-replay-real-work).
+The checks were attacked with [results that are wrong and look right](../tests/test_deceit.py), after an independent review had got past them. They stay as tests. So:
+
+- **Everything is compared exactly.** Another time in an appointment, a lost line break, a different kind of space: each is a failure. Nothing is excused because it looks like a time or an
+  identifier. What macOS itself does differently each time is known from a second session on macOS (`twin --again`), and a user's document that can't be compared is called that.
+- **Every crash counts**, also after a first difference, after the last step, after the last look and while quitting. So do a hang, an exit code that isn't 0 and a program that ends itself.
+- **Missing evidence is no success.** A recording that isn't whole or was changed, a step that did nothing, files that weren't recorded, a run that stopped in the middle, a reference that is the
+  same system: the answer is "not enough evidence", with its own exit code (3).
+- **Rules never see macOS's answer.** A model that could repeat it would prove nothing.
 
 ## Once per computer
 
@@ -114,7 +118,7 @@ Write down what you expect before the run ([campaign/predictions.md](../campaign
 | The reference Mac is arm64, Darling is x86_64. Some constants differ, e.g. `NSTextAlignmentCenter` is 1 or 2 | print names, not numbers |
 | Reading the state for printing tells something itself (`canRedo` posts a notification) | `SAY` copies what was told first |
 | The pasteboard, the kill buffer and defaults outlive a sequence | `record` runs 40 of them alone, each in a fresh process, and compares |
-| macOS isn't sure itself | those sequences are left out |
+| macOS isn't sure itself | up to 2% of the sequences are left out, and the recording names them. Above that, look for the one thing that is unsteady and ask differently. For text it was the edited range that macOS reports after it has fixed the attributes |
 | A damaged Darling answers nothing, and that looks like a bad repair | no answer is an error, never a result |
 | A repair fits the sequences you looked at | `--unseen` |
 | Sessions side by side on one computer: keys arrive while the app is busy, and letters get lost | run them one at a time before believing a failure |

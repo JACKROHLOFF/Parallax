@@ -17,6 +17,8 @@ def place(state,text):
             if v.get('seen') and text in(v.get('text'),v.get('hint'),v.get('id')): return w['at'][0]+v['f'][0]+v['f'][2]/2,w['at'][1]+v['f'][1]+v['f'][3]/2
         for r,t,x,y,a,b in w.get('spoken',[]):
             if t==text and 'Button' in r: return x+a/2,y+b/2
+def ran_on():
+    import hashlib; L=Path('/opt/darling/libexec/darling/System/Library'); return 'Darling '+' '.join(hashlib.sha256((L/x).read_bytes()).hexdigest()[:12] for x in('Frameworks/AppKit.framework/Versions/C/AppKit','Frameworks/Foundation.framework/Versions/C/Foundation','PrivateFrameworks/UIFoundation.framework/Versions/A/UIFoundation'))
 def evidence(f):
     """A file, exactly: its length, its hash, and its text if it is one."""
     import hashlib; raw=f.read_bytes(); one={'bytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()}
@@ -41,7 +43,7 @@ def crashes_in(path):
 def about(script,launches,home,before):
     """What a session has to tell, for parallax twin."""
     after,unread=kept(home)
-    return dict(recorder=2,script=script,launches=launches,home=str(home),kept={n:x for n,x in after.items() if before.get(n)!=x},gone=[n for n in before if n not in after],unread=unread)
+    return dict(recorder=2,**{'ran on':ran_on()},script=script,launches=launches,home=str(home),kept={n:x for n,x in after.items() if before.get(n)!=x},gone=[n for n in before if n not in after],unread=unread)
 def words(c): return [c]
 BEFORE=kept(str(home))[0]; report=dict(app=app.stem,launches=[])
 with screen.Display() as disp:

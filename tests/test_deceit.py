@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -21,10 +22,16 @@ from parallax.__main__ import main  # noqa: E402
 LONG = "A paragraph that is longer than what a list would show of it. " * 6
 
 
+REASONS: dict[str, str] = {}
+
+
 def says(*words) -> tuple[int, str]:
     with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as wrong:
         code = main([str(word) for word in words])
-    return code, out.getvalue() + wrong.getvalue()
+    said = out.getvalue() + wrong.getvalue()
+    lines = [line.strip() for line in said.splitlines() if re.match(r"\s+(failure|evidence):|parallax:|CRASH|no answer|\s+\d+  |\d+ sequences don't|.*say nothing|  not noticed", line)]
+    REASONS[sys._getframe(1).f_locals.get("self").id()] = (lines or said.strip().splitlines() or [""])[0][:150]
+    return code, said
 
 
 def view(text, **more):
@@ -49,7 +56,7 @@ class Session:
         self.files = {"Documents/note.md": "Meeting 2027-01-02 at 10:30\n", "Documents/picture.png": b"\x89PNG\x00\xff one"}
         self.gone: list[str] = []
         self.launch = {"alive_until_quit": True, "exit": 0, "crashes": [], "steps": [[["state", "a"], None, True], [["press", "Save"], None, True], [["state", "b"], None, True]]}
-        self.about: dict = {"recorder": 2, "unread": []}
+        self.about: dict = {"recorder": 2, "unread": [], "ran on": "Darling"}
         self.keep_files = True
 
     def write(self, folder: Path) -> Path:
@@ -58,7 +65,7 @@ class Session:
             (folder / "state1" / f"{name}.json").write_text(json.dumps(it))
         # What the former recorder wrote is there as well, so that former versions get a fair chance.
         former = {"files": {name: text if isinstance(text, str) else "<not text>" for name, text in self.files.items()}}
-        about = self.about | {"launches": [self.launch], "script": [[step[0] for step in self.launch["steps"]]]} | ({"kept": {name: evidence(text) for name, text in self.files.items()}, "gone": self.gone} | former if self.keep_files else {})
+        about = {"launches": [self.launch], "script": [[step[0] for step in self.launch["steps"]]]} | self.about | ({"kept": {name: evidence(text) for name, text in self.files.items()}, "gone": self.gone} | former if self.keep_files else {})
         (folder / "session.json").write_text(json.dumps(about))
         return folder
 
@@ -88,6 +95,12 @@ TWIN = {
     "a step that did nothing": lambda s: s.launch["steps"].__setitem__(1, [["press", "Save"], None, False]),
     "another script": lambda s: s.launch["steps"].pop(1),
     "a state that couldn't be recorded": lambda s: s.states.update(b={"error": "NSInvalidArgumentException"}),
+    "a session on macOS taken for one here": lambda s: s.about.update({"ran on": "macOS"}),
+    "nobody knows where it ran": lambda s: s.about.pop("ran on"),
+    "a text that macOS doesn't show": lambda s: s.states["a"]["windows"][0]["views"].append(view("extra")),
+    "a file that macOS doesn't leave": lambda s: s.files.update({"Documents/note 2.md": "Meeting"}),
+    "the steps in another order": lambda s: s.launch["steps"].reverse(),
+    "a launch that never happened": lambda s: s.about.update(script=[[["state", "a"]], [["state", "c"]]]),
     "two windows turned to one": lambda s: s.states["b"]["windows"].clear(),
 }
 BOTH = {
@@ -104,6 +117,9 @@ for ((c=first; c<cases; c++)); do
   for ((s=0; s<steps; s++)); do
     text="words  $s "; told=""
     [ "$way" = spaces ] && text="words $s "
+    [ "$way" = random ] && [ $c = 2 ] && [ -e ../px-seen ] && text="other"
+    [ "$way" = quits ] && [ $c = 1 ] && [ $s = 2 ] && exit 0
+    [ "$way" = hangs ] && [ $c = 1 ] && [ $s = 2 ] && sleep 300
     [ "$way" = tail ] && text="words  $s"
     [ "$way" = differs ] && [ $c = 1 ] && [ $s -ge 1 ] && text="other"
     [ "$way" = differs ] && [ $c = 1 ] && [ $s = 2 ] && { echo "$c.$s put |$told | $text"; kill -SEGV $$; }
@@ -114,6 +130,7 @@ for ((c=first; c<cases; c++)); do
   [ "$way" = end ] && [ $c = 1 ] && kill -SEGV $$
   [ "$way" = more ] && echo "$c.$steps put | | one more"
 done
+[ "$way" = random ] && : > ../px-seen
 [ "$way" = after ] && kill -SEGV $$
 [ "$way" = code ] && exit 3
 exit 0
@@ -128,6 +145,10 @@ SYSTEM = {
     "a step that is printed twice": "twice",
     "a step more than on macOS": "more",
     "a complaint between the lines": "noise",
+    "the reference itself, taken for Darling": "macos",
+    "another answer every time": "random",
+    "a program that never ends": "hangs",
+    "a program that ends itself in the middle": "quits",
 }
 
 
@@ -137,6 +158,7 @@ class Deceit(unittest.TestCase):
 
     def sessions(self, here=None, both=None):
         there, mine = Session(), Session()
+        there.about["ran on"] = "macOS"
         for one, what in ((there, both), (mine, both), (mine, here)):
             if what:
                 what(one)
@@ -153,7 +175,7 @@ class Deceit(unittest.TestCase):
         machines = {}
         for name in ("macos", "darling"):
             place = self.folder / name
-            place.write_text(f'#!/bin/bash\necho "{way if name == "darling" else ""}" > "$1/way"\nbash "$1/go.sh"\n')
+            place.write_text(f'#!/bin/bash\necho "{way if name == "darling" else ""}" > "$1/way"\n{'echo "#library 1 2 stand-in"' if name == "darling" and way != "macos" else ":"}\nbash "$1/go.sh"\n')
             place.chmod(0o755)
             machines[name] = str(place)
         (self.folder / "machines.json").write_text(json.dumps(machines))
@@ -174,7 +196,11 @@ def session_test(here=None, both=None):
 
 def system_test(way):
     def test(self):
-        code, said = says("system", "check", self.system(way))
+        folder = self.system(way)
+        seen = Path(tempfile.gettempdir(), "px-seen")
+        self.addCleanup(seen.unlink, missing_ok=True)
+        with mock.patch.dict(os.environ, {"PARALLAX_HANG": "3"}):
+            code, said = says("system", "check", folder)
         self.assertIn(code, (1, 2, 3), f"accepted:\n{said}")
         if "crash" in next(name for name, known in SYSTEM.items() if known == way):
             self.assertEqual(code, 1, f"the crash wasn't told:\n{said}")
@@ -203,6 +229,29 @@ def honest_session(self):
 def honest_system(self):
     code, said = says("system", "check", self.system())
     self.assertEqual(code, 0, said)
+
+
+@_("test_twin: a document that macOS writes differently each time is not called right")
+def unsteady_document(self):
+    there, here = self.sessions()
+    again = Session()
+    again.about["ran on"] = "macOS"
+    again.files["Documents/note.md"] = "Meeting 2027-01-02 at 10:31\n"
+    other = Session()
+    other.files["Documents/note.md"] = "Meeting 2027-01-02 at 11:30\n"
+    code, said = says("twin", there, other.write(self.folder / "other"), "--again", again.write(self.folder / "again"))
+    self.assertIn(code, (1, 3), f"accepted:\n{said}")
+
+
+@_("test_honest: a file that macOS names anew each time")
+def named_anew(self):
+    there, here, again = Session(), Session(), Session()
+    for one, name, where in ((there, "one", "macOS"), (again, "two", "macOS"), (here, "three", "Darling")):
+        one.files[f"Library/Application Support/app/{name}.json"] = "the same"
+        one.about["ran on"] = where
+    there, here, again = (one.write(self.folder / name) for one, name in ((there, "1"), (here, "2"), (again, "3")))
+    self.assertEqual(says("twin", there, here, "--again", again)[0], 0)
+    self.assertEqual(says("twin", there, here)[0], 1, "without a second session on macOS nothing is excused")
 
 
 @_("test_system: rules that copy the answer")
@@ -243,7 +292,8 @@ if __name__ == "__main__":
         wrong = {test.id().split(".", 2)[-1]: why.strip().splitlines()[-1][:90] for test, why in result.failures + result.errors}
         names = sorted(name for name in dir(Deceit) if name.startswith("test_"))
         for name in names:
-            print(("GETS THROUGH  " if name in wrong and "honest" not in name else "honest refused" if name in wrong else "ok            "), name[5:])
+            reason = next((why for test, why in REASONS.items() if test.endswith(name)), "")
+            print(("GETS THROUGH   " if name in wrong and "honest" not in name else "honest refused " if name in wrong else "honest, passes " if "honest" in name else "refused        ") + f"{name[5:]}: {reason}")
         print(f"{sum(name in wrong for name in names if 'honest' not in name)} of {sum('honest' not in name for name in names)} get through")
     else:
         unittest.main()

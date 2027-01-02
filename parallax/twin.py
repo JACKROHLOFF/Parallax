@@ -28,6 +28,7 @@ class Session:
     gone: set[str] = field(default_factory=set)
     launches: list[dict] = field(default_factory=list)
     home: str = ""
+    ran_on: str = ""
     lacks: list[str] = field(default_factory=list)  # evidence that isn't there
 
     @classmethod
@@ -48,6 +49,9 @@ class Session:
         if "kept" not in about or "gone" not in about:
             found.lacks.append("which files were changed and deleted isn't recorded")
         found.files, found.gone, found.home = about.get("kept", {}), set(about.get("gone", [])), about.get("home", "")
+        found.ran_on = about.get("ran on", "")
+        if not found.ran_on:
+            found.lacks.append("which system it ran on isn't recorded")
         found.lacks += [f"the file {name} couldn't be read" for name in about.get("unread", [])]
         found.launches = about.get("launches", [])
         script = about.get("script")
@@ -157,6 +161,8 @@ def compare(there: Session, here: Session, again: Session | None = None) -> Acco
     for session in (there, again):
         account.lacks += [f"macOS, {wrong}: this is no reference" for wrong in (session.ended() if session else [])]
     account.failures += here.ended()
+    if there.ran_on and there.ran_on == here.ran_on:
+        account.lacks.append(f"both sessions ran on the same system ({here.ran_on}): this compares macOS with itself")
 
     # What was done, and whether it did anything.
     if there.launches and here.launches:

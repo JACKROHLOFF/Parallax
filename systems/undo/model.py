@@ -39,6 +39,7 @@ class Model:
         self.asked = False  # the run loop was asked to close the group of the event
         self.state, self.other, self.before = "", None, None
         self.things, self.told = [], []
+        self.number = 1  # of the next thing
 
     # -- what the manager does
 
@@ -201,14 +202,16 @@ class Model:
         self.other.actions = outer
         self.tell(f"c[l{self.level} '{self.before.name}' '{self.other.name}']")
 
-    def step(self, did, seen):
+    def step(self, did):
         words = did.split(" ")
         what, self.told = words[0], []
         try:
             if what in ("add", "block", "multi"):
-                thing = int(words[1])
+                thing = self.number = int(words[1])
+                self.number += 1
                 self.register(lambda: self.block(thing)) if what == "block" else getattr(self, what)(thing)
             elif what == "set":
+                self.number = int(words[1]) + 1
                 self.set(int(words[1]), words[2] if len(words) > 2 else "")
             elif what == "name":
                 self.name(words[1] if len(words) > 1 else "")
@@ -217,7 +220,8 @@ class Model:
             elif what == "undoNested":
                 self.undo_nested()
             elif what == "disable/enable":  # registers nothing
-                self.things.append(int(seen[1].split(" ")[0].split(",")[-1]))
+                self.things.append(self.number)
+                self.number += 1
             elif what == "discardable":
                 self.need_group()
                 self.open.discardable = True
@@ -239,7 +243,7 @@ class Model:
                 self.end()
         except Refused:
             self.tell("raises NSInternalInconsistencyException")
-        return [" ".join(self.told), f"{','.join(map(str, self.things))} level{len(self.path)}".strip(), self.names()]
+        return [" ".join(self.told), f"{','.join(map(str, self.things))} level{len(self.path)}", self.names()]
 
     def forget(self, items):
         for item in items:

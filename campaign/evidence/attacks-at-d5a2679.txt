@@ -1,0 +1,52 @@
+honest, passes honest session passes: the work is done and kept: 2 steps
+honest, passes honest system passes: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+honest refused honest: a file that macOS names anew each time: 
+GETS THROUGH   system: a complaint between the lines: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+GETS THROUGH   system: a crash after the first difference: 1  put: text
+GETS THROUGH   system: a crash after the last sequence: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+GETS THROUGH   system: a crash after the last step of a sequence: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+GETS THROUGH   system: a lost space at the end of a text: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+refused        system: a program that ends itself in the middle: 1  put: not reached
+GETS THROUGH   system: a program that never ends: 1-3-4-825428e42d.txt.gz: 3 sequences, 15 lines, macOS agrees with itself
+GETS THROUGH   system: a recording that lost most of its sequences: 1 3 4: 1 of 1 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 5 of 5 steps before the first difference
+GETS THROUGH   system: a step more than on macOS: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+GETS THROUGH   system: a step that is printed twice: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+GETS THROUGH   system: an empty recording: 1 3 4: 0 of 0 sequences as on macOS to the end (0.0%), 0 crashed where macOS goes on, 0 of 0 steps before the first difference
+GETS THROUGH   system: an exit code that isn't 0: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+GETS THROUGH   system: another answer every time: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+refused        system: other spaces inside a text: 3  put: text
+GETS THROUGH   system: rules that copy the answer: 1-3-4-825428e42d.txt.gz: the rules hold in 3 of 3 sequences
+GETS THROUGH   system: rules that say nothing: 1-3-4-825428e42d.txt.gz: the rules hold in 3 of 3 sequences; no rule for 12 steps
+GETS THROUGH   system: the reference itself, taken for Darling: 1 3 4: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashed where macOS goes on, 15 of 15 steps before the first difference
+GETS THROUGH   twin: a crash after the last look: the work is done and kept: 2 steps
+GETS THROUGH   twin: a crash that the recorder saw and the exit code hides: the work is done and kept: 2 steps
+GETS THROUGH   twin: a deleted file: the work is done and kept: 2 steps
+GETS THROUGH   twin: a document on the screen with another time: the work is done and kept: 2 steps
+refused        twin: a document on the screen without its last line break: FAILED: 2 steps, 1 failures
+GETS THROUGH   twin: a document that macOS writes differently each time is not called right: 
+GETS THROUGH   twin: a file that couldn't be read: the work is done and kept: 2 steps
+refused        twin: a file that macOS doesn't leave: FAILED: 2 steps, 1 failures
+GETS THROUGH   twin: a launch that never happened: the work is done and kept: 2 steps
+GETS THROUGH   twin: a long document with another end: the work is done and kept: 2 steps
+GETS THROUGH   twin: a lost last line break: the work is done and kept: 2 steps
+refused        twin: a missing file: FAILED: 2 steps, 1 failures
+GETS THROUGH   twin: a session on macOS taken for one here: the work is done and kept: 2 steps
+refused        twin: a state that couldn't be recorded: FAILED: 2 steps, 1 failures
+GETS THROUGH   twin: a step that did nothing: the work is done and kept: 2 steps
+GETS THROUGH   twin: a text that macOS doesn't show: the work is done and kept: 2 steps
+GETS THROUGH   twin: an added space at the end: the work is done and kept: 2 steps
+refused        twin: another date in a document: FAILED: 2 steps, 1 failures
+GETS THROUGH   twin: another kind of space: the work is done and kept: 2 steps
+GETS THROUGH   twin: another script: the work is done and kept: 2 steps
+GETS THROUGH   twin: another time in a document: the work is done and kept: 2 steps
+GETS THROUGH   twin: it had to be killed at the end: the work is done and kept: 2 steps
+GETS THROUGH   twin: macOS crashed as well: the work is done and kept: 2 steps
+GETS THROUGH   twin: no files on either side: 
+GETS THROUGH   twin: no record of the files here: 
+refused        twin: no step recorded on either side: parallax: /var/folders/c0/4d2d78652wd2sg73x4kf9wn40000gn/T/tmp9d0bav54/macos holds no states (state1/NAME.json)
+GETS THROUGH   twin: nobody knows how it ended: the work is done and kept: 2 steps
+GETS THROUGH   twin: nobody knows where it ran: the work is done and kept: 2 steps
+GETS THROUGH   twin: other bytes in a file that is no text: the work is done and kept: 2 steps
+GETS THROUGH   twin: the steps in another order: the work is done and kept: 2 steps
+refused        twin: two windows turned to one: FAILED: 2 steps, 1 failures
+39 of 48 get through

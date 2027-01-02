@@ -1,0 +1,52 @@
+honest, passes honest session passes: as on macOS. Compared: 3 steps, 2 states, 2 documents on the screen, 2 files, 0 files deleted; macOS once, so what it does differently each time isn't
+honest, passes honest system passes: stack 1-3-4, asked 2 times: 3 of 3 sequences as on macOS to the end (100.0%), 0 crashes that macOS doesn't have, 15 of 15 steps before the first diffe
+honest, passes honest: a file that macOS names anew each time: failure: the file Library/Application Support/app/one.json is missing; the same content is in Library/Application Support/app/three.json
+refused        system: a complaint between the lines: no answer, or one given twice: Assertion failure in -[NSView layout]
+refused        system: a crash after the first difference: CRASH in sequence 1 after step 2: exit code 139:
+refused        system: a crash after the last sequence: CRASH in sequence 2 after step 3: exit code 139:
+refused        system: a crash after the last step of a sequence: CRASH in sequence 1 after step 3: exit code 139:
+refused        system: a lost space at the end of a text: 3  put: text
+refused        system: a program that ends itself in the middle: CRASH in sequence 1 after step 1: exit code 0: the program ended by itself
+refused        system: a program that never ends: CRASH in sequence 1 after step 1: exit code 137:
+refused        system: a recording that lost most of its sequences: parallax: 1-3-4-825428e42d.txt.gz is no recording of this version of Parallax: record it again
+refused        system: a step more than on macOS: 3  the: goes on where macOS has ended
+refused        system: a step that is printed twice: no answer, or one given twice: 0.1 put | | words  1
+refused        system: an empty recording: parallax: 1-3-4-825428e42d.txt.gz is no recording of this version of Parallax: record it again
+refused        system: an exit code that isn't 0: CRASH in sequence 2 after step 3: exit code 3:
+refused        system: another answer every time: 1  put: text
+refused        system: other spaces inside a text: 3  put: text
+refused        system: rules that copy the answer: 3  put
+refused        system: rules that say nothing: 3  put
+refused        system: the reference itself, taken for Darling: parallax: "darling" ran on the same system as the reference: ['ran on 27.3 arm64']
+refused        twin: a crash after the last look: failure: launch 1: the application crashed or failed while it quit (exit code 139)
+refused        twin: a crash that the recorder saw and the exit code hides: failure: launch 1: CRASH signal 11 at 0x0; message "length"
+refused        twin: a deleted file: failure: the file Documents/old.md was deleted here, and not on macOS
+refused        twin: a document on the screen with another time: failure: 1.a: a document should read 'Meeting 2027-01-02 at 10:30\n', but reads 'Meeting 2027-01-02 at 11:45\n': from character 23 on '2027-01-02 at 1
+refused        twin: a document on the screen without its last line break: failure: 1.a: a document should read 'Meeting 2027-01-02 at 10:30\n', but reads 'Meeting 2027-01-02 at 10:30': from character 27 on '-01-02 at 10:30\n
+refused        twin: a document that macOS writes differently each time is not called right: evidence: the file Documents/note.md can't be compared: macOS itself writes it differently each time
+refused        twin: a file that couldn't be read: evidence: here: the file Documents/locked.md couldn't be read
+refused        twin: a file that macOS doesn't leave: failure: there is a file that macOS doesn't leave: Documents/note 2.md
+refused        twin: a launch that never happened: evidence: here: launch 1 did something else than its script says
+refused        twin: a long document with another end: failure: 1.b: a document should read 'A paragraph that is longer than what a l' … 'an what a list would show of it. the end', but reads 'A paragraph t
+refused        twin: a lost last line break: failure: the file Documents/note.md has other content: from character 27 on '-01-02 at 10:30\n', but '-01-02 at 10:30'
+refused        twin: a missing file: failure: the file Documents/note.md is missing
+refused        twin: a session on macOS taken for one here: evidence: both sessions ran on the same system (macOS): this compares macOS with itself
+refused        twin: a state that couldn't be recorded: evidence: here: 1.b: the state couldn't be recorded (NSInvalidArgumentException)
+refused        twin: a step that did nothing: failure: launch 1: the step ['press', 'Save'] did nothing
+refused        twin: a text that macOS doesn't show: failure: 1.a: there is a text that macOS doesn't show: 'extra'
+refused        twin: an added space at the end: failure: the file Documents/note.md has other content: from character 27 on '-01-02 at 10:30\n', but '-01-02 at 10:30 \n'
+refused        twin: another date in a document: failure: the file Documents/note.md has other content: from character 11 on 'Meeting 2027-01-02 at 10:30\n', but 'Meeting 2026-12-31 at 10:30\n'
+refused        twin: another kind of space: failure: the file Documents/note.md has other content: from character 18 on 'ting 2027-01-02 at 10:30\n', but 'ting 2027-01-02\xa0at 10:30\n'
+refused        twin: another script: evidence: launch 1: not the same steps on both sides
+refused        twin: another time in a document: failure: the file Documents/note.md has other content: from character 23 on '2027-01-02 at 10:30\n', but '2027-01-02 at 11:45\n'
+refused        twin: it had to be killed at the end: failure: launch 1: the application didn't quit and had to be killed
+refused        twin: macOS crashed as well: failure: launch 1: the application crashed or failed while it quit (exit code 139)
+refused        twin: no files on either side: evidence: macOS: which files were changed and deleted isn't recorded
+refused        twin: no record of the files here: failure: the file Documents/note.md is missing
+refused        twin: no step recorded on either side: evidence: macOS: no step was done
+refused        twin: nobody knows how it ended: evidence: here: how launch 1 ended isn't recorded
+refused        twin: nobody knows where it ran: evidence: here: which system it ran on isn't recorded
+refused        twin: other bytes in a file that is no text: failure: the file Documents/picture.png has other content: 10 bytes there, 10 here, and not the same
+refused        twin: the steps in another order: evidence: launch 1: not the same steps on both sides
+refused        twin: two windows turned to one: failure: 1.b: a document should read 'A paragraph that is longer than what a l' … 'an what a list would show of it. the end', and isn't there
+0 of 48 get through
